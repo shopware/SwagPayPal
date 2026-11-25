@@ -25,6 +25,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Exception\MissingCountryIdException;
 use Swag\PayPal\Checkout\Exception\MissingPayloadException;
 use Swag\PayPal\RestApi\V2\Api\Order;
+use Swag\PayPal\Util\Log\Log;
+use Swag\PayPal\Util\Log\LogCode;
 
 #[Package('checkout')]
 class ExpressCustomerService
@@ -51,13 +53,21 @@ class ExpressCustomerService
         $customerDataBag = $this->getRegisterCustomerDataBag($paypalOrder, $salesChannelContext, $data);
         $response = $this->registerRoute->register($customerDataBag, $salesChannelContext, false);
         $salesChannelContext->getContext()->removeExtension(self::EXPRESS_CHECKOUT_ACTIVE);
-        $this->logger->debug('Customer created and logged in');
 
         $newToken = $response->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN);
 
         if ($newToken === null || $newToken === '') {
             throw RoutingException::missingRequestParameter(PlatformRequest::HEADER_CONTEXT_TOKEN);
         }
+
+        $customer = $response->getCustomer();
+        $this->logger->info('Created customer {customerNumber} after the Express Checkout approval', Log::context(
+            code: LogCode::EXPRESS_CUSTOMER_CREATED,
+            customerId: $customer->getId(),
+            customerNumber: $customer->getCustomerNumber(),
+            guest: $customer->getGuest(),
+            paypalOrderId: $paypalOrder->getId(),
+        ));
 
         return $newToken;
     }
