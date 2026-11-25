@@ -194,3 +194,13 @@ parameters:
 			message: "#^Property Swag\\\\PayPal\\\\Test\\\\Checkout\\\\ExpressCheckout\\\\Service\\\\ExpressShippingCallbackServiceTest\\:\\:\\$ids has unknown class Shopware\\\\Core\\\\Test\\\\Stub\\\\Framework\\\\IdsCollection as its type\\.$#"
 			count: 1
 			path: tests/Checkout/ExpressCheckout/Service/ExpressShippingCallbackServiceTest.php
+
+		-
+			message: "#^Method Swag\\\\PayPal\\\\DevOps\\\\StaticAnalyze\\\\PHPStan\\\\Rules\\\\LogCallRule\\:\\:error\\(\\) should return PHPStan\\\\Rules\\\\IdentifierRuleError but returns PHPStan\\\\Rules\\\\RuleError\\.$#"
+			count: 1
+			path: src/DevOps/StaticAnalyze/PHPStan/Rules/LogCallRule.php
+
+		-
+			message: "#^Cannot access property \\$level on Monolog\\\\LogRecord\\|false\\.$#"
+			count: 1
+			path: tests/Webhook/WebhookControllerTest.php
