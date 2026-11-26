@@ -90,7 +90,8 @@
       "crossBorderMessagingEnabled" : "Länderübergreifende Lokalisierung der \"Später bezahlen\"-Nachricht aktivieren",
       "crossBorderBuyerCountry" : "Lokalisierung",
       "isLocalEnvironment": "Lokale Entwicklungsumgebung",
-      "sdkV6Enabled": "PayPal SDK v6 verwenden"
+      "sdkV6Enabled": "PayPal SDK v6 verwenden",
+      "logLevel": "Log-Level"
     },
     "helpText": {
       "clientId": "Die Client-ID der REST-API, die das Plugin dazu verwendet, sich mit der PayPal-API zu authentifizieren.",
@@ -126,7 +127,8 @@
       "spbButtonLanguageIso": "Wenn nicht gesetzt, wird die Sprache des Verkaufskanals verwendet.",
       "spbAlternativePaymentMethodsEnabled": "Die alternativen Zahlungsarten sind Kredit- und Debitkarten und weitere.",
       "spbAppSwitchEnabled": "Ermöglicht geeigneten mobilen PayPal-Checkouts, in der PayPal-App fortzufahren und anschließend in die Storefront zurückzukehren. Erfordert PayPal-App-Switch-Unterstützung für Gerät und Browser des Käufers.",
-      "webhookUrlSource": "Der Host, an den PayPal die Webhook-Ereignisse sendet. Beim Speichern einer Änderung wird der Webhook neu registriert."
+      "webhookUrlSource": "Der Host, an den PayPal die Webhook-Ereignisse sendet. Beim Speichern einer Änderung wird der Webhook neu registriert.",
+      "logLevel": "Gilt für alle Verkaufskanäle. Debug speichert zusätzlich jede Anfrage an PayPal; stelle es nur zur Analyse eines Problems ein."
     },
     "hintText": {
       "landingPage": {
