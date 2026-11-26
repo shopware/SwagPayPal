@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Util\Lifecycle;
 
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -299,6 +300,7 @@ class UpdateTest extends TestCase
         yield 'installment banner text color' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_COLOR, 'blue'];
         yield 'installment banner text size' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_SIZE, 16];
         yield 'webhook url source' => ['10.10.1', '10.11.0', Settings::WEBHOOK_URL_SOURCE, 'app_url'];
+        yield 'log level' => ['10.10.1', '10.11.0', Settings::LOG_LEVEL, 0];
     }
 
     public function testUpdateTo10110SetsTheDefaultWebhookUrlSource(): void
@@ -309,6 +311,16 @@ class UpdateTest extends TestCase
         $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
 
         static::assertSame('administration', $systemConfig->get(Settings::WEBHOOK_URL_SOURCE));
+    }
+
+    public function testUpdateTo10110SetsTheDefaultLogLevel(): void
+    {
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $systemConfig->delete(Settings::LOG_LEVEL);
+
+        $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
+
+        static::assertSame(Level::Warning->value, $systemConfig->get(Settings::LOG_LEVEL));
     }
 
     public function testUpdateSkipsNonNumericCurrentPluginVersion(): void
