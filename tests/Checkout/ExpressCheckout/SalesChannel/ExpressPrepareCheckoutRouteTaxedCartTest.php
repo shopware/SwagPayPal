@@ -140,7 +140,7 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             )
             ->willReturn(new CartResponse($cart));
 
-        return new CartService(
+        $cartService = new CartService(
             $persister,
             $this->createMock(EventDispatcherInterface::class),
             $calculator,
@@ -152,5 +152,10 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             $this->createMock(AbstractCartOrderRoute::class),
             $this->createMock(CartFactory::class),
         );
+
+        // resolving the sales channel context already cached an untaxed cart for this token
+        $cartService->setCart(new Cart($cart->getToken()));
+
+        return $cartService;
     }
 }

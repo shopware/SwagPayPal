@@ -95,7 +95,7 @@ class ExpressPrepareCheckoutRoute extends AbstractExpressPrepareCheckoutRoute
                 $salesChannelContext->getSalesChannel()->getId()
             );
 
-            $cart = $this->cartService->getCart($newSalesChannelContext->getToken(), $salesChannelContext, taxed: true);
+            $cart = $this->cartService->getCart($newSalesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
 
             $this->cartPriceService->validateProcessable($cart, $newSalesChannelContext);
 

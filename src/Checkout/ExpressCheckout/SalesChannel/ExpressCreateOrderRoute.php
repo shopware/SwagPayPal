@@ -85,7 +85,7 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
     public function createPayPalOrder(Request $request, SalesChannelContext $salesChannelContext): TokenResponse
     {
         try {
-            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, taxed: true);
+            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
 
             $this->cartPriceService->validateProcessable($cart, $salesChannelContext);
 
