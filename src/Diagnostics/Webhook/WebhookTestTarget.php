@@ -16,6 +16,5 @@ use Shopware\Core\Framework\Log\Package;
 enum WebhookTestTarget: string
 {
     case Registered = 'registered';
-    case Administration = 'administration';
-    case AppUrl = 'app_url';
+    case Expected = 'expected';
 }

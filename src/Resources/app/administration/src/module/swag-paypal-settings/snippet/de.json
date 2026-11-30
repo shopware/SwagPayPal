@@ -221,7 +221,7 @@
           "missing": {
             "title": "Test-Webhook ist nicht angekommen",
             "description": "PayPal hat einen Test-Webhook an die registrierte URL gesendet, aber er ist nicht innerhalb einer Minute angekommen. PayPal sendet Test-Webhooks nur an HTTPS-URLs auf Port 443, und der Shop lehnt Webhooks mit einem veralteten Token ab. Der Erreichbarkeitstest unten zeigt, ob die URL antwortet.",
-            "descriptionCandidate": "PayPal hat einen Test-Webhook an diese URL gesendet, aber er ist nicht innerhalb einer Minute angekommen. Wenn du sie registrierst, kommen Webhooks dort ebenfalls nicht an. PayPal sendet Webhooks nur an HTTPS-URLs auf Port 443."
+            "descriptionExpected": "PayPal hat einen Test-Webhook an die erwartete URL gesendet, aber er ist nicht innerhalb einer Minute angekommen. Webhooks kommen dort ebenfalls nicht an. PayPal sendet Webhooks nur an HTTPS-URLs auf Port 443."
           },
           "failed": "PayPal konnte keinen Test-Webhook senden.",
           "errorMessage": "PayPal konnte keinen Test-Webhook senden:<br>{message}"
@@ -234,8 +234,7 @@
           "title": "Webhook für diesen Shop registriert"
         },
         "labelRegisteredUrl": "Registrierte URL",
-        "labelAdministrationUrl": "Administrations-URL",
-        "labelAppUrl": "Shop-URL (APP_URL)",
+        "labelExpectedUrl": "Erwartete URL",
         "lastWebhook": {
           "title": "Letzter Webhook empfangen: {date}"
         },
@@ -252,6 +251,10 @@
             "title": "Webhook für eine andere URL registriert",
             "summary": "PayPal sendet die Webhooks woandershin, zum Beispiel an ein Staging-System oder eine alte Shop-URL.",
             "description": "Sende zuerst einen Test-Webhook und registriere dann im {advancedTab} die richtige URL."
+          },
+          "registration_app_url_missing": {
+            "title": "Webhook-URL kann nicht gebildet werden",
+            "summary": "Die Webhook-URL ist auf die Shop-URL (APP_URL) eingestellt, aber die Umgebungsvariable APP_URL ist leer oder hat keinen Host."
           },
           "registration_outdated": {
             "title": "Webhook mit veraltetem Token registriert",

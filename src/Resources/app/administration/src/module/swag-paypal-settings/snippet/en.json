@@ -221,7 +221,7 @@
           "missing": {
             "title": "Test webhook didn't arrive",
             "description": "PayPal sent a test webhook to the registered URL, but it didn't arrive within a minute. PayPal only sends test webhooks to HTTPS URLs on port 443, and the shop rejects webhooks with an outdated token. The reachability test below shows whether the URL answers.",
-            "descriptionCandidate": "PayPal sent a test webhook to this URL, but it didn't arrive within a minute. If you register it, webhooks won't arrive there either. PayPal only sends webhooks to HTTPS URLs on port 443."
+            "descriptionExpected": "PayPal sent a test webhook to the expected URL, but it didn't arrive within a minute. Webhooks won't arrive there either. PayPal only sends webhooks to HTTPS URLs on port 443."
           },
           "failed": "PayPal couldn't send a test webhook.",
           "errorMessage": "PayPal couldn't send a test webhook:<br>{message}"
@@ -234,8 +234,7 @@
           "title": "Webhook registered for this shop"
         },
         "labelRegisteredUrl": "Registered URL",
-        "labelAdministrationUrl": "Administration URL",
-        "labelAppUrl": "Shop URL (APP_URL)",
+        "labelExpectedUrl": "Expected URL",
         "lastWebhook": {
           "title": "Last webhook received: {date}"
         },
@@ -252,6 +251,10 @@
             "title": "Webhook registered for another URL",
             "summary": "PayPal sends the webhooks elsewhere, for example to a staging system or an old shop URL.",
             "description": "Send a test webhook first, then register the right URL in the {advancedTab}."
+          },
+          "registration_app_url_missing": {
+            "title": "Webhook URL can't be built",
+            "summary": "The webhook URL is set to the shop URL (APP_URL), but the environment variable APP_URL is empty or has no host."
           },
           "registration_outdated": {
             "title": "Webhook registered with an outdated token",
