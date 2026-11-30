@@ -203,6 +203,43 @@ class ReachabilityProbeTest extends TestCase
         static::assertSame(ReachabilityError::HostUnresolved, $results[0]->error);
     }
 
+    #[DataProvider('provideNotHttpsUrls')]
+    public function testSendsNoRequestToAnUrlWithoutHttps(string $url): void
+    {
+        $httpClient = new MockHttpClient(self::createPluginAnswer());
+
+        $results = $this->createProbe($httpClient)->probe([$url], self::TOKEN);
+
+        static::assertSame(0, $httpClient->getRequestsCount());
+        static::assertSame(ReachabilityError::NotHttps, $results[0]->error);
+        static::assertSame(['93.184.216.34'], $results[0]->addresses);
+        static::assertNull($results[0]->statusCode);
+        static::assertSame(Severity::Error, $results[0]->error->severity());
+    }
+
+    public static function provideNotHttpsUrls(): \Generator
+    {
+        yield 'http' => ['http://shop.example/paypal/test'];
+        yield 'uppercase http' => ['HTTP://shop.example/paypal/test'];
+        yield 'http with a port' => ['http://shop.example:8080/paypal/test'];
+    }
+
+    public function testAHostErrorOutranksNotHttps(): void
+    {
+        $probe = new ReachabilityProbe(new MockHttpClient(self::createPluginAnswer()), new HostResolver(static fn () => ['127.0.0.1']));
+
+        static::assertSame(ReachabilityError::HostLocal, $probe->probe(['http://shop.example/x'], self::TOKEN)[0]->error);
+    }
+
+    public function testNotHttpsOutranksAPrivateHost(): void
+    {
+        $httpClient = new MockHttpClient(self::createPluginAnswer());
+        $probe = new ReachabilityProbe($httpClient, new HostResolver(static fn () => ['10.0.0.5']));
+
+        static::assertSame(ReachabilityError::NotHttps, $probe->probe(['http://shop.example/x'], self::TOKEN)[0]->error);
+        static::assertSame(0, $httpClient->getRequestsCount());
+    }
+
     public function testStillProbesAPrivateHost(): void
     {
         $httpClient = new MockHttpClient(new MockResponse('', ['http_code' => 404]));

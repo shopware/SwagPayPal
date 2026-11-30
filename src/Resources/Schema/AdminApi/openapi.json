@@ -1484,6 +1484,7 @@
                         "enum": [
                             "host_unresolved",
                             "host_local",
+                            "not_https",
                             "certificate_invalid",
                             "redirected",
                             "denied",
