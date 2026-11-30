@@ -15,7 +15,7 @@
         v-model:value="settingsStore.salesChannel"
         :is-loading="isLoading || settingsStore.isLoading"
         :options="salesChannels"
-        :disabled="!acl.can('swag_paypal.editor') || isLoading || settingsStore.isLoading"
+        :disabled="!canSelect || isLoading || settingsStore.isLoading"
     />
 
     <div
