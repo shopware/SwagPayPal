@@ -157,6 +157,13 @@ function codeCriteria(logSearch: jest.Mock): TCriteria[] {
     return logSearch.mock.calls.map(([criteria]) => criteria as TCriteria).filter((c) => c.aggregations.length > 0);
 }
 
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => { resolve = done; });
+
+    return { promise, resolve };
+}
+
 const lastLineCriteria = (logSearch: jest.Mock) => lineCriteria(logSearch).at(-1) as TCriteria;
 const lastCodeCriteria = (logSearch: jest.Mock) => codeCriteria(logSearch).at(-1) as TCriteria;
 
@@ -350,33 +357,103 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(lastLineCriteria(logSearch).page).toBe(3);
             expect(lastLineCriteria(logSearch).limit).toBe(50);
         });
+    });
 
-        it('should show a notification when loading fails', async () => {
+    describe('load error', () => {
+        const ERROR = '.swag-paypal-settings-diagnostics-log__error';
+
+        async function createFailedWrapper() {
+            const result = await createWrapper({ lines: createLines([createLine()], 60) });
+            result.wrapper.vm.logRepository.search = jest.fn(() => Promise.reject({
+                response: { data: { errors: [{ code: 'FAILED', detail: 'database down' }] } },
+            }));
+            await result.wrapper.vm.loadLines();
+            await flushPromises();
+
+            return result;
+        }
+
+        it('should show an error state instead of the old lines, the pagination and the empty text', async () => {
+            const { wrapper } = await createFailedWrapper();
+
+            expect(wrapper.vm.loadError).toBe('database down');
+            expect(wrapper.find(ERROR).text()).toContain('swag-paypal-settings.diagnostics.log.errorMessage');
+            expect(wrapper.find(ERROR).text()).toContain('swag-paypal-settings.diagnostics.log.reload');
+            expect(wrapper.find('.sw-data-grid').exists()).toBe(false);
+            expect(wrapper.find('.sw-pagination').exists()).toBe(false);
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__empty').exists()).toBe(false);
+            expect(wrapper.vm.isLoading).toBe(false);
+        });
+
+        it('should show the error state for a failure without a message', async () => {
             const { wrapper } = await createWrapper();
-            wrapper.vm.createNotificationError = jest.fn();
             wrapper.vm.logRepository.search = jest.fn(() => Promise.reject(new Error('failed')));
 
             await wrapper.vm.loadLines();
+            await flushPromises();
 
-            expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith(expect.objectContaining({
-                title: 'swag-paypal-settings.diagnostics.log.title',
-            }));
-            expect(wrapper.vm.isLoading).toBe(false);
+            expect(wrapper.find(ERROR).exists()).toBe(true);
+        });
+
+        it('should keep the toolbar', async () => {
+            const { wrapper } = await createFailedWrapper();
+
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__reload').exists()).toBe(true);
+            expect(wrapper.find('.sw-card-filter').exists()).toBe(true);
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__period-filter').exists()).toBe(true);
+        });
+
+        it('should reload from the error state and show the grid again after a success', async () => {
+            const { wrapper } = await createFailedWrapper();
+            wrapper.vm.logRepository.search = jest.fn((criteria: TCriteria) => Promise.resolve(
+                criteria.aggregations.length > 0 ? { aggregations: {} } : createLines([createLine()]),
+            ));
+
+            await wrapper.find('.swag-paypal-settings-diagnostics-log__error-reload').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.vm.logRepository.search).toHaveBeenCalledTimes(2);
+            expect(wrapper.vm.loadError).toBeNull();
+            expect(wrapper.find(ERROR).exists()).toBe(false);
+            expect(wrapper.find('.sw-data-grid').exists()).toBe(true);
+        });
+
+        it('should reset the error when a new request starts', async () => {
+            const { wrapper } = await createFailedWrapper();
+            wrapper.vm.logRepository.search = jest.fn(() => new Promise(() => {}));
+
+            wrapper.vm.loadLines();
+
+            expect(wrapper.vm.loadError).toBeNull();
+        });
+
+        it('should not change anything when a superseded request fails', async () => {
+            const { wrapper } = await createWrapper();
+            const newer = deferred<ReturnType<typeof createLines>>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(Promise.reject(new Error('failed')))
+                .mockReturnValueOnce(newer.promise);
+
+            const first = wrapper.vm.loadLines();
+            const second = wrapper.vm.loadLines();
+            await first;
+
+            expect(wrapper.vm.loadError).toBeNull();
+            expect(wrapper.vm.isLoading).toBe(true);
+
+            newer.resolve(createLines([createLine()]));
+            await second;
+
+            expect(wrapper.vm.loadError).toBeNull();
+            expect(wrapper.find('.sw-data-grid').exists()).toBe(true);
         });
     });
 
     describe('superseded requests', () => {
-        function defer<T>() {
-            let resolve!: (value: T) => void;
-            const promise = new Promise<T>((done) => { resolve = done; });
-
-            return { promise, resolve };
-        }
-
         it('should ignore a response that arrives after the one of a newer request', async () => {
             const { wrapper } = await createWrapper();
-            const older = defer<ReturnType<typeof createLines>>();
-            const newer = defer<ReturnType<typeof createLines>>();
+            const older = deferred<ReturnType<typeof createLines>>();
+            const newer = deferred<ReturnType<typeof createLines>>();
             wrapper.vm.logRepository.search = jest.fn()
                 .mockReturnValueOnce(older.promise)
                 .mockReturnValueOnce(newer.promise);
@@ -396,8 +473,8 @@ describe('swag-paypal-settings-diagnostics-log', () => {
 
         it('should keep loading until the newest request answers', async () => {
             const { wrapper } = await createWrapper();
-            const older = defer<ReturnType<typeof createLines>>();
-            const newer = defer<ReturnType<typeof createLines>>();
+            const older = deferred<ReturnType<typeof createLines>>();
+            const newer = deferred<ReturnType<typeof createLines>>();
             wrapper.vm.logRepository.search = jest.fn()
                 .mockReturnValueOnce(older.promise)
                 .mockReturnValueOnce(newer.promise);
@@ -417,28 +494,10 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(wrapper.vm.isLoading).toBe(false);
         });
 
-        it('should not notify about the failure of a superseded request', async () => {
-            const { wrapper } = await createWrapper();
-            wrapper.vm.createNotificationError = jest.fn();
-            const newer = defer<ReturnType<typeof createLines>>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(Promise.reject(new Error('failed')))
-                .mockReturnValueOnce(newer.promise);
-
-            const first = wrapper.vm.loadLines();
-            const second = wrapper.vm.loadLines();
-            await first;
-
-            expect(wrapper.vm.createNotificationError).not.toHaveBeenCalled();
-
-            newer.resolve(createLines([createLine()]));
-            await second;
-        });
-
         it('should ignore a code options response that arrives after the one of a newer request', async () => {
             const { wrapper } = await createWrapper();
-            const older = defer<unknown>();
-            const newer = defer<unknown>();
+            const older = deferred<unknown>();
+            const newer = deferred<unknown>();
             wrapper.vm.logRepository.search = jest.fn()
                 .mockReturnValueOnce(older.promise)
                 .mockReturnValueOnce(newer.promise);
