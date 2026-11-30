@@ -106,7 +106,7 @@ describe('swag-paypal-settings-advanced', () => {
 
         const wrapper = await createWrapper();
 
-        const link = wrapper.findComponent<{ props: () => { to: unknown } }>('.swag-paypal-settings-logs__info-text .mt-link');
+        const link = wrapper.findComponent<VueComponent>('.swag-paypal-settings-logs__info-text .mt-link');
 
         expect(link.exists()).toBe(true);
         expect(link.props('to')).toEqual({ name: 'swag.paypal.settings.index.diagnostics' });
