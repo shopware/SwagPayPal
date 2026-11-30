@@ -189,6 +189,70 @@ class TemplateOverrideAnalyzerTest extends TestCase
         static::assertSame('page_checkout_aside_actions', $overrides[0]->block);
     }
 
+    public function testNothingToReportWhenAConditionallyRedeclaredBlockIsRenderedThroughParent(): void
+    {
+        static::assertSame([], $this->analyze([
+            'Theme' => <<<'TWIG'
+                {% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+                {% block page_checkout_aside_actions %}
+                    {{ parent() }}
+                    {% if not context.customer.guest %}
+                        {% block page_checkout_confirm_form_submit %}{{ parent() }}{% endblock %}
+                    {% endif %}
+                {% endblock %}
+                TWIG,
+            'SwagPayPal' => self::PAYPAL,
+            'Storefront' => self::STOREFRONT,
+        ]));
+    }
+
+    public function testReportsAConditionallyRedeclaredBlockRenderedThroughParentWithoutItsOwnParent(): void
+    {
+        $overrides = $this->analyze([
+            'Theme' => <<<'TWIG'
+                {% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+                {% block page_checkout_aside_actions %}
+                    {{ parent() }}
+                    {% if not context.customer.guest %}
+                        {% block page_checkout_confirm_form_submit %}<button>Order</button>{% endblock %}
+                    {% endif %}
+                {% endblock %}
+                TWIG,
+            'SwagPayPal' => self::PAYPAL,
+            'Storefront' => self::STOREFRONT,
+        ]);
+
+        static::assertCount(1, $overrides);
+        static::assertSame(TemplateOverrideType::MissingParent, $overrides[0]->type);
+        static::assertSame('page_checkout_confirm_form_submit', $overrides[0]->block);
+    }
+
+    public function testReportsAConditionallyRedeclaredBlockWhenTheOuterBlockCallsParentOnlyInsideACondition(): void
+    {
+        $overrides = $this->analyze([
+            'Theme' => <<<'TWIG'
+                {% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+                {% block page_checkout_aside_actions %}
+                    {% if context.customer.guest %}
+                        {{ parent() }}
+                    {% endif %}
+                    {% if not context.customer.guest %}
+                        {% block page_checkout_confirm_form_submit %}{{ parent() }}{% endblock %}
+                    {% endif %}
+                {% endblock %}
+                TWIG,
+            'SwagPayPal' => self::PAYPAL,
+            'Storefront' => self::STOREFRONT,
+        ]);
+
+        static::assertCount(1, $overrides);
+        static::assertSame(TemplateOverrideType::ConditionalBlock, $overrides[0]->type);
+        static::assertSame('page_checkout_aside_actions', $overrides[0]->block);
+    }
+
     public function testReportsParentCalledOnlyInsideACondition(): void
     {
         $overrides = $this->analyze([
