@@ -62,6 +62,7 @@
 
             <swag-paypal-settings-sales-channel-switch
                 :show-default-payment="$route.name !== 'swag.paypal.settings.index.diagnostics'"
+                :allow-viewers="$route.name === 'swag.paypal.settings.index.diagnostics'"
             />
 
             <keep-alive>
