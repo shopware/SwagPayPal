@@ -37,10 +37,14 @@ class TwigTemplateParser
     // Twig drops comments while lexing, so the markers are read from the source
     private const MARKER_PATTERN = '/\{#-?\s*@diagnostics\s+([a-z0-9_]+)\s*-?#\}\s*\{%-?\s*block\s+([A-Za-z0-9_]+)/';
 
-    // Evaluate only some of their operands. Which classes Twig parses the operators to depends on its version, so classes it lacks are no error.
-    private const CONDITIONAL_EXPRESSIONS = [
+    // Which classes Twig parses the operators to depends on its version, so classes it lacks are no error.
+    private const TERNARY_EXPRESSIONS = [
         ConditionalExpression::class,
         ConditionalTernary::class,
+    ];
+
+    // Evaluate their right operand only sometimes.
+    private const SHORT_CIRCUIT_EXPRESSIONS = [
         ElvisBinary::class,
         NullCoalesceBinary::class,
         AndBinary::class,
@@ -144,34 +148,98 @@ class TwigTemplateParser
         return null;
     }
 
-    private function findParentCall(Node $node, bool $conditional = false): ParentCall
+    private function findParentCall(Node $node): ParentCall
     {
         if ($node instanceof ParentExpression) {
-            return $conditional ? ParentCall::Conditional : ParentCall::Always;
+            return ParentCall::Always;
         }
 
-        $conditional = $conditional || $this->isConditional($node);
-
-        $found = ParentCall::None;
-        foreach ($node as $child) {
-            $call = $this->findParentCall($child, $conditional);
-            if ($call === ParentCall::Always) {
-                return $call;
-            }
-
-            $found = $call === ParentCall::Conditional ? $call : $found;
+        if ($node instanceof IfNode) {
+            return $this->findParentCallInIf($node);
         }
 
-        return $found;
+        $children = \array_values(\iterator_to_array($node));
+
+        if ($node instanceof ForNode) {
+            return $this->conditional($this->inSequence(\array_map($this->findParentCall(...), $children)));
+        }
+
+        if ($this->isInstanceOfAny($node, self::TERNARY_EXPRESSIONS) && \count($children) === 3) {
+            // the operands are named by the Twig version, but always in the order test, left, right
+            return $this->inSequence([
+                $this->findParentCall($children[0]),
+                $this->inAlternatives([$this->findParentCall($children[1]), $this->findParentCall($children[2])]),
+            ]);
+        }
+
+        if ($this->isInstanceOfAny($node, self::SHORT_CIRCUIT_EXPRESSIONS) && $node->hasNode('left') && $node->hasNode('right')) {
+            return $this->inSequence([$this->findParentCall($node->getNode('left')), $this->conditional($this->findParentCall($node->getNode('right')))]);
+        }
+
+        return $this->inSequence(\array_map($this->findParentCall(...), $children));
     }
 
-    private function isConditional(Node $node): bool
+    private function findParentCallInIf(IfNode $node): ParentCall
     {
-        if ($node instanceof IfNode || $node instanceof ForNode) {
-            return true;
+        // conditions and bodies alternate, the body of an empty last branch has no node
+        $tests = \array_values(\iterator_to_array($node->getNode('tests')));
+
+        $calls = [];
+        $branches = [$node->hasNode('else') ? $this->findParentCall($node->getNode('else')) : ParentCall::None];
+        foreach ($tests as $index => $test) {
+            $call = $this->findParentCall($test);
+            if ($index % 2 === 1) {
+                $branches[] = $call;
+            } else {
+                // only the first condition is always evaluated
+                $calls[] = $index === 0 ? $call : $this->conditional($call);
+            }
         }
 
-        foreach (self::CONDITIONAL_EXPRESSIONS as $class) {
+        if (\count($tests) % 2 === 1) {
+            $branches[] = ParentCall::None;
+        }
+
+        return $this->inSequence([...$calls, $this->inAlternatives($branches)]);
+    }
+
+    /**
+     * @param list<ParentCall> $calls evaluated one after another
+     */
+    private function inSequence(array $calls): ParentCall
+    {
+        return match (true) {
+            \in_array(ParentCall::Always, $calls, true) => ParentCall::Always,
+            \in_array(ParentCall::Conditional, $calls, true) => ParentCall::Conditional,
+            default => ParentCall::None,
+        };
+    }
+
+    /**
+     * @param non-empty-list<ParentCall> $calls of which only one is evaluated
+     */
+    private function inAlternatives(array $calls): ParentCall
+    {
+        $has = static fn (ParentCall $wanted): bool => \in_array($wanted, $calls, true);
+
+        return match (true) {
+            !$has(ParentCall::None) && !$has(ParentCall::Conditional) => ParentCall::Always,
+            !$has(ParentCall::Always) && !$has(ParentCall::Conditional) => ParentCall::None,
+            default => ParentCall::Conditional,
+        };
+    }
+
+    private function conditional(ParentCall $call): ParentCall
+    {
+        return $call === ParentCall::None ? ParentCall::None : ParentCall::Conditional;
+    }
+
+    /**
+     * @param list<class-string> $classes
+     */
+    private function isInstanceOfAny(Node $node, array $classes): bool
+    {
+        foreach ($classes as $class) {
             if ($node instanceof $class) {
                 return true;
             }
