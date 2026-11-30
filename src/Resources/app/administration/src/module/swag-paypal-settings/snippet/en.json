@@ -112,7 +112,8 @@
       "labelUrlSource": "Webhook URL",
       "urlSource": {
         "administration": "Administration URL: {host}",
-        "app_url": "Shop URL (APP_URL): {host}"
+        "app_url": "Shop URL (APP_URL): {host}",
+        "app_url_missing": "Shop URL (APP_URL): not set"
       },
       "status": {
         "loading": "Loading...",
