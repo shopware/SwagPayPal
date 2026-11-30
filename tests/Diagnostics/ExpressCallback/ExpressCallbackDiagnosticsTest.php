@@ -110,6 +110,29 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         yield 'active' => [self::ACTIVE_SETTINGS, self::createSalesChannel(), ExpressCallbackStatus::Active];
     }
 
+    public function testStorefrontWithoutButtonsButARecordedStoreApiUrlIsActive(): void
+    {
+        $salesChannel = self::createSalesChannel();
+        $salesChannel->setId($this->salesChannelId);
+
+        $result = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false], storeApiUrlKnown: true)
+            ->check($this->salesChannelId, Context::createDefaultContext(), false);
+
+        static::assertSame(ExpressCallbackStatus::Active, $result->status);
+    }
+
+    public function testStorefrontWithoutButtonsStaysInactiveWithoutARecordedStoreApiUrl(): void
+    {
+        $salesChannel = self::createSalesChannel();
+        $salesChannel->setId($this->salesChannelId);
+
+        $result = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false])
+            ->check($this->salesChannelId, Context::createDefaultContext(), false);
+
+        static::assertSame(ExpressCallbackStatus::Inactive, $result->status);
+        static::assertSame([], $result->findings);
+    }
+
     public function testFindingsOfAnActiveStorefrontMostSevereFirst(): void
     {
         $salesChannel = self::createSalesChannel();

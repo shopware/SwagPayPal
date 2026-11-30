@@ -100,8 +100,8 @@ class ExpressCallbackDiagnostics
             return ExpressCallbackStatus::Inactive;
         }
 
-        // Headless frontends start Express Checkout without the storefront's buttons
-        if ($this->isStorefront($salesChannel) && !$this->hasExpressButton($salesChannel->getId())) {
+        // Headless frontends start Express Checkout without the storefront's buttons, which a recorded Store API URL tells
+        if ($this->isStorefront($salesChannel) && !$this->hasExpressButton($salesChannel->getId()) && $this->storeApiUrlStorage->get($salesChannel->getId()) === null) {
             return ExpressCallbackStatus::Inactive;
         }
 
