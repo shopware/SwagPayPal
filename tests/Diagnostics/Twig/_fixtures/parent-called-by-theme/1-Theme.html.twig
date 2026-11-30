@@ -1,0 +1,10 @@
+{% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+{% block page_checkout_aside_actions %}
+    <div class="custom-aside">{{ parent() }}</div>
+{% endblock %}
+
+{% block page_checkout_confirm_form_submit %}
+    {{ parent() }}
+    <p>Free shipping</p>
+{% endblock %}
