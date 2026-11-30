@@ -25,14 +25,12 @@ use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
-use Swag\PayPal\Diagnostics\Webhook\WebhookCandidateUrl;
 use Swag\PayPal\Diagnostics\Webhook\WebhookDiagnostics;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFinding;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
 use Swag\PayPal\Diagnostics\Webhook\WebhookResult;
 use Swag\PayPal\Diagnostics\Webhook\WebhookTestTarget;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
-use Swag\PayPal\Webhook\Registration\WebhookUrlSource;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -54,7 +52,7 @@ class WebhookDiagnosticsControllerTest extends TestCase
                 new LastWebhook(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Failed, 'WH-1'),
                 [new WebhookFinding(WebhookFindingType::RegistrationInvalid), new WebhookFinding(WebhookFindingType::LastWebhookFailed)],
                 'https://old.example/webhook?sw-token=<token>',
-                [new WebhookCandidateUrl(WebhookUrlSource::Administration, 'https://shop.example/webhook?sw-token=<token>'), new WebhookCandidateUrl(WebhookUrlSource::AppUrl, 'https://app.example/webhook?sw-token=<token>')],
+                'https://shop.example/webhook?sw-token=<token>',
                 new MissedEvents(3, true, '2026-11-12T10:30:00.000Z', 'PAYMENT.CAPTURE.REFUNDED'),
             ));
 
@@ -64,10 +62,7 @@ class WebhookDiagnosticsControllerTest extends TestCase
             'registration' => 'invalid',
             'lastWebhook' => ['at' => '2026-11-12T10:00:00.000+00:00', 'eventType' => 'PAYMENT.CAPTURE.COMPLETED', 'outcome' => 'failed', 'eventId' => 'WH-1', 'extensions' => []],
             'registeredUrl' => 'https://old.example/webhook?sw-token=<token>',
-            'candidateUrls' => [
-                ['source' => 'administration', 'url' => 'https://shop.example/webhook?sw-token=<token>', 'extensions' => []],
-                ['source' => 'app_url', 'url' => 'https://app.example/webhook?sw-token=<token>', 'extensions' => []],
-            ],
+            'expectedUrl' => 'https://shop.example/webhook?sw-token=<token>',
             'missedEvents' => ['count' => 3, 'more' => true, 'newestAt' => '2026-11-12T10:30:00.000Z', 'newestEventType' => 'PAYMENT.CAPTURE.REFUNDED', 'extensions' => []],
             'findings' => [
                 ['type' => 'registration_invalid', 'severity' => 'warning', 'extensions' => []],
@@ -119,8 +114,7 @@ class WebhookDiagnosticsControllerTest extends TestCase
     public static function provideTargets(): iterable
     {
         yield 'registered' => ['registered', WebhookTestTarget::Registered];
-        yield 'administration' => ['administration', WebhookTestTarget::Administration];
-        yield 'app_url' => ['app_url', WebhookTestTarget::AppUrl];
+        yield 'expected' => ['expected', WebhookTestTarget::Expected];
     }
 
     public function testSendingATestWebhookRequiresATarget(): void
@@ -177,7 +171,6 @@ class WebhookDiagnosticsControllerTest extends TestCase
 
         static::assertSame(\array_column(WebhookRegistrationStatus::cases(), 'value'), $schemas['swag_paypal_diagnostics_webhook_result']['properties']['registration']['enum']);
         static::assertArrayNotHasKey('registrationScope', $schemas['swag_paypal_diagnostics_webhook_result']['properties']);
-        static::assertSame(\array_column(WebhookUrlSource::cases(), 'value'), $schemas['swag_paypal_diagnostics_webhook_candidate_url']['properties']['source']['enum']);
         static::assertSame(\array_column(WebhookFindingType::cases(), 'value'), $schemas['swag_paypal_diagnostics_webhook_finding']['properties']['type']['enum']);
         static::assertSame(\array_column(Severity::cases(), 'value'), $schemas['swag_paypal_diagnostics_webhook_finding']['properties']['severity']['enum']);
         static::assertSame(['count', 'more', 'newestAt', 'newestEventType'], $schemas['swag_paypal_diagnostics_webhook_missed_events']['required']);

@@ -20,7 +20,7 @@ use Swag\PayPal\Diagnostics\Severity;
     description: 'Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable',
     required: ['type', 'severity'],
     properties: [
-        new OA\Property(property: 'type', type: 'string', enum: ['registration_missing', 'registration_invalid', 'registration_outdated', 'registration_unknown', 'last_webhook_failed', 'unknown_transaction', 'missed_events']),
+        new OA\Property(property: 'type', type: 'string', enum: ['registration_missing', 'registration_invalid', 'registration_app_url_missing', 'registration_outdated', 'registration_unknown', 'last_webhook_failed', 'unknown_transaction', 'missed_events']),
         new OA\Property(property: 'severity', type: 'string', enum: ['error', 'warning', 'notice', 'unknown']),
     ],
 )]

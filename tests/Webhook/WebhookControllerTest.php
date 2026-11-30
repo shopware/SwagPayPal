@@ -215,12 +215,13 @@ class WebhookControllerTest extends TestCase
     {
         $context = Context::createDefaultContext();
         $context->addExtension(self::THROW_TRANSACTION_UNKNOWN_EXCEPTION, new ArrayStruct());
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
         $controller = new WebhookControllerSubclass(
             $this->createPayPalLogger(),
-            new WebhookServiceMock(SystemConfigServiceMock::createWithoutCredentials()),
+            new WebhookServiceMock($systemConfig),
             $this->createMock(EntityRepository::class),
             $this->lastWebhookStorage,
-            new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), ''),
+            new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $systemConfig, ''),
         );
 
         try {

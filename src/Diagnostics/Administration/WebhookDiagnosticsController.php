@@ -96,12 +96,12 @@ class WebhookDiagnosticsController extends AbstractController
     #[OA\Post(
         path: '/_action/paypal/diagnostics/webhook/{salesChannelId}/test',
         operationId: 'sendPayPalTestWebhook',
-        description: 'Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to a URL the plugin would register: with the host the Administration is opened with (`administration`) or with Shopware\'s `APP_URL` (`app_url`). Poll `GET` on the same path to see whether it arrived',
+        description: 'Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to the URL the plugin would register (`expected`). Poll `GET` on the same path to see whether it arrived',
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
                 required: ['target'],
-                properties: [new OA\Property(property: 'target', description: 'Where PayPal sends the test webhook', type: 'string', enum: ['registered', 'administration', 'app_url'])],
+                properties: [new OA\Property(property: 'target', description: 'Where PayPal sends the test webhook', type: 'string', enum: ['registered', 'expected'])],
             ),
         ),
         tags: ['Admin Api', 'PayPal'],

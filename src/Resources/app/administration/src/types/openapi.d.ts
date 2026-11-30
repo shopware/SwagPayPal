@@ -116,7 +116,7 @@ export interface paths {
         /** @description Whether the last test webhook arrived since PayPal was asked to send it. Doesn't call PayPal */
         get: operations["getPayPalTestWebhookArrival"];
         put?: never;
-        /** @description Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to a URL the plugin would register: with the host the Administration is opened with (`administration`) or with Shopware's `APP_URL` (`app_url`). Poll `GET` on the same path to see whether it arrived */
+        /** @description Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to the URL the plugin would register (`expected`). Poll `GET` on the same path to see whether it arrived */
         post: operations["sendPayPalTestWebhook"];
         delete?: never;
         options?: never;
@@ -799,19 +799,10 @@ export interface components {
              */
             sentAt: string;
         };
-        /** @description A URL the webhook could be registered for. The token is replaced by `<token>` */
-        swag_paypal_diagnostics_webhook_candidate_url: {
-            /**
-             * @description Where the host of the URL comes from: the host the Administration is opened with, or Shopware's `APP_URL`
-             * @enum {string}
-             */
-            source: "administration" | "app_url";
-            url: string;
-        };
         /** @description Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable */
         swag_paypal_diagnostics_webhook_finding: {
             /** @enum {string} */
-            type: "registration_missing" | "registration_invalid" | "registration_outdated" | "registration_unknown" | "last_webhook_failed" | "unknown_transaction" | "missed_events";
+            type: "registration_missing" | "registration_invalid" | "registration_app_url_missing" | "registration_outdated" | "registration_unknown" | "last_webhook_failed" | "unknown_transaction" | "missed_events";
             /** @enum {string} */
             severity: "error" | "warning" | "notice" | "unknown";
         };
@@ -824,8 +815,8 @@ export interface components {
             lastWebhook: components["schemas"]["swag_paypal_diagnostics_webhook_last_webhook"] | (never | null);
             /** @description The URL the webhook is registered for at PayPal, only when the registration is `invalid`. The token is replaced by `<token>` */
             registeredUrl: string | null;
-            /** @description The URLs the webhook could be registered for, only when the registration is `invalid`: one per distinct URL, the Administration's first */
-            candidateUrls: components["schemas"]["swag_paypal_diagnostics_webhook_candidate_url"][];
+            /** @description The URL the webhook should be registered for, only when the registration is `invalid` and the configured source has a URL. The token is replaced by `<token>` */
+            expectedUrl: string | null;
             missedEvents: components["schemas"]["swag_paypal_diagnostics_webhook_missed_events"] | (never | null);
             /** @description Empty when the registration is `disabled` */
             findings: components["schemas"]["swag_paypal_diagnostics_webhook_finding"][];
@@ -2522,7 +2513,7 @@ export interface operations {
                      * @description Where PayPal sends the test webhook
                      * @enum {string}
                      */
-                    target: "registered" | "administration" | "app_url";
+                    target: "registered" | "expected";
                 };
             };
         };
