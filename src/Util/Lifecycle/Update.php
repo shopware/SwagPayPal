@@ -633,5 +633,6 @@ class Update
     private function updateTo10100(): void
     {
         $this->setSettingToDefaultValue(Settings::WEBHOOK_URL_SOURCE);
+        $this->setSettingToDefaultValue(Settings::LOG_LEVEL);
     }
 }
