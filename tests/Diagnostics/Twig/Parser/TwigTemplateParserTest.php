@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Diagnostics\Twig\Parser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -68,6 +69,28 @@ class TwigTemplateParserTest extends TestCase
         static::assertSame(ParentCall::Conditional, $template->blocks['looped']->parentCall);
         static::assertSame(ParentCall::None, $template->blocks['missing']->parentCall);
         static::assertSame(ParentCall::Always, $template->blocks['captured']->parentCall);
+    }
+
+    #[DataProvider('provideConditionalExpressions')]
+    public function testParentInAConditionalExpressionIsConditional(string $expression): void
+    {
+        $template = $this->parse(self::EXTENDS . '{% block content %}{{ ' . $expression . ' }}{% endblock %}');
+
+        static::assertSame(ParentCall::Conditional, $template->blocks['content']->parentCall);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideConditionalExpressions(): iterable
+    {
+        yield 'ternary' => ['shown ? parent() : ""'];
+        yield 'ternary else' => ['shown ? "" : parent()'];
+        yield 'elvis' => ['shown ?: parent()'];
+        yield 'null coalescing' => ['shown ?? parent()'];
+        yield 'and' => ['shown and parent()'];
+        yield 'or' => ['shown or parent()'];
+        yield 'nested in a filter' => ['(shown ? parent() : "")|upper'];
     }
 
     public function testUnconditionalParentCallWinsOverConditionalOne(): void
