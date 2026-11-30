@@ -23,7 +23,9 @@ use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\StoreApiUrlStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
+use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
+use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -55,6 +57,7 @@ class ExpressCallbackDiagnostics
         private readonly StoreApiUrlStorage $storeApiUrlStorage,
         private readonly TrustedHosts $trustedHosts,
         private readonly CredentialsUtilInterface $credentialsUtil,
+        private readonly SettingsValidationServiceInterface $settingsValidationService,
     ) {
     }
 
@@ -88,6 +91,12 @@ class ExpressCallbackDiagnostics
     {
         $payPalId = $this->paymentMethodUtil->getPaymentMethodId(PayPalMethodData::class);
         if ($payPalId === null || !$salesChannel->getPaymentMethods()?->get($payPalId)?->getActive()) {
+            return ExpressCallbackStatus::Inactive;
+        }
+
+        try {
+            $this->settingsValidationService->validate($salesChannel->getId());
+        } catch (PayPalSettingsInvalidException) {
             return ExpressCallbackStatus::Inactive;
         }
 
