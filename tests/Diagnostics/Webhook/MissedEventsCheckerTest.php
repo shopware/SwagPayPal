@@ -85,7 +85,7 @@ class MissedEventsCheckerTest extends TestCase
         $this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00.600'));
 
         static::assertSame(
-            ['page_size' => '20', 'start_time' => '2026-11-12T09:00:01Z', 'end_time' => '2026-11-12T09:50:00Z'],
+            ['page_size' => '21', 'start_time' => '2026-11-12T09:00:01Z', 'end_time' => '2026-11-12T09:50:00Z'],
             $this->getLastQuery(),
         );
     }
@@ -104,17 +104,35 @@ class MissedEventsCheckerTest extends TestCase
         static::assertNull($this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00')));
     }
 
-    public function testMayHaveMore(): void
+    public function testHasNoMoreForAFullPage(): void
     {
-        $events = [];
-        for ($i = 20; $i > 0; --$i) {
-            $events[] = ['WH-' . $i, '2026-11-12T09:30:00.000Z', 'CHECKOUT.ORDER.APPROVED'];
-        }
-        $this->client->addResponse($this->createEventsResponse($events));
+        $this->client->addResponse($this->createEventsResponse($this->createEvents(20)));
 
         $missedEvents = $this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00'));
 
         static::assertSame(20, $missedEvents?->count);
+        static::assertFalse($missedEvents->more);
+    }
+
+    public function testHasMoreWithAnotherEventBeyondThePage(): void
+    {
+        $this->client->addResponse($this->createEventsResponse($this->createEvents(21)));
+
+        $missedEvents = $this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00'));
+
+        static::assertSame(20, $missedEvents?->count);
+        static::assertTrue($missedEvents->more);
+    }
+
+    public function testCountsOnlyThePageBeforeFilteringTheLastWebhooksEvent(): void
+    {
+        $events = $this->createEvents(21);
+        $events[3] = [self::LAST_EVENT_ID, '2026-11-12T09:30:00.000Z', 'CHECKOUT.ORDER.APPROVED'];
+        $this->client->addResponse($this->createEventsResponse($events));
+
+        $missedEvents = $this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00'));
+
+        static::assertSame(19, $missedEvents?->count);
         static::assertTrue($missedEvents->more);
     }
 
@@ -159,6 +177,19 @@ class MissedEventsCheckerTest extends TestCase
         }
 
         return $parameters;
+    }
+
+    /**
+     * @return list<array{string, string, string}>
+     */
+    private function createEvents(int $count): array
+    {
+        $events = [];
+        for ($i = $count; $i > 0; --$i) {
+            $events[] = ['WH-' . $i, '2026-11-12T09:30:00.000Z', 'CHECKOUT.ORDER.APPROVED'];
+        }
+
+        return $events;
     }
 
     /**
