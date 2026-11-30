@@ -49,6 +49,7 @@ class StoreApiUrlStorageTest extends TestCase
         yield 'host' => ['https://api.shop.example' . $path, 'https://api.shop.example'];
         yield 'port' => ['https://api.shop.example:8443' . $path, 'https://api.shop.example:8443'];
         yield 'base path' => ['https://shop.example/shop' . $path, 'https://shop.example/shop'];
+        yield 'base path with a store-api segment' => ['https://shop.example/store-api/proxy' . $path, 'https://shop.example/store-api/proxy'];
     }
 
     public function testNeverStoresTheToken(): void

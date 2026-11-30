@@ -36,12 +36,12 @@ class StoreApiUrlStorage
     public function record(string $salesChannelId, string $callbackUrl): void
     {
         try {
-            $position = \strpos($callbackUrl, self::STORE_API_PATH);
+            $position = \strrpos($callbackUrl, self::STORE_API_PATH);
             if ($position === false) {
                 return;
             }
 
-            // the rest holds the customer's context token
+            // the last one, a base path may contain the segment too. The rest holds the customer's context token
             $baseUrl = \substr($callbackUrl, 0, $position);
 
             if ($this->get($salesChannelId) !== $baseUrl) {
