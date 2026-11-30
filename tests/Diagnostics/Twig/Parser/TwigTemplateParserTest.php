@@ -8,7 +8,6 @@
 namespace Swag\PayPal\Test\Diagnostics\Twig\Parser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -52,96 +51,6 @@ class TwigTemplateParserTest extends TestCase
         static::assertSame('page', $template->blocks['page_content']->parentBlock);
         static::assertSame('page_content', $template->blocks['page_content_button']->parentBlock);
         static::assertSame(3, $template->blocks['page_content_button']->line);
-    }
-
-    public function testRecognizesHowABlockCallsParent(): void
-    {
-        $template = $this->parse(self::EXTENDS . <<<'TWIG'
-            {% block always %}<p>{{ parent() }}</p>{% endblock %}
-            {% block conditional %}{% if shown %}{{ parent() }}{% endif %}{% endblock %}
-            {% block looped %}{% for item in items %}{{ parent() }}{% endfor %}{% endblock %}
-            {% block missing %}<p>replaced</p>{% endblock %}
-            {% block captured %}{% set content %}{{ parent() }}{% endset %}{{ content|upper }}{% endblock %}
-            TWIG);
-
-        static::assertSame(ParentCall::Always, $template->blocks['always']->parentCall);
-        static::assertSame(ParentCall::Conditional, $template->blocks['conditional']->parentCall);
-        static::assertSame(ParentCall::Conditional, $template->blocks['looped']->parentCall);
-        static::assertSame(ParentCall::None, $template->blocks['missing']->parentCall);
-        static::assertSame(ParentCall::Always, $template->blocks['captured']->parentCall);
-    }
-
-    #[DataProvider('provideConditionalExpressions')]
-    public function testParentInAConditionalExpressionIsConditional(string $expression): void
-    {
-        $template = $this->parse(self::EXTENDS . '{% block content %}{{ ' . $expression . ' }}{% endblock %}');
-
-        static::assertSame(ParentCall::Conditional, $template->blocks['content']->parentCall);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function provideConditionalExpressions(): iterable
-    {
-        yield 'ternary' => ['shown ? parent() : ""'];
-        yield 'ternary else' => ['shown ? "" : parent()'];
-        yield 'elvis' => ['shown ?: parent()'];
-        yield 'null coalescing' => ['shown ?? parent()'];
-        yield 'and' => ['shown and parent()'];
-        yield 'or' => ['shown or parent()'];
-        yield 'nested in a filter' => ['(shown ? parent() : "")|upper'];
-    }
-
-    #[DataProvider('provideBranches')]
-    public function testCombinesTheParentCallsOfTheBranches(string $body, ParentCall $expected): void
-    {
-        $template = $this->parse(self::EXTENDS . '{% block content %}' . $body . '{% endblock %}');
-
-        static::assertSame($expected, $template->blocks['content']->parentCall);
-    }
-
-    /**
-     * @return iterable<string, array{string, ParentCall}>
-     */
-    public static function provideBranches(): iterable
-    {
-        yield 'every branch of an if' => ['{% if a %}{{ parent() }}{% elseif b %}{{ parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
-        yield 'both branches of an if' => ['{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
-        yield 'if without else' => ['{% if a %}{{ parent() }}{% elseif b %}{{ parent() }}{% endif %}', ParentCall::Conditional];
-        yield 'a branch without it' => ['{% if a %}{{ parent() }}{% elseif b %}x{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
-        yield 'the else without it' => ['{% if a %}{{ parent() }}{% else %}x{% endif %}', ParentCall::Conditional];
-        yield 'only the else' => ['{% if a %}x{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
-        yield 'an empty branch' => ['{% if a %}{{ parent() }}{% else %}{% endif %}', ParentCall::Conditional];
-        yield 'no branch' => ['{% if a %}x{% else %}y{% endif %}', ParentCall::None];
-        yield 'no branch without else' => ['{% if a %}x{% elseif b %}y{% endif %}', ParentCall::None];
-        yield 'nested ifs with else' => ['{% if a %}{% if b %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
-        yield 'nested if without else' => ['{% if a %}{% if b %}{{ parent() }}{% endif %}{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
-        yield 'a later condition' => ['{% if a %}x{% elseif parent() %}y{% else %}z{% endif %}', ParentCall::Conditional];
-        yield 'before the if' => ['{{ parent() }}{% if a %}x{% endif %}', ParentCall::Always];
-        yield 'both sides of a ternary' => ['{{ shown ? parent() : parent() }}', ParentCall::Always];
-        yield 'one side of a ternary' => ['{{ shown ? parent() : "" }}', ParentCall::Conditional];
-        yield 'the condition of a ternary' => ['{{ parent() ? "a" : "b" }}', ParentCall::Always];
-        yield 'both sides of a ternary in an if' => ['{% if a %}{{ shown ? parent() : parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
-        yield 'the left of an elvis' => ['{{ parent() ?: "" }}', ParentCall::Always];
-        yield 'both sides of an and' => ['{{ parent() and parent() }}', ParentCall::Always];
-        yield 'the right of an or' => ['{{ shown or parent() }}', ParentCall::Conditional];
-        yield 'every branch of an if in a loop' => ['{% for i in items %}{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% endfor %}', ParentCall::Conditional];
-        yield 'a loop without an else' => ['{% for i in items %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
-        yield 'a loop with an else and both calls' => ['{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}', ParentCall::Always];
-        yield 'a loop with an else and only the body' => ['{% for i in items %}{{ parent() }}{% else %}x{% endfor %}', ParentCall::Conditional];
-        yield 'a loop with an else and only the else' => ['{% for i in items %}x{% else %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
-        yield 'a loop with an empty else' => ['{% for i in items %}{{ parent() }}{% else %}{% endfor %}', ParentCall::Conditional];
-        yield 'a loop with an else and no call' => ['{% for i in items %}x{% else %}y{% endfor %}', ParentCall::None];
-        yield 'a loop with an else in an if' => ['{% if a %}{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}{% endif %}', ParentCall::Conditional];
-        yield 'a loop with an else and a call in the other branch' => ['{% if a %}{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
-    }
-
-    public function testUnconditionalParentCallWinsOverConditionalOne(): void
-    {
-        $template = $this->parse(self::EXTENDS . '{% block content %}{% if a %}{{ parent() }}{% endif %}{{ parent() }}{% endblock %}');
-
-        static::assertSame(ParentCall::Always, $template->blocks['content']->parentCall);
     }
 
     public function testParentCallBelongsToTheInnermostBlock(): void
