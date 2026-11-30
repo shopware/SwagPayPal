@@ -11,8 +11,14 @@ use Shopware\Core\Framework\Log\Package;
 use Twig\Environment;
 use Twig\Node\BlockNode;
 use Twig\Node\BlockReferenceNode;
+use Twig\Node\Expression\Binary\AndBinary;
+use Twig\Node\Expression\Binary\ElvisBinary;
+use Twig\Node\Expression\Binary\NullCoalesceBinary;
+use Twig\Node\Expression\Binary\OrBinary;
+use Twig\Node\Expression\ConditionalExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\ParentExpression;
+use Twig\Node\Expression\Ternary\ConditionalTernary;
 use Twig\Node\ForNode;
 use Twig\Node\IfNode;
 use Twig\Node\Node;
@@ -30,6 +36,16 @@ class TwigTemplateParser
 {
     // Twig drops comments while lexing, so the markers are read from the source
     private const MARKER_PATTERN = '/\{#-?\s*@diagnostics\s+([a-z0-9_]+)\s*-?#\}\s*\{%-?\s*block\s+([A-Za-z0-9_]+)/';
+
+    // Evaluate only some of their operands. Which classes Twig parses the operators to depends on its version, so classes it lacks are no error.
+    private const CONDITIONAL_EXPRESSIONS = [
+        ConditionalExpression::class,
+        ConditionalTernary::class,
+        ElvisBinary::class,
+        NullCoalesceBinary::class,
+        AndBinary::class,
+        OrBinary::class,
+    ];
 
     public function __construct(private readonly Environment $twig)
     {
@@ -134,7 +150,7 @@ class TwigTemplateParser
             return $conditional ? ParentCall::Conditional : ParentCall::Always;
         }
 
-        $conditional = $conditional || $node instanceof IfNode || $node instanceof ForNode;
+        $conditional = $conditional || $this->isConditional($node);
 
         $found = ParentCall::None;
         foreach ($node as $child) {
@@ -147,6 +163,21 @@ class TwigTemplateParser
         }
 
         return $found;
+    }
+
+    private function isConditional(Node $node): bool
+    {
+        if ($node instanceof IfNode || $node instanceof ForNode) {
+            return true;
+        }
+
+        foreach (self::CONDITIONAL_EXPRESSIONS as $class) {
+            if ($node instanceof $class) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
