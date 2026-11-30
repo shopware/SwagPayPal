@@ -18,6 +18,11 @@
             />
         </span>
 
+        <span
+            v-if="compact"
+            class="visually-hidden"
+        >{{ $t(`swag-paypal-settings.diagnostics.status.${status}`) }}</span>
+
         <span class="swag-paypal-settings-diagnostics-item__text">
             <span class="swag-paypal-settings-diagnostics-item__title">{{ title }}</span>
 

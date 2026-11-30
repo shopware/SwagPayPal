@@ -83,4 +83,11 @@ describe('swag-paypal-settings-diagnostics-item', () => {
         expect(wrapper.find(`${BLOCK}__icon`).exists()).toBe(true);
         expect(wrapper.find(`${BLOCK}__chevron`).exists()).toBe(true);
     });
+
+    it('should expose the status of the compact form to screen readers', async () => {
+        const wrapper = await createWrapper({ compact: true, status: 'warning' });
+
+        expect(wrapper.find('.visually-hidden').text()).toBe('swag-paypal-settings.diagnostics.status.warning');
+        expect((await createWrapper({ status: 'warning' })).find('.visually-hidden').exists()).toBe(false);
+    });
 });
