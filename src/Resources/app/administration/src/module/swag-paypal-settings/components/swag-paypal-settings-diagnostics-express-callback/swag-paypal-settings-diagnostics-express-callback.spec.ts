@@ -136,7 +136,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
             const wrapper = await createWrapper({ expressCallback: () => Promise.resolve(createResult({ status })) });
             await flushPromises();
 
-            const link = wrapper.findComponent<{ props: () => { to: unknown } }>(`${BLOCK}__status .mt-link`);
+            const link = wrapper.findComponent<VueComponent>(`${BLOCK}__status .mt-link`);
             expect(link.props('to')).toEqual({ name: `swag.paypal.settings.index.${tab}` });
             expect(link.text()).toBe(text);
         });
