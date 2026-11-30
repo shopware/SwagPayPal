@@ -133,6 +133,17 @@ class LastWebhookStorageTest extends TestCase
         $clock->sleep(1);
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
         static::assertTrue($testWebhookStorage->hasArrived(self::TOKEN));
+        static::assertSame('WH-OTHER', $storage->get(self::TOKEN)?->eventId);
+    }
+
+    public function testATestWebhookWithoutAPendingTestIsTheLastWebhook(): void
+    {
+        $keyValueStorage = new KeyValueStorageMock();
+        $storage = self::createStorage($keyValueStorage, new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
+
+        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+
+        static::assertSame('WH-TEST', $storage->get(self::TOKEN)?->eventId);
     }
 
     private static function createStorage(AbstractKeyValueStorage $keyValueStorage, ClockInterface $clock, LoggerInterface $logger): LastWebhookStorage
