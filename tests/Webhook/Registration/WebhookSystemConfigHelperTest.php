@@ -14,6 +14,9 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SystemConfig\SystemConfigCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -60,6 +63,11 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private StaticSystemConfigService $systemConfigService;
 
+    /**
+     * @var StaticEntityRepository<SystemConfigCollection>
+     */
+    private StaticEntityRepository $systemConfigRepository;
+
     private WebhookSystemConfigHelper $helper;
 
     protected function setUp(): void
@@ -72,6 +80,7 @@ class WebhookSystemConfigHelperTest extends TestCase
                 $this->systemConfigService,
                 new NullLogger(),
             ),
+            $this->systemConfigRepository = new StaticEntityRepository([new SystemConfigCollection()]),
         );
     }
 
@@ -187,6 +196,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->webhookService,
             $this->systemConfigService,
             new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            $this->systemConfigRepository,
         );
         $helper->checkWebhookAfter([null]);
 
@@ -280,5 +290,75 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->webhookService->expects($this->never())->method('registerWebhook');
 
         $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
+    }
+
+    public function testRegistersTheSalesChannelsInheritingTheUrlSourceWithTheirOwnWebhook(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
+            $this->config('2', Settings::WEBHOOK_ID, 'own-id', 'sc-own-source'),
+            $this->config('3', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-own-source'),
+            $this->config('4', Settings::WEBHOOK_ID, 'root-id', 'sc-same-id'),
+            $this->config('5', Settings::WEBHOOK_ID, '', 'sc-empty-id'),
+        ])];
+
+        $this->webhookService->expects($this->never())->method('deregisterWebhook');
+        $this->webhookService
+            ->expects($this->once())
+            ->method('registerWebhook')
+            ->with('sc-moved');
+
+        static::assertSame([], $this->helper->registerSalesChannelsInheritingTheUrlSource());
+    }
+
+    public function testDoesNotRegisterInheritingSalesChannelsInALocalEnvironment(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true], 'sc-local');
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-local'),
+        ])];
+
+        $this->webhookService->expects($this->never())->method('registerWebhook');
+
+        $this->helper->registerSalesChannelsInheritingTheUrlSource();
+    }
+
+    public function testDoesNotRegisterInheritingSalesChannelsWithoutEffectiveCredentials(): void
+    {
+        $this->systemConfigService->setMultiple([Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-no-credentials'),
+        ])];
+
+        $this->webhookService->expects($this->never())->method('registerWebhook');
+
+        $this->helper->registerSalesChannelsInheritingTheUrlSource();
+    }
+
+    public function testReportsFailuresOfTheInheritingSalesChannels(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-1'),
+            $this->config('2', Settings::WEBHOOK_ID, 'own-id-2', 'sc-2'),
+        ])];
+
+        $error = new \RuntimeException('register');
+        $this->webhookService->method('registerWebhook')->willThrowException($error);
+
+        static::assertSame([$error, $error], $this->helper->registerSalesChannelsInheritingTheUrlSource());
+    }
+
+    private function config(string $id, string $key, string $value, string $salesChannelId): SystemConfigEntity
+    {
+        $config = new SystemConfigEntity();
+        $config->setUniqueIdentifier($id);
+        $config->setConfigurationKey($key);
+        $config->setConfigurationValue($value);
+        $config->setSalesChannelId($salesChannelId);
+
+        return $config;
     }
 }

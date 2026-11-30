@@ -89,6 +89,10 @@ class SettingsSaver implements SettingsSaverInterface
             );
         }
 
+        if ($salesChannelId === null && \in_array(Settings::WEBHOOK_URL_SOURCE, $changedKeys, true)) {
+            $webhookErrors = \array_merge($webhookErrors, $this->webhookSystemConfigHelper->registerSalesChannelsInheritingTheUrlSource());
+        }
+
         $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors));
 
         return $information;
