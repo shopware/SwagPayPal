@@ -26,6 +26,7 @@ use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideAnalyzer;
 use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TwigDiagnostics;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -56,6 +57,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(StoreApiUrlStorage::class),
             service(TrustedHosts::class),
             service(CredentialsUtil::class),
+            service(SettingsValidationService::class),
         ]);
 
     $services->set(LastCallbackStorage::class)
