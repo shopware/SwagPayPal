@@ -93,6 +93,43 @@ class TwigTemplateParserTest extends TestCase
         yield 'nested in a filter' => ['(shown ? parent() : "")|upper'];
     }
 
+    #[DataProvider('provideBranches')]
+    public function testCombinesTheParentCallsOfTheBranches(string $body, ParentCall $expected): void
+    {
+        $template = $this->parse(self::EXTENDS . '{% block content %}' . $body . '{% endblock %}');
+
+        static::assertSame($expected, $template->blocks['content']->parentCall);
+    }
+
+    /**
+     * @return iterable<string, array{string, ParentCall}>
+     */
+    public static function provideBranches(): iterable
+    {
+        yield 'every branch of an if' => ['{% if a %}{{ parent() }}{% elseif b %}{{ parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
+        yield 'both branches of an if' => ['{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
+        yield 'if without else' => ['{% if a %}{{ parent() }}{% elseif b %}{{ parent() }}{% endif %}', ParentCall::Conditional];
+        yield 'a branch without it' => ['{% if a %}{{ parent() }}{% elseif b %}x{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
+        yield 'the else without it' => ['{% if a %}{{ parent() }}{% else %}x{% endif %}', ParentCall::Conditional];
+        yield 'only the else' => ['{% if a %}x{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
+        yield 'an empty branch' => ['{% if a %}{{ parent() }}{% else %}{% endif %}', ParentCall::Conditional];
+        yield 'no branch' => ['{% if a %}x{% else %}y{% endif %}', ParentCall::None];
+        yield 'no branch without else' => ['{% if a %}x{% elseif b %}y{% endif %}', ParentCall::None];
+        yield 'nested ifs with else' => ['{% if a %}{% if b %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
+        yield 'nested if without else' => ['{% if a %}{% if b %}{{ parent() }}{% endif %}{% else %}{{ parent() }}{% endif %}', ParentCall::Conditional];
+        yield 'a later condition' => ['{% if a %}x{% elseif parent() %}y{% else %}z{% endif %}', ParentCall::Conditional];
+        yield 'before the if' => ['{{ parent() }}{% if a %}x{% endif %}', ParentCall::Always];
+        yield 'both sides of a ternary' => ['{{ shown ? parent() : parent() }}', ParentCall::Always];
+        yield 'one side of a ternary' => ['{{ shown ? parent() : "" }}', ParentCall::Conditional];
+        yield 'the condition of a ternary' => ['{{ parent() ? "a" : "b" }}', ParentCall::Always];
+        yield 'both sides of a ternary in an if' => ['{% if a %}{{ shown ? parent() : parent() }}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
+        yield 'the left of an elvis' => ['{{ parent() ?: "" }}', ParentCall::Always];
+        yield 'both sides of an and' => ['{{ parent() and parent() }}', ParentCall::Always];
+        yield 'the right of an or' => ['{{ shown or parent() }}', ParentCall::Conditional];
+        yield 'every branch of an if in a loop' => ['{% for i in items %}{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% endfor %}', ParentCall::Conditional];
+        yield 'a loop with an else' => ['{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
+    }
+
     public function testUnconditionalParentCallWinsOverConditionalOne(): void
     {
         $template = $this->parse(self::EXTENDS . '{% block content %}{% if a %}{{ parent() }}{% endif %}{{ parent() }}{% endblock %}');
