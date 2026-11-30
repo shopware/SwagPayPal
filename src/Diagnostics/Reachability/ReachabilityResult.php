@@ -21,7 +21,7 @@ use Swag\PayPal\Diagnostics\Severity;
     required: ['url', 'error', 'severity', 'addresses', 'statusCode', 'location', 'detail'],
     properties: [
         new OA\Property(property: 'url', description: 'The tested URL, its throw-away token replaced by `<token>`', type: 'string'),
-        new OA\Property(property: 'error', description: 'Null when PayPal can reach the URL', type: 'string', enum: ['host_unresolved', 'host_local', 'certificate_invalid', 'redirected', 'denied', 'not_found', 'server_error', 'unexpected_answer', 'host_private', 'timeout', 'connection_failed'], nullable: true),
+        new OA\Property(property: 'error', description: 'Null when PayPal can reach the URL', type: 'string', enum: ['host_unresolved', 'host_local', 'not_https', 'certificate_invalid', 'redirected', 'denied', 'not_found', 'server_error', 'unexpected_answer', 'host_private', 'timeout', 'connection_failed'], nullable: true),
         new OA\Property(property: 'severity', description: 'Null when PayPal can reach the URL. `warning` when the shop may still be reachable from PayPal, as servers often can\'t reach their own public URL or resolve their own domain to a private address', type: 'string', enum: ['error', 'warning'], nullable: true),
         new OA\Property(property: 'addresses', description: 'The addresses of the URL\'s host', type: 'array', items: new OA\Items(type: 'string')),
         new OA\Property(property: 'statusCode', description: 'The status code of an answer that doesn\'t come from the plugin', type: 'integer', nullable: true),

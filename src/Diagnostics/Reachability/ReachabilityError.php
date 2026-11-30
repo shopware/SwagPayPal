@@ -20,6 +20,11 @@ enum ReachabilityError: string
 {
     case HostUnresolved = 'host_unresolved';
     case HostLocal = 'host_local';
+
+    /**
+     * PayPal only calls HTTPS URLs
+     */
+    case NotHttps = 'not_https';
     case CertificateInvalid = 'certificate_invalid';
 
     /**

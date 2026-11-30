@@ -65,8 +65,8 @@ class ReachabilityProbe
         foreach ($urls as $url) {
             $host = $hosts[self::hostOf($url)];
 
-            // the host alone decides these findings, so loopback and link-local addresses get no request
-            if (\in_array($host->resolution, [HostResolution::Local, HostResolution::Unresolved], true)) {
+            // the host or the scheme alone decides these findings, so they get no request
+            if (\in_array($host->resolution, [HostResolution::Local, HostResolution::Unresolved], true) || !self::isHttps($url)) {
                 continue;
             }
 
@@ -87,7 +87,11 @@ class ReachabilityProbe
             $shownUrl = \str_replace($token, '<token>', $url);
             $results[] = isset($responses[$url])
                 ? $this->evaluate($shownUrl, $host, $responses[$url])
-                : new ReachabilityResult($shownUrl, ReachabilityError::fromResolution($host->resolution), $host->addresses);
+                : new ReachabilityResult(
+                    $shownUrl,
+                    ReachabilityError::first(ReachabilityError::fromResolution($host->resolution), self::isHttps($url) ? null : ReachabilityError::NotHttps),
+                    $host->addresses,
+                );
         }
 
         // errors first, the reachable ones last
@@ -97,6 +101,11 @@ class ReachabilityProbe
         });
 
         return $results;
+    }
+
+    private static function isHttps(string $url): bool
+    {
+        return \strtolower((string) \parse_url($url, \PHP_URL_SCHEME)) === 'https';
     }
 
     private static function hostOf(string $url): string
