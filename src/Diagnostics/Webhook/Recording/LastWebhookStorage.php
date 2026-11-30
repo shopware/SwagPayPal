@@ -40,13 +40,17 @@ class LastWebhookStorage
     {
         try {
             $now = $this->clock->now();
+            // the missed events are searched from the last real event on, a test would hide them
+            if ($this->testWebhookStorage->recordArrival($executeToken, $eventId, $now)) {
+                return;
+            }
+
             $this->keyValueStorage->set($this->getKey($executeToken), [
                 'at' => $now->format(\DateTimeInterface::ATOM),
                 'eventType' => $eventType,
                 'outcome' => $outcome->value,
                 'eventId' => $eventId,
             ]);
-            $this->testWebhookStorage->recordArrival($executeToken, $eventId, $now);
         } catch (\Throwable $e) {
             $this->logger->warning('Could not record the webhook event {webhookEventType}, the diagnostics don\'t show it', Log::context(
                 code: LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
