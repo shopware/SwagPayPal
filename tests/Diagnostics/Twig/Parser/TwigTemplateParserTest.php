@@ -127,7 +127,14 @@ class TwigTemplateParserTest extends TestCase
         yield 'both sides of an and' => ['{{ parent() and parent() }}', ParentCall::Always];
         yield 'the right of an or' => ['{{ shown or parent() }}', ParentCall::Conditional];
         yield 'every branch of an if in a loop' => ['{% for i in items %}{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% endfor %}', ParentCall::Conditional];
-        yield 'a loop with an else' => ['{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
+        yield 'a loop without an else' => ['{% for i in items %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
+        yield 'a loop with an else and both calls' => ['{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}', ParentCall::Always];
+        yield 'a loop with an else and only the body' => ['{% for i in items %}{{ parent() }}{% else %}x{% endfor %}', ParentCall::Conditional];
+        yield 'a loop with an else and only the else' => ['{% for i in items %}x{% else %}{{ parent() }}{% endfor %}', ParentCall::Conditional];
+        yield 'a loop with an empty else' => ['{% for i in items %}{{ parent() }}{% else %}{% endfor %}', ParentCall::Conditional];
+        yield 'a loop with an else and no call' => ['{% for i in items %}x{% else %}y{% endfor %}', ParentCall::None];
+        yield 'a loop with an else in an if' => ['{% if a %}{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}{% endif %}', ParentCall::Conditional];
+        yield 'a loop with an else and a call in the other branch' => ['{% if a %}{% for i in items %}{{ parent() }}{% else %}{{ parent() }}{% endfor %}{% else %}{{ parent() }}{% endif %}', ParentCall::Always];
     }
 
     public function testUnconditionalParentCallWinsOverConditionalOne(): void

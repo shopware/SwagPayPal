@@ -158,11 +158,11 @@ class TwigTemplateParser
             return $this->findParentCallInIf($node);
         }
 
-        $children = \array_values(\iterator_to_array($node));
-
         if ($node instanceof ForNode) {
-            return $this->conditional($this->inSequence(\array_map($this->findParentCall(...), $children)));
+            return $this->findParentCallInFor($node);
         }
+
+        $children = \array_values(\iterator_to_array($node));
 
         if ($this->isInstanceOfAny($node, self::TERNARY_EXPRESSIONS) && \count($children) === 3) {
             // the operands are named by the Twig version, but always in the order test, left, right
@@ -177,6 +177,20 @@ class TwigTemplateParser
         }
 
         return $this->inSequence(\array_map($this->findParentCall(...), $children));
+    }
+
+    private function findParentCallInFor(ForNode $node): ParentCall
+    {
+        // Twig before 3.19 has no ForElseNode, so the node is read by its name
+        if (!$node->hasNode('else')) {
+            return $this->conditional($this->inSequence(\array_map($this->findParentCall(...), \array_values(\iterator_to_array($node)))));
+        }
+
+        // the body runs for a non-empty sequence, the else for an empty one
+        $others = \array_diff_key(\iterator_to_array($node), ['body' => true, 'else' => true]);
+        $loop = $this->inAlternatives([$this->findParentCall($node->getNode('body')), $this->findParentCall($node->getNode('else'))]);
+
+        return $this->inSequence([$this->conditional($this->inSequence(\array_map($this->findParentCall(...), \array_values($others)))), $loop]);
     }
 
     private function findParentCallInIf(IfNode $node): ParentCall
