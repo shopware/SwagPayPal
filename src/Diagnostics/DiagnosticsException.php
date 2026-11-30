@@ -18,7 +18,6 @@ use Symfony\Component\HttpFoundation\Response;
 class DiagnosticsException extends HttpException
 {
     public const NO_WEBHOOK_REGISTERED = 'SWAG_PAYPAL_DIAGNOSTICS__NO_WEBHOOK_REGISTERED';
-    public const NO_APP_URL = 'SWAG_PAYPAL_DIAGNOSTICS__NO_APP_URL';
 
     public static function noWebhookRegistered(string $salesChannelId): self
     {
@@ -27,15 +26,6 @@ class DiagnosticsException extends HttpException
             self::NO_WEBHOOK_REGISTERED,
             'No webhook is registered for the Sales Channel "{{ salesChannelId }}"',
             ['salesChannelId' => $salesChannelId],
-        );
-    }
-
-    public static function noAppUrl(): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::NO_APP_URL,
-            'The APP_URL is not set or has no host',
         );
     }
 }
