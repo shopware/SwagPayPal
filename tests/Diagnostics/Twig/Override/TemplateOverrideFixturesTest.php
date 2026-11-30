@@ -135,6 +135,8 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'twig-extends-of-the-plugin-template-skips-the-templates-in-between' => ['twig-extends-of-the-plugin-template-skips-the-templates-in-between', []];
         yield 'dynamic-extends' => ['dynamic-extends', [self::hidden(TemplateOverrideType::DynamicExtends, 'Theme', null, 1)]];
         yield 'unreadable' => ['unreadable', [[TemplateOverrideType::Unreadable, 'Theme', null, 2, []]]];
+        yield 'wrapper-block-overridden-without-parent' => ['wrapper-block-overridden-without-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'extension_wrapper', 3)]];
+        yield 'wrapper-block-overridden-with-parent' => ['wrapper-block-overridden-with-parent', []];
         yield 'other-scope-is-ignored' => ['other-scope-is-ignored', []];
         yield 'plugin-template-without-checked-blocks' => ['plugin-template-without-checked-blocks', []];
 

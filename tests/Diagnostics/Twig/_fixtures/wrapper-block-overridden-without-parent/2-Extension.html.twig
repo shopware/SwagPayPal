@@ -1,0 +1,7 @@
+{% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+{% block page_checkout_confirm_form_submit %}
+    {% block extension_wrapper %}
+        {% block page_checkout_confirm_form_submit_paypal_container %}{{ parent() }}{% endblock %}
+    {% endblock %}
+{% endblock %}
