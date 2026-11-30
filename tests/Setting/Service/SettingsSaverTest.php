@@ -661,9 +661,11 @@ class SettingsSaverTest extends TestCase
         $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
 
         $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookBefore')->willReturn([]);
-        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([]);
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([new \RuntimeException('failed')]);
 
-        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+        $information = $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+
+        static::assertSame(['failed'], $information->getWebhookErrors());
     }
 
     public function testSaveDoesNotCheckTheWebhookForAnUnchangedUrlSource(): void
@@ -672,39 +674,6 @@ class SettingsSaverTest extends TestCase
 
         $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookBefore');
         $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
-
-        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
-    }
-
-    public function testSaveRegistersTheSalesChannelsInheritingAChangedRootUrlSource(): void
-    {
-        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
-
-        $this->webhookSystemConfigHelper->method('checkWebhookBefore')->willReturn([]);
-        $this->webhookSystemConfigHelper->method('checkWebhookAfter')->willReturn([]);
-        $this->webhookSystemConfigHelper->expects($this->once())->method('registerSalesChannelsInheritingTheUrlSource')->willReturn([new \RuntimeException('failed')]);
-
-        $information = $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
-
-        static::assertSame(['failed'], $information->getWebhookErrors());
-    }
-
-    public function testSaveDoesNotRegisterInheritingSalesChannelsForASalesChannelUrlSource(): void
-    {
-        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
-
-        $this->webhookSystemConfigHelper->method('checkWebhookBefore')->willReturn([]);
-        $this->webhookSystemConfigHelper->method('checkWebhookAfter')->willReturn([]);
-        $this->webhookSystemConfigHelper->expects($this->never())->method('registerSalesChannelsInheritingTheUrlSource');
-
-        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url'], 'a0b1c2d3e4f5061728394a5b6c7d8e9f');
-    }
-
-    public function testSaveDoesNotRegisterInheritingSalesChannelsForAnUnchangedRootUrlSource(): void
-    {
-        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'app_url' : null);
-
-        $this->webhookSystemConfigHelper->expects($this->never())->method('registerSalesChannelsInheritingTheUrlSource');
 
         $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
     }
