@@ -202,6 +202,8 @@ export default Shopware.Component.wrapComponentConfig({
         createCriteria(): TCriteria {
             const criteria = new Criteria(this.page, this.limit);
             criteria.addSorting(Criteria.sort('createdAt', 'DESC'));
+            // entries of the same millisecond keep their order across pages
+            criteria.addSorting(Criteria.sort('id', 'DESC'));
             criteria.setTotalCountMode(1);
 
             const term = this.searchTerm.trim();

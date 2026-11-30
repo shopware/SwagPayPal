@@ -190,7 +190,10 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             const criteria = lastLineCriteria(logSearch);
             expect(criteria.page).toBe(1);
             expect(criteria.limit).toBe(25);
-            expect(criteria.sortings).toEqual([{ field: 'createdAt', order: 'DESC', naturalSorting: false }]);
+            expect(criteria.sortings).toEqual([
+                { field: 'createdAt', order: 'DESC', naturalSorting: false },
+                { field: 'id', order: 'DESC', naturalSorting: false },
+            ]);
             expect(criteria.totalCountMode).toBe(1);
             expect(criteria.filters).toEqual([]);
         });
