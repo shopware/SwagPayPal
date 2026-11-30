@@ -61,6 +61,19 @@ class LogCleanupTaskHandlerTest extends TestCase
         static::assertSame(['d', 'e'], $this->fetchMessages());
     }
 
+    public function testKeepsTheLinesSharingTheTimestampOfTheOldestKeptLine(): void
+    {
+        $this->insertLine('older', '2026-11-20 10:00:00.000');
+        foreach (['tie a', 'tie b', 'tie c'] as $message) {
+            $this->insertLine($message, '2026-11-21 10:00:00.000');
+        }
+        $this->insertLine('newest', '2026-11-22 10:00:00.000');
+
+        $this->createHandler(maxAgeInDays: 30, maxLines: 2)->run();
+
+        static::assertSame(['newest', 'tie a', 'tie b', 'tie c'], $this->fetchMessages());
+    }
+
     public function testKeepsEverythingWithinBothLimits(): void
     {
         $this->insertLine('a', '2026-11-20 10:00:00.000');
