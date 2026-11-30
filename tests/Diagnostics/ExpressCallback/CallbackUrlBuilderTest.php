@@ -73,6 +73,38 @@ class CallbackUrlBuilderTest extends TestCase
         static::assertSame([], $this->createBuilder()->getCallbackUrls($this->createSalesChannel([], Defaults::SALES_CHANNEL_TYPE_API), self::TOKEN, Context::createDefaultContext()));
     }
 
+    public function testStorefrontsAlsoGetTheCallbackOnTheRecordedStoreApiUrl(): void
+    {
+        $urls = $this->createBuilder('https://api.shop.example/shop')->getCallbackUrls(
+            $this->createSalesChannel(['https://shop.example']),
+            self::TOKEN,
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame([
+            'https://shop.example/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN,
+            'https://api.shop.example/shop/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN,
+        ], $urls);
+    }
+
+    public function testStorefrontsGetNoCallbackOnAnUntrustedRecordedStoreApiUrl(): void
+    {
+        $urls = $this->createBuilder('https://evil.example', false)->getCallbackUrls(
+            $this->createSalesChannel(['https://shop.example']),
+            self::TOKEN,
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame(['https://shop.example/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN], $urls);
+    }
+
+    public function testStorefrontsWithoutDomainsGetTheRecordedStoreApiUrl(): void
+    {
+        $urls = $this->createBuilder('https://api.shop.example')->getCallbackUrls($this->createSalesChannel([]), self::TOKEN, Context::createDefaultContext());
+
+        static::assertSame(['https://api.shop.example/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN], $urls);
+    }
+
     private function createBuilder(?string $storeApiUrl = null, bool $trusted = true): CallbackUrlBuilder
     {
         $storage = new StoreApiUrlStorage(new KeyValueStorageMock(), new NullLogger());
