@@ -198,8 +198,11 @@ class TemplateOverrideAnalyzer
 
             $redeclared = $this->findRedeclaredBlock($template, $path);
             if ($redeclared !== null) {
-                // Rendering continues with the re-declared block, the ones in between are bypassed
-                return $this->isConditional($template, $path[$redeclared], $path[0])
+                // Rendering continues with the re-declared block, the ones in between are bypassed.
+                // Twig registers the re-declared block whatever the condition says, so an unconditional parent() renders it anyway.
+                $onlyInCondition = $definition->parentCall !== ParentCall::Always && $this->isConditional($template, $path[$redeclared], $path[0]);
+
+                return $onlyInCondition
                     ? $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0])
                     : $this->walkPath($templatePath, \array_slice($path, $redeclared), $rendered);
             }
