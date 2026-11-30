@@ -1,0 +1,8 @@
+{% sw_extends '@Storefront/storefront/page/checkout/_page.html.twig' %}
+
+{% block page_checkout_aside_actions %}
+    {% block page_checkout_confirm_tos %}{% endblock %}
+    {% block page_checkout_confirm_form_submit %}
+        <button>Submit order</button>
+    {% endblock %}
+{% endblock %}
