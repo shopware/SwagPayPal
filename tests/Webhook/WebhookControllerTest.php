@@ -9,8 +9,10 @@ namespace Swag\PayPal\Test\Webhook;
 
 use Monolog\Level;
 use Monolog\LogRecord;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -26,12 +28,20 @@ use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
+use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\Routing\Loader\ClosureLoader;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\Router;
 
 /**
  * @internal
@@ -59,10 +69,13 @@ class WebhookControllerTest extends TestCase
             (new SystemConfigDefinition())->getEntityName()
         );
 
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+
         $this->controller = new WebhookController(
             $this->createPayPalLogger(),
-            new WebhookServiceMock(SystemConfigServiceMock::createWithoutCredentials()),
+            new WebhookServiceMock($systemConfig),
             $systemConfigRepo,
+            new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $systemConfig, ''),
         );
     }
 
@@ -74,7 +87,53 @@ class WebhookControllerTest extends TestCase
 
         $result = \json_decode($content, true);
 
-        static::assertSame(['result' => WebhookService::STATUS_WEBHOOK_VALID], $result);
+        static::assertSame([
+            'result' => WebhookService::STATUS_WEBHOOK_VALID,
+            'urlSources' => [],
+        ], $result);
+    }
+
+    /**
+     * @param list<array{source: string, host: string}> $expected
+     */
+    #[DataProvider('provideUrlSourcesOfTheStatus')]
+    public function testStatusWebhookListsTheSourcesToChooseFrom(string $appUrl, array $expected): void
+    {
+        $controller = $this->createControllerWithAppUrl($appUrl);
+
+        $result = \json_decode((string) $controller->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent(), true);
+
+        static::assertSame($expected, $result['urlSources']);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<array{source: string, host: string}>}>
+     */
+    public static function provideUrlSourcesOfTheStatus(): iterable
+    {
+        yield 'without an APP_URL' => ['', [['source' => 'administration', 'host' => 'shop.example']]];
+        yield 'with another APP_URL' => ['https://app.example', [
+            ['source' => 'administration', 'host' => 'shop.example'],
+            ['source' => 'app_url', 'host' => 'app.example'],
+        ]];
+        yield 'with the APP_URL of the Administration' => ['https://shop.example', [['source' => 'administration', 'host' => 'shop.example']]];
+    }
+
+    public function testStatusWebhookTakesTheStatusFromTheService(): void
+    {
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->method('getStatus')->willReturn('managed');
+
+        $result = \json_decode((string) $this->createControllerWithAppUrl('', $webhookService)->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent(), true);
+
+        static::assertSame('managed', $result['result']);
+    }
+
+    public function testStatusWebhookNeverExposesTheExecuteToken(): void
+    {
+        $controller = $this->createControllerWithAppUrl('https://app.example');
+
+        static::assertStringNotContainsString('sw-token', (string) $controller->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent());
     }
 
     public function testRegisterWebhook(): void
@@ -272,6 +331,23 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Level::Debug, $records[0]->level);
         static::assertSame(WebhookDataFixture::get(), $records[0]->context[Log::PAYLOAD]);
         static::assertArrayNotHasKey(Log::CODE, $records[0]->context);
+    }
+
+    private function createControllerWithAppUrl(string $appUrl, ?WebhookServiceInterface $webhookService = null): WebhookController
+    {
+        $routes = new RouteCollection();
+        $routes->add('api.action.paypal.webhook.execute', new Route('/api/_action/paypal/webhook/execute'));
+        $router = new Router(new ClosureLoader(), static fn () => $routes, [], new RequestContext(host: 'shop.example', scheme: 'http'));
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+        $config = SystemConfigServiceMock::createWithoutCredentials();
+
+        return new WebhookController(
+            $this->createPayPalLogger(),
+            $webhookService ?? new WebhookServiceMock($config),
+            $this->createMock(EntityRepository::class),
+            new WebhookUrlBuilder($router, $requestStack, $config, $appUrl),
+        );
     }
 
     private function createRequestWithWebhookData(): Request

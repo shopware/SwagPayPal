@@ -25,6 +25,7 @@ class WebhookSystemConfigHelper
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
+        Settings::WEBHOOK_URL_SOURCE,
     ];
 
     private LoggerInterface $logger;
@@ -77,7 +78,7 @@ class WebhookSystemConfigHelper
             }
 
             $isLocalEnvironment = $newSettings[Settings::IS_LOCAL_ENVIRONMENT] ?? $this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId);
-            if (!$isLocalEnvironment && !$this->configHasChangedSettings($newSettings, $oldActualSettings)) {
+            if (!$isLocalEnvironment && !$this->configHasChangedSettings($newSettings, $oldActualSettings, $salesChannelId)) {
                 // No writing of new credentials in this Sales Channel
                 continue;
             }
@@ -169,9 +170,17 @@ class WebhookSystemConfigHelper
         return $settings;
     }
 
-    private function configHasChangedSettings(array $newSettings, array $oldSettings): bool
+    private function configHasChangedSettings(array $newSettings, array $oldSettings, ?string $salesChannelId): bool
     {
-        return \array_diff_assoc($this->filterSettings($newSettings), $oldSettings) !== [];
+        $newSettings = $this->filterSettings($newSettings);
+        foreach ($newSettings as $key => $value) {
+            if ($value === null && $salesChannelId !== null) {
+                // inherited
+                $newSettings[$key] = $this->systemConfigService->get($key);
+            }
+        }
+
+        return \array_diff_assoc($newSettings, $oldSettings) !== [];
     }
 
     /**

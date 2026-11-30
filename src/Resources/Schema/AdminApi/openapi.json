@@ -1311,9 +1311,36 @@
                         "content": {
                             "application/json": {
                                 "schema": {
+                                    "required": [
+                                        "result",
+                                        "urlSources"
+                                    ],
                                     "properties": {
                                         "result": {
                                             "type": "string"
+                                        },
+                                        "urlSources": {
+                                            "description": "The sources with their own host the webhook can be registered for, the Administration's first",
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "source",
+                                                    "host"
+                                                ],
+                                                "properties": {
+                                                    "source": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "administration",
+                                                            "app_url"
+                                                        ]
+                                                    },
+                                                    "host": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
                                         }
                                     },
                                     "type": "object"

@@ -39,6 +39,7 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
+        Settings::WEBHOOK_URL_SOURCE,
     ];
 
     private const VALID_SETTINGS = [
@@ -46,6 +47,13 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::CLIENT_SECRET => 'valid-client-secret',
         Settings::SANDBOX => false,
         Settings::IS_LOCAL_ENVIRONMENT => false,
+    ];
+
+    private const SALES_CHANNEL_ID = 'a0b1c2d3e4f5061728394a5b6c7d8e9f';
+
+    private const OWN_CREDENTIALS = [
+        Settings::CLIENT_ID => 'own-client-id',
+        Settings::CLIENT_SECRET => 'own-client-secret',
     ];
 
     private MockObject&WebhookServiceInterface $webhookService;
@@ -116,6 +124,36 @@ class WebhookSystemConfigHelperTest extends TestCase
             true,
             ['null' => [...self::VALID_SETTINGS, Settings::CLIENT_ID => 'new-client-id', Settings::IS_LOCAL_ENVIRONMENT => true]],
             ['null' => self::VALID_SETTINGS],
+        ];
+
+        yield 'url source changed' => [
+            true,
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
+        ];
+
+        yield 'url source unchanged' => [
+            false,
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
+        ];
+
+        yield 'url source of the sales channel changed' => [
+            true,
+            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => 'app_url']],
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
+        ];
+
+        yield 'url source of the sales channel changed to the inherited one' => [
+            true,
+            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => null]],
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
+        ];
+
+        yield 'url source of the sales channel stays the inherited one' => [
+            false,
+            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => null]],
+            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
         ];
     }
 

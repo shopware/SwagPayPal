@@ -126,7 +126,8 @@
       "puiCustomerServiceInstructions": "These instructions will be submitted to PayPal & RatePay and shown in emails for the customer.",
       "spbButtonLanguageIso": "If not set, the sales channel language will be used.",
       "spbAlternativePaymentMethodsEnabled": "Alternative payment methods are credit- and debit cards and more.",
-      "spbAppSwitchEnabled": "Allows eligible mobile PayPal checkouts to continue in the PayPal app and return to the storefront. Requires PayPal App Switch support for the buyer's device and browser."
+      "spbAppSwitchEnabled": "Allows eligible mobile PayPal checkouts to continue in the PayPal app and return to the storefront. Requires PayPal App Switch support for the buyer's device and browser.",
+      "webhookUrlSource": "The host PayPal sends the webhook events to. Saving a change registers the webhook again."
     },
     "hintText": {
       "landingPage": {

@@ -25,6 +25,7 @@ use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -43,6 +44,7 @@ class WebhookController extends AbstractController
         private readonly LoggerInterface $logger,
         private readonly WebhookServiceInterface $webhookService,
         private readonly EntityRepository $systemConfigRepository,
+        private readonly WebhookUrlBuilder $urlBuilder,
     ) {
     }
 
@@ -59,10 +61,25 @@ class WebhookController extends AbstractController
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'Returns the status of the PayPal webhook',
-            content: new OA\JsonContent(properties: [new OA\Property(
-                property: 'result',
-                type: 'string',
-            )])
+            content: new OA\JsonContent(required: ['result', 'urlSources'], properties: [
+                new OA\Property(
+                    property: 'result',
+                    type: 'string',
+                ),
+                new OA\Property(
+                    property: 'urlSources',
+                    description: 'The sources with their own host the webhook can be registered for, the Administration\'s first',
+                    type: 'array',
+                    items: new OA\Items(
+                        required: ['source', 'host'],
+                        properties: [
+                            new OA\Property(property: 'source', type: 'string', enum: ['administration', 'app_url']),
+                            new OA\Property(property: 'host', type: 'string'),
+                        ],
+                        type: 'object',
+                    ),
+                ),
+            ])
         )]
     )]
     #[Route(path: '/api/_action/paypal/webhook/status/{salesChannelId}', name: 'api.action.paypal.webhook.status', methods: ['GET'], defaults: ['_acl' => ['swag_paypal.viewer']])]
@@ -70,7 +87,10 @@ class WebhookController extends AbstractController
     {
         $status = $this->webhookService->getStatus($salesChannelId !== 'null' ? $salesChannelId : null);
 
-        return new JsonResponse(['result' => $status]);
+        return new JsonResponse([
+            'result' => $status,
+            'urlSources' => $this->urlBuilder->getSources(),
+        ]);
     }
 
     #[OA\Post(

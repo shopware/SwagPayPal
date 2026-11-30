@@ -25,6 +25,7 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
+use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Log\Log;
@@ -32,12 +33,15 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -83,10 +87,13 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $logger = $this->createPayPalLogger();
         $this->subscriber = new PaymentStatusChangeSubscriber($logger, $orderTransactionRepository, $container->get(PaymentMethodDataRegistry::class));
         $this->getContainer()->get('event_dispatcher')->addSubscriber($this->subscriber);
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfig, '');
         $this->controller = new WebhookController(
             $logger,
             $webhookService,
             $systemConfigRepo,
+            $urlBuilder,
         );
     }
 

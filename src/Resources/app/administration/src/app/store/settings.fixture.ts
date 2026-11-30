@@ -45,6 +45,8 @@ const Default = {
 
     'SwagPayPal.settings.crossBorderMessagingEnabled': false,
     'SwagPayPal.settings.crossBorderBuyerCountry': null,
+
+    'SwagPayPal.settings.webhookUrlSource': 'administration',
 } satisfies PayPal.SystemConfig;
 
 const All = {

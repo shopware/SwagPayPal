@@ -655,4 +655,24 @@ class SettingsSaverTest extends TestCase
 
         static::assertSame([], $this->getPayPalLogRecords());
     }
+
+    public function testSaveChecksTheWebhookForAChangedUrlSource(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookBefore')->willReturn([]);
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([]);
+
+        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+    }
+
+    public function testSaveDoesNotCheckTheWebhookForAnUnchangedUrlSource(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'app_url' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookBefore');
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+
+        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+    }
 }

@@ -70,10 +70,13 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\State\AgenticCommerceService;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
 use Swag\PayPal\Util\Lifecycle\Update;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -294,6 +297,17 @@ class UpdateTest extends TestCase
         yield 'installment banner logo type' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_LOGO_TYPE, 'alternative'];
         yield 'installment banner text color' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_COLOR, 'blue'];
         yield 'installment banner text size' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_SIZE, 16];
+        yield 'webhook url source' => ['10.9.0', '10.10.0', Settings::WEBHOOK_URL_SOURCE, 'app_url'];
+    }
+
+    public function testUpdateTo10100SetsTheDefaultWebhookUrlSource(): void
+    {
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $systemConfig->delete(Settings::WEBHOOK_URL_SOURCE);
+
+        $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.9.0', '10.10.0'));
+
+        static::assertSame('administration', $systemConfig->get(Settings::WEBHOOK_URL_SOURCE));
     }
 
     public function testUpdateSkipsNonNumericCurrentPluginVersion(): void
@@ -671,11 +685,15 @@ class UpdateTest extends TestCase
 
     private function createWebhookService(SystemConfigService $systemConfigService): WebhookService
     {
+        $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
+        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfigService, '');
+
         return new WebhookService(
-            new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock()),
+            $webhookResource,
             new WebhookRegistry([new DummyWebhook(new OrderTransactionRepoMock())]),
             $systemConfigService,
-            $this->createMock(RouterInterface::class),
+            new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
+            $urlBuilder,
             new NullLogger(),
         );
     }

@@ -25,9 +25,19 @@ use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
+use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Loader\ClosureLoader;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\Router;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -68,11 +78,13 @@ class WebhookServiceTest extends TestCase
 
         $this->webhookResource = $this->createMock(WebhookResource::class);
 
+        $urlBuilder = new WebhookUrlBuilder($this->router, new RequestStack(), $this->systemConfig, '');
         $this->webhookService = new WebhookService(
             $this->webhookResource,
             new WebhookRegistry([new DummyWebhook($this->orderTransactionRepo)]),
             $this->systemConfig,
-            $this->router,
+            new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
+            $urlBuilder,
             $this->createPayPalLogger(),
         );
     }
@@ -242,6 +254,75 @@ class WebhookServiceTest extends TestCase
         $this->assertSingleLog('Registered PayPal webhook {webhookId}', LogCode::WEBHOOK_REGISTERED, self::WEBHOOK_ID);
     }
 
+    public function testRegisterWebhookCreatesForTheConfiguredSource(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 't');
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('createWebhook')
+            ->with('https://app.example/api/_action/paypal/webhook/execute?sw-token=t')
+            ->willReturn(self::WEBHOOK_ID);
+
+        static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(null));
+    }
+
+    public function testRegisterWebhookUpdatesTheUrlForAChangedSource(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'someId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 't');
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://shop.example/api/_action/paypal/webhook/execute?sw-token=t');
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('updateWebhook')
+            ->with('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', 'someId', null);
+
+        static::assertSame(WebhookService::WEBHOOK_UPDATED, $service->registerWebhook(null));
+    }
+
+    public function testRegisterWebhookDoesNothingForAnUpToDateRegistration(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'someId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 't');
+
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://shop.example/api/_action/paypal/webhook/execute?sw-token=t');
+        $this->webhookResource->expects($this->never())->method('updateWebhook');
+
+        static::assertSame(WebhookService::NO_WEBHOOK_ACTION_REQUIRED, $service->registerWebhook(null));
+    }
+
+    public function testRegisterWebhookWithoutAppUrlFails(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('');
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+
+        $this->webhookResource->expects($this->never())->method('createWebhook');
+
+        $this->expectException(WebhookAppUrlMissingException::class);
+
+        $service->registerWebhook(null);
+    }
+
+    public function testGetStatusChecksTheConfiguredUrl(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'someId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 't');
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://app.example/api/_action/paypal/webhook/execute?sw-token=t');
+
+        static::assertSame(WebhookService::STATUS_WEBHOOK_INVALID, $service->getStatus(null));
+
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+
+        static::assertSame(WebhookService::STATUS_WEBHOOK_VALID, $service->getStatus(null));
+    }
+
     public function testDeregisterWebhookWithExistingInheritedId(): void
     {
         $this->systemConfig->set(Settings::WEBHOOK_ID, self::ALREADY_EXISTING_WEBHOOK_ID);
@@ -340,5 +421,30 @@ class WebhookServiceTest extends TestCase
         $encoded = \json_encode($record->context, \JSON_THROW_ON_ERROR);
         static::assertStringNotContainsString(self::WEBHOOK_URL, $encoded);
         static::assertStringNotContainsString(WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME, $encoded);
+    }
+
+    /**
+     * @return array{WebhookService, WebhookUrlBuilder}
+     */
+    private function createServiceWithAppUrl(string $appUrl): array
+    {
+        $routes = new RouteCollection();
+        $routes->add('api.action.paypal.webhook.execute', new Route('/api/_action/paypal/webhook/execute'));
+        $router = new Router(new ClosureLoader(), static fn () => $routes, [], new RequestContext(host: 'shop.example', scheme: 'http'));
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+        $urlBuilder = new WebhookUrlBuilder($router, $requestStack, $this->systemConfig, $appUrl);
+
+        return [
+            new WebhookService(
+                $this->webhookResource,
+                new WebhookRegistry([new DummyWebhook($this->orderTransactionRepo)]),
+                $this->systemConfig,
+                new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
+                $urlBuilder,
+                $this->createPayPalLogger(),
+            ),
+            $urlBuilder,
+        ];
     }
 }
