@@ -103,8 +103,19 @@ class ReachabilityProbeTest extends TestCase
         yield 'curl, expired' => ['SSL certificate OpenSSL verify result: certificate has expired (10)', ReachabilityError::CertificateInvalid];
         yield 'curl, wrong name' => ['SSL: no alternative certificate subject name matches target hostname \'shop.example\'', ReachabilityError::CertificateInvalid];
         yield 'native client' => ['SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::Certificate verify failed', ReachabilityError::CertificateInvalid];
+        yield 'curl, issuer' => ['SSL certificate problem: unable to get local issuer certificate for "https://shop.example/x"', ReachabilityError::CertificateInvalid];
         yield 'DNS error' => ['Could not resolve host: shop.example', ReachabilityError::ConnectionFailed];
         yield 'refused' => ['Failed to connect to 127.0.0.1:1 after 0 ms: Could not connect to server', ReachabilityError::ConnectionFailed];
+    }
+
+    public function testAHostNamedCertificateIsNoCertificateError(): void
+    {
+        $url = 'https://certificate-shop.example/paypal/test';
+        $httpClient = new MockHttpClient(new MockResponse('', ['error' => 'Failed to connect to certificate-shop.example port 443 for "' . $url . '"']));
+
+        $results = $this->createProbe($httpClient)->probe([$url], self::TOKEN);
+
+        static::assertSame(ReachabilityError::ConnectionFailed, $results[0]->error);
     }
 
     public function testKeepsTheTimeoutMessage(): void
