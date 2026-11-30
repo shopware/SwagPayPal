@@ -292,13 +292,12 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
     }
 
-    public function testRegistersTheSalesChannelsInheritingTheUrlSourceWithTheirOwnWebhook(): void
+    public function testRegistersTheSalesChannelsWithAnOwnWebhookWhenTheRootIsProcessed(): void
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-moved');
         $this->systemConfigRepository->searches = [new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
-            $this->config('2', Settings::WEBHOOK_ID, 'own-id', 'sc-own-source'),
-            $this->config('3', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-own-source'),
             $this->config('4', Settings::WEBHOOK_ID, 'root-id', 'sc-same-id'),
             $this->config('5', Settings::WEBHOOK_ID, '', 'sc-empty-id'),
         ])];
@@ -310,10 +309,54 @@ class WebhookSystemConfigHelperTest extends TestCase
         static::assertSame([null, 'sc-moved'], $registered());
     }
 
+    public function testRegistersASalesChannelWithOwnSourceAndWebhookThatInheritsTheCredentials(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id', Settings::WEBHOOK_URL_SOURCE => 'administration']);
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url'], 'sc-own-source');
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-own-source'),
+            $this->config('2', Settings::WEBHOOK_URL_SOURCE, 'app_url', 'sc-own-source'),
+        ])];
+        $registered = $this->collectRegistrations();
+
+        $this->helper->checkWebhookAfter([null]);
+
+        static::assertSame([null, 'sc-own-source'], $registered());
+    }
+
+    public function testRegistersASalesChannelStoringTheRootsUrlSourceAfterTheRootSourceChanged(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+        $this->systemConfigService->setMultiple([...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration'], 'sc-stored-source');
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-stored-source'),
+        ])];
+        $registered = $this->collectRegistrations();
+
+        $this->helper->checkWebhookAfter([null]);
+
+        static::assertSame([null, 'sc-stored-source'], $registered());
+    }
+
+    public function testDoesNotRegisterASalesChannelWhoseStoredUrlSourceStillEqualsTheRoots(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], 'sc-stored-source');
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-stored-source'),
+        ])];
+        $registered = $this->collectRegistrations();
+
+        $this->helper->checkWebhookAfter([null]);
+
+        static::assertSame([null], $registered());
+    }
+
     #[DataProvider('provideRootIds')]
     public function testCascadesWhenTheRootIsProcessed(?string $rootId): void
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-moved');
         $this->systemConfigRepository->searches = [new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
         ])];
@@ -392,6 +435,8 @@ class WebhookSystemConfigHelperTest extends TestCase
     public function testReportsFailuresOfTheInheritingSalesChannels(): void
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-1');
+        $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-2');
         $this->systemConfigRepository->searches = [new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-1'),
             $this->config('2', Settings::WEBHOOK_ID, 'own-id-2', 'sc-2'),

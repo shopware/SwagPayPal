@@ -118,25 +118,11 @@ class WebhookSystemConfigHelper
                 $processesRoot = true;
             }
 
-            if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
-                continue;
-            }
-
-            if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
-                // has no own valid configuration
-                continue;
-            }
-
-            if ($this->settingsValidationService->checkForMissingSetting($this->fetchSettings($salesChannelId, true)) !== null) {
-                // this sales channel has no valid setting
-                continue;
-            }
-
-            $this->register($salesChannelId, $errors);
+            $this->registerWithOwnSettings($salesChannelId, $errors);
         }
 
         if ($processesRoot) {
-            $this->registerSalesChannelsInheritingTheUrlSource($errors);
+            $this->registerSalesChannelsWithOwnWebhookSettings($errors);
         }
 
         return $errors;
@@ -151,23 +137,37 @@ class WebhookSystemConfigHelper
     }
 
     /**
-     * Their effective URL changes with the root's source, but they have no own setting that triggers the check.
+     * Their webhook belongs to the root's credentials or URL source, but they have no own setting that triggers the check.
      *
      * @param \Throwable[] $errors
      */
-    private function registerSalesChannelsInheritingTheUrlSource(array &$errors): void
+    private function registerSalesChannelsWithOwnWebhookSettings(array &$errors): void
     {
-        foreach ($this->findInheritingSalesChannelsWithOwnWebhook() as $salesChannelId) {
-            if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
-                continue;
-            }
-
-            if ($this->settingsValidationService->checkForMissingSetting($this->fetchSettings($salesChannelId, true)) !== null) {
-                continue;
-            }
-
-            $this->register($salesChannelId, $errors);
+        foreach ($this->findSalesChannelsWithOwnWebhookSettings() as $salesChannelId) {
+            $this->registerWithOwnSettings($salesChannelId, $errors);
         }
+    }
+
+    /**
+     * @param \Throwable[] $errors
+     */
+    private function registerWithOwnSettings(?string $salesChannelId, array &$errors): void
+    {
+        if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
+            return;
+        }
+
+        if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
+            // has no own valid configuration
+            return;
+        }
+
+        if ($this->settingsValidationService->checkForMissingSetting($this->fetchSettings($salesChannelId, true)) !== null) {
+            // this sales channel has no valid setting
+            return;
+        }
+
+        $this->register($salesChannelId, $errors);
     }
 
     /**
@@ -209,7 +209,7 @@ class WebhookSystemConfigHelper
     /**
      * @return list<string>
      */
-    private function findInheritingSalesChannelsWithOwnWebhook(): array
+    private function findSalesChannelsWithOwnWebhookSettings(): array
     {
         $criteria = (new Criteria())->addFilter(
             new EqualsAnyFilter('configurationKey', [Settings::WEBHOOK_ID, Settings::WEBHOOK_URL_SOURCE]),
@@ -220,22 +220,20 @@ class WebhookSystemConfigHelper
         $configs = $this->systemConfigRepository->search($criteria, new Context(new SystemSource()))->getEntities();
 
         $rootWebhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID);
-        $webhookIds = [];
-        $ownSource = [];
+        $candidates = [];
         foreach ($configs as $config) {
             $salesChannelId = $config->getSalesChannelId();
             if ($salesChannelId === null) {
                 continue;
             }
 
-            if ($config->getConfigurationKey() === Settings::WEBHOOK_URL_SOURCE) {
-                $ownSource[$salesChannelId] = true;
-            } elseif (\is_string($config->getConfigurationValue()) && $config->getConfigurationValue() !== '' && $config->getConfigurationValue() !== $rootWebhookId) {
-                $webhookIds[$salesChannelId] = true;
+            $value = $config->getConfigurationValue();
+            if ($config->getConfigurationKey() === Settings::WEBHOOK_URL_SOURCE || (\is_string($value) && $value !== '' && $value !== $rootWebhookId)) {
+                $candidates[$salesChannelId] = true;
             }
         }
 
-        return \array_values(\array_map('strval', \array_keys(\array_diff_key($webhookIds, $ownSource))));
+        return \array_map('strval', \array_keys($candidates));
     }
 
     private function fetchSettings(?string $salesChannelId, bool $inherit = false): array
