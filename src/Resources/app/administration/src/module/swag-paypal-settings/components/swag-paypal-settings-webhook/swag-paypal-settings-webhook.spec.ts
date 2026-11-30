@@ -204,10 +204,10 @@ describe('swag-paypal-settings-webhook', () => {
             const wrapper = await createWrapperWithAppUrl();
             await flushPromises();
 
-            const setting = wrapper.findComponent<{ props: () => { path: string } }>(SELECT);
+            const setting = wrapper.findComponent<VueComponent>(SELECT);
 
             expect(setting.exists()).toBe(true);
-            expect(setting.props('path')).toBe('SwagPayPal.settings.webhookUrlSource');
+            expect(setting.props().path).toBe('SwagPayPal.settings.webhookUrlSource');
             expect(setting.vm.$attrs.options).toBe(wrapper.vm.urlSourceOptions);
             expect(setting.vm.$attrs.label).toBe('swag-paypal-settings.webhook.labelUrlSource');
             expect(wrapper.vm.urlSourceOptions).toEqual([
