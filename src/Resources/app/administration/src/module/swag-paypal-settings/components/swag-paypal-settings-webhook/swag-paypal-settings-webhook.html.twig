@@ -27,7 +27,7 @@
         </span>
 
         <swag-paypal-setting
-            v-if="hasUrlSourceChoice"
+            v-if="urlSources.length > 0"
             class="swag-paypal-settings-webhook__url-source"
             path="SwagPayPal.settings.webhookUrlSource"
             :label="$t('swag-paypal-settings.webhook.labelUrlSource')"

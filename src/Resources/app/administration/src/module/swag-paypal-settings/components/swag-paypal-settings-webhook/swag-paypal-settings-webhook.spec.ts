@@ -216,14 +216,22 @@ describe('swag-paypal-settings-webhook', () => {
             ]);
         });
 
-        it.each([
-            ['without an APP_URL', [APP_URL_SOURCES[0]]],
-            ['without sources', []],
-        ])('should hide the select %s', async (_, urlSources) => {
-            const wrapper = await createWrapperWithAppUrl(urlSources);
+        it('should keep the select without an APP_URL and disable the app_url option', async () => {
+            const wrapper = await createWrapperWithAppUrl([APP_URL_SOURCES[0]]);
             await flushPromises();
 
-            expect(wrapper.find(SELECT).exists()).toBe(false);
+            expect(wrapper.find(SELECT).exists()).toBe(true);
+            expect(wrapper.vm.urlSourceOptions).toEqual([
+                { value: 'administration', label: 'swag-paypal-settings.webhook.urlSource.administration' },
+                { value: 'app_url', label: 'swag-paypal-settings.webhook.urlSource.app_url_missing', disabled: true },
+            ]);
+        });
+
+        it('should not disable the app_url option when the APP_URL is available', async () => {
+            const wrapper = await createWrapperWithAppUrl();
+            await flushPromises();
+
+            expect(wrapper.vm.urlSourceOptions.some(({ disabled }) => disabled)).toBe(false);
         });
 
         it('should hide the select without sources in the status', async () => {
@@ -242,39 +250,22 @@ describe('swag-paypal-settings-webhook', () => {
             expect(wrapper.vm.SwagPayPalWebhookService.register).toHaveBeenCalledWith(null);
         });
 
-        describe('when the configured APP_URL is missing', () => {
-            const OPTION_ADMINISTRATION = { value: 'administration', label: 'swag-paypal-settings.webhook.urlSource.administration' };
-            const OPTION_APP_URL_MISSING = { value: 'app_url', label: 'swag-paypal-settings.webhook.urlSource.app_url_missing' };
-
+        describe('when app_url is configured without an APP_URL', () => {
             afterEach(() => {
                 Shopware.Store.get('swagPayPalSettings').setConfig(null, {});
             });
 
-            it('should keep the select with a marked app_url option while app_url is configured', async () => {
+            it('should keep app_url visible and selected', async () => {
                 Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
 
                 const wrapper = await createWrapperWithAppUrl([APP_URL_SOURCES[0]]);
                 await flushPromises();
 
                 expect(wrapper.find(SELECT).exists()).toBe(true);
-                expect(wrapper.vm.urlSourceOptions).toEqual([OPTION_ADMINISTRATION, OPTION_APP_URL_MISSING]);
+                expect(wrapper.vm.urlSourceOptions.at(-1)).toMatchObject({ value: 'app_url', disabled: true });
             });
 
-            it('should use the app_url inherited from the root', async () => {
-                const store = Shopware.Store.get('swagPayPalSettings');
-                store.setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
-                store.setConfig('salesChannelId', {});
-                store.salesChannel = 'salesChannelId';
-
-                const wrapper = await createWrapperWithAppUrl([APP_URL_SOURCES[0]]);
-                await flushPromises();
-
-                expect(wrapper.find(SELECT).exists()).toBe(true);
-
-                store.salesChannel = null;
-            });
-
-            it('should keep the select until the save when switching to administration', async () => {
+            it('should keep the select after switching to the Administration URL', async () => {
                 const store = Shopware.Store.get('swagPayPalSettings');
                 store.setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
 
@@ -285,56 +276,12 @@ describe('swag-paypal-settings-webhook', () => {
                 await flushPromises();
 
                 expect(wrapper.find(SELECT).exists()).toBe(true);
-                expect(wrapper.vm.urlSourceOptions).toEqual([OPTION_ADMINISTRATION, OPTION_APP_URL_MISSING]);
-
-                // @ts-expect-error - property does exist, it got injected
-                wrapper.vm.settingsStoreSavingSettings = 'success';
-                await flushPromises();
-
-                expect(wrapper.find(SELECT).exists()).toBe(false);
-            });
-
-            it('should keep the select after the save while app_url stays configured', async () => {
-                Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
-
-                const wrapper = await createWrapperWithAppUrl([APP_URL_SOURCES[0]]);
-                await flushPromises();
 
                 // @ts-expect-error - property does exist, it got injected
                 wrapper.vm.settingsStoreSavingSettings = 'success';
                 await flushPromises();
 
                 expect(wrapper.find(SELECT).exists()).toBe(true);
-            });
-
-            it('should hide the select while administration is configured', async () => {
-                Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'administration' });
-
-                const wrapper = await createWrapperWithAppUrl([APP_URL_SOURCES[0]]);
-                await flushPromises();
-
-                expect(wrapper.find(SELECT).exists()).toBe(false);
-            });
-
-            it('should not add the marked option when the APP_URL is available', async () => {
-                Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
-
-                const wrapper = await createWrapperWithAppUrl();
-                await flushPromises();
-
-                expect(wrapper.vm.urlSourceOptions.map(({ label }) => label)).toEqual([
-                    'swag-paypal-settings.webhook.urlSource.administration',
-                    'swag-paypal-settings.webhook.urlSource.app_url',
-                ]);
-            });
-
-            it('should hide the select without any source', async () => {
-                Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
-
-                const wrapper = await createWrapperWithAppUrl([]);
-                await flushPromises();
-
-                expect(wrapper.find(SELECT).exists()).toBe(false);
             });
         });
     });

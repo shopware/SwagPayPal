@@ -54,15 +54,13 @@ class WebhookUrlBuilder
     public function getSources(): array
     {
         $sources = [];
-        $urls = [];
         foreach (WebhookUrlSource::cases() as $source) {
             $url = $this->buildFor('token', $source);
             $host = $url === null ? null : \parse_url($url, \PHP_URL_HOST);
-            if (!\is_string($host) || \in_array($url, $urls, true)) {
+            if (!\is_string($host)) {
                 continue;
             }
 
-            $urls[] = $url;
             $port = \parse_url($url, \PHP_URL_PORT);
             $sources[] = ['source' => $source->value, 'host' => $port === null ? $host : $host . ':' . $port];
         }

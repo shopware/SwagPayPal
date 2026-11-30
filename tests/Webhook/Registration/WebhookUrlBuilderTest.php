@@ -180,14 +180,20 @@ class WebhookUrlBuilderTest extends TestCase
             ['source' => 'administration', 'host' => 'shop.example'],
             ['source' => 'app_url', 'host' => 'app.example:8443'],
         ]];
-        yield 'with the same URL' => ['https://shop.example', [['source' => 'administration', 'host' => 'shop.example']]];
+        yield 'with the same URL' => ['https://shop.example', [
+            ['source' => 'administration', 'host' => 'shop.example'],
+            ['source' => 'app_url', 'host' => 'shop.example'],
+        ]];
     }
 
-    public function testGetSourcesWithoutARequestOffersTheAppUrlOnce(): void
+    public function testGetSourcesWithoutARequestListsBothSources(): void
     {
         $builder = $this->createBuilder($this->createRouter('http', 8000), false, 'https://app.example');
 
-        static::assertSame([['source' => 'administration', 'host' => 'app.example']], $builder->getSources());
+        static::assertSame([
+            ['source' => 'administration', 'host' => 'app.example'],
+            ['source' => 'app_url', 'host' => 'app.example'],
+        ], $builder->getSources());
     }
 
     #[DataProvider('provideMaskedUrls')]
