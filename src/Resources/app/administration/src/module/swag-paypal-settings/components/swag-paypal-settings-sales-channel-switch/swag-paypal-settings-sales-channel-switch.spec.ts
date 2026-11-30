@@ -3,7 +3,7 @@ import SwagPayPalSettingsSalesChannelSwitch from '.';
 
 Shopware.Component.register('swag-paypal-settings-sales-channel-switch', Promise.resolve(SwagPayPalSettingsSalesChannelSwitch));
 
-async function createWrapper(props: { showDefaultPayment?: boolean } = {}) {
+async function createWrapper(props: { showDefaultPayment?: boolean; allowViewers?: boolean } = {}) {
     return mount(
         await Shopware.Component.build('swag-paypal-settings-sales-channel-switch') as typeof SwagPayPalSettingsSalesChannelSwitch,
         {
@@ -52,6 +52,20 @@ describe('swag-paypal-settings-sales-channel-switch', () => {
         const wrapper = await createWrapper({ showDefaultPayment: false });
         expect(wrapper.find('.swag-paypal-settings-sales-channel-switch__default').exists()).toBe(false);
         expect(wrapper.find('.sw-single-select').exists()).toBe(true);
+    });
+
+    it.each([
+        [['swag_paypal.editor'], false, true],
+        [['swag_paypal.viewer'], false, false],
+        [['swag_paypal.viewer'], true, true],
+        [[], true, false],
+    ])('should let %s select a Sales Channel with allowViewers %s: %s', async (roles, allowViewers, selectable) => {
+        global.activeAclRoles = roles;
+        const wrapper = await createWrapper({ allowViewers });
+
+        expect(wrapper.vm.canSelect).toBe(selectable);
+
+        global.activeAclRoles = [];
     });
 
     it('should fetch sales channels on creation', async () => {
