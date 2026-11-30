@@ -25,12 +25,14 @@ export default Shopware.Component.wrapComponentConfig({
     data(): {
         allWebhookStatus: Record<string, string | undefined>;
         allUrlSources: Record<string, UrlSources | undefined>;
+        appUrlMissingSalesChannels: Record<string, boolean>;
         failedSalesChannels: Record<string, boolean>;
         status: 'none' | 'fetching' | 'refreshing';
     } {
         return {
             allWebhookStatus: {},
             allUrlSources: {},
+            appUrlMissingSalesChannels: {},
             failedSalesChannels: {},
             status: 'none',
         };
@@ -49,16 +51,39 @@ export default Shopware.Component.wrapComponentConfig({
             return this.allUrlSources[String(this.settingsStore.salesChannel)] ?? [];
         },
 
+        appUrlUnavailable(): boolean {
+            return this.urlSources.length > 0 && !this.urlSources.some(({ source }) => source === 'app_url');
+        },
+
+        configuredAppUrlIsMissing(): boolean {
+            return this.appUrlUnavailable && this.settingsStore.get('SwagPayPal.settings.webhookUrlSource') === 'app_url';
+        },
+
+        // A configured APP_URL that went missing stays selectable until the save, so the merchant can switch back
+        appUrlMissing(): boolean {
+            return this.configuredAppUrlIsMissing
+                || (this.appUrlUnavailable && !!this.appUrlMissingSalesChannels[String(this.settingsStore.salesChannel)]);
+        },
+
         // The sources are only worth a choice when they differ
         hasUrlSourceChoice(): boolean {
-            return this.urlSources.length > 1;
+            return this.urlSources.length > 1 || this.appUrlMissing;
         },
 
         urlSourceOptions(): { value: UrlSources[number]['source']; label: string }[] {
-            return this.urlSources.map(({ source, host }) => ({
+            const options = this.urlSources.map(({ source, host }) => ({
                 value: source,
                 label: this.$t(`swag-paypal-settings.webhook.urlSource.${source}`, { host }),
             }));
+
+            if (this.appUrlMissing) {
+                options.push({
+                    value: 'app_url',
+                    label: this.$t('swag-paypal-settings.webhook.urlSource.app_url_missing'),
+                });
+            }
+
+            return options;
         },
 
         webhookStatusLabel() {
@@ -108,6 +133,14 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     watch: {
+        configuredAppUrlIsMissing: {
+            immediate: true,
+            handler(missing: boolean) {
+                if (missing) {
+                    this.appUrlMissingSalesChannels[String(this.settingsStore.salesChannel)] = true;
+                }
+            },
+        },
         'settingsStore.salesChannel': {
             immediate: true,
             handler() {
@@ -155,6 +188,7 @@ export default Shopware.Component.wrapComponentConfig({
         forgetWebhookStatus(salesChannelId: string | null) {
             delete this.allWebhookStatus[String(salesChannelId)];
             delete this.allUrlSources[String(salesChannelId)];
+            delete this.appUrlMissingSalesChannels[String(salesChannelId)];
             delete this.failedSalesChannels[String(salesChannelId)];
         },
 
