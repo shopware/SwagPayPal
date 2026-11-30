@@ -65,7 +65,7 @@ const stubs = {
     },
 };
 
-function createLine(line: Partial<Line> = {}): Line {
+function createLine(line: Partial<Omit<Line, 'id'>> & { id?: string } = {}): Line {
     return {
         id: LINE_ID,
         level: 400,
@@ -79,7 +79,7 @@ function createLine(line: Partial<Line> = {}): Line {
 }
 
 function createLines(lines: Line[], total = lines.length) {
-    return Object.assign([...lines], { total });
+    return Object.assign([...lines], { total }) as unknown as TEntityCollection<'swag_paypal_log'>;
 }
 
 async function createWrapper({
@@ -406,7 +406,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
         it('should reload from the error state and show the grid again after a success', async () => {
             const { wrapper } = await createFailedWrapper();
             wrapper.vm.logRepository.search = jest.fn((criteria: TCriteria) => Promise.resolve(
-                criteria.aggregations.length > 0 ? { aggregations: {} } : createLines([createLine()]),
+                criteria.aggregations.length > 0 ? { aggregations: {} } as unknown as ReturnType<typeof createLines> : createLines([createLine()]),
             ));
 
             await wrapper.find('.swag-paypal-settings-diagnostics-log__error-reload').trigger('click');
