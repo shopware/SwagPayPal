@@ -2886,7 +2886,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        result?: string;
+                        result: string;
+                        /** @description The sources with their own host the webhook can be registered for, the Administration's first */
+                        urlSources: {
+                            /** @enum {string} */
+                            source: "administration" | "app_url";
+                            host: string;
+                        }[];
                     };
                 };
             };

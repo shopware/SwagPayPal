@@ -1,4 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Added the setting "Webhook URL" to the tab "Advanced" to register the webhook for the `APP_URL` instead of the URL of the Administration (shopware/SwagPayPal#800)
 - Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
 - Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
