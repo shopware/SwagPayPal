@@ -365,6 +365,96 @@ describe('swag-paypal-settings-diagnostics-log', () => {
         });
     });
 
+    describe('superseded requests', () => {
+        function defer<T>() {
+            let resolve!: (value: T) => void;
+            const promise = new Promise<T>((done) => { resolve = done; });
+
+            return { promise, resolve };
+        }
+
+        it('should ignore a response that arrives after the one of a newer request', async () => {
+            const { wrapper } = await createWrapper();
+            const older = defer<ReturnType<typeof createLines>>();
+            const newer = defer<ReturnType<typeof createLines>>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(older.promise)
+                .mockReturnValueOnce(newer.promise);
+
+            const first = wrapper.vm.loadLines();
+            const second = wrapper.vm.loadLines();
+
+            newer.resolve(createLines([createLine({ id: 'newer' })], 1));
+            await second;
+            older.resolve(createLines([createLine({ id: 'older' })], 7));
+            await first;
+
+            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['newer']);
+            expect(wrapper.vm.total).toBe(1);
+            expect(wrapper.vm.isLoading).toBe(false);
+        });
+
+        it('should keep loading until the newest request answers', async () => {
+            const { wrapper } = await createWrapper();
+            const older = defer<ReturnType<typeof createLines>>();
+            const newer = defer<ReturnType<typeof createLines>>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(older.promise)
+                .mockReturnValueOnce(newer.promise);
+
+            const first = wrapper.vm.loadLines();
+            const second = wrapper.vm.loadLines();
+
+            older.resolve(createLines([createLine({ id: 'older' })]));
+            await first;
+
+            expect(wrapper.vm.isLoading).toBe(true);
+
+            newer.resolve(createLines([createLine({ id: 'newer' })]));
+            await second;
+
+            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['newer']);
+            expect(wrapper.vm.isLoading).toBe(false);
+        });
+
+        it('should not notify about the failure of a superseded request', async () => {
+            const { wrapper } = await createWrapper();
+            wrapper.vm.createNotificationError = jest.fn();
+            const newer = defer<ReturnType<typeof createLines>>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(Promise.reject(new Error('failed')))
+                .mockReturnValueOnce(newer.promise);
+
+            const first = wrapper.vm.loadLines();
+            const second = wrapper.vm.loadLines();
+            await first;
+
+            expect(wrapper.vm.createNotificationError).not.toHaveBeenCalled();
+
+            newer.resolve(createLines([createLine()]));
+            await second;
+        });
+
+        it('should ignore a code options response that arrives after the one of a newer request', async () => {
+            const { wrapper } = await createWrapper();
+            const older = defer<unknown>();
+            const newer = defer<unknown>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(older.promise)
+                .mockReturnValueOnce(newer.promise);
+
+            const first = wrapper.vm.loadFilterOptions();
+            const second = wrapper.vm.loadFilterOptions();
+
+            newer.resolve({ aggregations: { codes: { buckets: [{ key: 'NEWER' }] } } });
+            await second;
+            older.resolve({ aggregations: { codes: { buckets: [{ key: 'OLDER' }] } } });
+            await first;
+
+            expect(wrapper.vm.codes).toEqual(['NEWER']);
+        });
+    });
+
     describe('code options', () => {
         it('should aggregate the codes of all lines', async () => {
             const { wrapper, logSearch } = await createWrapper();

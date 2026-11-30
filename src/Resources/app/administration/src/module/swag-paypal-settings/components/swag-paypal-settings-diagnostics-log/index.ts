@@ -61,6 +61,8 @@ export default Shopware.Component.wrapComponentConfig({
         period: Period;
         codes: string[];
         detailLineId: string | null;
+        linesRequest: number;
+        filterOptionsRequest: number;
     } {
         return {
             lines: [],
@@ -74,6 +76,8 @@ export default Shopware.Component.wrapComponentConfig({
             period: 'all',
             codes: [],
             detailLineId: null,
+            linesRequest: 0,
+            filterOptionsRequest: 0,
         };
     },
 
@@ -230,15 +234,25 @@ export default Shopware.Component.wrapComponentConfig({
             return criteria;
         },
 
+        // A response only counts while no newer request was started, the slower one may arrive last
         async loadLines() {
+            const request = ++this.linesRequest;
             this.isLoading = true;
 
             try {
                 const lines = await this.logRepository.search(this.createCriteria(), Shopware.Context.api);
 
+                if (request !== this.linesRequest) {
+                    return;
+                }
+
                 this.lines = lines;
                 this.total = lines.total ?? 0;
             } catch (errorResponse) {
+                if (request !== this.linesRequest) {
+                    return;
+                }
+
                 this.createNotificationError({
                     title: this.$t('swag-paypal-settings.diagnostics.log.title'),
                     message: this.$t('swag-paypal-settings.diagnostics.log.errorMessage', {
@@ -246,11 +260,14 @@ export default Shopware.Component.wrapComponentConfig({
                     }),
                 });
             } finally {
-                this.isLoading = false;
+                if (request === this.linesRequest) {
+                    this.isLoading = false;
+                }
             }
         },
 
         async loadFilterOptions() {
+            const request = ++this.filterOptionsRequest;
             const criteria = new Criteria(1, 1);
             criteria.addAggregation(Criteria.terms('codes', 'code'));
             criteria.addFilter(Criteria.not('AND', [Criteria.equals('code', null)]));
@@ -262,6 +279,11 @@ export default Shopware.Component.wrapComponentConfig({
 
             try {
                 const result = await this.logRepository.search(criteria, Shopware.Context.api);
+
+                if (request !== this.filterOptionsRequest) {
+                    return;
+                }
+
                 const buckets = (result.aggregations?.codes as { buckets?: { key: string | null }[] } | undefined)
                     ?.buckets ?? [];
 
@@ -270,6 +292,10 @@ export default Shopware.Component.wrapComponentConfig({
                     .filter((key): key is string => !!key)
                     .sort((a, b) => a.localeCompare(b));
             } catch (errorResponse) {
+                if (request !== this.filterOptionsRequest) {
+                    return;
+                }
+
                 this.createNotificationError({
                     title: this.$t('swag-paypal-settings.diagnostics.log.title'),
                     message: this.$t('swag-paypal-settings.diagnostics.log.errorMessage', {
