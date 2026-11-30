@@ -38,7 +38,9 @@ use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Diagnostics\Severity;
+use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
+use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
@@ -163,6 +165,31 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox)], $result->findings);
     }
 
+    #[DataProvider('provideSalesChannelTypes')]
+    public function testInactiveWithoutApiCredentials(string $typeId): void
+    {
+        $salesChannel = self::createSalesChannel(typeId: $typeId);
+        $salesChannel->setId($this->salesChannelId);
+
+        $settingsValidation = $this->createMock(SettingsValidationServiceInterface::class);
+        $settingsValidation->expects($this->once())->method('validate')->with($this->salesChannelId)->willThrowException(new PayPalSettingsInvalidException('clientId'));
+
+        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, settingsValidation: $settingsValidation)
+            ->check($this->salesChannelId, Context::createDefaultContext(), false);
+
+        static::assertSame(ExpressCallbackStatus::Inactive, $result->status);
+        static::assertSame([], $result->findings);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideSalesChannelTypes(): iterable
+    {
+        yield 'storefront' => [Defaults::SALES_CHANNEL_TYPE_STOREFRONT];
+        yield 'headless' => [Defaults::SALES_CHANNEL_TYPE_API];
+    }
+
     public function testHeadlessSalesChannelsWithAStoreApiUrlOnAnotherHostAreNotTested(): void
     {
         $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);
@@ -269,6 +296,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             new StoreApiUrlStorage(new KeyValueStorageMock(), new NullLogger()),
             $this->createMock(TrustedHosts::class),
             $this->createMock(CredentialsUtilInterface::class),
+            $this->createMock(SettingsValidationServiceInterface::class),
         );
 
         $this->expectExceptionObject(SalesChannelException::salesChannelNotFound($this->salesChannelId));
@@ -300,6 +328,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         ?CredentialsUtilInterface $credentialsUtil = null,
         ?ReachabilityProbe $probe = null,
         ?CallbackUrlBuilder $urlBuilder = null,
+        ?SettingsValidationServiceInterface $settingsValidation = null,
     ): ExpressCallbackDiagnostics {
         $storage = new LastCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($lastCallback !== null) {
@@ -329,6 +358,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $storeApiUrlStorage,
             $trustedHosts,
             $credentialsUtil,
+            $settingsValidation ?? $this->createMock(SettingsValidationServiceInterface::class),
         );
     }
 
