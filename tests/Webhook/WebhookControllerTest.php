@@ -116,7 +116,10 @@ class WebhookControllerTest extends TestCase
             ['source' => 'administration', 'host' => 'shop.example'],
             ['source' => 'app_url', 'host' => 'app.example'],
         ]];
-        yield 'with the APP_URL of the Administration' => ['https://shop.example', [['source' => 'administration', 'host' => 'shop.example']]];
+        yield 'with the APP_URL of the Administration' => ['https://shop.example', [
+            ['source' => 'administration', 'host' => 'shop.example'],
+            ['source' => 'app_url', 'host' => 'shop.example'],
+        ]];
     }
 
     public function testStatusWebhookTakesTheStatusFromTheService(): void
