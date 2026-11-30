@@ -1,6 +1,5 @@
-import type * as PayPal from 'SwagPayPal/types';
-
-export type Severity = PayPal.Diagnostics<'webhook_finding'>['severity'];
+// mirrors the cases of Swag\PayPal\Diagnostics\Severity
+export type Severity = 'error' | 'warning' | 'notice' | 'unknown';
 
 export type DiagnosticsStatus = 'error' | 'warning' | 'info' | 'passed' | 'not-observed';
 
