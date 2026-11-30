@@ -269,6 +269,30 @@ class WebhookServiceTest extends TestCase
         static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(null));
     }
 
+    public function testRegisterWebhookCreatesAnOwnWebhookForASalesChannelThatOnlyOverridesTheUrlSource(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'rootId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 'rootToken');
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url', TestDefaults::SALES_CHANNEL);
+
+        $this->webhookResource->expects($this->never())->method('getWebhookUrl');
+        $this->webhookResource->expects($this->never())->method('updateWebhook');
+        $this->webhookResource->expects($this->never())->method('deleteWebhook');
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('createWebhook')
+            ->with(static::matchesRegularExpression('#^https://app\.example/api/_action/paypal/webhook/execute\?sw-token=[a-zA-Z0-9]{32}$#'), static::anything(), TestDefaults::SALES_CHANNEL)
+            ->willReturn('ownId');
+
+        static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(TestDefaults::SALES_CHANNEL));
+
+        static::assertSame('ownId', $this->systemConfig->get(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+        static::assertNotSame('rootToken', $this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN, TestDefaults::SALES_CHANNEL));
+        static::assertSame('rootId', $this->systemConfig->get(Settings::WEBHOOK_ID));
+        static::assertSame('rootToken', $this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN));
+    }
+
     public function testRegisterWebhookUpdatesTheUrlForAChangedSource(): void
     {
         [$service] = $this->createServiceWithAppUrl('https://app.example');

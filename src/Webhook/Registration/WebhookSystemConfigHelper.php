@@ -119,14 +119,12 @@ class WebhookSystemConfigHelper
                 continue;
             }
 
-            $newSettings = $this->fetchSettings($salesChannelId);
-            if (\array_filter($newSettings) === []) {
-                // has no own valid configuration
+            if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
+                // has no own configuration
                 continue;
             }
 
-            $newSettings[Settings::SANDBOX] = $this->systemConfigService->get(Settings::SANDBOX, $salesChannelId);
-            if ($this->settingsValidationService->checkForMissingSetting($newSettings) !== null) {
+            if ($this->settingsValidationService->checkForMissingSetting($this->fetchSettings($salesChannelId, true)) !== null) {
                 // this sales channel has no valid setting
                 continue;
             }

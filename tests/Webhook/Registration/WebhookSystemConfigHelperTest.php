@@ -250,4 +250,35 @@ class WebhookSystemConfigHelperTest extends TestCase
             ];
         }
     }
+
+    public function testCheckWebhookAfterRegistersASalesChannelThatOnlyOverridesTheUrlSource(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url'], self::SALES_CHANNEL_ID);
+
+        $this->webhookService
+            ->expects($this->once())
+            ->method('registerWebhook')
+            ->with(self::SALES_CHANNEL_ID);
+
+        static::assertSame([], $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]));
+    }
+
+    public function testCheckWebhookAfterSkipsASalesChannelWithoutOwnConfiguration(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
+
+        $this->webhookService->expects($this->never())->method('registerWebhook');
+
+        $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
+    }
+
+    public function testCheckWebhookAfterSkipsAnOverridingSalesChannelWithoutEffectiveCredentials(): void
+    {
+        $this->systemConfigService->setMultiple([Settings::WEBHOOK_URL_SOURCE => 'app_url'], self::SALES_CHANNEL_ID);
+
+        $this->webhookService->expects($this->never())->method('registerWebhook');
+
+        $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
+    }
 }
