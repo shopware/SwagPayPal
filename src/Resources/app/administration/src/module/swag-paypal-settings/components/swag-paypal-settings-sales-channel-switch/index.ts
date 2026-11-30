@@ -21,6 +21,21 @@ export default Shopware.Component.wrapComponentConfig({
         'SwagPaypalPaymentMethodService',
     ],
 
+    props: {
+        showDefaultPayment: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+
+        // Every check of the diagnostics needs a Sales Channel
+        allowViewers: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+    },
+
     data(): {
         isLoading: boolean;
         salesChannels: SalesChannel[];
@@ -36,6 +51,10 @@ export default Shopware.Component.wrapComponentConfig({
     computed: {
         settingsStore() {
             return Shopware.Store.get('swagPayPalSettings');
+        },
+
+        canSelect(): boolean {
+            return this.acl.can('swag_paypal.editor') || (this.allowViewers && this.acl.can('swag_paypal.viewer'));
         },
 
         salesChannelRepository() {
