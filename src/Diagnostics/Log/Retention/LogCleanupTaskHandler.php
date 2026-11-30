@@ -40,15 +40,15 @@ class LogCleanupTaskHandler extends ScheduledTaskHandler
     {
         $this->deleteOlderThan($this->clock->now()->modify(\sprintf('-%d days', $this->maxAgeInDays)));
 
-        $boundary = $this->connection->fetchOne(
-            'SELECT `created_at` FROM `swag_paypal_log` ORDER BY `created_at` DESC LIMIT 1 OFFSET :maxLines',
-            ['maxLines' => $this->maxLines],
-            ['maxLines' => ParameterType::INTEGER],
+        $oldestKept = $this->connection->fetchOne(
+            'SELECT `created_at` FROM `swag_paypal_log` ORDER BY `created_at` DESC LIMIT 1 OFFSET :offset',
+            ['offset' => \max(0, $this->maxLines - 1)],
+            ['offset' => ParameterType::INTEGER],
         );
 
-        if (\is_string($boundary)) {
-            // includes the boundary line
-            $this->deleteOlderThan((new \DateTimeImmutable($boundary, new \DateTimeZone('UTC')))->modify('+1 millisecond'));
+        if (\is_string($oldestKept)) {
+            // lines sharing its timestamp stay, so a few more than the maximum can remain
+            $this->deleteOlderThan(new \DateTimeImmutable($oldestKept, new \DateTimeZone('UTC')));
         }
     }
 
