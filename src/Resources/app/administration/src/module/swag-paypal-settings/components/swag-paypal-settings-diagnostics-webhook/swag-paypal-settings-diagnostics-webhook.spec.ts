@@ -41,7 +41,7 @@ function createResult(result: Partial<WebhookResult> = {}): WebhookResult {
         registration: 'valid',
         lastWebhook: null,
         registeredUrl: null,
-        candidateUrls: [],
+        expectedUrl: null,
         missedEvents: null,
         findings: [],
         ...result,
@@ -51,7 +51,7 @@ function createResult(result: Partial<WebhookResult> = {}): WebhookResult {
 async function createWrapper(service: {
     webhook?: () => Promise<WebhookResult>;
     webhookReachability?: () => Promise<ReachabilityResult[]>;
-    webhookTest?: (salesChannelId: string, target: 'registered' | 'administration' | 'app_url') => Promise<{ eventId: string; sentAt: string }>;
+    webhookTest?: (salesChannelId: string, target: 'registered' | 'expected') => Promise<{ eventId: string; sentAt: string }>;
     webhookTestArrival?: () => Promise<{ arrived: boolean }>;
     translate?: jest.Mock;
 } = {}) {
@@ -291,7 +291,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             webhook: () => Promise.resolve(createResult({
                 registration: 'invalid',
                 registeredUrl: 'https://old-shop.example/webhook',
-                candidateUrls: [{ source: 'administration', url: 'https://shop.example/webhook' }],
+                expectedUrl: 'https://shop.example/webhook',
                 lastWebhook: { at: '2026-11-12T10:00:00+00:00', eventType: 'PAYMENT.CAPTURE.COMPLETED', outcome: 'failed', eventId: 'WH-1' },
                 findings: [
                     { type: 'registration_invalid', severity: 'warning' },
@@ -316,7 +316,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             webhook: () => Promise.resolve(createResult({
                 registration: 'invalid',
                 registeredUrl: 'https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>',
-                candidateUrls: [{ source: 'administration', url: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>' }],
+                expectedUrl: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>',
                 findings: [{ type: 'registration_invalid', severity: 'warning' }],
             })),
         });
@@ -324,7 +324,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
 
         expect(wrapper.find(`${BLOCK}__registered-url code`).text())
             .toBe('https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>');
-        expect(wrapper.find(`${BLOCK}__candidate-url--administration code`).text())
+        expect(wrapper.find(`${BLOCK}__expected-url code`).text())
             .toBe('https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>');
     });
 
@@ -336,7 +336,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             webhook: () => Promise.resolve(createResult({
                 registration: 'invalid',
                 registeredUrl: url,
-                candidateUrls: [{ source: 'administration', url }],
+                expectedUrl: url,
                 findings: [{ type: 'registration_outdated', severity: 'warning' }],
             })),
         });
@@ -350,7 +350,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
         expect(finding.find('.swag-paypal-settings-diagnostics-item__content').text())
             .toContain('swag-paypal-settings.diagnostics.webhook.findings.registration_outdated.description');
         expect(wrapper.find(`${BLOCK}__registered-url code`).text()).toBe(url);
-        expect(wrapper.find(`${BLOCK}__candidate-url--administration code`).text()).toBe(url);
+        expect(wrapper.find(`${BLOCK}__expected-url code`).text()).toBe(url);
     });
 
     it('should explain missed events', async () => {
@@ -506,7 +506,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             expect(missing.classes()).toContain(`${BLOCK.slice(1)}__test--missing`);
             expect(missing.element.tagName).toBe('DETAILS');
             expect(missing.text()).toContain('swag-paypal-settings.diagnostics.webhook.test.missing.description');
-            expect(missing.text()).not.toContain('swag-paypal-settings.diagnostics.webhook.test.missing.descriptionCandidate');
+            expect(missing.text()).not.toContain('swag-paypal-settings.diagnostics.webhook.test.missing.descriptionExpected');
             expect(wrapper.find(`${BLOCK}__test-button`).attributes('disabled')).toBeUndefined();
 
             jest.advanceTimersByTime(30000);
@@ -537,7 +537,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             const invalid = () => Promise.resolve(createResult({
                 registration: 'invalid',
                 registeredUrl: 'https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>',
-                candidateUrls: [{ source: 'administration', url: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>' }],
+                expectedUrl: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>',
                 findings: [{ type: 'registration_invalid', severity: 'warning' }],
             }));
 
@@ -547,7 +547,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
 
                 expect(wrapper.find(`${BLOCK}__test-button`).exists()).toBe(false);
                 expect(wrapper.find(`${BLOCK}__registered-url ${BLOCK}__test-registered-button`).exists()).toBe(true);
-                expect(wrapper.find(`${BLOCK}__candidate-url--administration ${BLOCK}__test-candidate-button`).exists()).toBe(true);
+                expect(wrapper.find(`${BLOCK}__expected-url ${BLOCK}__test-expected-button`).exists()).toBe(true);
             });
 
             it('should offer a test webhook only for the URLs PayPal and the shop know', async () => {
@@ -555,28 +555,28 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
                     webhook: () => Promise.resolve(createResult({
                         registration: 'invalid',
                         registeredUrl: null,
-                        candidateUrls: [{ source: 'administration', url: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>' }],
+                        expectedUrl: 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>',
                         findings: [{ type: 'registration_invalid', severity: 'warning' }],
                     })),
                 });
                 await flushPromises();
 
                 expect(wrapper.find(`${BLOCK}__test-registered-button`).exists()).toBe(false);
-                expect(wrapper.find(`${BLOCK}__test-candidate-button`).exists()).toBe(true);
+                expect(wrapper.find(`${BLOCK}__test-expected-button`).exists()).toBe(true);
             });
 
-            it('should send the test webhook to the Administration URL and name it', async () => {
+            it('should send the test webhook to the expected URL and name it', async () => {
                 const wrapper = await createWrapper({ webhook: invalid });
                 await flushPromises();
 
-                await wrapper.find(`${BLOCK}__test-candidate-button`).trigger('click');
+                await wrapper.find(`${BLOCK}__test-expected-button`).trigger('click');
                 await flushPromises();
 
-                expect(wrapper.vm.SwagPayPalDiagnosticsService.webhookTest).toHaveBeenCalledWith(SALES_CHANNEL_ID, 'administration');
+                expect(wrapper.vm.SwagPayPalDiagnosticsService.webhookTest).toHaveBeenCalledWith(SALES_CHANNEL_ID, 'expected');
                 expect(wrapper.find(`${BLOCK}__test`).find('.swag-paypal-settings-diagnostics-item__subtitle').text())
-                    .toBe('swag-paypal-settings.diagnostics.webhook.labelAdministrationUrl');
+                    .toBe('swag-paypal-settings.diagnostics.webhook.labelExpectedUrl');
                 expect(wrapper.find(`${BLOCK}__test-registered-button`).attributes('disabled')).toBeDefined();
-                expect(wrapper.find(`${BLOCK}__test-candidate-button`).attributes('disabled')).toBeDefined();
+                expect(wrapper.find(`${BLOCK}__test-expected-button`).attributes('disabled')).toBeDefined();
 
                 for (let i = 0; i < 20; i += 1) {
                     jest.advanceTimersByTime(3000);
@@ -584,11 +584,11 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
                 }
 
                 const missing = wrapper.find(`${BLOCK}__test`);
-                expect(wrapper.vm.webhookTests[SALES_CHANNEL_ID]).toEqual({ status: 'missing', target: 'administration' });
-                expect(missing.text()).toContain('swag-paypal-settings.diagnostics.webhook.test.missing.descriptionCandidate');
+                expect(wrapper.vm.webhookTests[SALES_CHANNEL_ID]).toEqual({ status: 'missing', target: 'expected' });
+                expect(missing.text()).toContain('swag-paypal-settings.diagnostics.webhook.test.missing.descriptionExpected');
                 expect(missing.find('.swag-paypal-settings-diagnostics-item__subtitle').text())
-                    .toBe('swag-paypal-settings.diagnostics.webhook.labelAdministrationUrl');
-                expect(wrapper.find(`${BLOCK}__test-candidate-button`).attributes('disabled')).toBeUndefined();
+                    .toBe('swag-paypal-settings.diagnostics.webhook.labelExpectedUrl');
+                expect(wrapper.find(`${BLOCK}__test-expected-button`).attributes('disabled')).toBeUndefined();
             });
 
             it('should send the test webhook to the registered URL', async () => {
@@ -633,14 +633,11 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             });
         });
 
-        function createRegistrationResult(registration: 'missing' | 'invalid', withAppUrl = true) {
+        function createRegistrationResult(registration: 'missing' | 'invalid') {
             return createResult({
                 registration,
                 registeredUrl: registration === 'invalid' ? 'https://old.example/webhook?sw-token=<token>' : null,
-                candidateUrls: [
-                    { source: 'administration', url: 'https://shop.example/webhook?sw-token=<token>' },
-                    ...(withAppUrl ? [{ source: 'app_url' as const, url: 'https://app.example/webhook?sw-token=<token>' }] : []),
-                ],
+                expectedUrl: registration === 'invalid' ? 'https://shop.example/webhook?sw-token=<token>' : null,
                 findings: [{ type: `registration_${registration}`, severity: registration === 'missing' ? 'error' : 'warning' }],
             });
         }
@@ -654,21 +651,21 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             const finding = wrapper.find(`${BLOCK}__finding`);
             expect(finding.element.tagName).toBe('DIV');
             expect(finding.find('.swag-paypal-settings-diagnostics-item__content').exists()).toBe(false);
-            expect(wrapper.find(`${BLOCK}__candidate-url--administration`).exists()).toBe(false);
+            expect(wrapper.find(`${BLOCK}__expected-url`).exists()).toBe(false);
 
             const link = finding.findComponent<{ props: () => { to: unknown } }>('.swag-paypal-settings-diagnostics-item__subtitle .mt-link');
             expect(link.props('to')).toEqual({ name: 'swag.paypal.settings.index.advanced' });
             expect(link.text()).toBe('swag-paypal-settings.diagnostics.advancedTab');
         });
 
-        it('should show where a registration for another URL could point and link to the Advanced tab', async () => {
+        it('should show where a registration for another URL should point and link to the Advanced tab', async () => {
             Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
 
             const wrapper = await createWrapper({ webhook: () => Promise.resolve(createRegistrationResult('invalid')) });
             await flushPromises();
 
-            expect(wrapper.find(`${BLOCK}__candidate-url--administration code`).text()).toBe('https://shop.example/webhook?sw-token=<token>');
-            expect(wrapper.find(`${BLOCK}__candidate-url--app_url code`).text()).toBe('https://app.example/webhook?sw-token=<token>');
+            expect(wrapper.find(`${BLOCK}__registered-url code`).text()).toBe('https://old.example/webhook?sw-token=<token>');
+            expect(wrapper.find(`${BLOCK}__expected-url code`).text()).toBe('https://shop.example/webhook?sw-token=<token>');
 
             const link = wrapper.findComponent<{ props: () => { to: unknown } }>('.swag-paypal-settings-diagnostics-item__content .mt-link');
             expect(link.props('to')).toEqual({ name: 'swag.paypal.settings.index.advanced' });
@@ -685,27 +682,23 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             expect(wrapper.text()).not.toContain('buttonRegister');
         });
 
-        it('should offer a test webhook for each candidate of an invalid registration', async () => {
+        it('should show a finding instead of the expected URL when the APP_URL is missing', async () => {
             Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
 
-            const wrapper = await createWrapper({ webhook: () => Promise.resolve(createRegistrationResult('invalid')) });
+            const wrapper = await createWrapper({
+                webhook: () => Promise.resolve(createResult({
+                    registration: 'invalid',
+                    registeredUrl: 'https://old.example/webhook?sw-token=<token>',
+                    findings: [{ type: 'registration_app_url_missing', severity: 'error' }],
+                })),
+            });
             await flushPromises();
 
-            expect(wrapper.findAll(`${BLOCK}__test-candidate-button`)).toHaveLength(2);
-        });
-
-        it('should send the test webhook to the APP_URL and name it', async () => {
-            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-
-            const wrapper = await createWrapper({ webhook: () => Promise.resolve(createRegistrationResult('invalid')) });
-            await flushPromises();
-
-            await wrapper.find(`${BLOCK}__candidate-url--app_url ${BLOCK}__test-candidate-button`).trigger('click');
-            await flushPromises();
-
-            expect(wrapper.vm.SwagPayPalDiagnosticsService.webhookTest).toHaveBeenCalledWith(SALES_CHANNEL_ID, 'app_url');
-            expect(wrapper.find(`${BLOCK}__test`).find('.swag-paypal-settings-diagnostics-item__subtitle').text())
-                .toBe('swag-paypal-settings.diagnostics.webhook.labelAppUrl');
+            const finding = wrapper.find(`${BLOCK}__finding`);
+            expect(finding.element.tagName).toBe('DIV');
+            expect(finding.find('.swag-paypal-settings-diagnostics-item__title').text())
+                .toBe('swag-paypal-settings.diagnostics.webhook.findings.registration_app_url_missing.title');
+            expect(wrapper.find(`${BLOCK}__expected-url`).exists()).toBe(false);
         });
     });
 });

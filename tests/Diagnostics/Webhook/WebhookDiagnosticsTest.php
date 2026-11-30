@@ -37,7 +37,6 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\TestWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
-use Swag\PayPal\Diagnostics\Webhook\WebhookCandidateUrl;
 use Swag\PayPal\Diagnostics\Webhook\WebhookDiagnostics;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFinding;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
@@ -48,11 +47,11 @@ use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
+use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistration;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
-use Swag\PayPal\Webhook\Registration\WebhookUrlSource;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -110,19 +109,13 @@ class WebhookDiagnosticsTest extends TestCase
     #[DataProvider('registrationProvider')]
     public function testRegistration(WebhookRegistrationStatus $status, array $findings, bool $hasUrls): void
     {
-        $result = $this->createDiagnostics($this->createChecker($status), appUrl: 'https://app.example')
+        $result = $this->createDiagnostics($this->createChecker($status))
             ->check($this->salesChannelId, Context::createDefaultContext());
 
         static::assertSame($status, $result->registration);
         static::assertEquals(\array_map(static fn (WebhookFindingType $type) => new WebhookFinding($type), $findings), $result->findings);
         static::assertSame($hasUrls ? 'https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>' : null, $result->registeredUrl);
-        static::assertEquals(
-            $hasUrls ? [
-                new WebhookCandidateUrl(WebhookUrlSource::Administration, 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>'),
-                new WebhookCandidateUrl(WebhookUrlSource::AppUrl, 'https://app.example/api/_action/paypal/webhook/execute?sw-token=<token>'),
-            ] : [],
-            $result->candidateUrls,
-        );
+        static::assertSame($hasUrls ? 'https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>' : null, $result->expectedUrl);
         static::assertNull($result->missedEvents);
     }
 
@@ -146,7 +139,7 @@ class WebhookDiagnosticsTest extends TestCase
         static::assertSame(WebhookRegistrationStatus::Invalid, $result->registration);
         static::assertEquals([new WebhookFinding(WebhookFindingType::RegistrationOutdated)], $result->findings);
         static::assertSame('https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>', $result->registeredUrl);
-        static::assertCount(1, $result->candidateUrls);
+        static::assertSame('https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>', $result->expectedUrl);
     }
 
     public function testRegistrationIsUnknownWhenPayPalCantBeAsked(): void
@@ -274,29 +267,34 @@ class WebhookDiagnosticsTest extends TestCase
         $this->createDiagnostics($checker)->check($this->salesChannelId, Context::createDefaultContext());
     }
 
-    /**
-     * @param list<string> $sources
-     */
-    #[DataProvider('candidateProvider')]
-    public function testCandidateUrlsOfAnInvalidRegistration(string $appUrl, array $sources): void
+    #[DataProvider('expectedUrlProvider')]
+    public function testExpectedUrlOfAnInvalidRegistration(string $source, string $appUrl, string $expectedHost): void
     {
-        $result = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), appUrl: $appUrl)
+        $result = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), appUrl: $appUrl, source: $source)
             ->check($this->salesChannelId, Context::createDefaultContext());
 
-        static::assertSame($sources, \array_map(static fn (WebhookCandidateUrl $candidate) => $candidate->source->value, $result->candidateUrls));
-        foreach ($result->candidateUrls as $candidate) {
-            static::assertStringEndsWith('?sw-token=<token>', $candidate->url);
-        }
+        static::assertSame('https://' . $expectedHost . '/api/_action/paypal/webhook/execute?sw-token=<token>', $result->expectedUrl);
+        static::assertEquals([new WebhookFinding(WebhookFindingType::RegistrationInvalid)], $result->findings);
     }
 
     /**
-     * @return iterable<string, array{string, list<string>}>
+     * @return iterable<string, array{string, string, string}>
      */
-    public static function candidateProvider(): iterable
+    public static function expectedUrlProvider(): iterable
     {
-        yield 'without an APP_URL' => ['', ['administration']];
-        yield 'with an APP_URL' => ['https://app.example', ['administration', 'app_url']];
-        yield 'with the same host' => ['https://shop.example', ['administration']];
+        yield 'administration' => ['administration', 'https://app.example', 'shop.example'];
+        yield 'app_url' => ['app_url', 'https://app.example', 'app.example'];
+    }
+
+    public function testAppUrlWithoutAppUrlIsAFinding(): void
+    {
+        $result = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), source: 'app_url')
+            ->check($this->salesChannelId, Context::createDefaultContext());
+
+        static::assertSame(WebhookRegistrationStatus::Invalid, $result->registration);
+        static::assertNull($result->expectedUrl);
+        static::assertSame('https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=<token>', $result->registeredUrl);
+        static::assertEquals([new WebhookFinding(WebhookFindingType::RegistrationAppUrlMissing)], $result->findings);
     }
 
     public function testReachabilityUrlIsHttpsWithAToken(): void
@@ -321,7 +319,7 @@ class WebhookDiagnosticsTest extends TestCase
         static::assertNull($results[0]->error);
     }
 
-    public function testReachabilityProbesEveryDistinctUrl(): void
+    public function testReachabilityProbesTheConfiguredUrl(): void
     {
         $urls = [];
         $httpClient = new MockHttpClient(static function (string $method, string $url) use (&$urls) {
@@ -330,13 +328,22 @@ class WebhookDiagnosticsTest extends TestCase
             return new MockResponse('', ['http_code' => 204, 'response_headers' => [ReachabilityProbe::HEADER => '1']]);
         });
 
-        $results = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid), httpClient: $httpClient, appUrl: 'https://app.example')
+        $results = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid), httpClient: $httpClient, appUrl: 'https://app.example', source: 'app_url')
             ->testReachability($this->salesChannelId, Context::createDefaultContext());
 
-        static::assertCount(2, $results);
-        static::assertCount(2, $urls);
-        static::assertStringStartsWith('https://shop.example/', $urls[0]);
-        static::assertStringStartsWith('https://app.example/', $urls[1]);
+        static::assertCount(1, $results);
+        static::assertCount(1, $urls);
+        static::assertStringStartsWith('https://app.example/', $urls[0]);
+    }
+
+    public function testReachabilityWithoutTheConfiguredAppUrlFails(): void
+    {
+        $httpClient = new MockHttpClient(static fn () => static::fail('Expected no request'));
+
+        $this->expectException(WebhookAppUrlMissingException::class);
+
+        $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid), httpClient: $httpClient, source: 'app_url')
+            ->testReachability($this->salesChannelId, Context::createDefaultContext());
     }
 
     public function testReachabilityDoesNotRecognizeOtherAnswers(): void
@@ -364,13 +371,13 @@ class WebhookDiagnosticsTest extends TestCase
     }
 
     #[DataProvider('provideExpectedRouterUrls')]
-    public function testSendTestWebhookToTheAdministrationUrl(string $scheme, int $port, string $expectedHost): void
+    public function testSendTestWebhookToTheExpectedUrl(string $scheme, int $port, string $expectedHost): void
     {
         $router = $this->createRouter($scheme, $port);
         $this->client->addResponse($this->createSimulatedEventResponse());
 
         $testWebhook = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), router: $router)
-            ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Administration, Context::createDefaultContext());
+            ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Expected, Context::createDefaultContext());
 
         static::assertSame('WH-MOCK', $testWebhook->eventId);
         static::assertSame(
@@ -397,12 +404,12 @@ class WebhookDiagnosticsTest extends TestCase
         yield 'https on a custom port' => ['https', 8443, 'shop.example:8443'];
     }
 
-    public function testSendTestWebhookToTheAppUrl(): void
+    public function testSendTestWebhookToTheConfiguredAppUrl(): void
     {
         $this->client->addResponse($this->createSimulatedEventResponse());
 
-        $testWebhook = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), appUrl: 'https://app.example')
-            ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::AppUrl, Context::createDefaultContext());
+        $testWebhook = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), appUrl: 'https://app.example', source: 'app_url')
+            ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Expected, Context::createDefaultContext());
 
         static::assertSame('WH-MOCK', $testWebhook->eventId);
         static::assertSame(
@@ -411,14 +418,14 @@ class WebhookDiagnosticsTest extends TestCase
         );
     }
 
-    public function testSendTestWebhookToTheAppUrlWithoutAppUrl(): void
+    public function testSendTestWebhookToTheConfiguredAppUrlWithoutAppUrl(): void
     {
         try {
-            $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid))
-                ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::AppUrl, Context::createDefaultContext());
+            $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), source: 'app_url')
+                ->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Expected, Context::createDefaultContext());
             static::fail('Expected an exception');
-        } catch (DiagnosticsException $e) {
-            static::assertSame('SWAG_PAYPAL_DIAGNOSTICS__NO_APP_URL', $e->getErrorCode());
+        } catch (WebhookAppUrlMissingException $e) {
+            static::assertSame('SWAG_PAYPAL__WEBHOOK_APP_URL_MISSING', $e->getErrorCode());
             static::assertSame(400, $e->getStatusCode());
         }
 
@@ -449,10 +456,9 @@ class WebhookDiagnosticsTest extends TestCase
      */
     public static function provideMissingSettings(): iterable
     {
-        yield 'app URL without an execute token' => [WebhookTestTarget::AppUrl, [Settings::WEBHOOK_ID => self::WEBHOOK_ID]];
         yield 'registered without a webhook ID' => [WebhookTestTarget::Registered, [Settings::WEBHOOK_EXECUTE_TOKEN => self::EXECUTE_TOKEN]];
         yield 'registered without an execute token' => [WebhookTestTarget::Registered, [Settings::WEBHOOK_ID => self::WEBHOOK_ID]];
-        yield 'administration without an execute token' => [WebhookTestTarget::Administration, [Settings::WEBHOOK_ID => self::WEBHOOK_ID]];
+        yield 'expected without an execute token' => [WebhookTestTarget::Expected, [Settings::WEBHOOK_ID => self::WEBHOOK_ID]];
     }
 
     public function testSendTestWebhookLetsPayPalErrorsThrough(): void
@@ -583,6 +589,7 @@ class WebhookDiagnosticsTest extends TestCase
         ?TestClient $client = null,
         bool $salesChannelExists = true,
         string $appUrl = '',
+        string $source = 'administration',
     ): WebhookDiagnostics {
         if ($lastWebhook !== null) {
             $this->clock->modify('2026-11-12 09:00:00');
@@ -602,11 +609,13 @@ class WebhookDiagnosticsTest extends TestCase
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository(\array_fill(0, 10, $salesChannelExists ? [$this->salesChannelId] : []));
 
+        $systemConfigService = new StaticSystemConfigService([...$settings, Settings::WEBHOOK_URL_SOURCE => $source]);
+
         return new WebhookDiagnostics(
             $salesChannelRepository,
             $registrationChecker,
-            new WebhookUrlBuilder($router ?? $this->createRouter('http', 8000), $requestStack, $appUrl),
-            new StaticSystemConfigService($settings),
+            new WebhookUrlBuilder($router ?? $this->createRouter('http', 8000), $requestStack, $systemConfigService, $appUrl),
+            $systemConfigService,
             $this->lastWebhookStorage,
             $this->testWebhookStorage,
             new ReachabilityProbe($httpClient ?? new MockHttpClient(), new HostResolver(static fn () => ['93.184.216.34'])),

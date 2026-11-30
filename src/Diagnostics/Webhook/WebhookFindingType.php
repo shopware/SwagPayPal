@@ -18,9 +18,10 @@ enum WebhookFindingType: string
 {
     case RegistrationMissing = 'registration_missing';
     case RegistrationInvalid = 'registration_invalid';
+    case RegistrationAppUrlMissing = 'registration_app_url_missing';
 
     /**
-     * Registered for an expected URL, but with another token
+     * Registered for the expected URL, but with another token
      */
     case RegistrationOutdated = 'registration_outdated';
     case RegistrationUnknown = 'registration_unknown';
@@ -35,7 +36,7 @@ enum WebhookFindingType: string
     public function severity(): Severity
     {
         return match ($this) {
-            self::RegistrationMissing, self::LastWebhookFailed => Severity::Error,
+            self::RegistrationMissing, self::RegistrationAppUrlMissing, self::LastWebhookFailed => Severity::Error,
             self::RegistrationInvalid, self::RegistrationOutdated, self::UnknownTransaction, self::MissedEvents => Severity::Warning,
             self::RegistrationUnknown => Severity::Unknown,
         };

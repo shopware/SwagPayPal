@@ -76,7 +76,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         hasUrls(): boolean {
-            return !!this.result && (!!this.result.registeredUrl || this.result.candidateUrls.length > 0);
+            return !!this.result && (!!this.result.registeredUrl || !!this.result.expectedUrl);
         },
 
         lastWebhookDate(): string {
@@ -204,8 +204,7 @@ export default Shopware.Component.wrapComponentConfig({
         testTargetLabel(target: WebhookTestTarget): string {
             const labels = {
                 registered: 'labelRegisteredUrl',
-                administration: 'labelAdministrationUrl',
-                app_url: 'labelAppUrl',
+                expected: 'labelExpectedUrl',
             } as const;
 
             return this.$t(`swag-paypal-settings.diagnostics.webhook.${labels[target]}`);

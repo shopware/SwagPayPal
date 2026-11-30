@@ -254,7 +254,7 @@
                     "Admin Api",
                     "PayPal"
                 ],
-                "description": "Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to a URL the plugin would register: with the host the Administration is opened with (`administration`) or with Shopware's `APP_URL` (`app_url`). Poll `GET` on the same path to see whether it arrived",
+                "description": "Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to the URL the plugin would register (`expected`). Poll `GET` on the same path to see whether it arrived",
                 "operationId": "sendPayPalTestWebhook",
                 "parameters": [
                     {
@@ -282,8 +282,7 @@
                                         "type": "string",
                                         "enum": [
                                             "registered",
-                                            "administration",
-                                            "app_url"
+                                            "expected"
                                         ]
                                     }
                                 },
@@ -2118,27 +2117,6 @@
                 },
                 "type": "object"
             },
-            "swag_paypal_diagnostics_webhook_candidate_url": {
-                "description": "A URL the webhook could be registered for. The token is replaced by `<token>`",
-                "required": [
-                    "source",
-                    "url"
-                ],
-                "properties": {
-                    "source": {
-                        "description": "Where the host of the URL comes from: the host the Administration is opened with, or Shopware's `APP_URL`",
-                        "type": "string",
-                        "enum": [
-                            "administration",
-                            "app_url"
-                        ]
-                    },
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
             "swag_paypal_diagnostics_webhook_finding": {
                 "description": "Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable",
                 "required": [
@@ -2151,6 +2129,7 @@
                         "enum": [
                             "registration_missing",
                             "registration_invalid",
+                            "registration_app_url_missing",
                             "registration_outdated",
                             "registration_unknown",
                             "last_webhook_failed",
@@ -2175,7 +2154,7 @@
                     "registration",
                     "lastWebhook",
                     "registeredUrl",
-                    "candidateUrls",
+                    "expectedUrl",
                     "missedEvents",
                     "findings"
                 ],
@@ -2210,12 +2189,10 @@
                         "type": "string",
                         "nullable": true
                     },
-                    "candidateUrls": {
-                        "description": "The URLs the webhook could be registered for, only when the registration is `invalid`: one per distinct URL, the Administration's first",
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_candidate_url"
-                        }
+                    "expectedUrl": {
+                        "description": "The URL the webhook should be registered for, only when the registration is `invalid` and the configured source has a URL. The token is replaced by `<token>`",
+                        "type": "string",
+                        "nullable": true
                     },
                     "missedEvents": {
                         "oneOf": [

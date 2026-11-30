@@ -103,7 +103,7 @@
                     <p class="swag-paypal-settings-diagnostics-item__description">
                         {{ $t(webhookTest.target === 'registered'
                             ? 'swag-paypal-settings.diagnostics.webhook.test.missing.description'
-                            : 'swag-paypal-settings.diagnostics.webhook.test.missing.descriptionCandidate') }}
+                            : 'swag-paypal-settings.diagnostics.webhook.test.missing.descriptionExpected') }}
                     </p>
                 </swag-paypal-settings-diagnostics-item>
 
@@ -181,19 +181,16 @@
                                 </dd>
                             </template>
 
-                            <template
-                                v-for="candidate in result.candidateUrls"
-                                :key="candidate.source"
-                            >
-                                <dt>{{ testTargetLabel(candidate.source) }}</dt>
-                                <dd :class="`swag-paypal-settings-diagnostics-webhook__candidate-url swag-paypal-settings-diagnostics-webhook__candidate-url--${candidate.source}`">
-                                    <code>{{ candidate.url }}</code>
+                            <template v-if="result.expectedUrl">
+                                <dt>{{ $t('swag-paypal-settings.diagnostics.webhook.labelExpectedUrl') }}</dt>
+                                <dd class="swag-paypal-settings-diagnostics-webhook__expected-url">
+                                    <code>{{ result.expectedUrl }}</code>
                                     <mt-button
-                                        class="swag-paypal-settings-diagnostics-webhook__test-candidate-button"
+                                        class="swag-paypal-settings-diagnostics-webhook__test-expected-button"
                                         variant="secondary"
                                         size="x-small"
                                         :disabled="isBusy"
-                                        @click="onTest(candidate.source)"
+                                        @click="onTest('expected')"
                                     >
                                         {{ $t('swag-paypal-settings.diagnostics.webhook.buttonTest') }}
                                     </mt-button>

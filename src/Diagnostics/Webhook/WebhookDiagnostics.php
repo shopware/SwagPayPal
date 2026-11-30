@@ -30,11 +30,11 @@ use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
+use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistration;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
-use Swag\PayPal\Webhook\Registration\WebhookUrlSource;
 
 /**
  * @internal
@@ -82,13 +82,14 @@ class WebhookDiagnostics
             ? $this->missedEventsChecker->check($salesChannelId, $lastWebhook)
             : null;
         $isInvalid = $registration->status === WebhookRegistrationStatus::Invalid;
+        $expectedUrl = $isInvalid ? $this->buildExpectedUrl($salesChannelId) : null;
 
         return new WebhookResult(
             $registration->status,
             $lastWebhook,
-            $this->getFindings($registration, $lastWebhook, $missedEvents),
+            $this->getFindings($registration, $lastWebhook, $missedEvents, $isInvalid && $expectedUrl === null),
             $isInvalid && $registration->registeredUrl !== null ? WebhookUrlBuilder::maskToken($registration->registeredUrl) : null,
-            $isInvalid ? $this->getCandidateUrls() : [],
+            $expectedUrl,
             $missedEvents,
         );
     }
@@ -116,8 +117,7 @@ class WebhookDiagnostics
             $body->setWebhookId($webhookId);
         } else {
             // sent to PayPal only, never to the browser
-            $url = $this->urlBuilder->buildAll($executeToken)[$target->value] ?? throw DiagnosticsException::noAppUrl();
-            $body->setUrl($url);
+            $body->setUrl($this->urlBuilder->build($executeToken, $salesChannelId));
         }
 
         // Before PayPal is asked, as it may deliver the test webhook before answering
@@ -154,20 +154,16 @@ class WebhookDiagnostics
 
         $token = Uuid::randomHex();
 
-        return $this->reachabilityProbe->probe(\array_values($this->urlBuilder->buildAll($token)), $token);
+        return $this->reachabilityProbe->probe([$this->urlBuilder->build($token, $salesChannelId)], $token);
     }
 
-    /**
-     * @return list<WebhookCandidateUrl>
-     */
-    private function getCandidateUrls(): array
+    private function buildExpectedUrl(string $salesChannelId): ?string
     {
-        $candidates = [];
-        foreach ($this->urlBuilder->buildAll(Uuid::randomHex()) as $source => $url) {
-            $candidates[] = new WebhookCandidateUrl(WebhookUrlSource::from($source), WebhookUrlBuilder::maskToken($url));
+        try {
+            return WebhookUrlBuilder::maskToken($this->urlBuilder->build(Uuid::randomHex(), $salesChannelId));
+        } catch (WebhookAppUrlMissingException) {
+            return null;
         }
-
-        return $candidates;
     }
 
     private function getRegistration(string $salesChannelId): WebhookRegistration
@@ -195,13 +191,13 @@ class WebhookDiagnostics
     /**
      * @return list<WebhookFinding>
      */
-    private function getFindings(WebhookRegistration $registration, ?LastWebhook $lastWebhook, ?MissedEvents $missedEvents): array
+    private function getFindings(WebhookRegistration $registration, ?LastWebhook $lastWebhook, ?MissedEvents $missedEvents, bool $isAppUrlMissing): array
     {
         $findings = [];
 
         $registrationFinding = match ($registration->status) {
             WebhookRegistrationStatus::Missing => WebhookFindingType::RegistrationMissing,
-            WebhookRegistrationStatus::Invalid => $registration->outdated ? WebhookFindingType::RegistrationOutdated : WebhookFindingType::RegistrationInvalid,
+            WebhookRegistrationStatus::Invalid => $isAppUrlMissing ? WebhookFindingType::RegistrationAppUrlMissing : ($registration->outdated ? WebhookFindingType::RegistrationOutdated : WebhookFindingType::RegistrationInvalid),
             WebhookRegistrationStatus::Unknown => WebhookFindingType::RegistrationUnknown,
             default => null,
         };
