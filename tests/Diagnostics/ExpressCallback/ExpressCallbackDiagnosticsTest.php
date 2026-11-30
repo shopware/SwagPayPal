@@ -225,6 +225,28 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         static::assertSame(Severity::Unknown, $result->findings[0]->severity);
     }
 
+    public function testStorefrontsWithAStoreApiUrlOnAnotherHostAreNotTested(): void
+    {
+        $salesChannel = self::createSalesChannel();
+        $salesChannel->setId($this->salesChannelId);
+
+        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true, trustedHost: false)
+            ->check($this->salesChannelId, Context::createDefaultContext(), false);
+
+        static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')], $result->findings);
+    }
+
+    public function testStorefrontsWithATrustedStoreApiUrlHaveNoFinding(): void
+    {
+        $salesChannel = self::createSalesChannel();
+        $salesChannel->setId($this->salesChannelId);
+
+        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true)
+            ->check($this->salesChannelId, Context::createDefaultContext(), false);
+
+        static::assertSame([], $result->findings);
+    }
+
     public function testHeadlessSalesChannelsWithRecordedStoreApiUrlHaveNoFinding(): void
     {
         $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);

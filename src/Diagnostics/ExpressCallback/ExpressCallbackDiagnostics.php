@@ -131,14 +131,14 @@ class ExpressCallbackDiagnostics
             $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy);
         }
 
-        if (!$this->isStorefront($salesChannel)) {
-            $storeApiUrl = $this->storeApiUrlStorage->get($salesChannel->getId());
+        $storeApiUrl = $this->storeApiUrlStorage->get($salesChannel->getId());
 
-            if ($storeApiUrl === null) {
+        if ($storeApiUrl === null) {
+            if (!$this->isStorefront($salesChannel)) {
                 $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiUrlUnknown);
-            } elseif (!$this->trustedHosts->contains($storeApiUrl, $context)) {
-                $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, TrustedHosts::hostOf($storeApiUrl));
             }
+        } elseif (!$this->trustedHosts->contains($storeApiUrl, $context)) {
+            $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, TrustedHosts::hostOf($storeApiUrl));
         }
 
         if ($this->credentialsUtil->isSandbox($salesChannel->getId())) {
