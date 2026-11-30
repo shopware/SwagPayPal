@@ -15,7 +15,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 
 /**
- * Anyone can make the shop record a Store API URL with any host, so only the APP_URL and domain hosts get requests.
+ * Anyone can make the shop record a Store API URL with any host, so only the origins of the APP_URL and the domains get requests.
  *
  * @internal
  */
@@ -31,35 +31,64 @@ class TrustedHosts
     ) {
     }
 
+    /**
+     * The port is left out when it's HTTPS's default, so a plain HTTP URL on a trusted host stands out.
+     */
     public static function hostOf(string $url): ?string
     {
-        $host = \parse_url($url, \PHP_URL_HOST);
+        $origin = self::parse($url);
+        if ($origin === null) {
+            return null;
+        }
 
-        return \is_string($host) && $host !== '' ? \strtolower($host) : null;
+        return $origin['port'] === 443 ? $origin['host'] : $origin['host'] . ($origin['port'] === null ? '' : ':' . $origin['port']);
     }
 
     public function contains(string $url, Context $context): bool
     {
-        $host = self::hostOf($url);
-        if ($host === null) {
+        $origin = self::parse($url);
+        if ($origin === null) {
             return false;
         }
 
-        if ($host === self::hostOf($this->appUrl)) {
+        if ($origin === self::parse($this->appUrl)) {
             return true;
         }
 
         $domains = $this->salesChannelDomainRepository->search(
-            (new Criteria())->addFilter(new ContainsFilter('url', $host)),
+            (new Criteria())->addFilter(new ContainsFilter('url', $origin['host'])),
             $context,
         )->getEntities();
 
         foreach ($domains as $domain) {
-            if (self::hostOf($domain->getUrl()) === $host) {
+            if ($origin === self::parse($domain->getUrl())) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * @return array{scheme: string, host: string, port: int|null}|null
+     */
+    private static function parse(string $url): ?array
+    {
+        $parts = \parse_url($url);
+        if ($parts === false || !isset($parts['scheme'], $parts['host']) || $parts['host'] === '') {
+            return null;
+        }
+
+        $scheme = \strtolower($parts['scheme']);
+
+        return [
+            'scheme' => $scheme,
+            'host' => \strtolower($parts['host']),
+            'port' => $parts['port'] ?? match ($scheme) {
+                'https' => 443,
+                'http' => 80,
+                default => null,
+            },
+        ];
     }
 }
