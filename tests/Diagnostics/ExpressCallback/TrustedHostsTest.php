@@ -44,14 +44,41 @@ class TrustedHostsTest extends TestCase
     public static function hostProvider(): iterable
     {
         yield 'the APP_URL' => ['https://shop.example/store-api', 'https://shop.example', [], true];
-        yield 'the APP_URL in another case' => ['https://SHOP.example', 'https://shop.example:8443', [], true];
+        yield 'the APP_URL in another case' => ['https://SHOP.example', 'https://shop.example', [], true];
+        yield 'the APP_URL with its port' => ['https://shop.example:8443/store-api', 'https://shop.example:8443', [], true];
+        yield 'the APP_URL with the default port spelled out' => ['https://shop.example:443', 'https://shop.example', [], true];
+        yield 'the APP_URL on another port' => ['https://shop.example:8443', 'https://shop.example', [], false];
+        yield 'the APP_URL with another scheme' => ['http://shop.example', 'https://shop.example', [], false];
+        yield 'the APP_URL with another scheme and port' => ['https://shop.example', 'http://shop.example', [], false];
         yield 'a domain of a Sales Channel' => ['https://api.shop.example/shop', '', ['https://api.shop.example/de', 'https://other.example'], true];
-        yield 'a domain with a port' => ['https://api.shop.example', '', ['https://api.shop.example:8443'], true];
+        yield 'a domain with a port' => ['https://api.shop.example:8443', '', ['https://api.shop.example:8443'], true];
+        yield 'a domain on another port' => ['https://api.shop.example', '', ['https://api.shop.example:8443'], false];
+        yield 'a domain with another scheme' => ['http://api.shop.example', '', ['https://api.shop.example'], false];
+        yield 'a domain with the default HTTP port' => ['http://api.shop.example:80', '', ['http://api.shop.example'], true];
         yield 'another host' => ['https://evil.example', 'https://shop.example', ['https://api.shop.example'], false];
         yield 'a host that only contains a domain' => ['https://evil.example', '', ['https://example'], false];
         yield 'a domain that only contains the host' => ['https://shop.example', '', ['https://myshop.example'], false];
         yield 'an internal host' => ['http://169.254.169.254', 'https://shop.example', ['https://api.shop.example'], false];
         yield 'no host' => ['/store-api', '', ['https://api.shop.example'], false];
+    }
+
+    #[DataProvider('displayedHostProvider')]
+    public function testHostOf(string $url, ?string $expected): void
+    {
+        static::assertSame($expected, TrustedHosts::hostOf($url));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function displayedHostProvider(): iterable
+    {
+        yield 'HTTPS' => ['https://Shop.example/store-api', 'shop.example'];
+        yield 'HTTPS with its default port' => ['https://shop.example:443', 'shop.example'];
+        yield 'HTTPS with another port' => ['https://shop.example:8443', 'shop.example:8443'];
+        yield 'HTTP' => ['http://shop.example', 'shop.example:80'];
+        yield 'HTTP with another port' => ['http://shop.example:8080', 'shop.example:8080'];
+        yield 'no host' => ['/store-api', null];
     }
 
     public function testLooksUpTheDomainsOfTheHost(): void
