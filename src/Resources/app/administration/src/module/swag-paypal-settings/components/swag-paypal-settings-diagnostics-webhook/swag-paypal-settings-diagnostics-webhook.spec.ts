@@ -653,7 +653,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             expect(finding.find('.swag-paypal-settings-diagnostics-item__content').exists()).toBe(false);
             expect(wrapper.find(`${BLOCK}__expected-url`).exists()).toBe(false);
 
-            const link = finding.findComponent<{ props: () => { to: unknown } }>('.swag-paypal-settings-diagnostics-item__subtitle .mt-link');
+            const link = finding.findComponent<VueComponent>('.swag-paypal-settings-diagnostics-item__subtitle .mt-link');
             expect(link.props('to')).toEqual({ name: 'swag.paypal.settings.index.advanced' });
             expect(link.text()).toBe('swag-paypal-settings.diagnostics.advancedTab');
         });
@@ -667,7 +667,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             expect(wrapper.find(`${BLOCK}__registered-url code`).text()).toBe('https://old.example/webhook?sw-token=<token>');
             expect(wrapper.find(`${BLOCK}__expected-url code`).text()).toBe('https://shop.example/webhook?sw-token=<token>');
 
-            const link = wrapper.findComponent<{ props: () => { to: unknown } }>('.swag-paypal-settings-diagnostics-item__content .mt-link');
+            const link = wrapper.findComponent<VueComponent>('.swag-paypal-settings-diagnostics-item__content .mt-link');
             expect(link.props('to')).toEqual({ name: 'swag.paypal.settings.index.advanced' });
         });
 
