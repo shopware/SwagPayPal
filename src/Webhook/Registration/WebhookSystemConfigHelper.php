@@ -110,10 +110,12 @@ class WebhookSystemConfigHelper
     public function checkWebhookAfter(array $salesChannelIds): array
     {
         $errors = [];
+        $processesRoot = false;
 
         foreach ($salesChannelIds as $salesChannelId) {
             if (!$salesChannelId || $salesChannelId === 'null') {
                 $salesChannelId = null;
+                $processesRoot = true;
             }
 
             if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
@@ -133,6 +135,10 @@ class WebhookSystemConfigHelper
             $this->register($salesChannelId, $errors);
         }
 
+        if ($processesRoot) {
+            $this->registerSalesChannelsInheritingTheUrlSource($errors);
+        }
+
         return $errors;
     }
 
@@ -147,11 +153,10 @@ class WebhookSystemConfigHelper
     /**
      * Their effective URL changes with the root's source, but they have no own setting that triggers the check.
      *
-     * @return \Throwable[]
+     * @param \Throwable[] $errors
      */
-    public function registerSalesChannelsInheritingTheUrlSource(): array
+    private function registerSalesChannelsInheritingTheUrlSource(array &$errors): void
     {
-        $errors = [];
         foreach ($this->findInheritingSalesChannelsWithOwnWebhook() as $salesChannelId) {
             if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
                 continue;
@@ -163,8 +168,6 @@ class WebhookSystemConfigHelper
 
             $this->register($salesChannelId, $errors);
         }
-
-        return $errors;
     }
 
     /**
