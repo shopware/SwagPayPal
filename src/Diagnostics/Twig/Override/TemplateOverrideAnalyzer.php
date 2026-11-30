@@ -183,12 +183,15 @@ class TemplateOverrideAnalyzer
     /**
      * @param list<string> $path outermost block first, the first one is the block to inspect
      * @param list<TemplateStructure> $rendered most derived first
+     * @param list<string> $walked
      */
-    private function walkPath(string $templatePath, array $path, array $rendered): ?TemplateOverride
+    private function walkPath(string $templatePath, array $path, array $rendered, array $walked = []): ?TemplateOverride
     {
         if ($path === []) {
             return null;
         }
+
+        $walked = [...$walked, ...$path];
 
         foreach ($rendered as $template) {
             $definition = $template->blocks[$path[0]] ?? null;
@@ -198,13 +201,18 @@ class TemplateOverrideAnalyzer
 
             $redeclared = $this->findRedeclaredBlock($template, $path);
             if ($redeclared !== null) {
-                // Rendering continues with the re-declared block, the ones in between are bypassed.
+                // Rendering continues with the wrappers this template puts around the re-declared block, the path's blocks in between are bypassed.
                 // Twig registers the re-declared block whatever the condition says, so an unconditional parent() renders it anyway.
                 $onlyInCondition = $definition->parentCall !== ParentCall::Always && $this->isConditional($template, $path[$redeclared], $path[0]);
+                if ($onlyInCondition) {
+                    return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
+                }
 
-                return $onlyInCondition
-                    ? $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0])
-                    : $this->walkPath($templatePath, \array_slice($path, $redeclared), $rendered);
+                $rest = \array_slice($path, $redeclared);
+                $wrappers = \array_map(static fn (BlockDefinition $block) => $block->name, \array_slice($this->getBlocksBetween($template, $path[$redeclared], $path[0]), 1));
+
+                // Templates may nest the same blocks the other way round, a walked block is never added again
+                return $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
             }
 
             if ($definition->parentCall !== ParentCall::Always) {
@@ -214,7 +222,7 @@ class TemplateOverrideAnalyzer
             }
         }
 
-        return $this->walkPath($templatePath, \array_slice($path, 1), $rendered);
+        return $this->walkPath($templatePath, \array_slice($path, 1), $rendered, $walked);
     }
 
     /**
