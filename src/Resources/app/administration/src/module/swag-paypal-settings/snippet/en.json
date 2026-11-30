@@ -168,6 +168,10 @@
             "title": "Only reachable on this server",
             "description": "The domain resolves to an address of this server itself, like 127.0.0.1. PayPal can't reach it, even if the test request from this server gets through."
           },
+          "not_https": {
+            "title": "Not an HTTPS URL",
+            "description": "The URL doesn't start with https://, and PayPal only calls HTTPS URLs. Use an HTTPS URL for the shop."
+          },
           "certificate_invalid": {
             "title": "Certificate not accepted",
             "description": "The URL's TLS certificate isn't valid, for example self-signed, expired or issued for another domain. PayPal only calls URLs with a valid certificate."
@@ -229,6 +233,7 @@
           "errors": {
             "host_unresolved": "{count} unresolved domain | {count} unresolved domains",
             "host_local": "{count} local-only endpoint | {count} local-only endpoints",
+            "not_https": "{count} URL without HTTPS | {count} URLs without HTTPS",
             "certificate_invalid": "{count} invalid certificate | {count} invalid certificates",
             "redirected": "{count} redirected endpoint | {count} redirected endpoints",
             "denied": "{count} endpoint with denied access | {count} endpoints with denied access",

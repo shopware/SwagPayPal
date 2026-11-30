@@ -29,6 +29,20 @@ class AdministrationSnippetTest extends TestCase
     }
 
     #[DataProvider('languageProvider')]
+    public function testEveryReachabilityErrorHasACount(string $language): void
+    {
+        $snippets = \json_decode((string) \file_get_contents(self::SNIPPET_DIRECTORY . $language . '.json'), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertIsArray($snippets);
+
+        $counts = $snippets['swag-paypal-settings']['diagnostics']['reachability']['counts']['errors'] ?? null;
+        static::assertIsArray($counts);
+        foreach (ReachabilityError::cases() as $case) {
+            static::assertIsString($counts[$case->value] ?? null, $case->value);
+            static::assertStringContainsString(' | ', $counts[$case->value], $case->value);
+        }
+    }
+
+    #[DataProvider('languageProvider')]
     public function testReachableHasATitle(string $language): void
     {
         $snippets = \json_decode((string) \file_get_contents(self::SNIPPET_DIRECTORY . $language . '.json'), true, flags: \JSON_THROW_ON_ERROR);

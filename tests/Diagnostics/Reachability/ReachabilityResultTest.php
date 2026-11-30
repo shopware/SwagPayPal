@@ -59,6 +59,8 @@ class ReachabilityResultTest extends TestCase
     {
         static::assertSame(ReachabilityError::HostLocal, ReachabilityError::first(ReachabilityError::ConnectionFailed, ReachabilityError::HostLocal, ReachabilityError::Redirected));
         static::assertSame(ReachabilityError::CertificateInvalid, ReachabilityError::first(ReachabilityError::HostPrivate, ReachabilityError::CertificateInvalid));
+        static::assertSame(ReachabilityError::NotHttps, ReachabilityError::first(ReachabilityError::HostPrivate, ReachabilityError::NotHttps));
+        static::assertSame(ReachabilityError::HostLocal, ReachabilityError::first(ReachabilityError::NotHttps, ReachabilityError::HostLocal));
     }
 
     #[DataProvider('severityProvider')]

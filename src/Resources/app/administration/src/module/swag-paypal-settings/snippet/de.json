@@ -168,6 +168,10 @@
             "title": "Nur auf diesem Server erreichbar",
             "description": "Die Domain wird zu einer Adresse dieses Servers selbst aufgelöst, zum Beispiel 127.0.0.1. PayPal kann sie nicht erreichen, auch wenn die Testanfrage von diesem Server durchkommt."
           },
+          "not_https": {
+            "title": "Keine HTTPS-URL",
+            "description": "Die URL beginnt nicht mit https://, und PayPal ruft nur HTTPS-URLs auf. Verwende eine HTTPS-URL für den Shop."
+          },
           "certificate_invalid": {
             "title": "Zertifikat wird nicht akzeptiert",
             "description": "Das TLS-Zertifikat der URL ist nicht gültig, zum Beispiel selbst signiert, abgelaufen oder für eine andere Domain ausgestellt. PayPal ruft nur URLs mit einem gültigen Zertifikat auf."
@@ -229,6 +233,7 @@
           "errors": {
             "host_unresolved": "{count} nicht aufgelöste Domain | {count} nicht aufgelöste Domains",
             "host_local": "{count} nur lokal erreichbarer Endpunkt | {count} nur lokal erreichbare Endpunkte",
+            "not_https": "{count} URL ohne HTTPS | {count} URLs ohne HTTPS",
             "certificate_invalid": "{count} ungültiges Zertifikat | {count} ungültige Zertifikate",
             "redirected": "{count} weitergeleiteter Endpunkt | {count} weitergeleitete Endpunkte",
             "denied": "{count} Endpunkt mit verweigertem Zugriff | {count} Endpunkte mit verweigertem Zugriff",
