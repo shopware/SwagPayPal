@@ -61,6 +61,7 @@ export default Shopware.Component.wrapComponentConfig({
         period: Period;
         codes: string[];
         detailLineId: string | null;
+        loadError: string | null;
         linesRequest: number;
         filterOptionsRequest: number;
     } {
@@ -76,6 +77,7 @@ export default Shopware.Component.wrapComponentConfig({
             period: 'all',
             codes: [],
             detailLineId: null,
+            loadError: null,
             linesRequest: 0,
             filterOptionsRequest: 0,
         };
@@ -238,6 +240,7 @@ export default Shopware.Component.wrapComponentConfig({
         async loadLines() {
             const request = ++this.linesRequest;
             this.isLoading = true;
+            this.loadError = null;
 
             try {
                 const lines = await this.logRepository.search(this.createCriteria(), Shopware.Context.api);
@@ -253,12 +256,10 @@ export default Shopware.Component.wrapComponentConfig({
                     return;
                 }
 
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.log.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.log.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
+                // the old lines belong to other criteria
+                this.lines = [];
+                this.total = 0;
+                this.loadError = this.createMessageFromError(errorResponse as PayPal.ServiceError);
             } finally {
                 if (request === this.linesRequest) {
                     this.isLoading = false;

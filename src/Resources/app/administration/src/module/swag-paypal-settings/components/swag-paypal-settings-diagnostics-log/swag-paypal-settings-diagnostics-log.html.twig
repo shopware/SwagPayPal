@@ -84,8 +84,26 @@
             />
         </div>
 
+        <div
+            v-if="loadError !== null"
+            class="swag-paypal-settings-diagnostics-log__error"
+        >
+            <p>
+                {{ $t('swag-paypal-settings.diagnostics.log.errorMessage', { message: loadError }) }}
+            </p>
+
+            <mt-button
+                class="swag-paypal-settings-diagnostics-log__error-reload"
+                size="small"
+                variant="secondary"
+                @click="onReload"
+            >
+                {{ $t('swag-paypal-settings.diagnostics.log.reload') }}
+            </mt-button>
+        </div>
+
         <p
-            v-if="lines.length === 0 && !isLoading"
+            v-else-if="lines.length === 0 && !isLoading"
             class="swag-paypal-settings-diagnostics-log__empty"
         >
             {{ emptyText }}
