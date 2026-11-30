@@ -55,6 +55,13 @@ class HostResolverTest extends TestCase
         yield 'link-local among public ones' => [['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946', '169.254.169.254'], HostResolution::Local];
         yield 'local beats private' => [['10.0.0.1', '127.0.0.1'], HostResolution::Local];
         yield 'public wins over private' => [['10.0.0.1', '93.184.216.34'], HostResolution::Public];
+        yield 'IPv4-mapped loopback' => [['::ffff:127.0.0.1'], HostResolution::Local, ['127.0.0.1']];
+        yield 'IPv4-mapped link-local metadata service' => [['::ffff:169.254.169.254'], HostResolution::Local, ['169.254.169.254']];
+        yield 'IPv4-mapped loopback in the hex form' => [['::ffff:7f00:1'], HostResolution::Local, ['127.0.0.1']];
+        yield 'IPv4-mapped private' => [['::ffff:10.0.0.1'], HostResolution::Private, ['10.0.0.1']];
+        yield 'IPv4-mapped public' => [['::ffff:93.184.216.34'], HostResolution::Public, ['93.184.216.34']];
+        yield 'IPv4-mapped loopback among public ones' => [['2606:2800:220:1:248:1893:25c8:1946', '::FFFF:7F00:0001'], HostResolution::Local, ['2606:2800:220:1:248:1893:25c8:1946', '127.0.0.1']];
+        yield 'IPv4-mapped and plain duplicates' => [['::ffff:93.184.216.34', '93.184.216.34'], HostResolution::Public, ['93.184.216.34']];
         yield 'no address' => [[], HostResolution::Unresolved];
         yield 'duplicates are removed' => [['10.0.0.1', '10.0.0.1', '10.0.0.2', '10.0.0.1'], HostResolution::Private, ['10.0.0.1', '10.0.0.2']];
     }
@@ -78,6 +85,8 @@ class HostResolverTest extends TestCase
         yield 'bracketed IPv6 loopback' => ['[::1]', HostResolution::Local, '::1'];
         yield 'bracketed public IPv6' => ['[2606:2800:220:1:248:1893:25c8:1946]', HostResolution::Public, '2606:2800:220:1:248:1893:25c8:1946'];
         yield 'IPv6' => ['fd00::1', HostResolution::Private, 'fd00::1'];
+        yield 'IPv4-mapped loopback' => ['[::ffff:127.0.0.1]', HostResolution::Local, '127.0.0.1'];
+        yield 'IPv4-mapped metadata service in the hex form' => ['[::ffff:a9fe:a9fe]', HostResolution::Local, '169.254.169.254'];
     }
 
     /**
@@ -97,6 +106,8 @@ class HostResolverTest extends TestCase
         yield 'public after a private one' => [['10.0.0.1', '93.184.216.34'], '93.184.216.34'];
         yield 'private only' => [['10.0.0.1', '10.0.0.2'], '10.0.0.1'];
         yield 'local' => [['93.184.216.34', '127.0.0.1'], '93.184.216.34'];
+        yield 'IPv4-mapped public' => [['::ffff:93.184.216.34'], '93.184.216.34'];
+        yield 'IPv4-mapped local is skipped' => [['::ffff:127.0.0.1', '93.184.216.34'], '93.184.216.34'];
         yield 'unresolved' => [[], null];
     }
 

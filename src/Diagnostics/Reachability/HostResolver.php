@@ -45,7 +45,7 @@ class HostResolver
         $literal = \trim($host, '[]');
         $isAddress = \filter_var($literal, \FILTER_VALIDATE_IP) !== false;
         $addresses = $isAddress ? [$literal] : ($this->lookup)($host);
-        $addresses = \array_values(\array_unique($addresses));
+        $addresses = \array_values(\array_unique(\array_map($this->unmapIpv4(...), $addresses)));
 
         $local = [];
         $private = [];
@@ -69,6 +69,19 @@ class HostResolver
         };
 
         return new ResolvedHost($resolution, $addresses, $isAddress ? null : ($public[0] ?? $private[0] ?? null));
+    }
+
+    /**
+     * The IPv4 ranges don't match the IPv4-mapped form (::ffff:0:0/96) of an address.
+     */
+    private function unmapIpv4(string $address): string
+    {
+        $packed = \inet_pton($address);
+        if ($packed === false || \strlen($packed) !== 16 || !\str_starts_with($packed, \str_repeat("\0", 10) . "\xff\xff")) {
+            return $address;
+        }
+
+        return \inet_ntop(\substr($packed, 12)) ?: $address;
     }
 
     /**
