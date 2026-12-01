@@ -213,7 +213,8 @@
         },
         "lastCallback": {
           "title": "Letzter Callback empfangen: {date}",
-          "subtitle": "Unter {origin}. Wenn der Shop ihn nicht beantworten konnte, zeigt das Log den Grund."
+          "subtitle": "Unter {origin}. Wenn der Shop ihn nicht beantworten konnte, zeigt das Log den Grund.",
+          "buttonShowInLog": "Im Log anzeigen"
         },
         "noCallback": {
           "title": "Noch kein Callback empfangen",
