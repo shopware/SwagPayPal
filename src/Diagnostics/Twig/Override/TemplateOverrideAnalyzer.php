@@ -218,8 +218,7 @@ class TemplateOverrideAnalyzer
                 // Templates may nest the same blocks the other way round, a walked block is never added again
                 $finding = $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
 
-                $onlyInCondition = $definition->parentCall !== ParentCall::Always && $this->isConditional($template, $path[$redeclared], $path[0]);
-                if ($finding !== null || !$onlyInCondition) {
+                if ($finding !== null || $this->rendersUnconditionally($template, $definition, $path[$redeclared])) {
                     return $finding;
                 }
 
@@ -270,15 +269,27 @@ class TemplateOverrideAnalyzer
         return null;
     }
 
-    private function isConditional(TemplateStructure $template, string $inner, string $outer): bool
+    /**
+     * Every branch of the outer block renders the inner one or calls `parent()`, on each level of nesting between them.
+     */
+    private function rendersUnconditionally(TemplateStructure $template, BlockDefinition $outer, string $inner): bool
     {
-        foreach ($this->getBlocksBetween($template, $inner, $outer) as $block) {
-            if ($block->conditional) {
-                return true;
-            }
+        if ($outer->parentCall === ParentCall::Always) {
+            return true;
         }
 
-        return false;
+        $names = \array_reverse(\array_map(static fn (BlockDefinition $block) => $block->name, $this->getBlocksBetween($template, $inner, $outer->name)));
+
+        $container = $outer;
+        foreach ($names as $name) {
+            if ($container === null || ($container->renderedBlocks[$name] ?? ParentCall::None) !== ParentCall::Always) {
+                return false;
+            }
+
+            $container = $template->blocks[$name] ?? null;
+        }
+
+        return true;
     }
 
     /**

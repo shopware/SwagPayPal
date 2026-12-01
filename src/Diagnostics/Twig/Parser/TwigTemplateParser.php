@@ -77,15 +77,21 @@ class TwigTemplateParser
 
         $nesting = [];
         foreach ($blockNodes as $outer => $block) {
-            foreach ($this->findNestedBlocks($block->getNode('body')) as $inner => $conditional) {
-                $nesting[$inner] ??= [$outer, $conditional];
+            foreach ($this->findNestedBlocks($block->getNode('body')) as $inner) {
+                $nesting[$inner] ??= $outer;
             }
         }
 
         $definitions = [];
         foreach ($blockNodes as $name => $block) {
-            [$parentBlock, $conditional] = $nesting[$name] ?? [null, false];
-            $definitions[$name] = new BlockDefinition($name, $block->getTemplateLine(), $parentBlock, $conditional, $this->findParentCall($block->getNode('body')));
+            $body = $block->getNode('body');
+
+            $renderedBlocks = [];
+            foreach ($this->findNestedBlocks($body) as $rendered) {
+                $renderedBlocks[$rendered] = $this->findParentCall($body, $rendered);
+            }
+
+            $definitions[$name] = new BlockDefinition($name, $block->getTemplateLine(), $nesting[$name] ?? null, $this->findParentCall($body), $renderedBlocks);
         }
 
         return new TemplateStructure(
@@ -148,60 +154,66 @@ class TwigTemplateParser
         return null;
     }
 
-    private function findParentCall(Node $node): ParentCall
+    /**
+     * @param string|null $block a block whose rendering counts like a `parent()` call
+     */
+    private function findParentCall(Node $node, ?string $block = null): ParentCall
     {
-        if ($node instanceof ParentExpression) {
+        if ($node instanceof ParentExpression || ($block !== null && $this->rendersBlock($node, $block))) {
             return ParentCall::Always;
         }
 
         if ($node instanceof IfNode) {
-            return $this->findParentCallInIf($node);
+            return $this->findParentCallInIf($node, $block);
         }
 
         if ($node instanceof ForNode) {
-            return $this->findParentCallInFor($node);
+            return $this->findParentCallInFor($node, $block);
         }
 
+        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $block);
         $children = \array_values(\iterator_to_array($node));
 
         if ($this->isInstanceOfAny($node, self::TERNARY_EXPRESSIONS) && \count($children) === 3) {
             // the operands are named by the Twig version, but always in the order test, left, right
             return $this->inSequence([
-                $this->findParentCall($children[0]),
-                $this->inAlternatives([$this->findParentCall($children[1]), $this->findParentCall($children[2])]),
+                $find($children[0]),
+                $this->inAlternatives([$find($children[1]), $find($children[2])]),
             ]);
         }
 
         if ($this->isInstanceOfAny($node, self::SHORT_CIRCUIT_EXPRESSIONS) && $node->hasNode('left') && $node->hasNode('right')) {
-            return $this->inSequence([$this->findParentCall($node->getNode('left')), $this->conditional($this->findParentCall($node->getNode('right')))]);
+            return $this->inSequence([$find($node->getNode('left')), $this->conditional($find($node->getNode('right')))]);
         }
 
-        return $this->inSequence(\array_map($this->findParentCall(...), $children));
+        return $this->inSequence(\array_map($find, $children));
     }
 
-    private function findParentCallInFor(ForNode $node): ParentCall
+    private function findParentCallInFor(ForNode $node, ?string $block): ParentCall
     {
+        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $block);
+
         // Twig before 3.19 has no ForElseNode, so the node is read by its name
         if (!$node->hasNode('else')) {
-            return $this->conditional($this->inSequence(\array_map($this->findParentCall(...), \array_values(\iterator_to_array($node)))));
+            return $this->conditional($this->inSequence(\array_map($find, \array_values(\iterator_to_array($node)))));
         }
 
         // the body runs for a non-empty sequence, the else for an empty one
         $others = \array_diff_key(\iterator_to_array($node), ['body' => true, 'else' => true]);
-        $loop = $this->inAlternatives([$this->findParentCall($node->getNode('body')), $this->findParentCall($node->getNode('else'))]);
+        $loop = $this->inAlternatives([$find($node->getNode('body')), $find($node->getNode('else'))]);
 
-        return $this->inSequence([$this->conditional($this->inSequence(\array_map($this->findParentCall(...), \array_values($others)))), $loop]);
+        return $this->inSequence([$this->conditional($this->inSequence(\array_map($find, \array_values($others)))), $loop]);
     }
 
-    private function findParentCallInIf(IfNode $node): ParentCall
+    private function findParentCallInIf(IfNode $node, ?string $block): ParentCall
     {
         // conditions and bodies alternate, the body of an empty last branch has no node
         $tests = \array_values(\iterator_to_array($node->getNode('tests')));
 
         $calls = [];
-        $branches = [$node->hasNode('else') ? $this->findParentCall($node->getNode('else')) : ParentCall::None];
+        $branches = [$node->hasNode('else') ? $this->findParentCall($node->getNode('else'), $block) : ParentCall::None];
         foreach ($tests as $index => $test) {
-            $call = $this->findParentCall($test);
+            $call = $this->findParentCall($test, $block);
             if ($index % 2 === 1) {
                 $branches[] = $call;
             } else {
@@ -215,6 +227,11 @@ class TwigTemplateParser
         }
 
         return $this->inSequence([...$calls, $this->inAlternatives($branches)]);
+    }
+
+    private function rendersBlock(Node $node, string $block): bool
+    {
+        return $node instanceof BlockReferenceNode && $node->getAttribute('name') === $block;
     }
 
     /**
@@ -265,19 +282,17 @@ class TwigTemplateParser
     /**
      * Nested blocks aren't part of a block's body, Twig puts a reference to them there.
      *
-     * @return array<string, bool> block names mapped to whether they sit inside an `if` or `for`
+     * @return list<string>
      */
-    private function findNestedBlocks(Node $node, bool $conditional = false): array
+    private function findNestedBlocks(Node $node): array
     {
         if ($node instanceof BlockReferenceNode) {
-            return [(string) $node->getAttribute('name') => $conditional];
+            return [(string) $node->getAttribute('name')];
         }
-
-        $conditional = $conditional || $node instanceof IfNode || $node instanceof ForNode;
 
         $nested = [];
         foreach ($node as $child) {
-            $nested += $this->findNestedBlocks($child, $conditional);
+            $nested = [...$nested, ...$this->findNestedBlocks($child)];
         }
 
         return $nested;
