@@ -1,4 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
+import type { ShowLogEntries } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
 import SwagPayPalSettingsDiagnostics from '.';
 
 const showEntries = jest.fn();
@@ -10,7 +11,7 @@ async function createWrapper() {
             global: {
                 stubs: {
                     'swag-paypal-settings-diagnostics-express-callback': {
-                        emits: ['show-in-log'],
+                        inject: ['swagPayPalShowLogEntries'],
                         template: '<div class="express-callback" />',
                     },
                     'swag-paypal-settings-diagnostics-webhook': true,
@@ -30,11 +31,12 @@ describe('swag-paypal-settings-diagnostics', () => {
         Shopware.Component.register('swag-paypal-settings-diagnostics', Promise.resolve(SwagPayPalSettingsDiagnostics));
     });
 
-    it('should show the callback entries in the log when the callback card asks to', async () => {
+    it('should provide the cards a way to show entries in the log card', async () => {
         const wrapper = await createWrapper();
+        const card = (wrapper.findComponent('.express-callback') as VueWrapper).vm as unknown as { swagPayPalShowLogEntries: ShowLogEntries };
 
-        (wrapper.findComponent('.express-callback') as VueWrapper).vm.$emit('show-in-log');
+        await card.swagPayPalShowLogEntries({ term: 'EXPRESS_CALLBACK', code: null, level: 400 });
 
-        expect(showEntries).toHaveBeenCalledWith('EXPRESS_CALLBACK');
+        expect(showEntries).toHaveBeenCalledWith({ term: 'EXPRESS_CALLBACK', code: null, level: 400 });
     });
 });

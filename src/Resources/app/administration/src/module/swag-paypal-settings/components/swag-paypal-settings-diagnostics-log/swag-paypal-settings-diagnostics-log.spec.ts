@@ -784,7 +784,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
             await selectValues(wrapper, 'period', 'hour');
 
-            await wrapper.vm.showEntries('EXPRESS_CALLBACK');
+            await wrapper.vm.showEntries({ term: 'EXPRESS_CALLBACK' });
             await flushPromises();
 
             const criteria = lastLineCriteria(logSearch);
@@ -803,6 +803,23 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(select(wrapper, 'period').modelValue).toBe('all');
             expect(propsOf(wrapper, '.sw-card-filter').initialSearchTerm).toBe('EXPRESS_CALLBACK');
             expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        });
+
+        it('should filter by the code and the level, without a search for null', async () => {
+            Element.prototype.scrollIntoView = jest.fn();
+            const { wrapper, logSearch } = await createWrapper();
+            await search(wrapper, 'abc');
+
+            await wrapper.vm.showEntries({ term: null, code: 'API_REQUEST_FAILED', level: 400 });
+            await flushPromises();
+
+            expect(lastLineCriteria(logSearch).filters).toEqual([
+                { type: 'equalsAny', field: 'level', value: '400' },
+                { type: 'equalsAny', field: 'code', value: 'API_REQUEST_FAILED' },
+            ]);
+            expect(select(wrapper, 'level').modelValue).toEqual([400]);
+            expect(select(wrapper, 'code').modelValue).toEqual(['API_REQUEST_FAILED']);
+            expect(propsOf(wrapper, '.sw-card-filter').initialSearchTerm).toBe('');
         });
     });
 
