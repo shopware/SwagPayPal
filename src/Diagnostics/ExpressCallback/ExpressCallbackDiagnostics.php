@@ -87,6 +87,11 @@ class ExpressCallbackDiagnostics
 
     private function getStatus(SalesChannelEntity $salesChannel): ExpressCallbackStatus
     {
+        // Shopware serves neither the Storefront nor the Store API of an inactive Sales Channel
+        if (!$salesChannel->getActive()) {
+            return ExpressCallbackStatus::Inactive;
+        }
+
         $payPalId = $this->paymentMethodUtil->getPaymentMethodId(PayPalMethodData::class);
         if ($payPalId === null || !$salesChannel->getPaymentMethods()?->get($payPalId)?->getActive()) {
             return ExpressCallbackStatus::Inactive;
