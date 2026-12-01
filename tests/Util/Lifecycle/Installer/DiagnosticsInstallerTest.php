@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallbackStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Util\Lifecycle\Installer\DiagnosticsInstaller;
 
 /**
@@ -28,7 +28,7 @@ class DiagnosticsInstallerTest extends TestCase
     public function testRemovesOnlyTheRecordedCallbacks(): void
     {
         $connection = static::getContainer()->get(Connection::class);
-        $recorded = LastCallbackStorage::KEY_PREFIX . '98432def39fc4624b33213a56b8c944d';
+        $recorded = ExpressCallbackStorage::KEY_PREFIX . '98432def39fc4624b33213a56b8c944d';
         // Would match the prefix if its underscores weren't escaped
         $similar = 'swagXpaypal.express_callback.98432def39fc4624b33213a56b8c944d';
         $connection->insert('app_config', ['`key`' => $recorded, 'value' => '{}']);

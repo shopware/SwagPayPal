@@ -17,7 +17,7 @@ use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallbackStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -36,7 +36,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
     public function __construct(
         private readonly ExpressShippingCallbackService $shippingCallbackService,
         private readonly LoggerInterface $logger,
-        private readonly LastCallbackStorage $lastCallbackStorage,
+        private readonly ExpressCallbackStorage $callbackStorage,
     ) {
     }
 
@@ -80,7 +80,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
 
         try {
             $order = $this->shippingCallbackService->recalculateCart($callback, $salesChannelContext);
-            $this->lastCallbackStorage->record($salesChannelContext->getSalesChannelId(), CallbackOutcome::Answered);
+            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Answered);
 
             return new JsonResponse($order);
         } catch (\Throwable $e) {
@@ -96,7 +96,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                     code: LogCode::EXPRESS_CALLBACK_SHIPPING_UNAVAILABLE,
                     countryCode: $callback->getShippingAddress()->getCountryCode(),
                 ));
-                $this->lastCallbackStorage->record($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected);
+                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected);
 
                 return $e->intoCallbackResponse();
             }
@@ -105,7 +105,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                 ...$logContext,
                 code: LogCode::EXPRESS_CALLBACK_FAILED,
             ));
-            $this->lastCallbackStorage->record($salesChannelContext->getSalesChannelId(), CallbackOutcome::Failed);
+            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Failed);
 
             throw $e;
         }

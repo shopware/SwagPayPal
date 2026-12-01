@@ -18,9 +18,10 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelD
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\StoreApiUrlStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
@@ -107,9 +108,9 @@ class CallbackUrlBuilderTest extends TestCase
 
     private function createBuilder(?string $storeApiUrl = null, bool $trusted = true): CallbackUrlBuilder
     {
-        $storage = new StoreApiUrlStorage(new KeyValueStorageMock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($storeApiUrl !== null) {
-            $storage->record(self::SALES_CHANNEL_ID, $storeApiUrl . '/store-api/paypal/express/shipping-callback/a/b');
+            $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $storeApiUrl . '/store-api/paypal/express/shipping-callback/a/b');
         }
 
         $trustedHosts = $this->createMock(TrustedHosts::class);
