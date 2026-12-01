@@ -571,6 +571,23 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(lastLineCriteria(logSearch).filters)
                 .toContainEqual({ type: 'equalsAny', field: 'code', value: 'CHECKOUT_PAYMENT_FAILED' });
         });
+
+        it('should clear the options and the selected codes when loading them for a new Sales Channel fails', async () => {
+            const { wrapper } = await createWrapper();
+            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
+
+            const failingCodes = jest.fn((criteria: TCriteria) => (criteria.aggregations.length > 0
+                ? Promise.reject(new Error('failed'))
+                : Promise.resolve(createLines([createLine()]))));
+            wrapper.vm.logRepository.search = failingCodes;
+            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+            await flushPromises();
+
+            expect(select(wrapper, 'code').options).toEqual([]);
+            expect(select(wrapper, 'code').modelValue).toEqual([]);
+            expect(lastLineCriteria(failingCodes).filters)
+                .not.toContainEqual(expect.objectContaining({ type: 'equalsAny', field: 'code' }));
+        });
     });
 
     describe('reload', () => {

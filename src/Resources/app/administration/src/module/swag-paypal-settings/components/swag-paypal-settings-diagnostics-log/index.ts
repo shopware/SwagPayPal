@@ -299,6 +299,9 @@ export default Shopware.Component.wrapComponentConfig({
                     return;
                 }
 
+                // the options of another Sales Channel would filter by codes this one may not have
+                this.codes = [];
+
                 this.createNotificationError({
                     title: this.$t('swag-paypal-settings.diagnostics.log.title'),
                     message: this.$t('swag-paypal-settings.diagnostics.log.errorMessage', {
