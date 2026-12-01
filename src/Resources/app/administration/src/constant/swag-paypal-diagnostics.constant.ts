@@ -24,3 +24,12 @@ const DATE_FORMAT: Intl.DateTimeFormatOptions & { skipTimezoneConversion: boolea
 export function formatDiagnosticsDate(value: string): string {
     return Shopware.Filter.getByName('date')(value, DATE_FORMAT);
 }
+
+// a missing or null value leaves that filter out
+export type LogEntriesFilter = {
+    term?: string | null;
+    code?: string | null;
+    level?: number | null;
+};
+
+export type ShowLogEntries = (filter: LogEntriesFilter) => Promise<void>;

@@ -1,5 +1,5 @@
 import type * as PayPal from 'SwagPayPal/types';
-import { DATE_FORMAT } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
+import { DATE_FORMAT, type LogEntriesFilter } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
 import { LOG_LEVELS } from 'SwagPayPal/constant/swag-paypal-settings.constant';
 import template from './swag-paypal-settings-diagnostics-log.html.twig';
 import './swag-paypal-settings-diagnostics-log.scss';
@@ -348,10 +348,10 @@ export default Shopware.Component.wrapComponentConfig({
             return this.loadLines();
         },
 
-        async showEntries(searchTerm: string) {
-            this.searchTerm = searchTerm;
-            this.selectedLevels = [];
-            this.selectedCodes = [];
+        async showEntries({ term, code, level }: LogEntriesFilter) {
+            this.searchTerm = term ?? '';
+            this.selectedCodes = code ? [code] : [];
+            this.selectedLevels = typeof level === 'number' ? [level] : [];
             this.period = 'all';
             this.page = 1;
             // the search field only takes its initial term
