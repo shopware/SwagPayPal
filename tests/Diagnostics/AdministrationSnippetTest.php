@@ -10,9 +10,9 @@ namespace Swag\PayPal\Test\Diagnostics;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideType;
 use Swag\PayPal\Diagnostics\Twig\TemplateArea;
@@ -82,9 +82,8 @@ class AdministrationSnippetTest extends TestCase
         $lastCallback = $this->getSnippets($language, 'expressCallback', 'lastCallback');
         static::assertIsArray($lastCallback['reasons'] ?? null);
 
-        foreach ([ExpressShippingCallbackException::COUNTRY_ERROR, ExpressShippingCallbackException::ADDRESS_ERROR, ExpressShippingCallbackException::METHOD_UNAVAILABLE] as $errorCode) {
-            $reason = \strtolower(\str_replace('EXPRESS_SHIPPING_CALLBACK_', '', $errorCode));
-            static::assertIsString($lastCallback['reasons'][$reason] ?? null, $reason);
+        foreach (CallbackRejectionReason::cases() as $reason) {
+            static::assertIsString($lastCallback['reasons'][$reason->value] ?? null, $reason->value);
         }
 
         foreach (['answered', 'rejected', 'rejectedWithReason'] as $outcome) {

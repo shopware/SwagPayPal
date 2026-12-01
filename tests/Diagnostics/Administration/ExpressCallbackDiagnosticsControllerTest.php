@@ -23,6 +23,7 @@ use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackResult;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
@@ -44,7 +45,7 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
             ->with(TestDefaults::SALES_CHANNEL, Context::createDefaultContext(), false)
             ->willReturn(new ExpressCallbackResult(
                 ExpressCallbackStatus::Active,
-                new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Rejected, 'https://shop.example', 'country_error'),
+                new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Rejected, 'https://shop.example', CallbackRejectionReason::CountryError),
                 [new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy), new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')],
             ));
 

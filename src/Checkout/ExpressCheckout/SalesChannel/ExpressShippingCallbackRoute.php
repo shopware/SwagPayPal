@@ -17,6 +17,7 @@ use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Util\Log\Log;
@@ -96,7 +97,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                     code: LogCode::EXPRESS_CALLBACK_SHIPPING_UNAVAILABLE,
                     countryCode: $callback->getShippingAddress()->getCountryCode(),
                 ));
-                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected, $request->getSchemeAndHttpHost(), \strtolower($e->getIssue()));
+                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected, $request->getSchemeAndHttpHost(), CallbackRejectionReason::of($e));
 
                 return $e->intoCallbackResponse();
             }

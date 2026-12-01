@@ -173,8 +173,8 @@
           "title": "Last callback received: {date}",
           "outcome": {
             "answered": "Answered at {origin}",
-            "rejected": "Rejected at {origin}",
-            "rejectedWithReason": "Rejected at {origin}: {reason}"
+            "rejected": "Rejected at {origin}. That's expected if none of your shipping methods covers the buyer's address or cart.",
+            "rejectedWithReason": "Rejected at {origin}: {reason}. That's expected if none of your shipping methods covers the buyer's address or cart."
           },
           "reasons": {
             "country_error": "the shop doesn't ship to this country",
