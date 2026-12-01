@@ -61,7 +61,7 @@ class TwigTemplateParserTest extends TestCase
         static::assertSame(ParentCall::Always, $template->blocks['inner']->parentCall);
     }
 
-    public function testBlockInsideAConditionIsConditional(): void
+    public function testNestedBlockInsideAConditionIsRenderedConditionally(): void
     {
         $template = $this->parse(self::EXTENDS . <<<'TWIG'
             {% block outer %}
@@ -70,9 +70,9 @@ class TwigTemplateParserTest extends TestCase
             {% endblock %}
             TWIG);
 
-        static::assertTrue($template->blocks['inner']->conditional);
+        static::assertSame(ParentCall::Conditional, $template->blocks['outer']->renderedBlocks['inner']);
         static::assertSame(ParentCall::Always, $template->blocks['inner']->parentCall);
-        static::assertFalse($template->blocks['after']->conditional);
+        static::assertSame(ParentCall::Always, $template->blocks['outer']->renderedBlocks['after']);
     }
 
     public function testReadsSwExtends(): void

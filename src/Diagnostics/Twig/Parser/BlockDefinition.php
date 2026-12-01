@@ -18,15 +18,15 @@ use Shopware\Core\Framework\Struct\Struct;
 #[Package('checkout')]
 final class BlockDefinition extends Struct
 {
+    /**
+     * @param array<string, ParentCall> $renderedBlocks blocks the body renders, nested ones mapped to whether every branch renders it or calls `parent()`
+     */
     public function __construct(
         public readonly string $name,
         public readonly int $line,
         public readonly ?string $parentBlock,
-        /**
-         * Inside an `if` or `for` of its parent block
-         */
-        public readonly bool $conditional,
         public readonly ParentCall $parentCall,
+        public readonly array $renderedBlocks,
     ) {
     }
 }
