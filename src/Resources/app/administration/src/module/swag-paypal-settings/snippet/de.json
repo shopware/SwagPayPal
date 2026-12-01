@@ -149,7 +149,7 @@
     },
     "logs": {
       "title": "Logs",
-      "info": "Speichert die PayPal-Logeinträge ab dem gewählten Level in der Datenbank dieses Shops. Du kannst sie im Tab {diagnostics} ansehen. Schalte es aus, wenn du deine Logs anderswo sammelst, z. B. in Datadog oder Loki.",
+      "info": "Speichert die PayPal-Logeinträge ab dem gewählten Level in der Datenbank dieses Shops. Du kannst sie im Tab {diagnostics} ansehen. Schalte es aus, wenn Du Deine Logs anderswo sammelst, z. B. in Datadog oder Loki.",
       "level": {
         "off": "Aus",
         "debug": "Debug",
@@ -173,7 +173,7 @@
         "empty": "Es gibt noch keine Logeinträge.",
         "emptyOff": "Das Log-Level ist „Aus“, daher werden keine Logeinträge gespeichert.",
         "errorMessage": "Das Log konnte nicht geladen werden: {message}",
-        "emptyFiltered": "Keine Logeinträge passen zu deiner Suche oder deinen Filtern.",
+        "emptyFiltered": "Keine Logeinträge passen zu Deiner Suche oder Deinen Filtern.",
         "filter": {
           "level": "Level",
           "code": "Code",
