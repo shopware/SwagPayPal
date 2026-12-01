@@ -21,8 +21,6 @@ use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -95,9 +93,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
 
         static::assertSame([], $this->getPayPalLogRecords());
         $lastCallback = $this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId());
-        static::assertSame(CallbackOutcome::Answered, $lastCallback?->outcome);
-        static::assertSame($request->getSchemeAndHttpHost(), $lastCallback->origin);
-        static::assertNull($lastCallback->reason);
+        static::assertSame($request->getSchemeAndHttpHost(), $lastCallback?->origin);
     }
 
     /**
@@ -191,7 +187,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
             );
             static::assertSame($expection::class, $record->context[Log::EXCEPTION]['class'] ?? null);
             static::assertSame($expection->getMessage(), $record->context[Log::EXCEPTION]['message'] ?? null);
-            static::assertSame(CallbackOutcome::Failed, $this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId())?->outcome);
+            static::assertNotNull($this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId()));
         }
     }
 
@@ -229,8 +225,6 @@ class ExpressShippingCallbackRouteTest extends TestCase
             'Could not offer shipping for PayPal order {paypalOrderId}: {errorCode}',
         );
         $lastCallback = $this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId());
-        static::assertSame(CallbackOutcome::Rejected, $lastCallback?->outcome);
-        static::assertSame(CallbackRejectionReason::AddressError, $lastCallback->reason);
-        static::assertSame('https://shop.example', $lastCallback->origin);
+        static::assertSame('https://shop.example', $lastCallback?->origin);
     }
 }

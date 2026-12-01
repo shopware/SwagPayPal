@@ -16,8 +16,6 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Util\Log\Log;
@@ -79,9 +77,10 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
             return $response;
         }
 
+        $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), $request->getSchemeAndHttpHost());
+
         try {
             $order = $this->shippingCallbackService->recalculateCart($callback, $salesChannelContext);
-            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Answered, $request->getSchemeAndHttpHost());
 
             return new JsonResponse($order);
         } catch (\Throwable $e) {
@@ -97,7 +96,6 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                     code: LogCode::EXPRESS_CALLBACK_SHIPPING_UNAVAILABLE,
                     countryCode: $callback->getShippingAddress()->getCountryCode(),
                 ));
-                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected, $request->getSchemeAndHttpHost(), CallbackRejectionReason::of($e));
 
                 return $e->intoCallbackResponse();
             }
@@ -106,7 +104,6 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                 ...$logContext,
                 code: LogCode::EXPRESS_CALLBACK_FAILED,
             ));
-            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Failed, $request->getSchemeAndHttpHost());
 
             throw $e;
         }

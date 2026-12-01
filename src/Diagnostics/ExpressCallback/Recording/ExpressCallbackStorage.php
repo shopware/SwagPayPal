@@ -37,14 +37,12 @@ class ExpressCallbackStorage
     /**
      * Never throws, recording must not break the callback
      */
-    public function recordCallback(string $salesChannelId, CallbackOutcome $outcome, string $origin, ?CallbackRejectionReason $reason = null): void
+    public function recordCallback(string $salesChannelId, string $origin): void
     {
         try {
             $this->keyValueStorage->set(self::KEY_PREFIX . $salesChannelId, [
                 'at' => $this->clock->now()->format(\DateTimeInterface::ATOM),
-                'outcome' => $outcome->value,
                 'origin' => $origin,
-                'reason' => $reason?->value,
             ]);
         } catch (\Throwable $e) {
             $this->logger->warning('Could not record the shipping callback, the diagnostics don\'t show it', Log::context(
@@ -59,19 +57,16 @@ class ExpressCallbackStorage
     {
         $value = $this->read(self::KEY_PREFIX . $salesChannelId);
 
-        if (!\is_array($value) || !\is_string($value['at'] ?? null) || !\is_string($value['outcome'] ?? null) || !\is_string($value['origin'] ?? null)) {
+        if (!\is_array($value) || !\is_string($value['at'] ?? null) || !\is_string($value['origin'] ?? null)) {
             return null;
         }
 
         $at = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value['at']);
-        $outcome = CallbackOutcome::tryFrom($value['outcome']);
-        if ($at === false || $outcome === null) {
+        if ($at === false) {
             return null;
         }
 
-        $reason = \is_string($value['reason'] ?? null) ? CallbackRejectionReason::tryFrom($value['reason']) : null;
-
-        return new LastCallback($at, $outcome, $value['origin'], $reason);
+        return new LastCallback($at, $value['origin']);
     }
 
     /**

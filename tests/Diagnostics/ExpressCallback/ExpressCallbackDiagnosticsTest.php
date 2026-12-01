@@ -29,7 +29,6 @@ use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFinding;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Diagnostics\Reachability\HostResolver;
@@ -138,15 +137,13 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         $salesChannel = self::createSalesChannel();
         $salesChannel->setId($this->salesChannelId);
 
-        $diagnostics = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, CallbackOutcome::Failed, sandbox: true);
+        $diagnostics = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, true, sandbox: true);
         $result = $diagnostics->check($this->salesChannelId, Context::createDefaultContext(), true);
 
         static::assertEquals([
-            new ExpressCallbackFinding(ExpressCallbackFindingType::LastCallbackFailed),
             new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy),
             new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox),
         ], $result->findings);
-        static::assertSame(CallbackOutcome::Failed, $result->lastCallback?->outcome);
     }
 
     public function testHeadlessSalesChannelsOnlyNeedTheStoreApiUrl(): void
@@ -272,11 +269,11 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         $salesChannel = self::createSalesChannel();
         $salesChannel->setId($this->salesChannelId);
 
-        $diagnostics = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true], CallbackOutcome::Answered);
+        $diagnostics = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true], true);
         $result = $diagnostics->check($this->salesChannelId, Context::createDefaultContext(), true);
 
         static::assertSame([], $result->findings);
-        static::assertSame(CallbackOutcome::Answered, $result->lastCallback?->outcome);
+        static::assertSame('https://shop.example', $result->lastCallback?->origin);
     }
 
     public function testTestsTheReachabilityOfTheSalesChannel(): void
@@ -365,7 +362,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
     private function createDiagnostics(
         SalesChannelEntity $salesChannel,
         array $settings,
-        ?CallbackOutcome $lastCallback = null,
+        bool $lastCallback = false,
         bool $storeApiUrlKnown = false,
         bool $sandbox = false,
         bool $trustedHost = true,
@@ -375,8 +372,8 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         ?SettingsValidationServiceInterface $settingsValidation = null,
     ): ExpressCallbackDiagnostics {
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
-        if ($lastCallback !== null) {
-            $storage->recordCallback($salesChannel->getId(), $lastCallback, 'https://shop.example');
+        if ($lastCallback) {
+            $storage->recordCallback($salesChannel->getId(), 'https://shop.example');
         }
         if ($storeApiUrlKnown) {
             $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
