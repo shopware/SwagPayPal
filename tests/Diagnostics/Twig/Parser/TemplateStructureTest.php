@@ -50,6 +50,7 @@ class TemplateStructureTest extends TestCase
             extendsLine: 0,
             blocks: [],
             checkedBlocks: [],
+            uses: [],
         );
     }
 }

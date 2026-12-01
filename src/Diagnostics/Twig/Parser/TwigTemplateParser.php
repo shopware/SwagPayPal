@@ -79,45 +79,54 @@ class TwigTemplateParser
         }
 
         $parent = $module->hasNode('parent') ? $module->getNode('parent') : null;
-        $extendsTarget = $parent instanceof ConstantExpression && \is_string($parent->getAttribute('value')) ? $parent->getAttribute('value') : null;
-
-        $blockNodes = [];
-        foreach ($module->getNode('blocks') as $name => $node) {
-            $block = $node instanceof BlockNode ? $node : $this->findBlockNode($node);
-            if ($block !== null) {
-                $blockNodes[(string) $name] = $block;
-            }
-        }
-
-        $nesting = [];
-        foreach ($blockNodes as $outer => $block) {
-            foreach ($this->findNestedBlocks($block->getNode('body')) as $inner) {
-                $nesting[$inner] ??= $outer;
-            }
-        }
-
-        $definitions = [];
-        foreach ($blockNodes as $name => $block) {
-            $body = $block->getNode('body');
-
-            $renderedBlocks = [];
-            foreach ([...$this->findNestedBlocks($body), ...$this->findBlockCalls($body)] as $rendered) {
-                $renderedBlocks[$rendered] = $this->findParentCall($body, $rendered);
-            }
-
-            $definitions[$name] = new BlockDefinition($name, $block->getTemplateLine(), $nesting[$name] ?? null, $this->findParentCall($body), $renderedBlocks);
-        }
 
         return new TemplateStructure(
             name: $source->getName(),
             file: $source->getPath() === '' ? null : $source->getPath(),
             extendsTag: $parent === null ? null : $extendsTag,
-            extendsTarget: $extendsTarget,
+            extendsTarget: $this->readString($parent),
             extendsLine: $extendsLine,
-            blocks: $definitions,
+            blocks: $this->readBlocks($module),
             checkedBlocks: $this->readCheckedBlocks($source->getCode()),
             uses: $this->readUses($module),
         );
+    }
+
+    /**
+     * @return array<string, BlockDefinition>
+     */
+    private function readBlocks(Node $module): array
+    {
+        $blocks = [];
+        foreach ($module->getNode('blocks') as $name => $node) {
+            $block = $node instanceof BlockNode ? $node : $this->findBlockNode($node);
+            if ($block !== null) {
+                $blocks[(string) $name] = $block;
+            }
+        }
+
+        $nested = \array_map(fn (BlockNode $block) => $this->findNestedBlocks($block->getNode('body')), $blocks);
+
+        $parentBlocks = [];
+        foreach ($nested as $outer => $inners) {
+            foreach ($inners as $inner) {
+                $parentBlocks[$inner] ??= $outer;
+            }
+        }
+
+        $definitions = [];
+        foreach ($blocks as $name => $block) {
+            $body = $block->getNode('body');
+
+            $renderedBlocks = [];
+            foreach ([...$nested[$name], ...$this->findBlockCalls($body)] as $rendered) {
+                $renderedBlocks[$rendered] = $this->findParentCall($body, alsoRendering: $rendered);
+            }
+
+            $definitions[$name] = new BlockDefinition($name, $block->getTemplateLine(), $parentBlocks[$name] ?? null, $this->findParentCall($body), $renderedBlocks);
+        }
+
+        return $definitions;
     }
 
     /**
@@ -127,13 +136,17 @@ class TwigTemplateParser
     {
         $uses = [];
         foreach ($module->getNode('traits') as $trait) {
-            $template = $trait->getNode('template');
-            if ($template instanceof ConstantExpression && \is_string($template->getAttribute('value'))) {
-                $uses[] = $template->getAttribute('value');
-            }
+            $uses[] = $this->readString($trait->getNode('template'));
         }
 
-        return $uses;
+        return \array_values(\array_filter($uses));
+    }
+
+    private function readString(?Node $node): ?string
+    {
+        $value = $node instanceof ConstantExpression ? $node->getAttribute('value') : null;
+
+        return \is_string($value) ? $value : null;
     }
 
     /**
@@ -186,28 +199,28 @@ class TwigTemplateParser
     }
 
     /**
-     * @param string|null $block a block whose rendering counts like a `parent()` call
+     * @param string|null $alsoRendering a block whose rendering counts like a `parent()` call
      */
-    private function findParentCall(Node $node, ?string $block = null): ParentCall
+    private function findParentCall(Node $node, ?string $alsoRendering = null): ParentCall
     {
         // `block('name') is defined` only tests the block
         if ($node instanceof DefinedTest) {
             return ParentCall::None;
         }
 
-        if ($node instanceof ParentExpression || ($block !== null && $this->rendersBlock($node, $block))) {
+        if ($node instanceof ParentExpression || ($alsoRendering !== null && $this->rendersBlock($node, $alsoRendering))) {
             return ParentCall::Always;
         }
 
         if ($node instanceof IfNode) {
-            return $this->findParentCallInIf($node, $block);
+            return $this->findParentCallInIf($node, $alsoRendering);
         }
 
         if ($node instanceof ForNode) {
-            return $this->findParentCallInFor($node, $block);
+            return $this->findParentCallInFor($node, $alsoRendering);
         }
 
-        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $block);
+        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $alsoRendering);
         $children = \array_values(\iterator_to_array($node));
 
         if ($this->isInstanceOfAny($node, self::TERNARY_EXPRESSIONS) && \count($children) === 3) {
@@ -225,9 +238,9 @@ class TwigTemplateParser
         return $this->inSequence(\array_map($find, $children));
     }
 
-    private function findParentCallInFor(ForNode $node, ?string $block): ParentCall
+    private function findParentCallInFor(ForNode $node, ?string $alsoRendering): ParentCall
     {
-        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $block);
+        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $alsoRendering);
 
         // Twig before 3.19 has no ForElseNode, so the node is read by its name
         if (!$node->hasNode('else')) {
@@ -241,15 +254,15 @@ class TwigTemplateParser
         return $this->inSequence([$this->conditional($this->inSequence(\array_map($find, \array_values($others)))), $loop]);
     }
 
-    private function findParentCallInIf(IfNode $node, ?string $block): ParentCall
+    private function findParentCallInIf(IfNode $node, ?string $alsoRendering): ParentCall
     {
         // conditions and bodies alternate, the body of an empty last branch has no node
         $tests = \array_values(\iterator_to_array($node->getNode('tests')));
 
         $calls = [];
-        $branches = [$node->hasNode('else') ? $this->findParentCall($node->getNode('else'), $block) : ParentCall::None];
+        $branches = [$node->hasNode('else') ? $this->findParentCall($node->getNode('else'), $alsoRendering) : ParentCall::None];
         foreach ($tests as $index => $test) {
-            $call = $this->findParentCall($test, $block);
+            $call = $this->findParentCall($test, $alsoRendering);
             if ($index % 2 === 1) {
                 $branches[] = $call;
             } else {
@@ -276,9 +289,7 @@ class TwigTemplateParser
      */
     private function getBlockCallName(BlockReferenceExpression $node): ?string
     {
-        $name = $node->getNode('name');
-
-        return !$node->hasNode('template') && $name instanceof ConstantExpression && \is_string($name->getAttribute('value')) ? $name->getAttribute('value') : null;
+        return $node->hasNode('template') ? null : $this->readString($node->getNode('name'));
     }
 
     /**

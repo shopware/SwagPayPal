@@ -152,6 +152,7 @@ class TwigDiagnosticsTest extends TestCase
             [new Source('', '@MyTheme/' . $templatePath)],
             new Source('', '@SwagPayPal/' . $templatePath),
             [],
+            [],
         );
     }
 
