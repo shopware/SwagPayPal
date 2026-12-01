@@ -30,8 +30,7 @@ use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFinding;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallbackStorage;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\StoreApiUrlStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Diagnostics\Reachability\HostResolver;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
@@ -335,10 +334,9 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $this->createSalesChannelRepository(new SalesChannelCollection()),
             new StaticSystemConfigService(),
             $this->createPaymentMethodUtil(),
-            new LastCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
+            new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
             $this->createMock(ReachabilityProbe::class),
             $this->createMock(CallbackUrlBuilder::class),
-            new StoreApiUrlStorage(new KeyValueStorageMock(), new NullLogger()),
             $this->createMock(TrustedHosts::class),
             $this->createMock(CredentialsUtilInterface::class),
             $this->createMock(SettingsValidationServiceInterface::class),
@@ -375,14 +373,12 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         ?CallbackUrlBuilder $urlBuilder = null,
         ?SettingsValidationServiceInterface $settingsValidation = null,
     ): ExpressCallbackDiagnostics {
-        $storage = new LastCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($lastCallback !== null) {
-            $storage->record($salesChannel->getId(), $lastCallback);
+            $storage->recordCallback($salesChannel->getId(), $lastCallback);
         }
-
-        $storeApiUrlStorage = new StoreApiUrlStorage(new KeyValueStorageMock(), new NullLogger());
         if ($storeApiUrlKnown) {
-            $storeApiUrlStorage->record($salesChannel->getId(), 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
+            $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
         }
 
         $trustedHosts = $this->createMock(TrustedHosts::class);
@@ -400,7 +396,6 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $storage,
             $probe ?? $this->createMock(ReachabilityProbe::class),
             $urlBuilder ?? $this->createMock(CallbackUrlBuilder::class),
-            $storeApiUrlStorage,
             $trustedHosts,
             $credentialsUtil,
             $settingsValidation ?? $this->createMock(SettingsValidationServiceInterface::class),
