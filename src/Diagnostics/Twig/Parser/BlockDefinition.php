@@ -19,7 +19,7 @@ use Shopware\Core\Framework\Struct\Struct;
 final class BlockDefinition extends Struct
 {
     /**
-     * @param array<string, ParentCall> $renderedBlocks blocks the body renders, nested ones mapped to whether every branch renders it or calls `parent()`
+     * @param array<string, ParentCall> $renderedBlocks blocks the body renders, nested or by `block()`, mapped to whether every branch renders it or calls `parent()`
      */
     public function __construct(
         public readonly string $name,

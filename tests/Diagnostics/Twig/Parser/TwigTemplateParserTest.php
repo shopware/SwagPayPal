@@ -75,6 +75,13 @@ class TwigTemplateParserTest extends TestCase
         static::assertSame(ParentCall::Always, $template->blocks['outer']->renderedBlocks['after']);
     }
 
+    public function testBlockFunctionRendersABlockOfThisTemplateOnly(): void
+    {
+        $template = $this->parse(self::EXTENDS . '{% block outer %}{{ block(\'a\') }}{{ sw_block(\'b\') }}{{ block(\'c\', \'other.html.twig\') }}{{ block(name) }}{% endblock %}');
+
+        static::assertSame(['a' => ParentCall::Always, 'b' => ParentCall::Always], $template->blocks['outer']->renderedBlocks);
+    }
+
     public function testReadsSwExtends(): void
     {
         $template = $this->parse(self::EXTENDS);
