@@ -50,7 +50,7 @@ class CreateOrderRouteCartServiceTest extends TestCase
         $subscriptionCartService
             ->expects(static::once())
             ->method('getCart')
-            ->with($salesChannelContext->getToken(), $salesChannelContext, true, true)
+            ->with($salesChannelContext->getToken(), $salesChannelContext, false, true)
             ->willReturn($cart);
 
         $response = $this->createRoute($defaultCartService, $subscriptionCartService)->createPayPalOrder(
