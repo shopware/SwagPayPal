@@ -3,11 +3,11 @@
 {% block component_offcanvas_cart_actions_cart %}
     {{ parent() }}
 
+    {# @var \Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData expressSettings #}
+    {% set expressSettings = page.extensions[constant('Swag\\PayPal\\Checkout\\ExpressCheckout\\ExpressCheckoutSubscriber::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID')] %}
+
     {# @diagnostics express_checkout_button #}
     {% block component_offcanvas_cart_actions_cart_paypal_express_button %}
-        {# @var \Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData expressSettings #}
-        {% set expressSettings = page.extensions[constant('Swag\\PayPal\\Checkout\\ExpressCheckout\\ExpressCheckoutSubscriber::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID')] %}
-
         {% if expressSettings.offCanvasEnabled %}
             {# @deprecated tag:v11.0.0 - SDK v6 will be the default #}
             {% if config('SwagPayPal.settings.sdkV6Enabled') %}
@@ -18,11 +18,11 @@
         {% endif %}
     {% endblock %}
 
+    {# @var \Swag\PayPal\Installment\Banner\BannerData installmentBanner #}
+    {% set installmentBanner = page.extensions[constant('Swag\\PayPal\\Installment\\Banner\\InstallmentBannerSubscriber::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID')] %}
+
     {# @diagnostics pay_later_banner #}
     {% block component_offcanvas_cart_actions_cart_paypal_installment_banner %}
-        {# @var \Swag\PayPal\Installment\Banner\BannerData installmentBanner #}
-        {% set installmentBanner = page.extensions[constant('Swag\\PayPal\\Installment\\Banner\\InstallmentBannerSubscriber::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID')] %}
-
         {% if installmentBanner.offCanvasCartEnabled %}
             {# @deprecated tag:v11.0.0 - SDK v6 will be the default #}
             {% if config('SwagPayPal.settings.sdkV6Enabled') %}
