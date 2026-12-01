@@ -64,12 +64,13 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
     }
 
     #[DataProvider('proxyProvider')]
-    public function testDetectsAnUntrustedHttpsProxy(string $url, ?string $forwardedProto, bool $untrusted): void
+    /**
+     * @param array<string, string> $headers
+     */
+    public function testDetectsAnUntrustedHttpsProxy(string $url, array $headers, bool $untrusted): void
     {
         $request = Request::create($url, server: ['REMOTE_ADDR' => '203.0.113.10']);
-        if ($forwardedProto !== null) {
-            $request->headers->set('X-Forwarded-Proto', $forwardedProto);
-        }
+        $request->headers->add($headers);
 
         $diagnostics = $this->createMock(ExpressCallbackDiagnostics::class);
         $diagnostics->expects($this->once())
@@ -82,11 +83,14 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
 
     public static function proxyProvider(): \Generator
     {
-        yield 'plain HTTP without proxy' => ['http://shop.example/api', null, false];
-        yield 'HTTPS without proxy' => ['https://shop.example/api', null, false];
-        yield 'untrusted HTTPS proxy, Symfony sees plain HTTP' => ['http://shop.example/api', 'https', true];
-        yield 'trusted HTTPS proxy, Symfony sees HTTPS' => ['https://shop.example/api', 'https', false];
-        yield 'HTTP proxy' => ['http://shop.example/api', 'http', false];
+        yield 'plain HTTP without proxy' => ['http://shop.example/api', [], false];
+        yield 'HTTPS without proxy' => ['https://shop.example/api', [], false];
+        yield 'untrusted HTTPS proxy, Symfony sees plain HTTP' => ['http://shop.example/api', ['X-Forwarded-Proto' => 'https'], true];
+        yield 'trusted HTTPS proxy, Symfony sees HTTPS' => ['https://shop.example/api', ['X-Forwarded-Proto' => 'https'], false];
+        yield 'HTTP proxy' => ['http://shop.example/api', ['X-Forwarded-Proto' => 'http'], false];
+        yield 'untrusted HTTPS proxy with the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for=192.0.2.60;proto=https;by=203.0.113.43'], true];
+        yield 'quoted proto in the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for="[2001:db8::1]";proto="HTTPS"'], true];
+        yield 'HTTP proxy with the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for=192.0.2.60;proto=http'], false];
     }
 
     public function testReturnsTheReachabilityOfEachUrl(): void
