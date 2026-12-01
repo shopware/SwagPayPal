@@ -69,7 +69,7 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
     {
         try {
             $this->logger->debug('Started');
-            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, taxed: true);
+            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
 
             $this->cartPriceService->validateProcessable($cart, $salesChannelContext);
 

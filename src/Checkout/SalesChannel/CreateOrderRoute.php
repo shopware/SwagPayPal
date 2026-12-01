@@ -151,7 +151,7 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
             $cartService = $this->cartService;
         }
 
-        $cart = $cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, taxed: true);
+        $cart = $cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
 
         return $orderBuilder->getOrderFromCart($cart, $salesChannelContext, $requestDataBag);
     }
