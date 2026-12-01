@@ -134,6 +134,8 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'parent-and-conditional-block-in-the-else-above-a-replaced-block' => ['parent-and-conditional-block-in-the-else-above-a-replaced-block', [self::hidden(TemplateOverrideType::MissingParent, 'Extension', self::ASIDE, 3)]];
         yield 'block-function-renders-the-checked-block' => ['block-function-renders-the-checked-block', []];
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
+        yield 'block-function-in-a-wrapper-renders-the-checked-block' => ['block-function-in-a-wrapper-renders-the-checked-block', []];
+        yield 'block-function-in-a-wrapper-in-an-if' => ['block-function-in-a-wrapper-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', 'theme_wrapper', 4)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
         yield 'block-function-in-a-defined-test' => ['block-function-in-a-defined-test', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
         yield 'missing-parent-on-a-block-of-the-storefront-parent-template' => ['missing-parent-on-a-block-of-the-storefront-parent-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
