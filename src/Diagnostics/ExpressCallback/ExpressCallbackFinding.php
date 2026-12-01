@@ -20,7 +20,7 @@ use Swag\PayPal\Diagnostics\Severity;
     description: 'Something that keeps PayPal from reaching the shop, or makes it unreliable',
     required: ['type', 'severity', 'host'],
     properties: [
-        new OA\Property(property: 'type', type: 'string', enum: ['last_callback_failed', 'untrusted_proxy', 'sandbox', 'store_api_url_unknown', 'store_api_host_unknown']),
+        new OA\Property(property: 'type', type: 'string', enum: ['untrusted_proxy', 'sandbox', 'store_api_url_unknown', 'store_api_host_unknown']),
         new OA\Property(property: 'severity', type: 'string', enum: ['error', 'warning', 'notice', 'unknown']),
         new OA\Property(property: 'host', description: 'The host of a `store_api_host_unknown` finding', type: 'string', nullable: true),
     ],

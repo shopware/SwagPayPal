@@ -16,8 +16,6 @@ use Swag\PayPal\Diagnostics\Severity;
 #[Package('checkout')]
 enum ExpressCallbackFindingType: string
 {
-    case LastCallbackFailed = 'last_callback_failed';
-
     /**
      * Without trusted proxies, Symfony builds `http://` URLs, and PayPal doesn't follow them to HTTPS
      */
@@ -38,7 +36,6 @@ enum ExpressCallbackFindingType: string
     public function severity(): Severity
     {
         return match ($this) {
-            self::LastCallbackFailed => Severity::Error,
             self::UntrustedProxy => Severity::Warning,
             self::Sandbox => Severity::Notice,
             self::StoreApiUrlUnknown, self::StoreApiHostUnknown => Severity::Unknown,

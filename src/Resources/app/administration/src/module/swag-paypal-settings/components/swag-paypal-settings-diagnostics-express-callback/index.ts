@@ -76,24 +76,6 @@ export default Shopware.Component.wrapComponentConfig({
         lastCallbackDate(): string {
             return this.result?.lastCallback ? this.formatDate(this.result.lastCallback.at) : '';
         },
-
-        lastCallbackSubtitle(): string {
-            const lastCallback = this.result?.lastCallback;
-            if (!lastCallback || lastCallback.outcome === 'failed') {
-                return '';
-            }
-
-            const snippet = 'swag-paypal-settings.diagnostics.expressCallback.lastCallback';
-            const { origin, outcome, reason } = lastCallback;
-            if (outcome === 'rejected' && reason) {
-                return this.$t(`${snippet}.outcome.rejectedWithReason`, {
-                    origin,
-                    reason: this.$t(`${snippet}.reasons.${reason}`),
-                });
-            }
-
-            return this.$t(`${snippet}.outcome.${outcome}`, { origin });
-        },
     },
 
     watch: {

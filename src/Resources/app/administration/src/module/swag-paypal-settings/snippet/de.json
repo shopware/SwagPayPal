@@ -171,16 +171,7 @@
         },
         "lastCallback": {
           "title": "Letzter Callback empfangen: {date}",
-          "outcome": {
-            "answered": "Beantwortet unter {origin}",
-            "rejected": "Abgelehnt unter {origin}. Das ist zu erwarten, wenn keine Deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt.",
-            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}. Das ist zu erwarten, wenn keine Deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt."
-          },
-          "reasons": {
-            "country_error": "der Shop liefert nicht in dieses Land",
-            "address_error": "der Shop kann nicht an diese Adresse liefern",
-            "method_unavailable": "die Versandart ist für diesen Warenkorb nicht verfügbar"
-          }
+          "subtitle": "Unter {origin}. Wenn der Shop ihn nicht beantworten konnte, zeigt das Log den Grund."
         },
         "noCallback": {
           "title": "Noch kein Callback empfangen",
@@ -188,10 +179,6 @@
           "summary": "PayPal ruft nur auf, wenn Käufer im PayPal-Dialog die Versandart wechseln."
         },
         "findings": {
-          "last_callback_failed": {
-            "title": "Letzter Callback fehlgeschlagen",
-            "summary": "Der Shop hat am {date} mit einem Serverfehler geantwortet. Details stehen im Log unten."
-          },
           "untrusted_proxy": {
             "title": "Dem HTTPS-Proxy wird nicht vertraut",
             "description": "Diese Anfrage kam über einen HTTPS-Proxy, dem Shopware nicht vertraut, und PayPal folgt der Weiterleitung zu HTTPS nicht. Läuft die Storefront hinter demselben Proxy, trage ihn in TRUSTED_PROXIES ein.",

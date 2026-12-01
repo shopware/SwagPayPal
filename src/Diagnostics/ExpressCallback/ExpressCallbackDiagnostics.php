@@ -17,9 +17,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -69,7 +67,7 @@ class ExpressCallbackDiagnostics
             return new ExpressCallbackResult($status, $lastCallback, []);
         }
 
-        return new ExpressCallbackResult($status, $lastCallback, $this->getFindings($salesChannel, $lastCallback, $behindUntrustedProxy, $context));
+        return new ExpressCallbackResult($status, $lastCallback, $this->getFindings($salesChannel, $behindUntrustedProxy, $context));
     }
 
     /**
@@ -122,13 +120,9 @@ class ExpressCallbackDiagnostics
     /**
      * @return list<ExpressCallbackFinding>
      */
-    private function getFindings(SalesChannelEntity $salesChannel, ?LastCallback $lastCallback, bool $behindUntrustedProxy, Context $context): array
+    private function getFindings(SalesChannelEntity $salesChannel, bool $behindUntrustedProxy, Context $context): array
     {
         $findings = [];
-
-        if ($lastCallback?->outcome === CallbackOutcome::Failed) {
-            $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::LastCallbackFailed);
-        }
 
         if ($behindUntrustedProxy) {
             $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy);

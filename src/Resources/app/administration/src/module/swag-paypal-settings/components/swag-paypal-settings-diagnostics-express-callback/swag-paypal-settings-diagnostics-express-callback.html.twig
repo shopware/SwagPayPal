@@ -91,7 +91,7 @@
                     class="swag-paypal-settings-diagnostics-express-callback__finding"
                     :status="findingStatus(finding)"
                     :title="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.title`)"
-                    :subtitle="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.summary`, { date: lastCallbackDate, host: finding.host ?? '' })"
+                    :subtitle="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.summary`, { host: finding.host ?? '' })"
                 >
                     <template
                         v-if="finding.type === 'untrusted_proxy'"
@@ -116,11 +116,11 @@
                 </swag-paypal-settings-diagnostics-item>
 
                 <swag-paypal-settings-diagnostics-item
-                    v-else-if="result.lastCallback.outcome !== 'failed'"
+                    v-else
                     class="swag-paypal-settings-diagnostics-express-callback__last-callback"
                     status="passed"
                     :title="$t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.title', { date: lastCallbackDate })"
-                    :subtitle="lastCallbackSubtitle"
+                    :subtitle="$t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.subtitle', { origin: result.lastCallback.origin })"
                 />
             </template>
         </swag-paypal-settings-diagnostics-section>

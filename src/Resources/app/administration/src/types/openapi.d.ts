@@ -618,7 +618,7 @@ export interface components {
         /** @description Something that keeps PayPal from reaching the shop, or makes it unreliable */
         swag_paypal_diagnostics_express_callback_finding: {
             /** @enum {string} */
-            type: "last_callback_failed" | "untrusted_proxy" | "sandbox" | "store_api_url_unknown" | "store_api_host_unknown";
+            type: "untrusted_proxy" | "sandbox" | "store_api_url_unknown" | "store_api_host_unknown";
             /** @enum {string} */
             severity: "error" | "warning" | "notice" | "unknown";
             /** @description The host of a `store_api_host_unknown` finding */
@@ -634,22 +634,12 @@ export interface components {
             /** @description Empty unless the status is `active` */
             findings: components["schemas"]["swag_paypal_diagnostics_express_callback_finding"][];
         };
-        /** @description The last shipping callback PayPal sent to the Sales Channel */
+        /** @description The last valid shipping callback PayPal sent to the Sales Channel */
         swag_paypal_diagnostics_express_callback_last_callback: {
             /** Format: date-time */
             at: string;
-            /**
-             * @description `answered` when the shop sent the recalculated prices, `rejected` when it can't ship to the address or with the shipping method, `failed` on a server error
-             * @enum {string}
-             */
-            outcome: "answered" | "rejected" | "failed";
             /** @description Scheme and host the callback arrived at */
             origin: string;
-            /**
-             * @description Why a rejected callback was rejected
-             * @enum {string|null}
-             */
-            reason: "country_error" | "address_error" | "method_unavailable" | null;
         };
         /** @description The answer to a test request sent to a callback URL, like PayPal sends it, combined with the address its host resolves to */
         swag_paypal_diagnostics_reachability: {

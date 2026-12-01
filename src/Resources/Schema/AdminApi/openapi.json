@@ -1577,7 +1577,6 @@
                     "type": {
                         "type": "string",
                         "enum": [
-                            "last_callback_failed",
                             "untrusted_proxy",
                             "sandbox",
                             "store_api_url_unknown",
@@ -1643,40 +1642,19 @@
                 "type": "object"
             },
             "swag_paypal_diagnostics_express_callback_last_callback": {
-                "description": "The last shipping callback PayPal sent to the Sales Channel",
+                "description": "The last valid shipping callback PayPal sent to the Sales Channel",
                 "required": [
                     "at",
-                    "outcome",
-                    "origin",
-                    "reason"
+                    "origin"
                 ],
                 "properties": {
                     "at": {
                         "type": "string",
                         "format": "date-time"
                     },
-                    "outcome": {
-                        "description": "`answered` when the shop sent the recalculated prices, `rejected` when it can't ship to the address or with the shipping method, `failed` on a server error",
-                        "type": "string",
-                        "enum": [
-                            "answered",
-                            "rejected",
-                            "failed"
-                        ]
-                    },
                     "origin": {
                         "description": "Scheme and host the callback arrived at",
                         "type": "string"
-                    },
-                    "reason": {
-                        "description": "Why a rejected callback was rejected",
-                        "type": "string",
-                        "nullable": true,
-                        "enum": [
-                            "country_error",
-                            "address_error",
-                            "method_unavailable"
-                        ]
                     }
                 },
                 "type": "object"
