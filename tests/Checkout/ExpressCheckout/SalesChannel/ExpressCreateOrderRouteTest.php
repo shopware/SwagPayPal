@@ -31,7 +31,6 @@ use Swag\PayPal\Checkout\Exception\OrderZeroValueException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRoute;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
@@ -305,11 +304,10 @@ class ExpressCreateOrderRouteTest extends TestCase
         $this->createRoute([], $this->createRouterGenerating('https://api.shop.example/store-api/paypal/express/shipping-callback/a/b'), $storage)
             ->createPayPalOrder(new Request(), $salesChannelContext);
 
-        static::assertSame('https://api.shop.example', $storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::StoreApi));
-        static::assertNull($storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::Storefront));
+        static::assertSame('https://api.shop.example', $storage->getStoreApiUrl($salesChannelContext->getSalesChannelId()));
     }
 
-    public function testRecordsTheStorefrontUrlForStorefrontRequests(): void
+    public function testDoesNotRecordTheStoreApiUrlForStorefrontRequests(): void
     {
         $salesChannelContext = $this->getSalesChannelContextWithCart();
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
@@ -317,14 +315,13 @@ class ExpressCreateOrderRouteTest extends TestCase
         $request = new Request();
         $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StorefrontRouteScope::ID]);
 
-        $this->createRoute([], $this->createRouterGenerating('http://shop.example/en/paypal/express/shipping-callback/a/b'), $storage)
+        $this->createRoute([], $this->createRouterGenerating('https://shop.example/paypal/express/shipping-callback/a/b'), $storage)
             ->createPayPalOrder($request, $salesChannelContext);
 
-        static::assertSame('http://shop.example/en', $storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::Storefront));
-        static::assertNull($storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::StoreApi));
+        static::assertNull($storage->getStoreApiUrl($salesChannelContext->getSalesChannelId()));
     }
 
-    public function testDoesNotRecordUrlsWithShippingCallbackDisabled(): void
+    public function testDoesNotRecordTheStoreApiUrlWithShippingCallbackDisabled(): void
     {
         $salesChannelContext = $this->getSalesChannelContextWithCart();
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
@@ -332,8 +329,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $this->createRoute([Settings::ECS_SHIPPING_CALLBACK_ENABLED => false], null, $storage)
             ->createPayPalOrder(new Request(), $salesChannelContext);
 
-        static::assertNull($storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::StoreApi));
-        static::assertNull($storage->getUrl($salesChannelContext->getSalesChannelId(), CallbackRoute::Storefront));
+        static::assertNull($storage->getStoreApiUrl($salesChannelContext->getSalesChannelId()));
     }
 
     private function createRouterGenerating(string $url): RouterInterface

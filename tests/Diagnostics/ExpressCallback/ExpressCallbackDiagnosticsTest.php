@@ -30,7 +30,6 @@ use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFinding;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRoute;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Diagnostics\Reachability\HostResolver;
@@ -379,7 +378,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $storage->recordCallback($salesChannel->getId(), $lastCallback, 'https://shop.example');
         }
         if ($storeApiUrlKnown) {
-            $storage->recordUrl($salesChannel->getId(), CallbackRoute::StoreApi, 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
+            $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
         }
 
         $trustedHosts = $this->createMock(TrustedHosts::class);
