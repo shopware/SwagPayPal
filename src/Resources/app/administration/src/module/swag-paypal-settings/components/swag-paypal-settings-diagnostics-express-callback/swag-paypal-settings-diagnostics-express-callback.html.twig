@@ -121,7 +121,17 @@
                     status="passed"
                     :title="$t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.title', { date: lastCallbackDate })"
                     :subtitle="$t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.subtitle', { origin: result.lastCallback.origin })"
-                />
+                >
+                    <mt-button
+                        v-if="acl.can('swag_paypal_log:read')"
+                        class="swag-paypal-settings-diagnostics-express-callback__show-in-log"
+                        variant="secondary"
+                        size="x-small"
+                        @click="onShowInLog"
+                    >
+                        {{ $t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.buttonShowInLog') }}
+                    </mt-button>
+                </swag-paypal-settings-diagnostics-item>
             </template>
         </swag-paypal-settings-diagnostics-section>
 

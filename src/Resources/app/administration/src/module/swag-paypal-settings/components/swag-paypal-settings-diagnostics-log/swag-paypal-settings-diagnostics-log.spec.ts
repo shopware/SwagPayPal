@@ -24,9 +24,9 @@ const stubs = {
     'mt-card': { template: '<div class="mt-card"><slot name="subtitle" /><slot name="grid" /></div>' },
     'sw-container': { template: '<div class="sw-container"><slot /></div>' },
     'sw-card-filter': {
-        props: ['placeholder'],
+        props: ['placeholder', 'initialSearchTerm'],
         emits: ['sw-card-filter-term-change'],
-        template: '<input class="sw-card-filter" :placeholder="placeholder">',
+        template: '<input class="sw-card-filter" :placeholder="placeholder" :value="initialSearchTerm">',
     },
     'mt-select': {
         props: {
@@ -771,6 +771,38 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             await openDetails(wrapper);
             await emit(wrapper, '.sw-modal', 'modal-close');
             expect(wrapper.find('.sw-modal').exists()).toBe(false);
+        });
+    });
+
+    describe('showing entries', () => {
+        it('should search the term with the other filters reset, on the first page, and scroll to the card', async () => {
+            const scrollIntoView = jest.fn();
+            Element.prototype.scrollIntoView = scrollIntoView;
+            const { wrapper, logSearch } = await createWrapper({ lines: createLines([createLine()], 60) });
+            await changePage(wrapper, 2);
+            await selectValues(wrapper, 'level', [400]);
+            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
+            await selectValues(wrapper, 'period', 'hour');
+
+            await wrapper.vm.showEntries('EXPRESS_CALLBACK');
+            await flushPromises();
+
+            const criteria = lastLineCriteria(logSearch);
+            expect(criteria.page).toBe(1);
+            expect(criteria.filters).toEqual([{
+                type: 'multi',
+                operator: 'OR',
+                queries: ['message', 'code', 'context', 'extra'].map((field) => ({
+                    type: 'contains',
+                    field,
+                    value: 'EXPRESS_CALLBACK',
+                })),
+            }]);
+            expect(select(wrapper, 'level').modelValue).toEqual([]);
+            expect(select(wrapper, 'code').modelValue).toEqual([]);
+            expect(select(wrapper, 'period').modelValue).toBe('all');
+            expect(propsOf(wrapper, '.sw-card-filter').initialSearchTerm).toBe('EXPRESS_CALLBACK');
+            expect(scrollIntoView).toHaveBeenCalledTimes(1);
         });
     });
 

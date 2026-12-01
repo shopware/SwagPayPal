@@ -64,6 +64,7 @@ export default Shopware.Component.wrapComponentConfig({
         loadError: string | null;
         linesRequest: number;
         filterOptionsRequest: number;
+        searchFieldKey: number;
     } {
         return {
             lines: [],
@@ -80,6 +81,7 @@ export default Shopware.Component.wrapComponentConfig({
             loadError: null,
             linesRequest: 0,
             filterOptionsRequest: 0,
+            searchFieldKey: 0,
         };
     },
 
@@ -344,6 +346,22 @@ export default Shopware.Component.wrapComponentConfig({
             this.page = 1;
 
             return this.loadLines();
+        },
+
+        async showEntries(searchTerm: string) {
+            this.searchTerm = searchTerm;
+            this.selectedLevels = [];
+            this.selectedCodes = [];
+            this.period = 'all';
+            this.page = 1;
+            // the search field only takes its initial term
+            this.searchFieldKey += 1;
+
+            const loading = this.loadLines();
+            await this.$nextTick();
+            (this.$refs.card as { $el?: Element } | undefined)?.$el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+
+            return loading;
         },
 
         onReload() {

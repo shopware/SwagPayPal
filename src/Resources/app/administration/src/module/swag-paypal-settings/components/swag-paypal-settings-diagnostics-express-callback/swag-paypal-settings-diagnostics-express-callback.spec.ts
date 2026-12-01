@@ -33,6 +33,7 @@ function createResult(result: Partial<ExpressCallbackResult> = {}): ExpressCallb
 }
 
 async function createWrapper(service: {
+    privileges?: string[];
     expressCallback?: () => Promise<ExpressCallbackResult>;
     expressCallbackReachability?: () => Promise<ReachabilityResult[]>;
     translate?: jest.Mock;
@@ -48,6 +49,7 @@ async function createWrapper(service: {
                     'swag-paypal-settings-diagnostics-reachability': await Shopware.Component.build('swag-paypal-settings-diagnostics-reachability'),
                 },
                 provide: {
+                    acl: { can: (privilege: string) => (service.privileges ?? ['swag_paypal_log:read']).includes(privilege) },
                     SwagPayPalDiagnosticsService: {
                         expressCallback: jest.fn(service.expressCallback ?? (() => Promise.resolve(createResult()))),
                         expressCallbackReachability: jest.fn(service.expressCallbackReachability ?? (() => Promise.resolve([]))),
@@ -190,8 +192,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
             .toEqual(['swag-paypal-settings-diagnostics-item--warning', 'swag-paypal-settings-diagnostics-item--info']);
         expect(itemVariant(wrapper.find(`${BLOCK}__last-callback`).classes())).toBe('swag-paypal-settings-diagnostics-item--passed');
         expect(wrapper.vm.lastCallbackDate).not.toBe('');
-        expect(wrapper.find(`${BLOCK}__last-callback`).element.tagName).toBe('DIV');
-        expect(wrapper.find(`${BLOCK}__last-callback .swag-paypal-settings-diagnostics-item__chevron`).exists()).toBe(false);
+        expect(wrapper.find(`${BLOCK}__last-callback`).element.tagName).toBe('DETAILS');
         expect(wrapper.find(`${BLOCK}__last-callback .swag-paypal-settings-diagnostics-item__subtitle`).text())
             .toBe('swag-paypal-settings.diagnostics.expressCallback.lastCallback.subtitle');
         expect(wrapper.find(`${BLOCK}__no-callback`).exists()).toBe(false);
@@ -313,6 +314,38 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
             .toBe('swag-paypal-settings.diagnostics.expressCallback.findings.untrusted_proxy.description');
         expect(sandbox.element.tagName).toBe('DIV');
         expect(sandbox.find('.swag-paypal-settings-diagnostics-item__content').exists()).toBe(false);
+    });
+
+    it.each([
+        [['swag_paypal_log:read'], true],
+        [[], false],
+    ])('should offer the log of the callback only with the privilege (%j)', async (privileges, shown) => {
+        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+
+        const wrapper = await createWrapper({
+            privileges,
+            expressCallback: () => Promise.resolve(createResult({
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', origin: 'https://shop.example' },
+            })),
+        });
+        await flushPromises();
+
+        expect(wrapper.find(`${BLOCK}__show-in-log`).exists()).toBe(shown);
+    });
+
+    it('should ask to show the callbacks in the log', async () => {
+        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+
+        const wrapper = await createWrapper({
+            expressCallback: () => Promise.resolve(createResult({
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', origin: 'https://shop.example' },
+            })),
+        });
+        await flushPromises();
+
+        await wrapper.find(`${BLOCK}__show-in-log`).trigger('click');
+
+        expect(wrapper.emitted('show-in-log')).toHaveLength(1);
     });
 
     it('should test the reachability right after the check', async () => {
