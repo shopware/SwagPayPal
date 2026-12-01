@@ -165,7 +165,7 @@
             "description": "DNS has no address for the domain, so PayPal can't reach it. Check the domain's DNS records."
           },
           "host_local": {
-            "title": "Only reachable on this server",
+            "title": "Not publicly reachable",
             "description": "The domain resolves to an address of this server itself, like 127.0.0.1. PayPal can't reach it, even if the test request from this server gets through."
           },
           "not_https": {
@@ -232,7 +232,7 @@
           "reachable": "{count} reachable endpoint | {count} reachable endpoints",
           "errors": {
             "host_unresolved": "{count} unresolved domain | {count} unresolved domains",
-            "host_local": "{count} local-only endpoint | {count} local-only endpoints",
+            "host_local": "{count} endpoint not publicly reachable | {count} endpoints not publicly reachable",
             "not_https": "{count} URL without HTTPS | {count} URLs without HTTPS",
             "certificate_invalid": "{count} invalid certificate | {count} invalid certificates",
             "redirected": "{count} redirected endpoint | {count} redirected endpoints",

@@ -165,7 +165,7 @@
             "description": "Das DNS kennt keine Adresse für die Domain, daher kann PayPal sie nicht erreichen. Prüfe die DNS-Einträge der Domain."
           },
           "host_local": {
-            "title": "Nur auf diesem Server erreichbar",
+            "title": "Nicht öffentlich erreichbar",
             "description": "Die Domain wird zu einer Adresse dieses Servers selbst aufgelöst, zum Beispiel 127.0.0.1. PayPal kann sie nicht erreichen, auch wenn die Testanfrage von diesem Server durchkommt."
           },
           "not_https": {
@@ -232,7 +232,7 @@
           "reachable": "{count} erreichbarer Endpunkt | {count} erreichbare Endpunkte",
           "errors": {
             "host_unresolved": "{count} nicht aufgelöste Domain | {count} nicht aufgelöste Domains",
-            "host_local": "{count} nur lokal erreichbarer Endpunkt | {count} nur lokal erreichbare Endpunkte",
+            "host_local": "{count} nicht öffentlich erreichbarer Endpunkt | {count} nicht öffentlich erreichbare Endpunkte",
             "not_https": "{count} URL ohne HTTPS | {count} URLs ohne HTTPS",
             "certificate_invalid": "{count} ungültiges Zertifikat | {count} ungültige Zertifikate",
             "redirected": "{count} weitergeleiteter Endpunkt | {count} weitergeleitete Endpunkte",
