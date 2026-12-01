@@ -93,7 +93,10 @@ class ExpressCallbackDiagnosticsController extends AbstractController
     private function isBehindUntrustedProxy(Request $request): bool
     {
         $forwardedProto = \strtolower((string) $request->headers->get('X-Forwarded-Proto'));
+        // the standard Forwarded header names it `proto`, e.g. `for=192.0.2.60;proto=https`
+        $forwarded = \strtolower((string) $request->headers->get('Forwarded'));
 
-        return \str_starts_with($forwardedProto, 'https') && !$request->isSecure();
+        return !$request->isSecure()
+            && (\str_starts_with($forwardedProto, 'https') || \preg_match('/(?:^|[;,\s])proto="?https"?(?:$|[;,\s])/', $forwarded) === 1);
     }
 }
