@@ -223,11 +223,20 @@ class TemplateOverrideAnalyzer
                 // Templates may nest the same blocks the other way round, a walked block is never added again
                 $finding = $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
 
-                if ($finding !== null || $this->rendersUnconditionally($template, $definition, $path[$redeclared])) {
+                if ($finding !== null) {
                     return $finding;
                 }
 
-                return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
+                if (!$this->rendersUnconditionally($template, $definition, $path[$redeclared])) {
+                    return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
+                }
+
+                // Through `parent()` the bypassed path renders too, so the templates further down decide
+                if ($definition->parentCall !== ParentCall::None) {
+                    continue;
+                }
+
+                return null;
             }
 
             if ($definition->parentCall !== ParentCall::Always) {

@@ -130,6 +130,8 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'conditional-block-rendered-through-unconditional-parent-without-own-parent' => ['conditional-block-rendered-through-unconditional-parent-without-own-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::SUBMIT, 6)]];
         yield 'conditional-block-without-own-parent' => ['conditional-block-without-own-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::SUBMIT, 5)]];
         yield 'conditional-block-and-parent-in-the-else' => ['conditional-block-and-parent-in-the-else', []];
+        yield 'parent-and-conditional-block-above-a-replaced-block' => ['parent-and-conditional-block-above-a-replaced-block', [self::hidden(TemplateOverrideType::MissingParent, 'Extension', self::ASIDE, 3)]];
+        yield 'parent-and-conditional-block-in-the-else-above-a-replaced-block' => ['parent-and-conditional-block-in-the-else-above-a-replaced-block', [self::hidden(TemplateOverrideType::MissingParent, 'Extension', self::ASIDE, 3)]];
         yield 'block-function-renders-the-checked-block' => ['block-function-renders-the-checked-block', []];
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
