@@ -173,8 +173,8 @@
           "title": "Letzter Callback empfangen: {date}",
           "outcome": {
             "answered": "Beantwortet unter {origin}",
-            "rejected": "Abgelehnt unter {origin}",
-            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}"
+            "rejected": "Abgelehnt unter {origin}. Das ist zu erwarten, wenn keine deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt.",
+            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}. Das ist zu erwarten, wenn keine deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt."
           },
           "reasons": {
             "country_error": "der Shop liefert nicht in dieses Land",

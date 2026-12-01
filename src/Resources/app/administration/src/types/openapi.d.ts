@@ -645,8 +645,11 @@ export interface components {
             outcome: "answered" | "rejected" | "failed";
             /** @description Scheme and host the callback arrived at */
             origin: string;
-            /** @description Why a rejected callback was rejected: `country_error`, `address_error` or `method_unavailable` */
-            reason: string | null;
+            /**
+             * @description Why a rejected callback was rejected
+             * @enum {string|null}
+             */
+            reason: "country_error" | "address_error" | "method_unavailable" | null;
         };
         /** @description The answer to a test request sent to a callback URL, like PayPal sends it, combined with the address its host resolves to */
         swag_paypal_diagnostics_reachability: {
