@@ -208,7 +208,7 @@ class TemplateOverrideAnalyzer
                 continue;
             }
 
-            $redeclared = $this->findRedeclaredBlock($template, $path);
+            $redeclared = $this->findRedeclaredBlock($template, $definition, $path);
             if ($redeclared !== null) {
                 // Rendering continues with the wrappers this template puts around the re-declared block, the path's blocks in between are bypassed.
                 // Twig registers the re-declared block whatever the condition says, so it replaces the checked path everywhere.
@@ -256,12 +256,12 @@ class TemplateOverrideAnalyzer
     /**
      * @param list<string> $path
      *
-     * @return int|null the position in the path of the first inner block that the template re-declares inside the first one
+     * @return int|null the position in the path of the first inner block that the template re-declares inside the first one or renders with `block()`
      */
-    private function findRedeclaredBlock(TemplateStructure $template, array $path): ?int
+    private function findRedeclaredBlock(TemplateStructure $template, BlockDefinition $definition, array $path): ?int
     {
         for ($position = 1; $position < \count($path); ++$position) {
-            if ($this->getBlocksBetween($template, $path[$position], $path[0]) !== []) {
+            if (isset($definition->renderedBlocks[$path[$position]]) || $this->getBlocksBetween($template, $path[$position], $path[0]) !== []) {
                 return $position;
             }
         }
@@ -278,7 +278,8 @@ class TemplateOverrideAnalyzer
             return true;
         }
 
-        $names = \array_reverse(\array_map(static fn (BlockDefinition $block) => $block->name, $this->getBlocksBetween($template, $inner, $outer->name)));
+        $between = $this->getBlocksBetween($template, $inner, $outer->name);
+        $names = $between === [] ? [$inner] : \array_reverse(\array_map(static fn (BlockDefinition $block) => $block->name, $between));
 
         $container = $outer;
         foreach ($names as $name) {

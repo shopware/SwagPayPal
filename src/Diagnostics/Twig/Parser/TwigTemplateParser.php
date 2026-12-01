@@ -15,6 +15,7 @@ use Twig\Node\Expression\Binary\AndBinary;
 use Twig\Node\Expression\Binary\ElvisBinary;
 use Twig\Node\Expression\Binary\NullCoalesceBinary;
 use Twig\Node\Expression\Binary\OrBinary;
+use Twig\Node\Expression\BlockReferenceExpression;
 use Twig\Node\Expression\ConditionalExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\ParentExpression;
@@ -87,7 +88,7 @@ class TwigTemplateParser
             $body = $block->getNode('body');
 
             $renderedBlocks = [];
-            foreach ($this->findNestedBlocks($body) as $rendered) {
+            foreach ([...$this->findNestedBlocks($body), ...$this->findBlockCalls($body)] as $rendered) {
                 $renderedBlocks[$rendered] = $this->findParentCall($body, $rendered);
             }
 
@@ -231,7 +232,18 @@ class TwigTemplateParser
 
     private function rendersBlock(Node $node, string $block): bool
     {
-        return $node instanceof BlockReferenceNode && $node->getAttribute('name') === $block;
+        return ($node instanceof BlockReferenceNode && $node->getAttribute('name') === $block)
+            || ($node instanceof BlockReferenceExpression && $this->getBlockCallName($node) === $block);
+    }
+
+    /**
+     * Only `block('name')` and `sw_block('name')` of the current template, with a constant name
+     */
+    private function getBlockCallName(BlockReferenceExpression $node): ?string
+    {
+        $name = $node->getNode('name');
+
+        return !$node->hasNode('template') && $name instanceof ConstantExpression && \is_string($name->getAttribute('value')) ? $name->getAttribute('value') : null;
     }
 
     /**
@@ -296,5 +308,22 @@ class TwigTemplateParser
         }
 
         return $nested;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findBlockCalls(Node $node): array
+    {
+        $calls = [];
+        foreach ($node as $child) {
+            $calls = [...$calls, ...$this->findBlockCalls($child)];
+        }
+
+        if ($node instanceof BlockReferenceExpression && ($name = $this->getBlockCallName($node)) !== null) {
+            $calls[] = $name;
+        }
+
+        return $calls;
     }
 }
