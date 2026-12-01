@@ -9,6 +9,8 @@ namespace Swag\PayPal\Diagnostics\Twig\Parser;
 
 use Shopware\Core\Framework\Log\Package;
 use Twig\Environment;
+use Twig\Error\Error;
+use Twig\Error\SyntaxError;
 use Twig\Node\BlockNode;
 use Twig\Node\BlockReferenceNode;
 use Twig\Node\Expression\Binary\AndBinary;
@@ -59,12 +61,22 @@ class TwigTemplateParser
 
     public function parse(Source $source): TemplateStructure
     {
-        $stream = $this->twig->tokenize($source);
+        try {
+            $stream = $this->twig->tokenize($source);
 
-        // Read before parsing, Shopware replaces `sw_extends` by `extends` while parsing
-        [$extendsTag, $extendsLine] = $this->findExtendsTag($stream);
+            // Read before parsing, Shopware replaces `sw_extends` by `extends` while parsing
+            [$extendsTag, $extendsLine] = $this->findExtendsTag($stream);
 
-        $module = $this->twig->parse($stream);
+            $module = $this->twig->parse($stream);
+        } catch (Error $error) {
+            // Shopware's token parsers throw loader errors without the source, like Twig does in `Environment::compileSource()`
+            $error->setSourceContext($source);
+
+            throw $error;
+        } catch (\Exception $exception) {
+            // Shopware's exceptions, e.g. of a `sw_extends` without a template, aren't Twig errors
+            throw new SyntaxError(\sprintf('An exception has been thrown during the compilation of a template ("%s").', $exception->getMessage()), -1, $source, $exception);
+        }
 
         $parent = $module->hasNode('parent') ? $module->getNode('parent') : null;
         $extendsTarget = $parent instanceof ConstantExpression && \is_string($parent->getAttribute('value')) ? $parent->getAttribute('value') : null;
