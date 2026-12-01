@@ -176,7 +176,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
 
         const wrapper = await createWrapper({
             expressCallback: () => Promise.resolve(createResult({
-                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'answered' },
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'answered', origin: 'https://shop.example', reason: null },
                 findings: [
                     { type: 'untrusted_proxy', severity: 'warning', host: null },
                     { type: 'sandbox', severity: 'notice', host: null },
@@ -195,6 +195,49 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         expect(wrapper.find(`${BLOCK}__last-callback .swag-paypal-settings-diagnostics-item__subtitle`).text())
             .toBe('swag-paypal-settings.diagnostics.expressCallback.lastCallback.outcome.answered');
         expect(wrapper.find(`${BLOCK}__no-callback`).exists()).toBe(false);
+    });
+
+    it.each([
+        ['country_error', 'rejectedWithReason', 'reasons.country_error'],
+        ['method_unavailable', 'rejectedWithReason', 'reasons.method_unavailable'],
+        ['unknown_reason', 'rejected', null],
+        [null, 'rejected', null],
+    ])('should say where a callback was rejected and why (%s)', async (reason, outcomeKey, reasonKey) => {
+        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+
+        const translate = jest.fn((key: string) => key);
+        const wrapper = await createWrapper({
+            translate,
+            expressCallback: () => Promise.resolve(createResult({
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'rejected', origin: 'https://shop.example', reason },
+            })),
+        });
+        await flushPromises();
+
+        const snippet = 'swag-paypal-settings.diagnostics.expressCallback.lastCallback';
+        expect(wrapper.find(`${BLOCK}__last-callback`).exists()).toBe(true);
+        expect(translate).toHaveBeenCalledWith(
+            `${snippet}.outcome.${outcomeKey}`,
+            reasonKey ? { origin: 'https://shop.example', reason: `${snippet}.${reasonKey}` } : { origin: 'https://shop.example' },
+        );
+    });
+
+    it('should name the origin of an answered callback', async () => {
+        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+
+        const translate = jest.fn((key: string) => key);
+        await createWrapper({
+            translate,
+            expressCallback: () => Promise.resolve(createResult({
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'answered', origin: 'https://shop.example', reason: null },
+            })),
+        });
+        await flushPromises();
+
+        expect(translate).toHaveBeenCalledWith(
+            'swag-paypal-settings.diagnostics.expressCallback.lastCallback.outcome.answered',
+            { origin: 'https://shop.example' },
+        );
     });
 
     it('should show the severities as they come', async () => {
@@ -282,7 +325,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
 
         const wrapper = await createWrapper({
             expressCallback: () => Promise.resolve(createResult({
-                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'answered' },
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'answered', origin: 'https://shop.example', reason: null },
                 findings: [
                     { type: 'untrusted_proxy', severity: 'warning', host: null },
                     { type: 'sandbox', severity: 'notice', host: null },
@@ -304,7 +347,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
 
         const wrapper = await createWrapper({
             expressCallback: () => Promise.resolve(createResult({
-                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'failed' },
+                lastCallback: { at: '2026-11-12T10:00:00+00:00', outcome: 'failed', origin: 'https://shop.example', reason: null },
                 findings: [{ type: 'last_callback_failed', severity: 'error', host: null }],
             })),
         });

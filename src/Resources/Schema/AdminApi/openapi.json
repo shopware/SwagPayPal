@@ -1646,7 +1646,9 @@
                 "description": "The last shipping callback PayPal sent to the Sales Channel",
                 "required": [
                     "at",
-                    "outcome"
+                    "outcome",
+                    "origin",
+                    "reason"
                 ],
                 "properties": {
                     "at": {
@@ -1661,6 +1663,15 @@
                             "rejected",
                             "failed"
                         ]
+                    },
+                    "origin": {
+                        "description": "Scheme and host the callback arrived at",
+                        "type": "string"
+                    },
+                    "reason": {
+                        "description": "Why a rejected callback was rejected: `country_error`, `address_error` or `method_unavailable`",
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "type": "object"

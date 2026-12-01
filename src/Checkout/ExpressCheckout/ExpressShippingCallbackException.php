@@ -65,12 +65,17 @@ class ExpressShippingCallbackException extends HttpException
         );
     }
 
+    public function getIssue(): string
+    {
+        return \str_replace(self::PREFIX, '', $this->getErrorCode());
+    }
+
     public function intoCallbackResponse(): Response
     {
         return new JsonResponse([
             'name' => 'UNPROCESSABLE_ENTITY',
             'details' => [[
-                'issue' => \str_replace(self::PREFIX, '', $this->getErrorCode()),
+                'issue' => $this->getIssue(),
             ]],
         ], $this->getStatusCode());
     }

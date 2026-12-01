@@ -44,7 +44,7 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
             ->with(TestDefaults::SALES_CHANNEL, Context::createDefaultContext(), false)
             ->willReturn(new ExpressCallbackResult(
                 ExpressCallbackStatus::Active,
-                new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Answered),
+                new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Rejected, 'https://shop.example', 'country_error'),
                 [new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy), new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')],
             ));
 
@@ -53,7 +53,7 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
 
         static::assertEquals([
             'status' => 'active',
-            'lastCallback' => ['at' => '2026-11-12T10:00:00.000+00:00', 'outcome' => 'answered', 'extensions' => []],
+            'lastCallback' => ['at' => '2026-11-12T10:00:00.000+00:00', 'outcome' => 'rejected', 'origin' => 'https://shop.example', 'reason' => 'country_error', 'extensions' => []],
             'findings' => [
                 ['type' => 'untrusted_proxy', 'severity' => 'warning', 'host' => null, 'extensions' => []],
                 ['type' => 'store_api_host_unknown', 'severity' => 'unknown', 'host' => 'api.shop.example', 'extensions' => []],

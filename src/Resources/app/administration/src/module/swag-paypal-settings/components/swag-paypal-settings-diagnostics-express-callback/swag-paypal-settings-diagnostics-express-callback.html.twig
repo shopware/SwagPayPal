@@ -120,7 +120,7 @@
                     class="swag-paypal-settings-diagnostics-express-callback__last-callback"
                     status="passed"
                     :title="$t('swag-paypal-settings.diagnostics.expressCallback.lastCallback.title', { date: lastCallbackDate })"
-                    :subtitle="$t(`swag-paypal-settings.diagnostics.expressCallback.lastCallback.outcome.${result.lastCallback.outcome}`)"
+                    :subtitle="lastCallbackSubtitle"
                 />
             </template>
         </swag-paypal-settings-diagnostics-section>

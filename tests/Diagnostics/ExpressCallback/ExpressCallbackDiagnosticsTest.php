@@ -376,7 +376,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
     ): ExpressCallbackDiagnostics {
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($lastCallback !== null) {
-            $storage->recordCallback($salesChannel->getId(), $lastCallback);
+            $storage->recordCallback($salesChannel->getId(), $lastCallback, 'https://shop.example');
         }
         if ($storeApiUrlKnown) {
             $storage->recordUrl($salesChannel->getId(), CallbackRoute::StoreApi, 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');

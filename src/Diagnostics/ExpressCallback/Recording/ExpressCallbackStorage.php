@@ -32,12 +32,14 @@ class ExpressCallbackStorage
     /**
      * Never throws, recording must not break the callback
      */
-    public function recordCallback(string $salesChannelId, CallbackOutcome $outcome): void
+    public function recordCallback(string $salesChannelId, CallbackOutcome $outcome, string $origin, ?string $reason = null): void
     {
         try {
             $this->keyValueStorage->set(self::KEY_PREFIX . $salesChannelId, [
                 'at' => $this->clock->now()->format(\DateTimeInterface::ATOM),
                 'outcome' => $outcome->value,
+                'origin' => $origin,
+                'reason' => $reason,
             ]);
         } catch (\Throwable $e) {
             $this->logger->warning('Could not record the shipping callback, the diagnostics don\'t show it', Log::context(
@@ -52,7 +54,7 @@ class ExpressCallbackStorage
     {
         $value = $this->read(self::KEY_PREFIX . $salesChannelId);
 
-        if (!\is_array($value) || !\is_string($value['at'] ?? null) || !\is_string($value['outcome'] ?? null)) {
+        if (!\is_array($value) || !\is_string($value['at'] ?? null) || !\is_string($value['outcome'] ?? null) || !\is_string($value['origin'] ?? null)) {
             return null;
         }
 
@@ -62,7 +64,7 @@ class ExpressCallbackStorage
             return null;
         }
 
-        return new LastCallback($at, $outcome);
+        return new LastCallback($at, $outcome, $value['origin'], \is_string($value['reason'] ?? null) ? $value['reason'] : null);
     }
 
     /**

@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Diagnostics;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
@@ -73,6 +74,23 @@ class AdministrationSnippetTest extends TestCase
     public function testEveryExpressCallbackFindingHasATitleAndSummary(string $language): void
     {
         $this->assertTitleAnd($this->getSnippets($language, 'expressCallback', 'findings'), ExpressCallbackFindingType::cases(), 'summary');
+    }
+
+    #[DataProvider('languageProvider')]
+    public function testEveryRejectionReasonHasAText(string $language): void
+    {
+        $lastCallback = $this->getSnippets($language, 'expressCallback', 'lastCallback');
+        static::assertIsArray($lastCallback['reasons'] ?? null);
+
+        foreach ([ExpressShippingCallbackException::COUNTRY_ERROR, ExpressShippingCallbackException::ADDRESS_ERROR, ExpressShippingCallbackException::METHOD_UNAVAILABLE] as $errorCode) {
+            $reason = \strtolower(\str_replace('EXPRESS_SHIPPING_CALLBACK_', '', $errorCode));
+            static::assertIsString($lastCallback['reasons'][$reason] ?? null, $reason);
+        }
+
+        foreach (['answered', 'rejected', 'rejectedWithReason'] as $outcome) {
+            static::assertStringContainsString('{origin}', $lastCallback['outcome'][$outcome] ?? '', $outcome);
+        }
+        static::assertStringContainsString('{reason}', $lastCallback['outcome']['rejectedWithReason']);
     }
 
     #[DataProvider('languageProvider')]
