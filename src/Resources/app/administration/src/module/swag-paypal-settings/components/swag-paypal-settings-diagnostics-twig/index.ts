@@ -109,7 +109,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         location(override: TemplateOverride): string {
             // Templates stored in the database, like the ones of apps, have no file
-            return `${override.file ?? override.templatePath}:${override.line}`;
+            const path = override.file ?? override.templatePath;
+
+            // The analysis reports 0 or -1 when a finding has no line
+            return override.line > 0 ? `${path}:${override.line}` : path;
         },
 
         paypalBlocks(override: TemplateOverride): string[] {
