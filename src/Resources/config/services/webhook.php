@@ -11,7 +11,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
@@ -50,7 +50,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('monolog.logger.paypal'),
             service(WebhookService::class),
             service('system_config.repository'),
-            service(LastWebhookStorage::class),
+            service(WebhookStorage::class),
             service(WebhookUrlBuilder::class),
         ])
         ->call('setContainer', [service('service_container')]);

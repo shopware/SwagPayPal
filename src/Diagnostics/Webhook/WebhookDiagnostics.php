@@ -23,9 +23,8 @@ use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Diagnostics\Webhook\Api\SimulateEvent;
 use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
-use Swag\PayPal\Diagnostics\Webhook\Recording\TestWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
@@ -56,8 +55,7 @@ class WebhookDiagnostics
         private readonly WebhookRegistrationChecker $registrationChecker,
         private readonly WebhookUrlBuilder $urlBuilder,
         private readonly SystemConfigService $systemConfigService,
-        private readonly LastWebhookStorage $lastWebhookStorage,
-        private readonly TestWebhookStorage $testWebhookStorage,
+        private readonly WebhookStorage $webhookStorage,
         private readonly ReachabilityProbe $reachabilityProbe,
         private readonly LoggerInterface $logger,
         private readonly ApiContextFactoryInterface $apiContextFactory,
@@ -125,13 +123,7 @@ class WebhookDiagnostics
         $event = $this->webhookEventGateway->simulateEvent($body, $this->apiContextFactory->getApiContext($salesChannelId));
 
         $test = new TestWebhook($event->getId(), $sentAt);
-        $this->testWebhookStorage->expect($executeToken, $test);
-
-        // it may have arrived before the test was stored
-        $lastWebhook = $this->lastWebhookStorage->get($executeToken);
-        if ($lastWebhook !== null && $lastWebhook->eventId === $test->eventId && $lastWebhook->at >= $sentAt) {
-            $this->testWebhookStorage->recordArrival($executeToken, $test->eventId, $lastWebhook->at);
-        }
+        $this->webhookStorage->expectTest($executeToken, $test);
 
         return $test;
     }
@@ -142,7 +134,7 @@ class WebhookDiagnostics
 
         $executeToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
 
-        return $executeToken !== '' && $this->testWebhookStorage->hasArrived($executeToken);
+        return $executeToken !== '' && $this->webhookStorage->hasTestArrived($executeToken);
     }
 
     /**
@@ -185,7 +177,7 @@ class WebhookDiagnostics
     {
         $executeToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
 
-        return $executeToken === '' ? null : $this->lastWebhookStorage->get($executeToken);
+        return $executeToken === '' ? null : $this->webhookStorage->getLast($executeToken);
     }
 
     /**
