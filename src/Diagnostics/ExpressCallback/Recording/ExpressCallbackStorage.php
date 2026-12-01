@@ -22,6 +22,11 @@ class ExpressCallbackStorage
 {
     public const KEY_PREFIX = 'swag_paypal.express_callback.';
 
+    // under the last callback's prefix, so uninstalling removes it
+    private const STORE_API_URL_KEY_PREFIX = self::KEY_PREFIX . 'store_api_url.';
+
+    private const STORE_API_PATH = '/store-api/';
+
     public function __construct(
         private readonly AbstractKeyValueStorage $keyValueStorage,
         private readonly ClockInterface $clock,
@@ -70,16 +75,22 @@ class ExpressCallbackStorage
     /**
      * Never throws, recording must not break the order creation
      */
-    public function recordUrl(string $salesChannelId, CallbackRoute $route, string $callbackUrl): void
+    public function recordStoreApiUrl(string $salesChannelId, string $callbackUrl): void
     {
         try {
-            $baseUrl = $route->baseUrl($callbackUrl);
+            $position = \strrpos($callbackUrl, self::STORE_API_PATH);
+            if ($position === false) {
+                return;
+            }
 
-            if ($baseUrl !== null && $this->getUrl($salesChannelId, $route) !== $baseUrl) {
-                $this->keyValueStorage->set($this->getUrlKey($salesChannelId, $route), $baseUrl);
+            // the last one, a base path may contain the segment too. The rest holds the customer's context token
+            $baseUrl = \substr($callbackUrl, 0, $position);
+
+            if ($this->getStoreApiUrl($salesChannelId) !== $baseUrl) {
+                $this->keyValueStorage->set(self::STORE_API_URL_KEY_PREFIX . $salesChannelId, $baseUrl);
             }
         } catch (\Throwable $e) {
-            $this->logger->warning('Could not record the callback URL, the diagnostics can\'t test the shipping callback of the Sales Channel', Log::context(
+            $this->logger->warning('Could not record the Store API URL, the diagnostics can\'t test the shipping callback of the Sales Channel', Log::context(
                 code: LogCode::DIAGNOSTICS_STORE_API_URL_RECORDING_FAILED,
                 exception: $e,
                 salesChannelId: $salesChannelId,
@@ -87,17 +98,11 @@ class ExpressCallbackStorage
         }
     }
 
-    public function getUrl(string $salesChannelId, CallbackRoute $route): ?string
+    public function getStoreApiUrl(string $salesChannelId): ?string
     {
-        $value = $this->keyValueStorage->get($this->getUrlKey($salesChannelId, $route));
+        $value = $this->keyValueStorage->get(self::STORE_API_URL_KEY_PREFIX . $salesChannelId);
 
         return \is_string($value) && $value !== '' ? $value : null;
-    }
-
-    // under the last callback's prefix, so uninstalling removes it
-    private function getUrlKey(string $salesChannelId, CallbackRoute $route): string
-    {
-        return self::KEY_PREFIX . $route->value . '_url.' . $salesChannelId;
     }
 
     private function read(string $key): mixed

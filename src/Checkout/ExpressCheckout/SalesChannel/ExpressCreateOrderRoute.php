@@ -23,7 +23,6 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\DigitalGoodsCategoryRemover;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
 use Swag\PayPal\Checkout\TokenResponse;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRoute;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -114,11 +113,9 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
                         ['salesChannelId' => $salesChannelContext->getSalesChannelId(), 'token' => $salesChannelContext->getToken()],
                         UrlGeneratorInterface::ABSOLUTE_URL,
                     );
-                    $this->callbackStorage->recordUrl(
-                        $salesChannelContext->getSalesChannelId(),
-                        $isStorefront ? CallbackRoute::Storefront : CallbackRoute::StoreApi,
-                        $callbackUrl,
-                    );
+                    if (!$isStorefront) {
+                        $this->callbackStorage->recordStoreApiUrl($salesChannelContext->getSalesChannelId(), $callbackUrl);
+                    }
 
                     $callbackConfig->setCallbackUrl($callbackUrl);
                     $callbackConfig->setCallbackEvents([OrderUpdateCallbackConfig::CALLBACK_EVENT_SHIPPING_OPTIONS]);
