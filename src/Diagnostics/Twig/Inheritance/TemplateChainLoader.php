@@ -8,8 +8,11 @@
 namespace Swag\PayPal\Diagnostics\Twig\Inheritance;
 
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Diagnostics\Twig\Parser\TemplateStructure;
+use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TemplateArea;
 use Symfony\Component\Finder\Finder;
+use Twig\Error\Error;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
@@ -24,8 +27,14 @@ class TemplateChainLoader
 {
     public const PLUGIN_NAMESPACE = 'SwagPayPal';
 
+    /**
+     * @var array<string, TemplateStructure> parsed once, most chains share the same parent templates
+     */
+    private array $structures = [];
+
     public function __construct(
         private readonly LoaderInterface $loader,
+        private readonly TwigTemplateParser $parser,
         private readonly string $projectDir,
         private readonly string $viewsDirectory = __DIR__ . '/../../../Resources/views',
     ) {
@@ -62,11 +71,43 @@ class TemplateChainLoader
             }
 
             if ($plugin !== null && $above !== []) {
-                $chains[] = new TemplateChain($templatePath, $above, $plugin, $below);
+                $chains[] = new TemplateChain($templatePath, $above, $plugin, $below, $below === [] ? [] : $this->loadAncestors($below[\array_key_last($below)]));
             }
         }
 
         return $chains;
+    }
+
+    /**
+     * Only the core versions count, overrides of the parent templates themselves are out of scope.
+     *
+     * @return list<Source>
+     */
+    private function loadAncestors(Source $lowest): array
+    {
+        $namespace = TemplateStructure::namespaceOf($lowest->getName()) ?? '';
+
+        $ancestors = [];
+        $queue = [$lowest];
+        while ($queue !== []) {
+            try {
+                $source = \array_shift($queue);
+                $structure = $this->structures[$source->getName()] ??= $this->parser->parse($source);
+            } catch (Error) {
+                continue;
+            }
+
+            foreach ([$structure->extendsTarget, ...$structure->uses] as $target) {
+                $name = $target === null ? null : '@' . $namespace . '/' . TemplateStructure::pathOf($target);
+                if ($name === null || $name === $lowest->getName() || isset($ancestors[$name]) || !$this->loader->exists($name)) {
+                    continue;
+                }
+
+                $ancestors[$name] = $queue[] = $this->withRelativePath($this->loader->getSourceContext($name));
+            }
+        }
+
+        return \array_values($ancestors);
     }
 
     /**

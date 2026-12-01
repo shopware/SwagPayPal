@@ -23,6 +23,7 @@ final class TemplateStructure extends Struct
      * @param self::TAG_*|null $extendsTag
      * @param array<string, BlockDefinition> $blocks
      * @param array<string, string> $checkedBlocks block names mapped to the feature they render
+     * @param list<string> $uses the templates imported with `use`
      */
     public function __construct(
         public readonly string $name,
@@ -32,6 +33,7 @@ final class TemplateStructure extends Struct
         public readonly int $extendsLine,
         public readonly array $blocks,
         public readonly array $checkedBlocks,
+        public readonly array $uses = [],
     ) {
     }
 
