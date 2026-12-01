@@ -80,7 +80,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
 
         try {
             $order = $this->shippingCallbackService->recalculateCart($callback, $salesChannelContext);
-            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Answered);
+            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Answered, $request->getSchemeAndHttpHost());
 
             return new JsonResponse($order);
         } catch (\Throwable $e) {
@@ -96,7 +96,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                     code: LogCode::EXPRESS_CALLBACK_SHIPPING_UNAVAILABLE,
                     countryCode: $callback->getShippingAddress()->getCountryCode(),
                 ));
-                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected);
+                $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Rejected, $request->getSchemeAndHttpHost(), \strtolower($e->getIssue()));
 
                 return $e->intoCallbackResponse();
             }
@@ -105,7 +105,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
                 ...$logContext,
                 code: LogCode::EXPRESS_CALLBACK_FAILED,
             ));
-            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Failed);
+            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), CallbackOutcome::Failed, $request->getSchemeAndHttpHost());
 
             throw $e;
         }

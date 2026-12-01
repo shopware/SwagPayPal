@@ -42,12 +42,12 @@ class ExpressCallbackStorageTest extends TestCase
         $clock = new MockClock('2026-11-12 10:00:00', 'UTC');
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), $clock, new NullLogger());
 
-        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Answered);
+        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Answered, 'https://shop.example');
         $clock->modify('+1 hour');
-        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Rejected);
+        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Rejected, 'http://shop.example:8080', 'country_error');
 
         static::assertEquals(
-            new LastCallback(new \DateTimeImmutable('2026-11-12T11:00:00+00:00'), CallbackOutcome::Rejected),
+            new LastCallback(new \DateTimeImmutable('2026-11-12T11:00:00+00:00'), CallbackOutcome::Rejected, 'http://shop.example:8080', 'country_error'),
             $storage->getLastCallback(self::SALES_CHANNEL_ID),
         );
         static::assertNull($storage->getLastCallback('0188da1fd6ee4a7f8e7d8a6eb2cbd2c1'));
@@ -56,12 +56,12 @@ class ExpressCallbackStorageTest extends TestCase
     public function testReadsTheCallbackJsonTheMySqlStorageReturns(): void
     {
         $keyValueStorage = new KeyValueStorageMock([
-            ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => '{"at":"2026-11-12T10:00:00+00:00","outcome":"failed"}',
+            ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => '{"at":"2026-11-12T10:00:00+00:00","outcome":"failed","origin":"https://shop.example","reason":null}',
         ]);
 
         $lastCallback = (new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->getLastCallback(self::SALES_CHANNEL_ID);
 
-        static::assertEquals(new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Failed), $lastCallback);
+        static::assertEquals(new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Failed, 'https://shop.example'), $lastCallback);
     }
 
     #[DataProvider('invalidCallbackProvider')]
@@ -75,9 +75,10 @@ class ExpressCallbackStorageTest extends TestCase
     public static function invalidCallbackProvider(): \Generator
     {
         yield 'no JSON' => ['answered'];
-        yield 'unknown outcome' => ['{"at":"2026-11-12T10:00:00+00:00","outcome":"lost"}'];
-        yield 'invalid date' => ['{"at":"yesterday","outcome":"answered"}'];
-        yield 'missing outcome' => [['at' => '2026-11-12T10:00:00+00:00']];
+        yield 'unknown outcome' => ['{"at":"2026-11-12T10:00:00+00:00","outcome":"lost","origin":"https://shop.example"}'];
+        yield 'invalid date' => ['{"at":"yesterday","outcome":"answered","origin":"https://shop.example"}'];
+        yield 'missing outcome' => [['at' => '2026-11-12T10:00:00+00:00', 'origin' => 'https://shop.example']];
+        yield 'missing origin' => [['at' => '2026-11-12T10:00:00+00:00', 'outcome' => 'answered']];
     }
 
     public function testRecordingNeverBreaksTheCallback(): void
@@ -85,7 +86,7 @@ class ExpressCallbackStorageTest extends TestCase
         $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
-        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Answered);
+        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Answered, 'https://shop.example');
 
         $record = $this->assertPayPalLogged(
             LogCode::DIAGNOSTICS_CALLBACK_RECORDING_FAILED,

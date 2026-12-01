@@ -172,8 +172,14 @@
         "lastCallback": {
           "title": "Last callback received: {date}",
           "outcome": {
-            "answered": "The shop sent the recalculated prices.",
-            "rejected": "The shop declined the buyer's address or shipping method. That's expected if your shipping methods exclude it."
+            "answered": "Answered at {origin}",
+            "rejected": "Rejected at {origin}",
+            "rejectedWithReason": "Rejected at {origin}: {reason}"
+          },
+          "reasons": {
+            "country_error": "the shop doesn't ship to this country",
+            "address_error": "the shop can't ship to this address",
+            "method_unavailable": "the shipping method isn't available for this cart"
           }
         },
         "noCallback": {

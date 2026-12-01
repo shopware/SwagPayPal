@@ -172,8 +172,14 @@
         "lastCallback": {
           "title": "Letzter Callback empfangen: {date}",
           "outcome": {
-            "answered": "Der Shop hat die neu berechneten Preise gesendet.",
-            "rejected": "Der Shop hat die Adresse oder Versandart des Käufers abgelehnt. Das ist zu erwarten, wenn deine Versandarten sie ausschließen."
+            "answered": "Beantwortet unter {origin}",
+            "rejected": "Abgelehnt unter {origin}",
+            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}"
+          },
+          "reasons": {
+            "country_error": "der Shop liefert nicht in dieses Land",
+            "address_error": "der Shop kann nicht an diese Adresse liefern",
+            "method_unavailable": "die Versandart ist für diesen Warenkorb nicht verfügbar"
           }
         },
         "noCallback": {
