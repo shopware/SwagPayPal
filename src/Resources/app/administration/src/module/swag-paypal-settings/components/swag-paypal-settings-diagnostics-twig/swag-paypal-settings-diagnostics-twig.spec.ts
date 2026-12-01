@@ -240,6 +240,15 @@ describe('swag-paypal-settings-diagnostics-twig', () => {
             .toBe('storefront/page/checkout/cart/index.html.twig:12');
     });
 
+    it('should not locate a line for templates without one', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.vm.location(createOverride({ line: 0 })))
+            .toBe('custom/plugins/SwagExampleTheme/src/Resources/views/storefront/page/checkout/cart/index.html.twig');
+        expect(wrapper.vm.location(createOverride({ file: null, line: -1 })))
+            .toBe('storefront/page/checkout/cart/index.html.twig');
+    });
+
     it('should name each affected feature once', async () => {
         const wrapper = await createWrapper();
 
