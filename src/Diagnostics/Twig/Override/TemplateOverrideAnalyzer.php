@@ -31,16 +31,25 @@ class TemplateOverrideAnalyzer
      */
     public function analyze(TemplateChain $chain): array
     {
+        $source = $chain->plugin;
+
         try {
-            $plugin = $this->parser->parse($chain->plugin);
+            $plugin = $this->parser->parse($source);
             if ($plugin->checkedBlocks === []) {
                 return [];
             }
 
-            $above = \array_map($this->parser->parse(...), $chain->above);
-            $below = \array_map($this->parser->parse(...), $chain->below);
+            $above = [];
+            foreach ($chain->above as $source) {
+                $above[] = $this->parser->parse($source);
+            }
+
+            $below = [];
+            foreach ($chain->below as $source) {
+                $below[] = $this->parser->parse($source);
+            }
         } catch (Error $error) {
-            return [$this->unreadable($chain, $error->getSourceContext() ?? $chain->plugin, $error->getTemplateLine())];
+            return [$this->unreadable($chain, $source, $error->getTemplateLine())];
         }
 
         $rendered = $this->findRendered($above);
