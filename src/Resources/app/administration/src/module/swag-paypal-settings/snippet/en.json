@@ -213,7 +213,8 @@
         },
         "lastCallback": {
           "title": "Last callback received: {date}",
-          "subtitle": "At {origin}. If the shop couldn't answer it, the log shows why."
+          "subtitle": "At {origin}. If the shop couldn't answer it, the log shows why.",
+          "buttonShowInLog": "Show in the log"
         },
         "noCallback": {
           "title": "No callback received yet",

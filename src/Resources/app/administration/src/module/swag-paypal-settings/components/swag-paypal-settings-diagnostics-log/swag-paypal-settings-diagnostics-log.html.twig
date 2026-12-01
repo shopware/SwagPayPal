@@ -1,5 +1,6 @@
 <mt-card
     v-if="acl.can('swag_paypal_log:read')"
+    ref="card"
     class="swag-paypal-settings-diagnostics-log"
     position-identifier="swag-paypal-settings-diagnostics-log"
     :title="$t('swag-paypal-settings.diagnostics.log.title')"
@@ -78,7 +79,9 @@
             </sw-container>
 
             <sw-card-filter
+                :key="searchFieldKey"
                 class="swag-paypal-settings-diagnostics-log__search"
+                :initial-search-term="searchTerm"
                 :placeholder="$t('swag-paypal-settings.diagnostics.log.searchPlaceholder')"
                 @sw-card-filter-term-change="onSearch"
             />

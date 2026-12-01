@@ -21,6 +21,12 @@ const STATUSES: Record<Exclude<ExpressCallbackResult['status'], 'active'>, Diagn
 export default Shopware.Component.wrapComponentConfig({
     template,
 
+    inject: [
+        'acl',
+    ],
+
+    emits: ['show-in-log'],
+
     mixins: [
         Shopware.Mixin.getByName('swag-paypal-diagnostics-check'),
     ],
@@ -54,6 +60,10 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
+        onShowInLog() {
+            this.$emit('show-in-log');
+        },
+
         findingStatus(finding: ExpressCallbackFinding): DiagnosticsStatus {
             return SEVERITY_STATUSES[finding.severity];
         },
