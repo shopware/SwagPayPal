@@ -18,6 +18,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRoute;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
@@ -99,7 +100,7 @@ class ExpressCallbackDiagnostics
         }
 
         // Headless frontends start Express Checkout without the storefront's buttons, which a recorded Store API URL tells
-        if ($this->isStorefront($salesChannel) && !$this->hasExpressButton($salesChannel->getId()) && $this->callbackStorage->getStoreApiUrl($salesChannel->getId()) === null) {
+        if ($this->isStorefront($salesChannel) && !$this->hasExpressButton($salesChannel->getId()) && $this->callbackStorage->getUrl($salesChannel->getId(), CallbackRoute::StoreApi) === null) {
             return ExpressCallbackStatus::Inactive;
         }
 
@@ -129,7 +130,7 @@ class ExpressCallbackDiagnostics
             $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy);
         }
 
-        $storeApiUrl = $this->callbackStorage->getStoreApiUrl($salesChannel->getId());
+        $storeApiUrl = $this->callbackStorage->getUrl($salesChannel->getId(), CallbackRoute::StoreApi);
 
         if ($storeApiUrl === null) {
             if (!$this->isStorefront($salesChannel)) {
