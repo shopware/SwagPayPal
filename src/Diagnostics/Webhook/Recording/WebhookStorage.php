@@ -29,8 +29,9 @@ class WebhookStorage
 
     public const TEST_KEY_PREFIX = 'swag_paypal.webhook_test.';
 
-    private const PENDING = 'pending.';
-    private const ARRIVAL = 'arrival.';
+    private const PENDING_KEY_PREFIX = self::TEST_KEY_PREFIX . 'pending.';
+
+    private const ARRIVAL_KEY_PREFIX = self::TEST_KEY_PREFIX . 'arrival.';
 
     public function __construct(
         private readonly AbstractKeyValueStorage $keyValueStorage,
@@ -86,11 +87,11 @@ class WebhookStorage
 
     public function expectTest(string $executeToken, TestWebhook $test): void
     {
-        $this->keyValueStorage->set($this->getKey(self::TEST_KEY_PREFIX . self::PENDING, $executeToken), [
+        $this->keyValueStorage->set($this->getKey(self::PENDING_KEY_PREFIX, $executeToken), [
             'eventId' => $test->eventId,
             'sentAt' => $test->sentAt->format(\DateTimeInterface::ATOM),
         ]);
-        $this->keyValueStorage->remove($this->getKey(self::TEST_KEY_PREFIX . self::ARRIVAL, $executeToken));
+        $this->keyValueStorage->remove($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
 
         // it may have arrived before the test was stored
         $last = $this->getLast($executeToken);
@@ -105,10 +106,12 @@ class WebhookStorage
     public function hasTestArrived(string $executeToken): bool
     {
         $pending = $this->getPending($executeToken);
-        $arrival = $this->read($this->getKey(self::TEST_KEY_PREFIX . self::ARRIVAL, $executeToken));
-        $at = \is_string($arrival['at'] ?? null) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $arrival['at']) : false;
+        $arrival = $this->read($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
+        $arrivedAt = $this->readDate($arrival, 'at');
 
-        return $pending !== null && $at !== false && ($arrival['eventId'] ?? null) === $pending->eventId && $at >= $pending->sentAt;
+        return $pending !== null
+            && ($arrival['eventId'] ?? null) === $pending->eventId
+            && $arrivedAt !== null && $arrivedAt >= $pending->sentAt;
     }
 
     /**
@@ -123,7 +126,7 @@ class WebhookStorage
                 return false;
             }
 
-            $this->keyValueStorage->set($this->getKey(self::TEST_KEY_PREFIX . self::ARRIVAL, $executeToken), ['eventId' => $eventId, 'at' => $at->format(\DateTimeInterface::ATOM)]);
+            $this->keyValueStorage->set($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken), ['eventId' => $eventId, 'at' => $at->format(\DateTimeInterface::ATOM)]);
 
             return true;
         } catch (\Throwable $e) {
@@ -139,10 +142,20 @@ class WebhookStorage
 
     private function getPending(string $executeToken): ?TestWebhook
     {
-        $pending = $this->read($this->getKey(self::TEST_KEY_PREFIX . self::PENDING, $executeToken));
-        $sentAt = \is_string($pending['sentAt'] ?? null) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $pending['sentAt']) : false;
+        $pending = $this->read($this->getKey(self::PENDING_KEY_PREFIX, $executeToken));
+        $sentAt = $this->readDate($pending, 'sentAt');
 
-        return \is_string($pending['eventId'] ?? null) && $sentAt !== false ? new TestWebhook($pending['eventId'], $sentAt) : null;
+        return \is_string($pending['eventId'] ?? null) && $sentAt !== null ? new TestWebhook($pending['eventId'], $sentAt) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $value
+     */
+    private function readDate(array $value, string $key): ?\DateTimeImmutable
+    {
+        $date = \is_string($value[$key] ?? null) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value[$key]) : false;
+
+        return $date === false ? null : $date;
     }
 
     /**
