@@ -29,7 +29,7 @@ final class TemplateChain extends Struct
         public readonly array $above,
         public readonly Source $plugin,
         public readonly array $below,
-        public readonly array $ancestors = [],
+        public readonly array $ancestors,
     ) {
     }
 }

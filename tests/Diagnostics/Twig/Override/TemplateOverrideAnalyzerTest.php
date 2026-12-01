@@ -53,6 +53,7 @@ class TemplateOverrideAnalyzerTest extends TestCase
             [new Source('{{ unknown_function() }}', '@Theme/' . self::PATH)],
             new Source('{% block page_checkout_confirm_form_submit_paypal_container %}{% endblock %}', '@SwagPayPal/' . self::PATH),
             [new Source(self::STOREFRONT, '@Storefront/' . self::PATH)],
+            [],
         ));
 
         static::assertSame([], $overrides);
@@ -65,6 +66,7 @@ class TemplateOverrideAnalyzerTest extends TestCase
             [new Source('<p>Replaced</p>', '@App/' . self::PATH)],
             new Source(self::PLUGIN, '@SwagPayPal/' . self::PATH),
             [new Source(self::STOREFRONT, '@Storefront/' . self::PATH)],
+            [],
         ));
 
         static::assertCount(1, $overrides);
