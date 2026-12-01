@@ -31,30 +31,16 @@ class TemplateOverrideAnalyzer
      */
     public function analyze(TemplateChain $chain): array
     {
-        $source = $chain->plugin;
-
         try {
-            $plugin = $this->parser->parse($source);
+            $plugin = $this->parser->parse($chain->plugin);
             if ($plugin->checkedBlocks === []) {
                 return [];
             }
 
-            $above = [];
-            foreach ($chain->above as $source) {
-                $above[] = $this->parser->parse($source);
-            }
-
-            $below = [];
-            foreach ($chain->below as $source) {
-                $below[] = $this->parser->parse($source);
-            }
-
-            $ancestors = [];
-            foreach ($chain->ancestors as $source) {
-                $ancestors[] = $this->parser->parse($source);
-            }
+            $above = \array_map($this->parser->parse(...), $chain->above);
+            $below = \array_map($this->parser->parse(...), [...$chain->below, ...$chain->ancestors]);
         } catch (Error $error) {
-            return [$this->unreadable($chain, $source, $error->getTemplateLine())];
+            return [$this->unreadable($chain, $error->getSourceContext() ?? $chain->plugin, $error->getTemplateLine())];
         }
 
         $rendered = $this->findRendered($above);
@@ -64,7 +50,7 @@ class TemplateOverrideAnalyzer
             return [$chainBreak->withAffectedBlocks($plugin->checkedBlocks)];
         }
 
-        return $this->collectHiddenBlocks($chain->templatePath, $plugin, [...$below, ...$ancestors], $rendered);
+        return $this->collectHiddenBlocks($chain->templatePath, $plugin, $below, $rendered);
     }
 
     /**
