@@ -32,6 +32,8 @@ function createResult(result: Partial<ExpressCallbackResult> = {}): ExpressCallb
     };
 }
 
+const showLogEntries = jest.fn();
+
 async function createWrapper(service: {
     privileges?: string[];
     expressCallback?: () => Promise<ExpressCallbackResult>;
@@ -54,6 +56,7 @@ async function createWrapper(service: {
                         expressCallback: jest.fn(service.expressCallback ?? (() => Promise.resolve(createResult()))),
                         expressCallbackReachability: jest.fn(service.expressCallbackReachability ?? (() => Promise.resolve([]))),
                     },
+                    swagPayPalShowLogEntries: showLogEntries,
                 },
             },
         },
@@ -333,7 +336,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         expect(wrapper.find(`${BLOCK}__show-in-log`).exists()).toBe(shown);
     });
 
-    it('should ask to show the callbacks in the log', async () => {
+    it('should show the callback entries in the log', async () => {
         Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
 
         const wrapper = await createWrapper({
@@ -345,7 +348,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
 
         await wrapper.find(`${BLOCK}__show-in-log`).trigger('click');
 
-        expect(wrapper.emitted('show-in-log')).toHaveLength(1);
+        expect(showLogEntries).toHaveBeenLastCalledWith({ term: 'EXPRESS_CALLBACK' });
     });
 
     it('should test the reachability right after the check', async () => {
