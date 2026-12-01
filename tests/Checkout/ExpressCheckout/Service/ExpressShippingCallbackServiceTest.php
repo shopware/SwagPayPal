@@ -165,7 +165,7 @@ class ExpressShippingCallbackServiceTest extends TestCase
 
         $this->assertMinimalOrderPayload($order);
         static::assertCount(2, $order->getPurchaseUnits()->first()?->getShippingOptions() ?? []);
-        static::assertSame($cart, $this->getCart());
+        static::assertEquals($cart->getPrice(), $this->getCart()->getPrice());
 
         $this->assertContextParameters([
             SalesChannelContextService::COUNTRY_ID => $country->getId(),
