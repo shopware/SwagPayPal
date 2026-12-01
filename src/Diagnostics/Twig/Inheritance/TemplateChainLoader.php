@@ -27,11 +27,6 @@ class TemplateChainLoader
 {
     public const PLUGIN_NAMESPACE = 'SwagPayPal';
 
-    /**
-     * @var array<string, TemplateStructure> parsed once, most chains share the same parent templates
-     */
-    private array $structures = [];
-
     public function __construct(
         private readonly LoaderInterface $loader,
         private readonly TwigTemplateParser $parser,
@@ -87,27 +82,35 @@ class TemplateChainLoader
     {
         $namespace = TemplateStructure::namespaceOf($lowest->getName()) ?? '';
 
-        $ancestors = [];
+        $found = [$lowest->getName() => $lowest];
         $queue = [$lowest];
-        while ($queue !== []) {
-            try {
-                $source = \array_shift($queue);
-                $structure = $this->structures[$source->getName()] ??= $this->parser->parse($source);
-            } catch (Error) {
-                continue;
-            }
-
-            foreach ([$structure->extendsTarget, ...$structure->uses] as $target) {
-                $name = $target === null ? null : '@' . $namespace . '/' . TemplateStructure::pathOf($target);
-                if ($name === null || $name === $lowest->getName() || isset($ancestors[$name]) || !$this->loader->exists($name)) {
+        while (($source = \array_shift($queue)) !== null) {
+            foreach ($this->readParentPaths($source) as $path) {
+                $name = '@' . $namespace . '/' . $path;
+                if (isset($found[$name]) || !$this->loader->exists($name)) {
                     continue;
                 }
 
-                $ancestors[$name] = $queue[] = $this->withRelativePath($this->loader->getSourceContext($name));
+                $found[$name] = $this->withRelativePath($this->loader->getSourceContext($name));
+                $queue[] = $found[$name];
             }
         }
 
-        return \array_values($ancestors);
+        return \array_values(\array_slice($found, 1));
+    }
+
+    /**
+     * @return list<string> the paths of the templates the source extends or uses
+     */
+    private function readParentPaths(Source $source): array
+    {
+        try {
+            $structure = $this->parser->parse($source);
+        } catch (Error) {
+            return [];
+        }
+
+        return \array_map(TemplateStructure::pathOf(...), \array_values(\array_filter([$structure->extendsTarget, ...$structure->uses])));
     }
 
     /**

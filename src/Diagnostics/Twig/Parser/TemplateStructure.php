@@ -33,7 +33,7 @@ final class TemplateStructure extends Struct
         public readonly int $extendsLine,
         public readonly array $blocks,
         public readonly array $checkedBlocks,
-        public readonly array $uses = [],
+        public readonly array $uses,
     ) {
     }
 

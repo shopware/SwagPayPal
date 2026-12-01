@@ -116,9 +116,7 @@ class NamespaceHierarchyResolver
             return $theme->getTechnicalName();
         }
 
-        $parentThemeId = $theme?->getParentThemeId();
-
-        return $parentThemeId === null ? null : $this->findTheme($parentThemeId, $context)?->getTechnicalName();
+        return $this->findTheme($theme?->getParentThemeId(), $context)?->getTechnicalName();
     }
 
     /**
@@ -135,8 +133,7 @@ class NamespaceHierarchyResolver
             }
 
             $visited[$theme->getId()] = true;
-            $parentThemeId = $theme->getParentThemeId();
-            $theme = $parentThemeId === null ? null : $this->findTheme($parentThemeId, $context);
+            $theme = $this->findTheme($theme->getParentThemeId(), $context);
         }
 
         return null;
@@ -149,8 +146,12 @@ class NamespaceHierarchyResolver
         return $this->themeRepository?->search($criteria, $context)->getEntities()->first();
     }
 
-    private function findTheme(string $themeId, Context $context): ?ThemeEntity
+    private function findTheme(?string $themeId, Context $context): ?ThemeEntity
     {
+        if ($themeId === null) {
+            return null;
+        }
+
         return $this->themeRepository?->search(new Criteria([$themeId]), $context)->getEntities()->first();
     }
 }
