@@ -102,7 +102,7 @@ class PayPalCartTransformer
             }
 
             $itemPrice = new Money();
-            $itemPrice->setValue((string) $lineItem->getPrice()->getUnitPrice());
+            $itemPrice->setValue($this->toMoneyValue($lineItem->getPrice()->getUnitPrice()));
             $itemPrice->setCurrencyCode($context->getCurrency()->getIsoCode());
 
             $cartItem = new CartItem();
@@ -157,7 +157,7 @@ class PayPalCartTransformer
 
             if (\array_key_exists($shippingMethod->getId(), $selectedMethods)) {
                 $price = new Money();
-                $price->setValue((string) $selectedMethods[$shippingMethod->getId()]);
+                $price->setValue($this->toMoneyValue($selectedMethods[$shippingMethod->getId()]));
                 $price->setCurrencyCode($context->getCurrency()->getIsoCode());
 
                 $shippingOption->setIsSelected(true);
@@ -308,23 +308,23 @@ class PayPalCartTransformer
         $promotionDiscount = (new LineItemCollection($promotions))->getPrices()->sum();
 
         $subtotal = new Money();
-        $subtotal->setValue((string) ($cartPrice->getPositionPrice() - $promotionDiscount->getTotalPrice()));
+        $subtotal->setValue($this->toMoneyValue($cartPrice->getPositionPrice() - $promotionDiscount->getTotalPrice()));
         $subtotal->setCurrencyCode($iso);
 
         $shipping = new Money();
-        $shipping->setValue((string) $cart->getDeliveries()->getShippingCosts()->sum()->getTotalPrice());
+        $shipping->setValue($this->toMoneyValue($cart->getDeliveries()->getShippingCosts()->sum()->getTotalPrice()));
         $shipping->setCurrencyCode($iso);
 
         $tax = new Money();
-        $tax->setValue((string) $cartPrice->getCalculatedTaxes()->getAmount());
+        $tax->setValue($this->toMoneyValue($cartPrice->getCalculatedTaxes()->getAmount()));
         $tax->setCurrencyCode($iso);
 
         $total = new Money();
-        $total->setValue((string) $cartPrice->getTotalPrice());
+        $total->setValue($this->toMoneyValue($cartPrice->getTotalPrice()));
         $total->setCurrencyCode($iso);
 
         $discount = new Money();
-        $discount->setValue((string) ($promotionDiscount->getTotalPrice() * -1));
+        $discount->setValue($this->toMoneyValue($promotionDiscount->getTotalPrice() * -1));
         $discount->setCurrencyCode($iso);
 
         $totals = new CartTotals();
@@ -353,7 +353,7 @@ class PayPalCartTransformer
             }
 
             $discount = new Money();
-            $discount->setValue((string) $lineItem->getPrice()->getTotalPrice());
+            $discount->setValue($this->toMoneyValue($lineItem->getPrice()->getTotalPrice()));
             $discount->setCurrencyCode($context->getCurrency()->getIsoCode());
 
             $coupon = new AppliedCoupon();
@@ -365,5 +365,17 @@ class PayPalCartTransformer
         }
 
         return $appliedCoupons->count() ? $appliedCoupons : null;
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function toMoneyValue(float $value): string
+    {
+        if (!\is_finite($value)) {
+            throw new \RuntimeException(\sprintf('Money value must be finite, "%s" given', $value));
+        }
+
+        return (string) $value;
     }
 }
