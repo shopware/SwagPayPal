@@ -33,9 +33,8 @@ use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
-use Swag\PayPal\Diagnostics\Webhook\Recording\TestWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\Diagnostics\Webhook\WebhookDiagnostics;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFinding;
@@ -89,9 +88,7 @@ class WebhookDiagnosticsTest extends TestCase
 
     private KeyValueStorageMock $keyValueStorage;
 
-    private TestWebhookStorage $testWebhookStorage;
-
-    private LastWebhookStorage $lastWebhookStorage;
+    private WebhookStorage $webhookStorage;
 
     protected function setUp(): void
     {
@@ -99,8 +96,7 @@ class WebhookDiagnosticsTest extends TestCase
         $this->client = new TestClient();
         $this->clock = new MockClock('2026-11-12 10:00:00', 'UTC');
         $this->keyValueStorage = new KeyValueStorageMock();
-        $this->testWebhookStorage = new TestWebhookStorage($this->keyValueStorage, new NullLogger());
-        $this->lastWebhookStorage = new LastWebhookStorage($this->keyValueStorage, $this->clock, new NullLogger(), $this->testWebhookStorage);
+        $this->webhookStorage = new WebhookStorage($this->keyValueStorage, $this->clock, new NullLogger());
     }
 
     /**
@@ -488,18 +484,18 @@ class WebhookDiagnosticsTest extends TestCase
 
         // another webhook doesn't hide it, as the last webhook alone would
         $this->clock->sleep(2);
-        $this->lastWebhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
+        $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
         $this->clock->sleep(2);
-        $this->lastWebhookStorage->record(self::EXECUTE_TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-OTHER');
+        $this->webhookStorage->record(self::EXECUTE_TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-OTHER');
 
-        static::assertSame('WH-OTHER', $this->lastWebhookStorage->get(self::EXECUTE_TOKEN)?->eventId);
+        static::assertSame('WH-OTHER', $this->webhookStorage->getLast(self::EXECUTE_TOKEN)?->eventId);
         static::assertTrue($diagnostics->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
     }
 
     public function testAnEarlierTestWebhookIsNotThisOne(): void
     {
         // PayPal uses the same event ID for every test webhook
-        $this->lastWebhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
+        $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
         $this->client->addResponse($this->createSimulatedEventResponse());
         $this->clock->sleep(10);
         $diagnostics = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid));
@@ -513,7 +509,7 @@ class WebhookDiagnosticsTest extends TestCase
     {
         $client = new TestClient([], function () {
             // PayPal delivers the event, then answers the request
-            $this->lastWebhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
+            $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
 
             return $this->createSimulatedEventResponse();
         });
@@ -593,7 +589,7 @@ class WebhookDiagnosticsTest extends TestCase
     ): WebhookDiagnostics {
         if ($lastWebhook !== null) {
             $this->clock->modify('2026-11-12 09:00:00');
-            $this->lastWebhookStorage->record(self::EXECUTE_TOKEN, 'PAYMENT.CAPTURE.COMPLETED', $lastWebhook, self::LAST_EVENT_ID);
+            $this->webhookStorage->record(self::EXECUTE_TOKEN, 'PAYMENT.CAPTURE.COMPLETED', $lastWebhook, self::LAST_EVENT_ID);
             $this->clock->modify('2026-11-12 10:00:00');
         }
 
@@ -616,8 +612,7 @@ class WebhookDiagnosticsTest extends TestCase
             $registrationChecker,
             new WebhookUrlBuilder($router ?? $this->createRouter('http', 8000), $requestStack, $systemConfigService, $appUrl),
             $systemConfigService,
-            $this->lastWebhookStorage,
-            $this->testWebhookStorage,
+            $this->webhookStorage,
             new ReachabilityProbe($httpClient ?? new MockHttpClient(), new HostResolver(static fn () => ['93.184.216.34'])),
             $logger ?? new NullLogger(),
             $contextFactory,
@@ -629,7 +624,7 @@ class WebhookDiagnosticsTest extends TestCase
 
     private function hasArrived(): bool
     {
-        return $this->testWebhookStorage->hasArrived(self::EXECUTE_TOKEN);
+        return $this->webhookStorage->hasTestArrived(self::EXECUTE_TOKEN);
     }
 
     private function getLastRequest(): TestRequestContext

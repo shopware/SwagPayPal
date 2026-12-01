@@ -19,8 +19,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
@@ -54,7 +54,7 @@ class WebhookController extends AbstractController
         private readonly EntityRepository $systemConfigRepository,
         private readonly SystemConfigService $systemConfigService,
         private readonly WebhookSignatureValidator $signatureValidator,
-        private readonly LastWebhookStorage $lastWebhookStorage,
+        private readonly WebhookStorage $webhookStorage,
         private readonly WebhookUrlBuilder $urlBuilder,
     ) {
     }
@@ -216,13 +216,13 @@ class WebhookController extends AbstractController
         try {
             $this->tryToExecuteWebhook($context, $webhook);
         } catch (WebhookRejectedException $e) {
-            $this->lastWebhookStorage->record($token, $this->getEventType($webhook), $e->outcome, $this->getEventId($webhook));
+            $this->webhookStorage->record($token, $this->getEventType($webhook), $e->outcome, $this->getEventId($webhook));
 
             // errors are already logged, no need to throw this exception
             return new Response($e->getMessage(), $e->getStatusCode());
         }
 
-        $this->lastWebhookStorage->record(
+        $this->webhookStorage->record(
             $token,
             $this->getEventType($webhook),
             WebhookOutcome::Handled,

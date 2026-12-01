@@ -21,9 +21,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
-use Swag\PayPal\Diagnostics\Webhook\Recording\TestWebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -83,7 +82,7 @@ class WebhookControllerTest extends TestCase
 
     private KeyValueStorageMock $keyValueStorage;
 
-    private LastWebhookStorage $lastWebhookStorage;
+    private WebhookStorage $webhookStorage;
 
     protected function setUp(): void
     {
@@ -91,7 +90,7 @@ class WebhookControllerTest extends TestCase
         $this->systemConfigService->set(Settings::WEBHOOK_ID, WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_ID);
 
         $this->keyValueStorage = new KeyValueStorageMock();
-        $this->lastWebhookStorage = new LastWebhookStorage($this->keyValueStorage, new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger(), new TestWebhookStorage($this->keyValueStorage, new NullLogger()));
+        $this->webhookStorage = new WebhookStorage($this->keyValueStorage, new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
 
         $this->controller = $this->createController(WebhookSignatureFixture::createCertificateRetriever());
     }
@@ -222,7 +221,7 @@ class WebhookControllerTest extends TestCase
             $this->createMock(EntityRepository::class),
             $this->systemConfigService,
             $this->createMock(WebhookSignatureValidator::class),
-            $this->lastWebhookStorage,
+            $this->webhookStorage,
             new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $systemConfig, ''),
         );
 
@@ -322,8 +321,8 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         static::assertFalse($response->headers->has(ReachabilityProbe::HEADER));
         static::assertSame([], $this->getPayPalLogRecords());
-        static::assertNull($this->lastWebhookStorage->get('invalidtoken'));
-        static::assertFalse($this->keyValueStorage->has(LastWebhookStorage::KEY_PREFIX . \hash('xxh128', 'invalidtoken')));
+        static::assertNull($this->webhookStorage->getLast('invalidtoken'));
+        static::assertFalse($this->keyValueStorage->has(WebhookStorage::KEY_PREFIX . \hash('xxh128', 'invalidtoken')));
     }
 
     public function testExecuteWebhookInvalidTokenWithId(): void
@@ -409,7 +408,7 @@ class WebhookControllerTest extends TestCase
 
         $this->controller->executeWebhook($this->createRequestWithWebhookData($data), Context::createDefaultContext());
 
-        $lastWebhook = $this->lastWebhookStorage->get(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
+        $lastWebhook = $this->webhookStorage->getLast(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
         static::assertSame('', $lastWebhook?->eventId);
     }
 
@@ -502,7 +501,7 @@ class WebhookControllerTest extends TestCase
             $systemConfigRepo,
             $this->systemConfigService,
             new WebhookSignatureValidator($certificateRetriever, WebhookSignatureFixture::createClock()),
-            $this->lastWebhookStorage,
+            $this->webhookStorage,
             new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $this->systemConfigService, ''),
         );
     }
@@ -522,14 +521,14 @@ class WebhookControllerTest extends TestCase
             $this->createMock(EntityRepository::class),
             $config,
             $this->createMock(WebhookSignatureValidator::class),
-            $this->lastWebhookStorage,
+            $this->webhookStorage,
             new WebhookUrlBuilder($router, $requestStack, $config, $appUrl),
         );
     }
 
     private function assertRecorded(WebhookOutcome $outcome): void
     {
-        $lastWebhook = $this->lastWebhookStorage->get(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
+        $lastWebhook = $this->webhookStorage->getLast(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
 
         static::assertInstanceOf(LastWebhook::class, $lastWebhook);
         static::assertSame($outcome, $lastWebhook->outcome);

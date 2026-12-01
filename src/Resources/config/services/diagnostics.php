@@ -30,8 +30,7 @@ use Swag\PayPal\Diagnostics\Twig\TwigDiagnostics;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
-use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhookStorage;
-use Swag\PayPal\Diagnostics\Webhook\Recording\TestWebhookStorage;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\WebhookDiagnostics;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -98,8 +97,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookRegistrationChecker::class),
             service(WebhookUrlBuilder::class),
             service(SystemConfigService::class),
-            service(LastWebhookStorage::class),
-            service(TestWebhookStorage::class),
+            service(WebhookStorage::class),
             service(ReachabilityProbe::class),
             service('monolog.logger.paypal'),
             service(ApiContextFactoryInterface::class),
@@ -123,17 +121,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RequestServiceInterface::class),
         ]);
 
-    $services->set(LastWebhookStorage::class)
+    $services->set(WebhookStorage::class)
         ->args([
             service(AbstractKeyValueStorage::class),
             service(ClockInterface::class),
-            service('monolog.logger.paypal'),
-            service(TestWebhookStorage::class),
-        ]);
-
-    $services->set(TestWebhookStorage::class)
-        ->args([
-            service(AbstractKeyValueStorage::class),
             service('monolog.logger.paypal'),
         ]);
 
