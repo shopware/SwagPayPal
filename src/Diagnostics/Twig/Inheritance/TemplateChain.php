@@ -22,12 +22,14 @@ final class TemplateChain extends Struct
     /**
      * @param list<Source> $above most derived first
      * @param list<Source> $below most derived first
+     * @param list<Source> $ancestors the core templates the lowest one extends or uses, recursively, nearest first
      */
     public function __construct(
         public readonly string $templatePath,
         public readonly array $above,
         public readonly Source $plugin,
         public readonly array $below,
+        public readonly array $ancestors = [],
     ) {
     }
 }

@@ -80,6 +80,18 @@ class TemplateInheritanceTest extends TestCase
         static::assertStringStartsNotWith('/', $confirmPage[0]->plugin->getPath());
     }
 
+    public function testLoadsTheTemplatesTheStorefrontConfirmPageExtends(): void
+    {
+        $chains = static::getContainer()->get(TemplateChainLoader::class)->load(['Storefront', 'SwagPayPal', 'Storefront'], TemplateArea::Storefront);
+
+        $confirmPage = \array_values(\array_filter($chains, static fn (TemplateChain $chain) => $chain->templatePath === self::CONFIRM_PAGE));
+        static::assertCount(1, $confirmPage);
+
+        $ancestors = \array_map(static fn (Source $source) => $source->getName(), $confirmPage[0]->ancestors);
+        static::assertContains('@Storefront/storefront/page/checkout/_page.html.twig', $ancestors);
+        static::assertContains('@Storefront/storefront/base.html.twig', $ancestors);
+    }
+
     public function testDocumentsOfAHeadlessSalesChannelUseTheStorefrontTheme(): void
     {
         $hierarchy = static::getContainer()->get(NamespaceHierarchyResolver::class)->resolveForDocuments(TestDefaults::SALES_CHANNEL, $this->context);
@@ -92,13 +104,14 @@ class TemplateInheritanceTest extends TestCase
     {
         $hierarchy = static::getContainer()->get(NamespaceHierarchyResolver::class)->resolveForDocuments(TestDefaults::SALES_CHANNEL, $this->context);
         // The Framework template comes after the plugin here, so that the chain is loaded
-        $hierarchy = [...\array_values(\array_diff($hierarchy, ['SwagPayPal'])), 'SwagPayPal'];
+        $hierarchy = [...\array_values(\array_diff($hierarchy, ['SwagPayPal'])), 'SwagPayPal', 'Framework'];
 
         $chains = static::getContainer()->get(TemplateChainLoader::class)->load($hierarchy, TemplateArea::Documents);
 
         $invoice = \array_values(\array_filter($chains, static fn (TemplateChain $chain) => $chain->templatePath === 'documents/invoice.html.twig'));
         static::assertCount(1, $invoice);
         static::assertContains('@Framework/documents/invoice.html.twig', \array_map(static fn (Source $source) => $source->getName(), $invoice[0]->above));
+        static::assertContains('@Framework/documents/includes/loop.html.twig', \array_map(static fn (Source $source) => $source->getName(), $invoice[0]->ancestors));
     }
 
     /**

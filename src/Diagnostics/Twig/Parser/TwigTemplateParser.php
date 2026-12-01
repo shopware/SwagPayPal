@@ -103,7 +103,24 @@ class TwigTemplateParser
             extendsLine: $extendsLine,
             blocks: $definitions,
             checkedBlocks: $this->readCheckedBlocks($source->getCode()),
+            uses: $this->readUses($module),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function readUses(Node $module): array
+    {
+        $uses = [];
+        foreach ($module->getNode('traits') as $trait) {
+            $template = $trait->getNode('template');
+            if ($template instanceof ConstantExpression && \is_string($template->getAttribute('value'))) {
+                $uses[] = $template->getAttribute('value');
+            }
+        }
+
+        return $uses;
     }
 
     /**

@@ -48,6 +48,11 @@ class TemplateOverrideAnalyzer
             foreach ($chain->below as $source) {
                 $below[] = $this->parser->parse($source);
             }
+
+            $ancestors = [];
+            foreach ($chain->ancestors as $source) {
+                $ancestors[] = $this->parser->parse($source);
+            }
         } catch (Error $error) {
             return [$this->unreadable($chain, $source, $error->getTemplateLine())];
         }
@@ -59,7 +64,7 @@ class TemplateOverrideAnalyzer
             return [$chainBreak->withAffectedBlocks($plugin->checkedBlocks)];
         }
 
-        return $this->collectHiddenBlocks($chain->templatePath, $plugin, $below, $rendered);
+        return $this->collectHiddenBlocks($chain->templatePath, $plugin, [...$below, ...$ancestors], $rendered);
     }
 
     /**
@@ -133,7 +138,7 @@ class TemplateOverrideAnalyzer
     }
 
     /**
-     * @param list<TemplateStructure> $below most derived first
+     * @param list<TemplateStructure> $below the templates below the plugin's, most derived first, then the ancestors of the lowest
      * @param list<TemplateStructure> $rendered most derived first
      *
      * @return list<TemplateOverride>

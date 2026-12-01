@@ -64,6 +64,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(TemplateChainLoader::class)
         ->args([
             service('twig.loader'),
+            service(TwigTemplateParser::class),
             param('kernel.project_dir'),
         ]);
 

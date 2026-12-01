@@ -12,10 +12,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\Twig\Inheritance\TemplateChain;
 use Swag\PayPal\Diagnostics\Twig\Inheritance\TemplateChainLoader;
+use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TemplateArea;
 use Symfony\Component\Filesystem\Filesystem;
+use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
 /**
@@ -45,7 +48,7 @@ class TemplateChainLoaderTest extends TestCase
 
     public function testSplitsTheChainAroundThePluginTemplate(): void
     {
-        $loader = new TemplateChainLoader(new ArrayLoader([
+        $loader = $this->createLoader(new ArrayLoader([
             '@MyTheme/' . self::CONFIRM_PAGE => 'theme',
             '@SwagPayPal/' . self::CONFIRM_PAGE => 'paypal',
             '@Storefront/' . self::CONFIRM_PAGE => 'storefront',
@@ -62,7 +65,7 @@ class TemplateChainLoaderTest extends TestCase
 
     public function testSkipsPluginTemplatesNothingComesAfter(): void
     {
-        $loader = new TemplateChainLoader(new ArrayLoader([
+        $loader = $this->createLoader(new ArrayLoader([
             '@SwagPayPal/' . self::CONFIRM_PAGE => 'paypal',
             '@Storefront/' . self::CONFIRM_PAGE => 'storefront',
         ]), '/var/www/shop');
@@ -72,7 +75,7 @@ class TemplateChainLoaderTest extends TestCase
 
     public function testLoadsEveryStorefrontTemplateOfThePlugin(): void
     {
-        $loader = new TemplateChainLoader($this->filesystemLoader(self::PLUGIN_DIR), self::PLUGIN_DIR);
+        $loader = $this->createLoader($this->filesystemLoader(self::PLUGIN_DIR), self::PLUGIN_DIR);
 
         $templatePaths = \array_map(static fn (TemplateChain $chain) => $chain->templatePath, $loader->load(['MyTheme', 'SwagPayPal'], TemplateArea::Storefront));
 
@@ -83,7 +86,7 @@ class TemplateChainLoaderTest extends TestCase
 
     public function testLoadsTheDocumentTemplatesOfThePlugin(): void
     {
-        $loader = new TemplateChainLoader(new ArrayLoader([
+        $loader = $this->createLoader(new ArrayLoader([
             '@MyTheme/documents/invoice.html.twig' => 'theme',
             '@SwagPayPal/documents/invoice.html.twig' => 'paypal',
             '@Framework/documents/invoice.html.twig' => 'framework',
@@ -98,9 +101,31 @@ class TemplateChainLoaderTest extends TestCase
         static::assertSame(['@Framework/documents/invoice.html.twig'], $this->names($chains[0]->below));
     }
 
+    public function testLoadsTheCoreTemplatesTheLowestOneExtendsAndUses(): void
+    {
+        $loader = $this->createLoader(new ArrayLoader([
+            '@MyTheme/' . self::CONFIRM_PAGE => 'theme',
+            '@SwagPayPal/' . self::CONFIRM_PAGE => 'paypal',
+            '@Storefront/' . self::CONFIRM_PAGE => '{% extends \'@Storefront/storefront/page/_page.html.twig\' %}',
+            '@Storefront/storefront/page/_page.html.twig' => '{% extends \'@Storefront/storefront/base.html.twig\' %}{% use \'@Storefront/storefront/includes/summary.html.twig\' %}',
+            '@Storefront/storefront/base.html.twig' => '{% use \'@Storefront/storefront/includes/summary.html.twig\' %}{% use \'@Storefront/storefront/includes/missing.html.twig\' %}',
+            '@Storefront/storefront/includes/summary.html.twig' => '',
+            '@MyTheme/storefront/page/_page.html.twig' => 'theme',
+        ]), '/var/www/shop');
+
+        $chains = $loader->load(['MyTheme', 'SwagPayPal', 'Storefront'], TemplateArea::Storefront);
+
+        static::assertCount(1, $chains);
+        static::assertSame([
+            '@Storefront/storefront/page/_page.html.twig',
+            '@Storefront/storefront/base.html.twig',
+            '@Storefront/storefront/includes/summary.html.twig',
+        ], $this->names($chains[0]->ancestors));
+    }
+
     public function testMakesTemplatePathsRelativeToTheProject(): void
     {
-        $loader = new TemplateChainLoader($this->filesystemLoader(self::PLUGIN_DIR), self::PLUGIN_DIR);
+        $loader = $this->createLoader($this->filesystemLoader(self::PLUGIN_DIR), self::PLUGIN_DIR);
 
         static::assertSame('src/Resources/views/' . self::CONFIRM_PAGE, $this->confirmPageChain($loader)->plugin->getPath());
     }
@@ -109,19 +134,24 @@ class TemplateChainLoaderTest extends TestCase
     {
         // Deployments often link the project directory, while Twig returns the resolved template paths
         $this->filesystem->symlink((string) \realpath(self::PLUGIN_DIR), $this->link);
-        $loader = new TemplateChainLoader($this->filesystemLoader($this->link), $this->link);
+        $loader = $this->createLoader($this->filesystemLoader($this->link), $this->link);
 
         static::assertSame('src/Resources/views/' . self::CONFIRM_PAGE, $this->confirmPageChain($loader)->plugin->getPath());
     }
 
     public function testKeepsAbsolutePathsOfTemplatesOutsideTheProject(): void
     {
-        $loader = new TemplateChainLoader($this->filesystemLoader(self::PLUGIN_DIR), '/var/www/shop');
+        $loader = $this->createLoader($this->filesystemLoader(self::PLUGIN_DIR), '/var/www/shop');
 
         static::assertSame(
             \realpath(self::PLUGIN_DIR . '/src/Resources/views/' . self::CONFIRM_PAGE),
             $this->confirmPageChain($loader)->plugin->getPath(),
         );
+    }
+
+    private function createLoader(LoaderInterface $loader, string $projectDir): TemplateChainLoader
+    {
+        return new TemplateChainLoader($loader, new TwigTemplateParser(new Environment($loader)), $projectDir);
     }
 
     private function confirmPageChain(TemplateChainLoader $loader): TemplateChain

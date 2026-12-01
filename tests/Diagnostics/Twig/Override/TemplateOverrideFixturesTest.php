@@ -24,6 +24,7 @@ use Twig\Source;
 /**
  * Every case directory of `_fixtures` holds the templates above the plugin as `<position>-<Namespace>.html.twig`, the most derived first.
  * `SwagPayPal.html.twig` and `Storefront.html.twig` replace the shared ones of `_fixtures` for the plugin and the template below it.
+ * `ancestor-<name>.html.twig` are the templates the one below the plugin extends or uses, nearest first; a case that has some replaces all shared ones.
  *
  * @phpstan-type Expected list<array{TemplateOverrideType, string, ?string, int, array<string, string>}>
  *
@@ -132,6 +133,8 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'block-function-renders-the-checked-block' => ['block-function-renders-the-checked-block', []];
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
+        yield 'missing-parent-on-a-block-of-the-storefront-parent-template' => ['missing-parent-on-a-block-of-the-storefront-parent-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
+        yield 'missing-parent-on-a-block-of-a-used-template' => ['missing-parent-on-a-block-of-a-used-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
         yield 'conditional-block-with-conditional-outer-parent' => ['conditional-block-with-conditional-outer-parent', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'template-replaced-without-extends' => ['template-replaced-without-extends', [self::hidden(TemplateOverrideType::TemplateReplaced, 'Theme', null, 0)]];
         yield 'template-replaced-by-extending-another-template' => ['template-replaced-by-extending-another-template', [self::hidden(TemplateOverrideType::TemplateReplaced, 'Theme', null, 1)]];
@@ -183,7 +186,19 @@ class TemplateOverrideFixturesTest extends TestCase
             \array_map(fn (string $file) => $this->source($file, (string) \preg_replace('/^\d+-|\.html\.twig$/', '', \basename($file))), $above),
             $this->source($this->find($case, 'SwagPayPal'), 'SwagPayPal'),
             [$this->source($this->find($case, 'Storefront'), 'Storefront')],
+            \array_map(fn (string $file) => $this->source($file, 'Storefront'), $this->findAncestors($case)),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findAncestors(string $case): array
+    {
+        $files = \glob(self::FIXTURES . '/' . $case . '/ancestor-*.html.twig') ?: \glob(self::FIXTURES . '/ancestor-*.html.twig') ?: [];
+        \sort($files, \SORT_NATURAL);
+
+        return $files;
     }
 
     private function find(string $case, string $namespace): string
