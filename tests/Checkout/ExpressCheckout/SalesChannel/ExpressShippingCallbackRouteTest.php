@@ -22,6 +22,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -229,7 +230,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         );
         $lastCallback = $this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId());
         static::assertSame(CallbackOutcome::Rejected, $lastCallback?->outcome);
-        static::assertSame('address_error', $lastCallback->reason);
+        static::assertSame(CallbackRejectionReason::AddressError, $lastCallback->reason);
         static::assertSame('https://shop.example', $lastCallback->origin);
     }
 }

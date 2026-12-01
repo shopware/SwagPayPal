@@ -15,6 +15,7 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackOutcome;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -42,10 +43,10 @@ class ExpressCallbackStorageTest extends TestCase
 
         $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Answered, 'https://shop.example');
         $clock->modify('+1 hour');
-        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Rejected, 'http://shop.example:8080', 'country_error');
+        $storage->recordCallback(self::SALES_CHANNEL_ID, CallbackOutcome::Rejected, 'http://shop.example:8080', CallbackRejectionReason::CountryError);
 
         static::assertEquals(
-            new LastCallback(new \DateTimeImmutable('2026-11-12T11:00:00+00:00'), CallbackOutcome::Rejected, 'http://shop.example:8080', 'country_error'),
+            new LastCallback(new \DateTimeImmutable('2026-11-12T11:00:00+00:00'), CallbackOutcome::Rejected, 'http://shop.example:8080', CallbackRejectionReason::CountryError),
             $storage->getLastCallback(self::SALES_CHANNEL_ID),
         );
         static::assertNull($storage->getLastCallback('0188da1fd6ee4a7f8e7d8a6eb2cbd2c1'));
@@ -60,6 +61,18 @@ class ExpressCallbackStorageTest extends TestCase
         $lastCallback = (new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->getLastCallback(self::SALES_CHANNEL_ID);
 
         static::assertEquals(new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), CallbackOutcome::Failed, 'https://shop.example'), $lastCallback);
+    }
+
+    public function testIgnoresAnUnknownRejectionReason(): void
+    {
+        $keyValueStorage = new KeyValueStorageMock([
+            ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => '{"at":"2026-11-12T10:00:00+00:00","outcome":"rejected","origin":"https://shop.example","reason":"lost"}',
+        ]);
+
+        $lastCallback = (new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->getLastCallback(self::SALES_CHANNEL_ID);
+
+        static::assertSame(CallbackOutcome::Rejected, $lastCallback?->outcome);
+        static::assertNull($lastCallback->reason);
     }
 
     #[DataProvider('invalidCallbackProvider')]

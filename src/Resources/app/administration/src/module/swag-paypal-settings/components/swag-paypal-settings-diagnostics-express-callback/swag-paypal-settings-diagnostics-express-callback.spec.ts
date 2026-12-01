@@ -15,6 +15,7 @@ Shopware.Component.register(
 
 type ExpressCallbackResult = PayPal.Diagnostics<'express_callback_result'>;
 type ReachabilityResult = PayPal.Diagnostics<'reachability'>;
+type LastCallback = NonNullable<ExpressCallbackResult['lastCallback']>;
 
 const SALES_CHANNEL_ID = '98432def39fc4624b33213a56b8c944d';
 const OTHER_SALES_CHANNEL_ID = '0188da1fd6ee4a7f8e7d8a6eb2cbd2c1';
@@ -197,10 +198,9 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         expect(wrapper.find(`${BLOCK}__no-callback`).exists()).toBe(false);
     });
 
-    it.each([
+    it.each<[LastCallback['reason'], string, string | null]>([
         ['country_error', 'rejectedWithReason', 'reasons.country_error'],
         ['method_unavailable', 'rejectedWithReason', 'reasons.method_unavailable'],
-        ['unknown_reason', 'rejected', null],
         [null, 'rejected', null],
     ])('should say where a callback was rejected and why (%s)', async (reason, outcomeKey, reasonKey) => {
         Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;

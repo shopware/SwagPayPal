@@ -1669,9 +1669,14 @@
                         "type": "string"
                     },
                     "reason": {
-                        "description": "Why a rejected callback was rejected: `country_error`, `address_error` or `method_unavailable`",
+                        "description": "Why a rejected callback was rejected",
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "enum": [
+                            "country_error",
+                            "address_error",
+                            "method_unavailable"
+                        ]
                     }
                 },
                 "type": "object"

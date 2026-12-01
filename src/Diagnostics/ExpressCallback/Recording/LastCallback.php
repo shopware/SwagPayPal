@@ -22,7 +22,7 @@ use Shopware\Core\Framework\Struct\Struct;
         new OA\Property(property: 'at', type: 'string', format: 'date-time'),
         new OA\Property(property: 'outcome', description: '`answered` when the shop sent the recalculated prices, `rejected` when it can\'t ship to the address or with the shipping method, `failed` on a server error', type: 'string', enum: ['answered', 'rejected', 'failed']),
         new OA\Property(property: 'origin', description: 'Scheme and host the callback arrived at', type: 'string'),
-        new OA\Property(property: 'reason', description: 'Why a rejected callback was rejected: `country_error`, `address_error` or `method_unavailable`', type: 'string', nullable: true),
+        new OA\Property(property: 'reason', description: 'Why a rejected callback was rejected', type: 'string', enum: CallbackRejectionReason::class, nullable: true),
     ],
 )]
 #[Package('checkout')]
@@ -32,7 +32,7 @@ final class LastCallback extends Struct
         public readonly \DateTimeImmutable $at,
         public readonly CallbackOutcome $outcome,
         public readonly string $origin,
-        public readonly ?string $reason = null,
+        public readonly ?CallbackRejectionReason $reason = null,
     ) {
     }
 }

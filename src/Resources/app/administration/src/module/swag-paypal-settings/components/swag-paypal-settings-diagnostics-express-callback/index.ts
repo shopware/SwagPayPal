@@ -14,8 +14,6 @@ type Check =
     | { status: 'failed' }
     | { status: 'done'; result: ExpressCallbackResult };
 
-const REJECTION_REASONS = ['country_error', 'address_error', 'method_unavailable'];
-
 const STATUSES: Record<Exclude<ExpressCallbackResult['status'], 'active'>, DiagnosticsStatus> = {
     inactive: 'not-observed',
     local_environment: 'warning',
@@ -86,19 +84,15 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             const snippet = 'swag-paypal-settings.diagnostics.expressCallback.lastCallback';
-            const { origin, reason } = lastCallback;
-            if (lastCallback.outcome === 'answered') {
-                return this.$t(`${snippet}.outcome.answered`, { origin });
+            const { origin, outcome, reason } = lastCallback;
+            if (outcome === 'rejected' && reason) {
+                return this.$t(`${snippet}.outcome.rejectedWithReason`, {
+                    origin,
+                    reason: this.$t(`${snippet}.reasons.${reason}`),
+                });
             }
 
-            if (!reason || !REJECTION_REASONS.includes(reason)) {
-                return this.$t(`${snippet}.outcome.rejected`, { origin });
-            }
-
-            return this.$t(`${snippet}.outcome.rejectedWithReason`, {
-                origin,
-                reason: this.$t(`${snippet}.reasons.${reason}`),
-            });
+            return this.$t(`${snippet}.outcome.${outcome}`, { origin });
         },
     },
 
