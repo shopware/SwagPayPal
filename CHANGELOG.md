@@ -2,6 +2,7 @@
 - Fixes an issue, where the PayPal Express Checkout window stayed blank on product detail, listing and search pages, if "Open offcanvas cart after adding a product" was disabled (shopware/SwagPayPal#858)
 - Fixes an issue, where a cancelled payment was not marked as partially paid when a partial amount was captured afterwards (shopware/SwagPayPal#841)
 - Fixes an issue, where cancelling the authorization in the Administration marked a paid or partially paid payment as cancelled (shopware/SwagPayPal#841)
+- Fixes an issue, where the PayPal order created from the cart ignored the taxes of a tax provider, so customers with net prices saw a different amount at PayPal (shopware/SwagPayPal#996)
 - Fixes an issue, where the checkout kept loading and could not be completed, if the PayPal JS SDK v6 was enabled and a content blocker blocked requests to PayPal. An error message is shown instead (shopware/shopware#23165)
 - Fixes an issue, where completed payments with alternative payment methods like eps were not marked as paid right away
 - Fixes an issue, where a link on another website could remove the saved PayPal account or card of a logged-in customer. Template customisations of saved PayPal accounts and cards in the checkout should be adapted before version 11 (shopware/SwagPayPal#847)
