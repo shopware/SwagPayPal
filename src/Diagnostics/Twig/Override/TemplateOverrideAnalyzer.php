@@ -213,12 +213,14 @@ class TemplateOverrideAnalyzer
                 continue;
             }
 
-            $redeclared = $this->findRedeclaredBlock($template, $definition, $path);
-            if ($redeclared !== null) {
+            $found = $this->findRenderedBlock($template, $definition, $path);
+            if ($found !== null) {
+                [$position, $carriers] = $found;
+
                 // Rendering continues with the wrappers this template puts around the re-declared block, the path's blocks in between are bypassed.
                 // Twig registers the re-declared block whatever the condition says, so it replaces the checked path everywhere.
-                $rest = \array_slice($path, $redeclared);
-                $wrappers = \array_map(static fn (BlockDefinition $block) => $block->name, \array_slice($this->getBlocksBetween($template, $path[$redeclared], $path[0]), 1));
+                $rest = \array_slice($path, $position);
+                $wrappers = \array_map(static fn (BlockDefinition $block) => $block->name, $carriers);
 
                 // Templates may nest the same blocks the other way round, a walked block is never added again
                 $finding = $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
@@ -227,7 +229,7 @@ class TemplateOverrideAnalyzer
                     return $finding;
                 }
 
-                if (!$this->rendersUnconditionally($template, $definition, $path[$redeclared])) {
+                if (!$this->rendersUnconditionally($definition, $carriers, $path[$position])) {
                     return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
                 }
 
@@ -270,13 +272,42 @@ class TemplateOverrideAnalyzer
     /**
      * @param list<string> $path
      *
-     * @return int|null the position in the path of the first inner block that the template re-declares inside the first one or renders with `block()`
+     * @return array{int, list<BlockDefinition>}|null the position in the path of the first inner block that the template renders inside the first one, and the blocks it nests between them
      */
-    private function findRedeclaredBlock(TemplateStructure $template, BlockDefinition $definition, array $path): ?int
+    private function findRenderedBlock(TemplateStructure $template, BlockDefinition $definition, array $path): ?array
     {
         for ($position = 1; $position < \count($path); ++$position) {
-            if (isset($definition->renderedBlocks[$path[$position]]) || $this->getBlocksBetween($template, $path[$position], $path[0]) !== []) {
-                return $position;
+            $carriers = $this->findCarriers($template, $definition, $path[$position]);
+
+            if ($carriers !== null) {
+                return [$position, $carriers];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The inner block is re-declared, or rendered with `block()`, by the outer block or by a block nested in it.
+     *
+     * @return list<BlockDefinition>|null the nested blocks between the outer block and the re-declaration or call, the innermost first
+     */
+    private function findCarriers(TemplateStructure $template, BlockDefinition $outer, string $inner): ?array
+    {
+        if (isset($outer->renderedBlocks[$inner])) {
+            return [];
+        }
+
+        $nesting = $this->getBlocksBetween($template, $inner, $outer->name);
+        if ($nesting !== []) {
+            return \array_slice($nesting, 1);
+        }
+
+        foreach ($template->blocks as $caller) {
+            $nesting = isset($caller->renderedBlocks[$inner]) ? $this->getBlocksBetween($template, $caller->name, $outer->name) : [];
+
+            if ($nesting !== []) {
+                return $nesting;
             }
         }
 
@@ -285,23 +316,22 @@ class TemplateOverrideAnalyzer
 
     /**
      * Every branch of the outer block renders the inner one or calls `parent()`, on each level of nesting between them.
+     *
+     * @param list<BlockDefinition> $carriers the innermost first
      */
-    private function rendersUnconditionally(TemplateStructure $template, BlockDefinition $outer, string $inner): bool
+    private function rendersUnconditionally(BlockDefinition $outer, array $carriers, string $inner): bool
     {
         if ($outer->parentCall === ParentCall::Always) {
             return true;
         }
 
-        $between = $this->getBlocksBetween($template, $inner, $outer->name);
-        $names = $between === [] ? [$inner] : \array_reverse(\array_map(static fn (BlockDefinition $block) => $block->name, $between));
+        $containers = [$outer, ...\array_reverse($carriers)];
+        foreach ($containers as $index => $container) {
+            $rendered = isset($containers[$index + 1]) ? $containers[$index + 1]->name : $inner;
 
-        $container = $outer;
-        foreach ($names as $name) {
-            if ($container === null || ($container->renderedBlocks[$name] ?? ParentCall::None) !== ParentCall::Always) {
+            if (($container->renderedBlocks[$rendered] ?? ParentCall::None) !== ParentCall::Always) {
                 return false;
             }
-
-            $container = $template->blocks[$name] ?? null;
         }
 
         return true;
