@@ -32,7 +32,6 @@ class ExpressCallbackFindingTypeTest extends TestCase
 
     public static function severityProvider(): \Generator
     {
-        yield 'a failed callback reached the shop and broke' => [ExpressCallbackFindingType::LastCallbackFailed, Severity::Error];
         yield 'an untrusted proxy is judged from the Administration\'s request' => [ExpressCallbackFindingType::UntrustedProxy, Severity::Warning];
         yield 'sandbox is only unreliable' => [ExpressCallbackFindingType::Sandbox, Severity::Notice];
         yield 'the Store API URL is learned with the first Express Checkout' => [ExpressCallbackFindingType::StoreApiUrlUnknown, Severity::Unknown];

@@ -12,7 +12,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackFindingType;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackStatus;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRejectionReason;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideType;
 use Swag\PayPal\Diagnostics\Twig\TemplateArea;
@@ -77,19 +76,11 @@ class AdministrationSnippetTest extends TestCase
     }
 
     #[DataProvider('languageProvider')]
-    public function testEveryRejectionReasonHasAText(string $language): void
+    public function testTheLastCallbackNamesItsOrigin(string $language): void
     {
         $lastCallback = $this->getSnippets($language, 'expressCallback', 'lastCallback');
-        static::assertIsArray($lastCallback['reasons'] ?? null);
 
-        foreach (CallbackRejectionReason::cases() as $reason) {
-            static::assertIsString($lastCallback['reasons'][$reason->value] ?? null, $reason->value);
-        }
-
-        foreach (['answered', 'rejected', 'rejectedWithReason'] as $outcome) {
-            static::assertStringContainsString('{origin}', $lastCallback['outcome'][$outcome] ?? '', $outcome);
-        }
-        static::assertStringContainsString('{reason}', $lastCallback['outcome']['rejectedWithReason']);
+        static::assertStringContainsString('{origin}', $lastCallback['subtitle'] ?? '');
     }
 
     #[DataProvider('languageProvider')]

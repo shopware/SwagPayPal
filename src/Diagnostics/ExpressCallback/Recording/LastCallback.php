@@ -16,13 +16,11 @@ use Shopware\Core\Framework\Struct\Struct;
  */
 #[OA\Schema(
     schema: 'swag_paypal_diagnostics_express_callback_last_callback',
-    description: 'The last shipping callback PayPal sent to the Sales Channel',
-    required: ['at', 'outcome', 'origin', 'reason'],
+    description: 'The last valid shipping callback PayPal sent to the Sales Channel',
+    required: ['at', 'origin'],
     properties: [
         new OA\Property(property: 'at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'outcome', description: '`answered` when the shop sent the recalculated prices, `rejected` when it can\'t ship to the address or with the shipping method, `failed` on a server error', type: 'string', enum: ['answered', 'rejected', 'failed']),
         new OA\Property(property: 'origin', description: 'Scheme and host the callback arrived at', type: 'string'),
-        new OA\Property(property: 'reason', description: 'Why a rejected callback was rejected', type: 'string', enum: CallbackRejectionReason::class, nullable: true),
     ],
 )]
 #[Package('checkout')]
@@ -30,9 +28,7 @@ final class LastCallback extends Struct
 {
     public function __construct(
         public readonly \DateTimeImmutable $at,
-        public readonly CallbackOutcome $outcome,
         public readonly string $origin,
-        public readonly ?CallbackRejectionReason $reason = null,
     ) {
     }
 }
