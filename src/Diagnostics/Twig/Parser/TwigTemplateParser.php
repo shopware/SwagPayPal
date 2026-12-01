@@ -20,6 +20,7 @@ use Twig\Node\Expression\ConditionalExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\ParentExpression;
 use Twig\Node\Expression\Ternary\ConditionalTernary;
+use Twig\Node\Expression\Test\DefinedTest;
 use Twig\Node\ForNode;
 use Twig\Node\IfNode;
 use Twig\Node\Node;
@@ -177,6 +178,11 @@ class TwigTemplateParser
      */
     private function findParentCall(Node $node, ?string $block = null): ParentCall
     {
+        // `block('name') is defined` only tests the block
+        if ($node instanceof DefinedTest) {
+            return ParentCall::None;
+        }
+
         if ($node instanceof ParentExpression || ($block !== null && $this->rendersBlock($node, $block))) {
             return ParentCall::Always;
         }
@@ -332,6 +338,10 @@ class TwigTemplateParser
      */
     private function findBlockCalls(Node $node): array
     {
+        if ($node instanceof DefinedTest) {
+            return [];
+        }
+
         $calls = [];
         foreach ($node as $child) {
             $calls = [...$calls, ...$this->findBlockCalls($child)];

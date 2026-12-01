@@ -133,6 +133,7 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'block-function-renders-the-checked-block' => ['block-function-renders-the-checked-block', []];
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
+        yield 'block-function-in-a-defined-test' => ['block-function-in-a-defined-test', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
         yield 'missing-parent-on-a-block-of-the-storefront-parent-template' => ['missing-parent-on-a-block-of-the-storefront-parent-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
         yield 'missing-parent-on-a-block-of-a-used-template' => ['missing-parent-on-a-block-of-a-used-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
         yield 'conditional-block-with-conditional-outer-parent' => ['conditional-block-with-conditional-outer-parent', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
