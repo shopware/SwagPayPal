@@ -3,7 +3,7 @@
     "errors": {
       "UNKNOWN": "An unknown error occurred",
       "SWAG_PAYPAL__API_INVALID_CREDENTIALS": "The API credentials are invalid",
-      "SWAG_PAYPAL__API_INVALID_MERCHANT_ID": "The API credentials are valid, but the PayPal Merchant ID does not belong to them. Please check the PayPal Merchant ID (see Business Information in PayPal account settings). PayPal reported: {message}",
+      "SWAG_PAYPAL__API_INVALID_MERCHANT_ID": "The API credentials are valid, but PayPal rejected the PayPal Merchant ID for them. Please check the PayPal Merchant ID (see Business Information in PayPal account settings). PayPal reported: {message}",
       "SWAG_PAYPAL__API_NOT_AVAILABLE": "PayPal services are currently unavailable. Please try again later.",
       "SWAG_PAYPAL__INVALID_API_CREDENTIALS": "The API credentials are invalid"
     },
