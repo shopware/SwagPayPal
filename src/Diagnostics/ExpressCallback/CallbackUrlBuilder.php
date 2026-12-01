@@ -11,7 +11,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\CallbackRoute;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Symfony\Component\Routing\RouterInterface;
 
@@ -37,38 +36,23 @@ class CallbackUrlBuilder
      */
     public function getCallbackUrls(SalesChannelEntity $salesChannel, string $token, Context $context): array
     {
-        $salesChannelId = $salesChannel->getId();
         $urls = [];
 
-        // The recorded URL is the one sent to PayPal, which the domains don't tell when e.g. a proxy changes the scheme
-        $storefrontPath = $this->getPath(self::STOREFRONT_ROUTE, $salesChannelId, $token);
-        if ($storefrontPath !== null) {
-            if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT) {
-                foreach ($salesChannel->getDomains() ?? [] as $domain) {
-                    $urls[] = \rtrim($domain->getUrl(), '/') . $storefrontPath;
-                }
+        $storefrontPath = $this->getPath(self::STOREFRONT_ROUTE, $salesChannel->getId(), $token);
+        if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT && $storefrontPath !== null) {
+            foreach ($salesChannel->getDomains() ?? [] as $domain) {
+                $urls[] = \rtrim($domain->getUrl(), '/') . $storefrontPath;
             }
-
-            $urls = [...$urls, ...$this->getRecordedUrls($salesChannelId, CallbackRoute::Storefront, $storefrontPath, $context)];
         }
 
         // Headless clients may use the Store API of a storefront Sales Channel, PayPal then gets that callback
-        $storeApiPath = $this->getPath(self::STORE_API_ROUTE, $salesChannelId, $token);
-        if ($storeApiPath !== null) {
-            $urls = [...$urls, ...$this->getRecordedUrls($salesChannelId, CallbackRoute::StoreApi, $storeApiPath, $context)];
+        $storeApiPath = $this->getPath(self::STORE_API_ROUTE, $salesChannel->getId(), $token);
+        $storeApiUrl = $this->callbackStorage->getStoreApiUrl($salesChannel->getId());
+        if ($storeApiUrl !== null && $storeApiPath !== null && $this->trustedHosts->contains($storeApiUrl, $context)) {
+            $urls[] = $storeApiUrl . $storeApiPath;
         }
 
         return \array_values(\array_unique($urls));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function getRecordedUrls(string $salesChannelId, CallbackRoute $route, string $path, Context $context): array
-    {
-        $baseUrl = $this->callbackStorage->getUrl($salesChannelId, $route);
-
-        return $baseUrl !== null && $this->trustedHosts->contains($baseUrl, $context) ? [$baseUrl . $path] : [];
     }
 
     /**
