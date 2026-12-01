@@ -14,8 +14,7 @@ use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\TwigDiagnosticsController;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallbackStorage;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\StoreApiUrlStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
@@ -51,26 +50,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('sales_channel.repository'),
             service(SystemConfigService::class),
             service(PaymentMethodUtil::class),
-            service(LastCallbackStorage::class),
+            service(ExpressCallbackStorage::class),
             service(ReachabilityProbe::class),
             service(CallbackUrlBuilder::class),
-            service(StoreApiUrlStorage::class),
             service(TrustedHosts::class),
             service(CredentialsUtil::class),
             service(SettingsValidationService::class),
         ]);
 
-    $services->set(LastCallbackStorage::class)
-        ->args([
-            service(AbstractKeyValueStorage::class),
-            service(ClockInterface::class),
-            service('monolog.logger.paypal'),
-        ]);
-
     $services->set(CallbackUrlBuilder::class)
         ->args([
             service('router'),
-            service(StoreApiUrlStorage::class),
+            service(ExpressCallbackStorage::class),
             service(TrustedHosts::class),
         ]);
 
@@ -80,9 +71,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             env('APP_URL')->default('')->string(),
         ]);
 
-    $services->set(StoreApiUrlStorage::class)
+    $services->set(ExpressCallbackStorage::class)
         ->args([
             service(AbstractKeyValueStorage::class),
+            service(ClockInterface::class),
             service('monolog.logger.paypal'),
         ]);
 

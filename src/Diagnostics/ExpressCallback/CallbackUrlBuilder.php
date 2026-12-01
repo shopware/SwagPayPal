@@ -11,7 +11,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\StoreApiUrlStorage;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -26,7 +26,7 @@ class CallbackUrlBuilder
 
     public function __construct(
         private readonly RouterInterface $router,
-        private readonly StoreApiUrlStorage $storeApiUrlStorage,
+        private readonly ExpressCallbackStorage $callbackStorage,
         private readonly TrustedHosts $trustedHosts,
     ) {
     }
@@ -47,7 +47,7 @@ class CallbackUrlBuilder
 
         // Headless clients may use the Store API of a storefront Sales Channel, PayPal then gets that callback
         $storeApiPath = $this->getPath(self::STORE_API_ROUTE, $salesChannel->getId(), $token);
-        $storeApiUrl = $this->storeApiUrlStorage->get($salesChannel->getId());
+        $storeApiUrl = $this->callbackStorage->getStoreApiUrl($salesChannel->getId());
         if ($storeApiUrl !== null && $storeApiPath !== null && $this->trustedHosts->contains($storeApiUrl, $context)) {
             $urls[] = $storeApiUrl . $storeApiPath;
         }
