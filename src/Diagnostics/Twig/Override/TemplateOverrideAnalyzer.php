@@ -211,17 +211,19 @@ class TemplateOverrideAnalyzer
             $redeclared = $this->findRedeclaredBlock($template, $path);
             if ($redeclared !== null) {
                 // Rendering continues with the wrappers this template puts around the re-declared block, the path's blocks in between are bypassed.
-                // Twig registers the re-declared block whatever the condition says, so an unconditional parent() renders it anyway.
-                $onlyInCondition = $definition->parentCall !== ParentCall::Always && $this->isConditional($template, $path[$redeclared], $path[0]);
-                if ($onlyInCondition) {
-                    return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
-                }
-
+                // Twig registers the re-declared block whatever the condition says, so it replaces the checked path everywhere.
                 $rest = \array_slice($path, $redeclared);
                 $wrappers = \array_map(static fn (BlockDefinition $block) => $block->name, \array_slice($this->getBlocksBetween($template, $path[$redeclared], $path[0]), 1));
 
                 // Templates may nest the same blocks the other way round, a walked block is never added again
-                return $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
+                $finding = $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
+
+                $onlyInCondition = $definition->parentCall !== ParentCall::Always && $this->isConditional($template, $path[$redeclared], $path[0]);
+                if ($finding !== null || !$onlyInCondition) {
+                    return $finding;
+                }
+
+                return $this->override(TemplateOverrideType::ConditionalBlock, $templatePath, $template, $definition->line, $path[0]);
             }
 
             if ($definition->parentCall !== ParentCall::Always) {

@@ -127,6 +127,7 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'conditional-block' => ['conditional-block', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'conditional-block-rendered-through-unconditional-parent' => ['conditional-block-rendered-through-unconditional-parent', []];
         yield 'conditional-block-rendered-through-unconditional-parent-without-own-parent' => ['conditional-block-rendered-through-unconditional-parent-without-own-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::SUBMIT, 6)]];
+        yield 'conditional-block-without-own-parent' => ['conditional-block-without-own-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::SUBMIT, 5)]];
         yield 'conditional-block-with-conditional-outer-parent' => ['conditional-block-with-conditional-outer-parent', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'template-replaced-without-extends' => ['template-replaced-without-extends', [self::hidden(TemplateOverrideType::TemplateReplaced, 'Theme', null, 0)]];
         yield 'template-replaced-by-extending-another-template' => ['template-replaced-by-extending-another-template', [self::hidden(TemplateOverrideType::TemplateReplaced, 'Theme', null, 1)]];
