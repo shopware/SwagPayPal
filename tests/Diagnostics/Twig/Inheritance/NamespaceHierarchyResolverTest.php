@@ -131,6 +131,70 @@ class NamespaceHierarchyResolverTest extends TestCase
         static::assertSame([$original->getId()], $searchedCriteria[1]->getIds());
     }
 
+    public function testStorefrontOnlyReadsTheDirectParentOfAThemeCopy(): void
+    {
+        $this->themeInheritanceBuilder->expects($this->never())->method('build');
+
+        $original = $this->theme(technicalName: 'MyTheme');
+        $copy = $this->theme(parentThemeId: $original->getId());
+        $copyOfCopy = $this->theme(parentThemeId: $copy->getId());
+        $searchedCriteria = [];
+        $themeRepository = $this->themeRepository([
+            new ThemeCollection([$copyOfCopy]),
+            new ThemeCollection([$copy]),
+        ], $searchedCriteria);
+
+        $hierarchy = $this->createResolver(
+            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            $themeRepository,
+        )->resolveForStorefront(TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+
+        static::assertSame(['MyTheme', 'SwagPayPal', 'Storefront'], $hierarchy);
+        static::assertCount(2, $searchedCriteria);
+    }
+
+    public function testDocumentsWalkTheWholeParentChainOfAThemeCopy(): void
+    {
+        $this->themeInheritanceBuilder->expects($this->once())
+            ->method('build')
+            ->with(self::BUNDLES, ['MyTheme' => true, 'Storefront' => true])
+            ->willReturn(self::BUNDLES);
+
+        $original = $this->theme(technicalName: 'MyTheme');
+        $copy = $this->theme(parentThemeId: $original->getId());
+        $copyOfCopy = $this->theme(parentThemeId: $copy->getId());
+
+        $this->createResolver(
+            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            $this->themeRepository([
+                new ThemeCollection([$copyOfCopy]),
+                new ThemeCollection([$copy]),
+                new ThemeCollection([$original]),
+            ]),
+        )->resolveForDocuments(TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+    }
+
+    public function testDocumentsStopAtAParentCycle(): void
+    {
+        $this->themeInheritanceBuilder->expects($this->once())
+            ->method('build')
+            ->with(self::BUNDLES, ['Storefront' => true])
+            ->willReturn(self::BUNDLES);
+
+        $first = $this->theme();
+        $second = $this->theme(parentThemeId: $first->getId());
+        $first->setParentThemeId($second->getId());
+
+        $this->createResolver(
+            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            $this->themeRepository([
+                new ThemeCollection([$first]),
+                new ThemeCollection([$second]),
+                new ThemeCollection([$first]),
+            ]),
+        )->resolveForDocuments(TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+    }
+
     public function testDocumentsOfHeadlessSalesChannelsUseTheStorefrontTheme(): void
     {
         $this->themeInheritanceBuilder->expects($this->once())

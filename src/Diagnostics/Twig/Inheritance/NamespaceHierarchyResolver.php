@@ -30,7 +30,6 @@ use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 #[Package('checkout')]
 class NamespaceHierarchyResolver
 {
-    private const MAX_THEME_DEPTH = 10;
     private const STOREFRONT_THEME = 'Storefront';
 
     /**
@@ -59,7 +58,7 @@ class NamespaceHierarchyResolver
         }
 
         // A storefront request without theme keeps the bundle order
-        $themeName = $this->getThemeName($salesChannelId, $context);
+        $themeName = $this->getStorefrontThemeName($salesChannelId, $context);
 
         return $this->build($themeName === null ? [] : [$themeName => true, self::STOREFRONT_THEME => true]);
     }
@@ -73,7 +72,7 @@ class NamespaceHierarchyResolver
     {
         $this->loadSalesChannel($salesChannelId, $context);
 
-        $themeName = $this->getThemeName($salesChannelId, $context);
+        $themeName = $this->getDocumentThemeName($salesChannelId, $context);
 
         return $this->build($themeName === null ? [self::STOREFRONT_THEME => true] : [$themeName => true, self::STOREFRONT_THEME => true]);
     }
@@ -106,30 +105,52 @@ class NamespaceHierarchyResolver
     }
 
     /**
-     * Theme copies made in the Administration lack a technical name, so the original's is used.
+     * Like the Storefront's domain loader: the theme's technical name, else its direct parent's.
+     * A copy of a copy has none.
      */
-    private function getThemeName(string $salesChannelId, Context $context): ?string
+    private function getStorefrontThemeName(string $salesChannelId, Context $context): ?string
     {
-        if ($this->themeRepository === null) {
-            return null;
+        $theme = $this->findSalesChannelTheme($salesChannelId, $context);
+
+        if ($theme?->getTechnicalName() !== null) {
+            return $theme->getTechnicalName();
         }
 
-        $criteria = (new Criteria())->addFilter(new EqualsFilter('salesChannels.id', $salesChannelId));
-        $theme = $this->themeRepository->search($criteria, $context)->getEntities()->first();
+        $parentThemeId = $theme?->getParentThemeId();
 
-        for ($depth = 0; $theme instanceof ThemeEntity && $depth < self::MAX_THEME_DEPTH; ++$depth) {
+        return $parentThemeId === null ? null : $this->findTheme($parentThemeId, $context)?->getTechnicalName();
+    }
+
+    /**
+     * Like Shopware's document rendering: the first technical name up the whole chain of parent themes.
+     */
+    private function getDocumentThemeName(string $salesChannelId, Context $context): ?string
+    {
+        $theme = $this->findSalesChannelTheme($salesChannelId, $context);
+
+        $visited = [];
+        while ($theme !== null && !isset($visited[$theme->getId()])) {
             if ($theme->getTechnicalName() !== null) {
                 return $theme->getTechnicalName();
             }
 
+            $visited[$theme->getId()] = true;
             $parentThemeId = $theme->getParentThemeId();
-            if ($parentThemeId === null) {
-                return null;
-            }
-
-            $theme = $this->themeRepository->search(new Criteria([$parentThemeId]), $context)->getEntities()->first();
+            $theme = $parentThemeId === null ? null : $this->findTheme($parentThemeId, $context);
         }
 
         return null;
+    }
+
+    private function findSalesChannelTheme(string $salesChannelId, Context $context): ?ThemeEntity
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('salesChannels.id', $salesChannelId));
+
+        return $this->themeRepository?->search($criteria, $context)->getEntities()->first();
+    }
+
+    private function findTheme(string $themeId, Context $context): ?ThemeEntity
+    {
+        return $this->themeRepository?->search(new Criteria([$themeId]), $context)->getEntities()->first();
     }
 }
