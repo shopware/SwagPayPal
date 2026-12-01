@@ -173,8 +173,8 @@
           "title": "Letzter Callback empfangen: {date}",
           "outcome": {
             "answered": "Beantwortet unter {origin}",
-            "rejected": "Abgelehnt unter {origin}. Das ist zu erwarten, wenn keine deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt.",
-            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}. Das ist zu erwarten, wenn keine deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt."
+            "rejected": "Abgelehnt unter {origin}. Das ist zu erwarten, wenn keine Deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt.",
+            "rejectedWithReason": "Abgelehnt unter {origin}: {reason}. Das ist zu erwarten, wenn keine Deiner Versandarten die Adresse oder den Warenkorb des Käufers abdeckt."
           },
           "reasons": {
             "country_error": "der Shop liefert nicht in dieses Land",
@@ -184,7 +184,7 @@
         },
         "noCallback": {
           "title": "Noch kein Callback empfangen",
-          "description": "Zum Ausprobieren starte einen Express Checkout in deiner Storefront, wechsle im PayPal-Dialog die Versandart und prüfe dann erneut. Callbacks von vor dem Update auf diese Version werden nicht aufgezeichnet.",
+          "description": "Zum Ausprobieren starte einen Express Checkout in Deiner Storefront, wechsle im PayPal-Dialog die Versandart und prüfe dann erneut. Callbacks von vor dem Update auf diese Version werden nicht aufgezeichnet.",
           "summary": "PayPal ruft nur auf, wenn Käufer im PayPal-Dialog die Versandart wechseln."
         },
         "findings": {
