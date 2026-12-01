@@ -86,7 +86,7 @@
       "title": "Express Checkout Shortcut",
       "subtitle": "Express Checkouts erhöhen die Konversionsrate in Deinem Shop und stellen für Dich als Händler kein finanzielles Risiko dar, daher sollten sie immer aktiv sein.",
       "alertMessage": "Double Opt-In für Gast-Bestellungen ist in einem Deiner Verkaufskanäle aktiviert. Diese Funktion ist nicht mit dem PayPal Express Checkout Shortcut kompatibel. Kunden, die sich über den Express Checkout Shortcut anmelden, erhalten keine Double-Opt-In-Verifizierungs-E-Mails.",
-      "alertMessagePhone": "Telefonnummern von Kundenadressen sind bei einem Deiner Verkaufskanäle aktiviert. Bitte stell sicher, dass \"Kontakttelefonnummern\" von PayPal übertragen werden, um Fehler im Checkout zu vermeiden. Sie können diese Einstellung {url} finden.",
+      "alertMessagePhone": "Telefonnummern von Kundenadressen sind bei einem Deiner Verkaufskanäle aktiviert. Bitte stell sicher, dass \"Kontakttelefonnummern\" von PayPal übertragen werden, um Fehler im Checkout zu vermeiden. Du findest diese Einstellung {url}.",
       "alertMessagePhoneLink": "hier",
       "ecsShippingCallbackSettingDisabledTooltip": "Der Shipping Callback kann nicht aktiviert werden, da \"Lokale Entwicklungsumgebung\" aktiviert ist"
     },
@@ -96,7 +96,7 @@
       "appearance": "Darstellung",
       "preview": "Vorschau",
       "previewNoCredentials": "Gebe Deine PayPal-Zugangsdaten ein, um die Bannervorschau zu sehen.",
-      "previewSdkError": "Das PayPal SDK konnte nicht initialisiert werden. Bitte überprüfen Sie Ihre Client-ID.",
+      "previewSdkError": "Das PayPal SDK konnte nicht initialisiert werden. Bitte überprüfe Deine Client-ID.",
       "previewNoOffers": "Für Dein Konto sind mit den aktuellen Einstellungen keine Pay-Later-Angebote verfügbar.",
       "pageVisibility": "Seiten-Sichtbarkeit",
       "pageVisibilitySubtitle": "Der Banner wird auf den folgenden Seiten angezeigt."
@@ -124,22 +124,22 @@
     },
     "crossBorder": {
       "title": "Später bezahlen - Länderübergreifende Nachrichten",
-      "warning": "Bitte wenden Sie sich an Ihren PayPal-Vertreter, um diese Funktion für Ihr Konto zu aktivieren.",
+      "warning": "Bitte wende Dich an Deinen PayPal-Vertreter, um diese Funktion für Dein Konto zu aktivieren.",
       "info": "Mit länderübergreifende Nachrichten für \"Später bezahlen\" wird die \"Später bezahlen\"-Nachricht in der Sprache des Kunden anzeigt. Diese Funktion ist nur für bestimmte Länder verfügbar. {0}",
       "buyerCountryAuto": "Automatische Bestimmung",
       "buyerCountryOverride": "Lokalisierung"
     },
     "environment": {
       "title": "Umgebung",
-      "info": "PayPal sendet Bestellstatus-Updates über Webhooks an den Shop und fordert außerdem eine Neuberechnung des Warenkorbs an, wenn Kunden Änderungen in der PayPal Express Checkout-Benutzeroberfläche vornehmen. Wenn der Shop nicht öffentlich zugänglich ist (z. B. wenn es sich um eine Entwicklungs-/Staging-Umgebung handelt oder eine Authentifizierung erfordert), kannst du diese Instanz als \"lokale Umgebung\" kennzeichnen, um Verbindungsfehler zu vermeiden.\nBitte beachte, dass alle Webhook-Listener beim Speichern deregistriert werden."
+      "info": "PayPal sendet Bestellstatus-Updates über Webhooks an den Shop und fordert außerdem eine Neuberechnung des Warenkorbs an, wenn Kunden Änderungen in der PayPal Express Checkout-Benutzeroberfläche vornehmen. Wenn der Shop nicht öffentlich zugänglich ist (z. B. wenn es sich um eine Entwicklungs-/Staging-Umgebung handelt oder eine Authentifizierung erfordert), kannst Du diese Instanz als \"lokale Umgebung\" kennzeichnen, um Verbindungsfehler zu vermeiden.\nBitte beachte, dass alle Webhook-Listener beim Speichern deregistriert werden."
     },
     "sdk": {
       "title": "PayPal SDK Version 6",
-      "info": "Durch Aktivierung dieser Option wird die neueste Version der PayPal-Checkout-Integration, PayPal SDK v6, aktiviert. Version 6 bietet eine verbesserte Leistung und Sicherheit sowie eine bessere Kompatibilität mit modernen Zahlungsabläufen. Bitte beachten Sie, dass Theme-Anpassungen und Erweiterungen möglicherweise angepasst werden müssen.\nSDK v6 wird die Standardimplementierung ab Version 11 des PayPal-Plugins sein.",
+      "info": "Durch Aktivierung dieser Option wird die neueste Version der PayPal-Checkout-Integration, PayPal SDK v6, aktiviert. Version 6 bietet eine verbesserte Leistung und Sicherheit sowie eine bessere Kompatibilität mit modernen Zahlungsabläufen. Bitte beachte, dass Theme-Anpassungen und Erweiterungen möglicherweise angepasst werden müssen.\nSDK v6 wird die Standardimplementierung ab Version 11 des PayPal-Plugins sein.",
       "recommendation": "Wir empfehlen, diese Option zu aktivieren, um von den neuesten Funktionen und Verbesserungen zu profitieren.",
       "bannerText": "Aktiviere das neueste PayPal SDK v6 für verbesserte Leistung und Sicherheit in Deinem Shop.",
-      "ineligible": "Das PayPal SDK v6 ist für dein PayPal-Konto noch nicht aktiviert. Du kannst es in deinem PayPal-Händlerkonto aktivieren.",
-      "undetermined": "Es konnte nicht ermittelt werden, ob das PayPal SDK v6 für dein PayPal-Konto aktiviert ist. Bitte stelle sicher, dass deine API-Zugangsdaten gültig sind und PayPal erreichbar ist."
+      "ineligible": "Das PayPal SDK v6 ist für Dein PayPal-Konto noch nicht aktiviert. Du kannst es in Deinem PayPal-Händlerkonto aktivieren.",
+      "undetermined": "Es konnte nicht ermittelt werden, ob das PayPal SDK v6 für Dein PayPal-Konto aktiviert ist. Bitte stelle sicher, dass Deine API-Zugangsdaten gültig sind und PayPal erreichbar ist."
     }
   },
   "swag-paypal-settings-sales-channel-switch": {

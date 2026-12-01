@@ -96,7 +96,7 @@
                 "optionsTitle": "Optionen",
                 "reset": {
                     "buttonTitle": "Synchronisation zurücksetzen",
-                    "descriptionText": "Wenn Probleme auftreten, hast du hier die Möglichkeit, alle Produkte & Bilder neu hochzuladen.",
+                    "descriptionText": "Wenn Probleme auftreten, hast Du hier die Möglichkeit, alle Produkte & Bilder neu hochzuladen.",
                     "modalConfirmText": "Diese Aktion wird die Synchronisations-Historie des folgenden Verkaufskanals zurücksetzen",
                     "modalTextInfo": "Alle Produkte & Bilder werden bei der nächsten Synchronisation neu hochgeladen. Dies kann etwas Zeit in Anspruch nehmen. Du wirst keine Daten in Shopware verlieren, einige Daten werden möglicherweise in Zettle überschrieben.",
                     "modalTitle": "Synchronisation zurücksetzen",
