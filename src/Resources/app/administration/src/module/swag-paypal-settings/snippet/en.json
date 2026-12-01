@@ -158,7 +158,7 @@
         "status": {
           "inactive": {
             "title": "Express Checkout isn't active",
-            "summary": "PayPal, its Express Checkout buttons or its API credentials are missing in this Sales Channel, so PayPal doesn't call it."
+            "summary": "The Sales Channel is inactive, or PayPal, its Express Checkout buttons or its API credentials are missing in it, so PayPal doesn't call it."
           },
           "local_environment": {
             "title": "Local development environment is on",

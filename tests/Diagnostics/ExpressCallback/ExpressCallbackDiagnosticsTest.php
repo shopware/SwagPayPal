@@ -84,6 +84,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
 
     public static function statusProvider(): \Generator
     {
+        yield 'Sales Channel inactive' => [self::ACTIVE_SETTINGS, self::createSalesChannel(active: false), ExpressCallbackStatus::Inactive];
         yield 'PayPal not assigned' => [self::ACTIVE_SETTINGS, self::createSalesChannel(payPal: null), ExpressCallbackStatus::Inactive];
         yield 'PayPal deactivated' => [self::ACTIVE_SETTINGS, self::createSalesChannel(payPal: false), ExpressCallbackStatus::Inactive];
         yield 'storefront without Express Checkout buttons' => [
@@ -418,6 +419,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         ?bool $payPal = true,
         string $typeId = Defaults::SALES_CHANNEL_TYPE_STOREFRONT,
         array $domains = ['https://shop.example'],
+        bool $active = true,
     ): SalesChannelEntity {
         $paymentMethods = new PaymentMethodCollection();
         if ($payPal !== null) {
@@ -438,6 +440,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId(Uuid::randomHex());
         $salesChannel->setTypeId($typeId);
+        $salesChannel->setActive($active);
         $salesChannel->setPaymentMethods($paymentMethods);
         $salesChannel->setDomains($domainCollection);
 

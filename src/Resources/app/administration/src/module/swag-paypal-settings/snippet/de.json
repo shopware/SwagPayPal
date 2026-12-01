@@ -158,7 +158,7 @@
         "status": {
           "inactive": {
             "title": "Express Checkout ist nicht aktiv",
-            "summary": "PayPal, seine Express-Checkout-Buttons oder seine API-Zugangsdaten fehlen in diesem Verkaufskanal, daher ruft PayPal ihn nicht auf."
+            "summary": "Der Verkaufskanal ist inaktiv, oder PayPal, seine Express-Checkout-Buttons oder seine API-Zugangsdaten fehlen darin, daher ruft PayPal ihn nicht auf."
           },
           "local_environment": {
             "title": "Lokale Entwicklungsumgebung ist aktiv",
