@@ -9,8 +9,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Shopware\PayPalSDK\Contract\Gateway\TokenGatewayInterface;
-use Shopware\PayPalSDK\Contract\RequestServiceInterface;
+use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
@@ -28,7 +27,6 @@ use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideAnalyzer;
 use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TwigDiagnostics;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
-use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\WebhookDiagnostics;
@@ -101,24 +99,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ReachabilityProbe::class),
             service('monolog.logger.paypal'),
             service(ApiContextFactoryInterface::class),
-            service(WebhookEventGateway::class),
+            service(WebhookGateway::class),
             service(ClockInterface::class),
             service(MissedEventsChecker::class),
         ]);
 
     $services->set(MissedEventsChecker::class)
         ->args([
-            service(WebhookEventGateway::class),
+            service(WebhookGateway::class),
             service(ApiContextFactoryInterface::class),
             service(ClockInterface::class),
             service('monolog.logger.paypal'),
-        ]);
-
-    $services->set(WebhookEventGateway::class)
-        ->args([
-            service('paypal-sdk.client'),
-            service(TokenGatewayInterface::class),
-            service(RequestServiceInterface::class),
         ]);
 
     $services->set(WebhookStorage::class)
