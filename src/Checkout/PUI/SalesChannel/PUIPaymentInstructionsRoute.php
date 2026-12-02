@@ -12,11 +12,14 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
+use Swag\PayPal\Util\Lifecycle\Method\PUIMethodData;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -30,6 +33,7 @@ class PUIPaymentInstructionsRoute extends AbstractPUIPaymentInstructionsRoute
     public function __construct(
         private readonly EntityRepository $orderTransactionRepository,
         private readonly PUIInstructionsFetchService $instructionsService,
+        private readonly PaymentMethodDataRegistry $methodDataRegistry,
     ) {
     }
 
@@ -61,11 +65,22 @@ class PUIPaymentInstructionsRoute extends AbstractPUIPaymentInstructionsRoute
     #[Route(path: '/store-api/paypal/pui/payment-instructions/{transactionId}', name: 'store-api.paypal.pui.payment_instructions', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => true], methods: ['GET'])]
     public function getPaymentInstructions(string $transactionId, SalesChannelContext $salesChannelContext): PUIPaymentInstructionsResponse
     {
+        $customerId = $salesChannelContext->getCustomer()?->getId();
+        if ($customerId === null) {
+            throw OrderException::customerNotLoggedIn();
+        }
+
+        $puiHandlerIdentifier = $this->methodDataRegistry->getPaymentMethod(PUIMethodData::class)->getHandler();
+        $criteria = (new Criteria([$transactionId]))
+            ->addAssociation('stateMachineState')
+            ->addFilter(
+                new EqualsFilter('order.orderCustomer.customerId', $customerId),
+                new EqualsFilter('order.salesChannelId', $salesChannelContext->getSalesChannel()->getId()),
+                new EqualsFilter('paymentMethod.handlerIdentifier', $puiHandlerIdentifier),
+            );
+
         /** @var OrderTransactionEntity|null $transaction */
-        $transaction = $this->orderTransactionRepository->search(
-            (new Criteria([$transactionId]))->addAssociation('stateMachineState'),
-            $salesChannelContext->getContext()
-        )->getEntities()->first();
+        $transaction = $this->orderTransactionRepository->search($criteria, $salesChannelContext->getContext())->getEntities()->first();
 
         if ($transaction === null) {
             throw OrderException::orderTransactionNotFound($transactionId);
