@@ -19,7 +19,7 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelD
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
-use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
+use Swag\PayPal\Diagnostics\Util\TrustedHosts;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Routing\Route;
