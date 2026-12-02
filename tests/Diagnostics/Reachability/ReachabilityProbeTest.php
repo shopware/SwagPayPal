@@ -18,8 +18,6 @@ use Swag\PayPal\Diagnostics\Severity;
 use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -262,19 +260,6 @@ class ReachabilityProbeTest extends TestCase
         static::assertSame(ReachabilityError::NotFound, $results[0]->error);
     }
 
-    public function testRecognizesTheRoutesByTheirHeader(): void
-    {
-        $request = new Request();
-        static::assertFalse(ReachabilityProbe::isProbe($request));
-
-        $request->headers->set(ReachabilityProbe::HEADER, '1');
-        static::assertTrue(ReachabilityProbe::isProbe($request));
-
-        $response = ReachabilityProbe::answer(new Response('Rejected', 400));
-        static::assertSame('1', $response->headers->get(ReachabilityProbe::HEADER));
-        static::assertSame('Rejected', $response->getContent());
-    }
-
     public function testShowsTheTokenOfTheUrlsAsAPlaceholder(): void
     {
         $httpClient = new MockHttpClient(static fn () => self::createPluginAnswer());
@@ -381,7 +366,7 @@ class ReachabilityProbeTest extends TestCase
 
     private static function createPluginAnswer(): MockResponse
     {
-        return new MockResponse('', ['http_code' => 400, 'response_headers' => [ReachabilityProbe::HEADER . ': 1']]);
+        return new MockResponse('', ['http_code' => 204, 'response_headers' => [ReachabilityProbe::HEADER . ': 1']]);
     }
 
     private function createProbe(HttpClientInterface $httpClient): ReachabilityProbe

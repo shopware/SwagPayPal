@@ -23,7 +23,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 #[Package('checkout')]
 class ReachabilityProbe
 {
-    // the plugin's routes echo it
+    // ReachabilityProbeSubscriber echoes it
     public const HEADER = 'sw-paypal-reachability-test';
 
     // PayPal waits 5 seconds for the answer
@@ -33,18 +33,6 @@ class ReachabilityProbe
         private readonly HttpClientInterface $httpClient,
         private readonly HostResolver $hostResolver,
     ) {
-    }
-
-    public static function isProbe(Request $request): bool
-    {
-        return $request->headers->has(self::HEADER);
-    }
-
-    public static function answer(Response $response): Response
-    {
-        $response->headers->set(self::HEADER, '1');
-
-        return $response;
     }
 
     /**
@@ -126,7 +114,7 @@ class ReachabilityProbe
 
             if (isset($response->getHeaders(false)[self::HEADER])) {
                 $requestError = null;
-                // The plugin's own error status would only confuse next to a host error
+                // The status of the plugin's answer would only confuse next to a host error
                 $statusCode = null;
             } elseif ($statusCode >= 300 && $statusCode < 400) {
                 $requestError = ReachabilityError::Redirected;
