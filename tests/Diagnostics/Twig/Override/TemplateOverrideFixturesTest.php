@@ -136,6 +136,9 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
         yield 'block-function-in-a-wrapper-renders-the-checked-block' => ['block-function-in-a-wrapper-renders-the-checked-block', []];
         yield 'block-function-in-a-wrapper-in-an-if' => ['block-function-in-a-wrapper-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', 'theme_wrapper', 4)]];
+        yield 'block-function-calls-a-wrapper-of-another-template' => ['block-function-calls-a-wrapper-of-another-template', []];
+        yield 'block-function-calls-a-top-level-wrapper-of-the-same-template' => ['block-function-calls-a-top-level-wrapper-of-the-same-template', []];
+        yield 'block-function-calls-a-wrapper-without-the-checked-block' => ['block-function-calls-a-wrapper-without-the-checked-block', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
         yield 'block-function-in-a-defined-test' => ['block-function-in-a-defined-test', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
         yield 'missing-parent-on-a-block-of-the-storefront-parent-template' => ['missing-parent-on-a-block-of-the-storefront-parent-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];

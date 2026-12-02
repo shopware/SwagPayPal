@@ -199,7 +199,7 @@ class TemplateOverrideAnalyzer
                 continue;
             }
 
-            $found = $this->findRenderedBlock($template, $definition, $path);
+            $found = $this->findRenderedBlock($template, $definition, $path, $rendered);
             if ($found !== null) {
                 [$position, $carriers] = $found;
 
@@ -257,13 +257,14 @@ class TemplateOverrideAnalyzer
 
     /**
      * @param list<string> $path
+     * @param list<TemplateStructure> $rendered most derived first
      *
      * @return array{int, list<BlockDefinition>}|null the position in the path of the first inner block that the template renders inside the first one, and the blocks it nests between them
      */
-    private function findRenderedBlock(TemplateStructure $template, BlockDefinition $definition, array $path): ?array
+    private function findRenderedBlock(TemplateStructure $template, BlockDefinition $definition, array $path, array $rendered): ?array
     {
         for ($position = 1; $position < \count($path); ++$position) {
-            $carriers = $this->findCarriers($template, $definition, $path[$position]);
+            $carriers = $this->findCarriers($template, $definition, $path[$position], $rendered);
 
             if ($carriers !== null) {
                 return [$position, $carriers];
@@ -275,10 +276,14 @@ class TemplateOverrideAnalyzer
 
     /**
      * The inner block is re-declared, or rendered with `block()`, by the outer block or by a block nested in it.
+     * A block the outer one renders carries it too, if its most derived definition does, whichever template defines it.
      *
-     * @return list<BlockDefinition>|null the nested blocks between the outer block and the re-declaration or call, the innermost first
+     * @param list<TemplateStructure> $rendered most derived first
+     * @param list<string> $visited
+     *
+     * @return list<BlockDefinition>|null the blocks between the outer block and the re-declaration or call, the innermost first
      */
-    private function findCarriers(TemplateStructure $template, BlockDefinition $outer, string $inner): ?array
+    private function findCarriers(TemplateStructure $template, BlockDefinition $outer, string $inner, array $rendered, array $visited = []): ?array
     {
         if (isset($outer->renderedBlocks[$inner])) {
             return [];
@@ -294,6 +299,37 @@ class TemplateOverrideAnalyzer
 
             if ($nesting !== []) {
                 return $nesting;
+            }
+        }
+
+        $visited[] = $outer->name;
+        foreach (\array_keys($outer->renderedBlocks) as $name) {
+            $found = \in_array($name, $visited, true) ? null : $this->findMostDerived($name, $rendered);
+            if ($found === null) {
+                continue;
+            }
+
+            [$definingTemplate, $called] = $found;
+            $carriers = $this->findCarriers($definingTemplate, $called, $inner, $rendered, $visited);
+
+            if ($carriers !== null) {
+                return [...$carriers, $called];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<TemplateStructure> $rendered most derived first
+     *
+     * @return array{TemplateStructure, BlockDefinition}|null
+     */
+    private function findMostDerived(string $block, array $rendered): ?array
+    {
+        foreach ($rendered as $template) {
+            if (isset($template->blocks[$block])) {
+                return [$template, $template->blocks[$block]];
             }
         }
 
