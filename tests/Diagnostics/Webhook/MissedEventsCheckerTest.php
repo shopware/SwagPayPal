@@ -13,8 +13,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\PayPalSDK\Gateway\WebhookGateway;
-use Shopware\PayPalSDK\RequestService;
 use Shopware\PayPalSDK\Test\Gateway\TestGateways;
 use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
@@ -58,7 +56,7 @@ class MissedEventsCheckerTest extends TestCase
         $gateways->setCachedToken($contextFactory->getApiContext($this->salesChannelId));
 
         $this->checker = new MissedEventsChecker(
-            new WebhookGateway($this->client, $gateways->tokenGateway(), new RequestService()),
+            $gateways->webhookGateway(),
             $contextFactory,
             $this->clock,
             $this->createPayPalLogger(),
