@@ -20,6 +20,10 @@ class SecurityAdvisories
             'description' => 'PayPal order ID can be reused for another order',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-mwvm-68w4-32gq',
         ],
+        'GHSA8j9c4v95332r' => [
+            'description' => 'Completed PayPal order ID can be reused for logging in as a guest user',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-8j9c-4v95-332r',
+        ],
     ];
 
     /**

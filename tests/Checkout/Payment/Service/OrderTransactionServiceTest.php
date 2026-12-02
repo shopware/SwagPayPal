@@ -47,4 +47,21 @@ class OrderTransactionServiceTest extends TestCase
         $this->expectExceptionObject(CheckoutException::paypalOrderAlreadyUsed());
         (new OrderTransactionService($connection))->reserve('paypal-order-id', Uuid::randomHex());
     }
+
+    /**
+     * @dataProvider isReservedProvider
+     */
+    public function testIsReserved(int|false $storedReservation, bool $expected): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(static::once())->method('fetchOne')->willReturn($storedReservation);
+
+        static::assertSame($expected, (new OrderTransactionService($connection))->isReserved('paypal-order-id'));
+    }
+
+    public static function isReservedProvider(): \Generator
+    {
+        yield 'paypal order id with a stored transaction is reserved' => [1, true];
+        yield 'paypal order id without a stored transaction is not reserved' => [false, false];
+    }
 }
