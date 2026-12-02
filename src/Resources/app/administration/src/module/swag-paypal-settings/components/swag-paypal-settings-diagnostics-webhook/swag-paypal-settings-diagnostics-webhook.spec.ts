@@ -1,4 +1,5 @@
 import { config, mount } from '@vue/test-utils';
+import { formatDiagnosticsDate } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
 import type * as PayPal from 'SwagPayPal/types';
 import SwagPayPalSettingsDiagnosticsItem from '../swag-paypal-settings-diagnostics-item';
 import SwagPayPalSettingsDiagnosticsSection from '../swag-paypal-settings-diagnostics-section';
@@ -51,8 +52,8 @@ function createResult(result: Partial<WebhookResult> = {}): WebhookResult {
 async function createWrapper(service: {
     webhook?: () => Promise<WebhookResult>;
     webhookReachability?: () => Promise<ReachabilityResult[]>;
-    webhookTest?: (salesChannelId: string, target: 'registered' | 'expected') => Promise<{ eventId: string; sentAt: string }>;
-    webhookTestArrival?: () => Promise<{ arrived: boolean }>;
+    webhookTest?: (salesChannelId: string, target: 'registered' | 'expected') => Promise<PayPal.Api.Operations<'sendPayPalTestWebhook'>>;
+    webhookTestArrival?: () => Promise<PayPal.Api.Operations<'getPayPalTestWebhookArrival'>>;
     translate?: jest.Mock;
 } = {}) {
     return mount(
@@ -376,7 +377,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
 
         expect(translate).toHaveBeenCalledWith(
             'swag-paypal-settings.diagnostics.webhook.findings.missed_events.summary',
-            { date: wrapper.vm.formatDate('2026-11-12T10:30:00.000Z'), count: '20+', eventType: 'PAYMENT.CAPTURE.REFUNDED' },
+            { date: formatDiagnosticsDate('2026-11-12T10:30:00.000Z'), count: '20+', eventType: 'PAYMENT.CAPTURE.REFUNDED' },
             20,
         );
     });

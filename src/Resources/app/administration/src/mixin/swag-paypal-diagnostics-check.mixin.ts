@@ -1,6 +1,6 @@
 import type * as PayPal from 'SwagPayPal/types';
 
-export type DiagnosticsCheckName = 'twig' | 'expressCallback';
+export type DiagnosticsCheckName = 'twig' | 'expressCallback' | 'webhook';
 
 export type DiagnosticsCheck<Result = unknown> =
     | { status: 'checking' }
