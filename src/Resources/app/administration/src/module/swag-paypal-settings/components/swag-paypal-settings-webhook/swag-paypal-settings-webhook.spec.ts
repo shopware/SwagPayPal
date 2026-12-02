@@ -241,6 +241,35 @@ describe('swag-paypal-settings-webhook', () => {
             expect(wrapper.find(SELECT).exists()).toBe(false);
         });
 
+        it('should show the select for all Sales Channels only', async () => {
+            const store = Shopware.Store.get('swagPayPalSettings');
+            const wrapper = await createWrapperWithAppUrl();
+            await flushPromises();
+
+            expect(wrapper.find(SELECT).exists()).toBe(true);
+
+            store.salesChannel = 'sales-channel-id';
+            await flushPromises();
+
+            expect(wrapper.find(SELECT).exists()).toBe(false);
+
+            store.salesChannel = null;
+            await flushPromises();
+
+            expect(wrapper.find(SELECT).exists()).toBe(true);
+        });
+
+        it('should keep the sources of a Sales Channel status out of the select', async () => {
+            const wrapper = await createWrapper(() => Promise.resolve({ result: 'valid', urlSources: [] }));
+            await flushPromises();
+
+            wrapper.vm.SwagPayPalWebhookService.status = jest.fn(() => Promise.resolve({ result: 'valid', urlSources: APP_URL_SOURCES as never }));
+            wrapper.vm.fetchWebhookStatus('sales-channel-id');
+            await flushPromises();
+
+            expect(wrapper.vm.urlSources).toEqual([]);
+        });
+
         it('should refresh without a source', async () => {
             const wrapper = await createWrapperWithAppUrl();
             await flushPromises();

@@ -12,7 +12,6 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -33,7 +32,6 @@ class WebhookSystemConfigHelper
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
-        Settings::WEBHOOK_URL_SOURCE,
     ];
 
     private LoggerInterface $logger;
@@ -212,7 +210,7 @@ class WebhookSystemConfigHelper
     private function findSalesChannelsWithOwnWebhookSettings(): array
     {
         $criteria = (new Criteria())->addFilter(
-            new EqualsAnyFilter('configurationKey', [Settings::WEBHOOK_ID, Settings::WEBHOOK_URL_SOURCE]),
+            new EqualsFilter('configurationKey', Settings::WEBHOOK_ID),
             new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
         );
 
@@ -228,7 +226,7 @@ class WebhookSystemConfigHelper
             }
 
             $value = $config->getConfigurationValue();
-            if ($config->getConfigurationKey() === Settings::WEBHOOK_URL_SOURCE || (\is_string($value) && $value !== '' && $value !== $rootWebhookId)) {
+            if (\is_string($value) && $value !== '' && $value !== $rootWebhookId) {
                 $candidates[$salesChannelId] = true;
             }
         }

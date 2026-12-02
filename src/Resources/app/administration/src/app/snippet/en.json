@@ -127,7 +127,7 @@
       "spbButtonLanguageIso": "If not set, the sales channel language will be used.",
       "spbAlternativePaymentMethodsEnabled": "Alternative payment methods are credit- and debit cards and more.",
       "spbAppSwitchEnabled": "Allows eligible mobile PayPal checkouts to continue in the PayPal app and return to the storefront. Requires PayPal App Switch support for the buyer's device and browser.",
-      "webhookUrlSource": "The host PayPal sends the webhook events to. Saving a change registers the webhook again."
+      "webhookUrlSource": "Applies to all Sales Channels. PayPal sends the webhook events to this host. Saving a change updates the registered webhooks."
     },
     "hintText": {
       "landingPage": {

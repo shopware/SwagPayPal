@@ -20,9 +20,12 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEvents;
 use Shopware\Core\System\SystemConfig\Event\BeforeSystemConfigMultipleChangedEvent;
 use Shopware\Core\System\SystemConfig\Event\SystemConfigMultipleChangedEvent;
+use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -272,6 +275,33 @@ class WebhookSubscriberTest extends TestCase
 
         $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
             ->checkWebhookAfter($event);
+    }
+
+    public function testWritingTheUrlSourceDoesNotTouchTheWebhook(): void
+    {
+        $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID);
+
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->never())->method('deregisterWebhook');
+        $webhookService->expects($this->never())->method('registerWebhook');
+
+        $subscriber = new WebhookSubscriber(
+            new NullLogger(),
+            $this->systemConfigService,
+            $webhookService,
+            new WebhookSystemConfigHelper(
+                new NullLogger(),
+                $webhookService,
+                $this->systemConfigService,
+                new SettingsValidationService($this->systemConfigService, new NullLogger()),
+                new StaticEntityRepository([new SystemConfigCollection()]),
+            ),
+            $this->requestStack,
+        );
+
+        $config = [Settings::WEBHOOK_URL_SOURCE => 'administration'];
+        $subscriber->checkWebhookBefore(new BeforeSystemConfigMultipleChangedEvent($config, null));
+        $subscriber->checkWebhookAfter(new SystemConfigMultipleChangedEvent($config, null));
     }
 
     public function testSubscribedEvents(): void
