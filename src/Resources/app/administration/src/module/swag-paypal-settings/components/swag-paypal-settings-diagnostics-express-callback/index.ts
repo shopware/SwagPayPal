@@ -1,18 +1,13 @@
 import type * as PayPal from 'SwagPayPal/types';
 import {
-    DATE_FORMAT,
     SEVERITY_STATUSES,
+    formatDiagnosticsDate,
     type DiagnosticsStatus,
 } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
 import template from './swag-paypal-settings-diagnostics-express-callback.html.twig';
 
 type ExpressCallbackResult = PayPal.Diagnostics<'express_callback_result'>;
 type ExpressCallbackFinding = PayPal.Diagnostics<'express_callback_finding'>;
-
-type Check =
-    | { status: 'checking' }
-    | { status: 'failed' }
-    | { status: 'done'; result: ExpressCallbackResult };
 
 const STATUSES: Record<Exclude<ExpressCallbackResult['status'], 'active'>, DiagnosticsStatus> = {
     inactive: 'not-observed',
@@ -26,43 +21,23 @@ const STATUSES: Record<Exclude<ExpressCallbackResult['status'], 'active'>, Diagn
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'SwagPayPalDiagnosticsService',
-    ],
-
     mixins: [
-        Shopware.Mixin.getByName('swag-paypal-notification'),
+        Shopware.Mixin.getByName('swag-paypal-diagnostics-check'),
     ],
 
     data(): {
-        checks: Record<string, Check>;
+        checkName: 'expressCallback';
         isTestingReachability: boolean;
     } {
         return {
-            checks: {},
+            checkName: 'expressCallback',
             isTestingReachability: false,
         };
     },
 
     computed: {
-        settingsStore() {
-            return Shopware.Store.get('swagPayPalSettings');
-        },
-
-        salesChannelId(): string | null {
-            return this.settingsStore.salesChannel;
-        },
-
-        check(): Check | null {
-            return this.salesChannelId ? this.checks[this.salesChannelId] ?? null : null;
-        },
-
         result(): ExpressCallbackResult | null {
-            return this.check?.status === 'done' ? this.check.result : null;
-        },
-
-        isChecking(): boolean {
-            return this.check?.status === 'checking';
+            return this.check?.status === 'done' ? this.check.result as ExpressCallbackResult : null;
         },
 
         status(): DiagnosticsStatus | null {
@@ -74,56 +49,13 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         lastCallbackDate(): string {
-            return this.result?.lastCallback ? this.formatDate(this.result.lastCallback.at) : '';
-        },
-    },
-
-    watch: {
-        salesChannelId: {
-            immediate: true,
-            handler(salesChannelId: string | null) {
-                if (salesChannelId && !this.checks[salesChannelId]) {
-                    this.runCheck(salesChannelId);
-                }
-            },
+            return this.result?.lastCallback ? formatDiagnosticsDate(this.result.lastCallback.at) : '';
         },
     },
 
     methods: {
-        async runCheck(salesChannelId: string) {
-            this.checks[salesChannelId] = { status: 'checking' };
-
-            let result: ExpressCallbackResult;
-            try {
-                result = await this.SwagPayPalDiagnosticsService.expressCallback(salesChannelId);
-            } catch (errorResponse) {
-                this.checks[salesChannelId] = { status: 'failed' };
-
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.expressCallback.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.expressCallback.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
-
-                return;
-            }
-
-            this.checks[salesChannelId] = { status: 'done', result };
-        },
-
-        onCheck() {
-            if (this.salesChannelId) {
-                this.runCheck(this.salesChannelId);
-            }
-        },
-
         findingStatus(finding: ExpressCallbackFinding): DiagnosticsStatus {
             return SEVERITY_STATUSES[finding.severity];
-        },
-
-        formatDate(value: string): string {
-            return Shopware.Filter.getByName('date')(value, DATE_FORMAT);
         },
     },
 });
