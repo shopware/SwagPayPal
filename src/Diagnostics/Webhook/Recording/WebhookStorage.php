@@ -93,9 +93,9 @@ class WebhookStorage
         ]);
         $this->keyValueStorage->remove($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
 
-        // it may have arrived before the test was stored
+        // it may have arrived before the test was stored; the stored time has whole seconds, the sending time doesn't
         $last = $this->getLast($executeToken);
-        if ($last !== null && $last->eventId === $test->eventId && $last->at >= $test->sentAt) {
+        if ($last !== null && $last->eventId === $test->eventId && $last->at->getTimestamp() >= $test->sentAt->getTimestamp()) {
             $this->recordArrival($executeToken, $test->eventId, $last->at);
         }
     }
