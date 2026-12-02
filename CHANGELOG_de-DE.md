@@ -1,3 +1,6 @@
+# 9.13.7
+- Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
+
 # 9.13.6
 - Behebt ein Problem, bei dem ein abgelehnter Einzug oder eine abgebrochene Autorisierung eine bezahlte, teilweise bezahlte oder erstattete Zahlung als abgebrochen markierte (shopware/SwagPayPal#841)
 - Behebt ein Problem, bei dem eine abgebrochene Zahlung nicht als teilweise bezahlt markiert wurde, wenn danach ein Teilbetrag eingezogen wurde (shopware/SwagPayPal#841)

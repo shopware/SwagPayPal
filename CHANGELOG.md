@@ -1,3 +1,6 @@
+# 9.13.7
+- Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)
+
 # 9.13.6
 - Fixes an issue, where a denied capture or a cancelled authorization marked a paid, partially paid or refunded payment as cancelled (shopware/SwagPayPal#841)
 - Fixes an issue, where a cancelled payment was not marked as partially paid when a partial amount was captured afterwards (shopware/SwagPayPal#841)
