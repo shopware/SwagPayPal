@@ -22,6 +22,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\PayPalSDK\Exception\ApiException;
+use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\PayPalSDK\RequestService;
 use Shopware\PayPalSDK\Test\Gateway\TestGateways;
 use Shopware\PayPalSDK\Test\Request\TestClient;
@@ -30,7 +31,6 @@ use Swag\PayPal\Diagnostics\DiagnosticsException;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
-use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
@@ -600,7 +600,7 @@ class WebhookDiagnosticsTest extends TestCase
         $contextFactory = new ApiContextFactoryMock();
         $gateways = new TestGateways($client);
         $gateways->setCachedToken($contextFactory->getApiContext($this->salesChannelId));
-        $gateway = new WebhookEventGateway($client, $gateways->tokenGateway(), new RequestService());
+        $gateway = new WebhookGateway($client, $gateways->tokenGateway(), new RequestService());
 
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository(\array_fill(0, 10, $salesChannelExists ? [$this->salesChannelId] : []));
