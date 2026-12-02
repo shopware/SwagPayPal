@@ -14,6 +14,7 @@ use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackResult;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -92,11 +93,21 @@ class ExpressCallbackDiagnosticsController extends AbstractController
 
     private function isBehindUntrustedProxy(Request $request): bool
     {
-        $forwardedProto = \strtolower((string) $request->headers->get('X-Forwarded-Proto'));
-        // the standard Forwarded header names it `proto`, e.g. `for=192.0.2.60;proto=https`
-        $forwarded = \strtolower((string) $request->headers->get('Forwarded'));
+        if ($request->isSecure()) {
+            return false;
+        }
 
-        return !$request->isSecure()
-            && (\str_starts_with($forwardedProto, 'https') || \preg_match('/(?:^|[;,\s])proto="?https"?(?:$|[;,\s])/', $forwarded) === 1);
+        if (\str_starts_with(\strtolower((string) $request->headers->get('X-Forwarded-Proto')), 'https')) {
+            return true;
+        }
+
+        // the standard Forwarded header names it `proto`, e.g. `for=192.0.2.60;proto=https`
+        foreach (HeaderUtils::split(\strtolower((string) $request->headers->get('Forwarded')), ',;=') as $element) {
+            if ((HeaderUtils::combine($element)['proto'] ?? null) === 'https') {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
