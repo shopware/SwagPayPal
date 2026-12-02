@@ -99,7 +99,7 @@ class LogLineDefinitionTest extends TestCase
         $aggregation = $this->getRepository()->search($criteria, Context::createDefaultContext())->getAggregations()->get('codes');
 
         static::assertInstanceOf(TermsResult::class, $aggregation);
-        $keys = \array_filter(\array_map(static fn ($bucket) => $bucket->getKey(), $aggregation->getBuckets()));
+        $keys = $aggregation->getKeys();
         static::assertContains('LOG_TEST_CODE_A', $keys);
         static::assertContains('LOG_TEST_CODE_B', $keys);
         static::assertCount(\count($keys), \array_unique($keys));
