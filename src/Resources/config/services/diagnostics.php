@@ -5,9 +5,9 @@
  * file that was distributed with this source code.
  */
 
-use Swag\PayPal\Diagnostics\Reachability\HostResolver;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbeSubscriber;
+use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 

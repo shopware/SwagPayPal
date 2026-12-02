@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Diagnostics\Reachability;
+namespace Swag\PayPal\Diagnostics\Util;
 
 use Shopware\Core\Framework\Log\Package;
 

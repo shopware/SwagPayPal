@@ -11,10 +11,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Diagnostics\Reachability\HostResolution;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Diagnostics\Severity;
+use Swag\PayPal\Diagnostics\Util\HostResolution;
 
 /**
  * @internal
