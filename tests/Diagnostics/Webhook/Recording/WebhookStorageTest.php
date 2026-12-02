@@ -174,6 +174,16 @@ class WebhookStorageTest extends TestCase
         static::assertTrue($storage->hasTestArrived(self::TOKEN));
     }
 
+    public function testATestWebhookArrivingInTheSecondOfSendingCounts(): void
+    {
+        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock('2026-11-12 10:00:00.700', 'UTC'), new NullLogger());
+        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+
+        $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable('2026-11-12T10:00:00.400+00:00')));
+
+        static::assertTrue($storage->hasTestArrived(self::TOKEN));
+    }
+
     public function testAWebhookFromBeforeTheTestIsNoArrival(): void
     {
         $storage = self::createStorage(new KeyValueStorageMock(), new MockClock(self::SENT_AT), new NullLogger());
