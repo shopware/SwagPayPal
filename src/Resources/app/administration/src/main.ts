@@ -3,6 +3,7 @@ import './app';
 import './mixin/swag-paypal-notification.mixin';
 import './mixin/swag-paypal-pos-catch-error.mixin';
 import './mixin/swag-paypal-pos-log-label.mixin';
+import './mixin/swag-paypal-diagnostics-check.mixin';
 import './mixin/swag-paypal-settings.mixin';
 import './mixin/swag-paypal-merchant-information.mixin';
 
