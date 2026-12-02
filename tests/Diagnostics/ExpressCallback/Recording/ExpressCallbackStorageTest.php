@@ -14,10 +14,10 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -37,7 +37,7 @@ class ExpressCallbackStorageTest extends TestCase
     public function testKeepsTheLastCallbackPerSalesChannel(): void
     {
         $clock = new MockClock('2026-11-12 10:00:00', 'UTC');
-        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), $clock, new NullLogger());
+        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), $clock, new NullLogger());
 
         $storage->recordCallback(self::SALES_CHANNEL_ID, 'https://shop.example');
         $clock->modify('+1 hour');
@@ -52,7 +52,7 @@ class ExpressCallbackStorageTest extends TestCase
 
     public function testReadsTheCallbackJsonTheMySqlStorageReturns(): void
     {
-        $keyValueStorage = new KeyValueStorageMock([
+        $keyValueStorage = new ArrayKeyValueStorage([
             ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => '{"at":"2026-11-12T10:00:00+00:00","origin":"https://shop.example"}',
         ]);
 
@@ -64,7 +64,7 @@ class ExpressCallbackStorageTest extends TestCase
     #[DataProvider('invalidCallbackProvider')]
     public function testIgnoresInvalidCallbackValues(mixed $value): void
     {
-        $keyValueStorage = new KeyValueStorageMock([ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => $value]);
+        $keyValueStorage = new ArrayKeyValueStorage([ExpressCallbackStorage::KEY_PREFIX . self::SALES_CHANNEL_ID => $value]);
 
         static::assertNull((new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->getLastCallback(self::SALES_CHANNEL_ID));
     }
@@ -94,7 +94,7 @@ class ExpressCallbackStorageTest extends TestCase
 
     public function testRecordsTheBaseUrlPerSalesChannel(): void
     {
-        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
 
         $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://shop.example:8443/shop');
 
@@ -116,7 +116,7 @@ class ExpressCallbackStorageTest extends TestCase
     #[DataProvider('invalidStoreApiUrlProvider')]
     public function testIgnoresInvalidStoreApiUrls(mixed $value): void
     {
-        $keyValueStorage = new KeyValueStorageMock([ExpressCallbackStorage::KEY_PREFIX . 'store_api_url.' . self::SALES_CHANNEL_ID => $value]);
+        $keyValueStorage = new ArrayKeyValueStorage([ExpressCallbackStorage::KEY_PREFIX . 'store_api_url.' . self::SALES_CHANNEL_ID => $value]);
 
         static::assertNull((new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->getStoreApiUrl(self::SALES_CHANNEL_ID));
     }

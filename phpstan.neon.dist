@@ -54,9 +54,9 @@ parameters:
             identifier: staticMethod.internal
             path: tests/*.php
 
-        # - # in tests, we can instantiate internal classes
-        #     identifier: new.internalClass
-        #     path: tests/*.php
+        - # in tests, we can instantiate internal classes
+            identifier: new.internalClass
+            path: tests/*.php
 
         - # in tests, we can use internal classes and its static methods
             identifier: staticMethod.internalClass

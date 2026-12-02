@@ -15,10 +15,10 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,7 +44,7 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
+        $this->storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
         $this->subscriber = new ExpressCallbackRecordingSubscriber($this->storage);
         $this->context = Generator::generateSalesChannelContext();
     }

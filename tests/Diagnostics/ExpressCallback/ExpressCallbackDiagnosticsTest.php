@@ -23,6 +23,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
@@ -40,7 +41,6 @@ use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\Clock\MockClock;
@@ -331,7 +331,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $this->createSalesChannelRepository(new SalesChannelCollection()),
             new StaticSystemConfigService(),
             $this->createPaymentMethodUtil(),
-            new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
+            new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger()),
             $this->createMock(ReachabilityProbe::class),
             $this->createMock(CallbackUrlBuilder::class),
             $this->createMock(TrustedHosts::class),
@@ -370,7 +370,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         ?CallbackUrlBuilder $urlBuilder = null,
         ?SettingsValidationServiceInterface $settingsValidation = null,
     ): ExpressCallbackDiagnostics {
-        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
         if ($lastCallback) {
             $storage->recordCallback($salesChannel->getId(), 'https://shop.example');
         }
