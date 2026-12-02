@@ -24,6 +24,10 @@ class SecurityAdvisories
             'description' => 'Completed PayPal order ID can be reused for logging in as a guest user',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-8j9c-4v95-332r',
         ],
+        'GHSA425g2mfx6q9w' => [
+            'description' => 'PayPal Pay Upon Invoice instructions can be retrieved for orders of other customers',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-425g-2mfx-6q9w',
+        ],
     ];
 
     /**
