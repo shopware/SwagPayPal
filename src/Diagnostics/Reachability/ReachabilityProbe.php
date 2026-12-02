@@ -8,6 +8,9 @@
 namespace Swag\PayPal\Diagnostics\Reachability;
 
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Diagnostics\Util\HostResolution;
+use Swag\PayPal\Diagnostics\Util\HostResolver;
+use Swag\PayPal\Diagnostics\Util\ResolvedHost;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
