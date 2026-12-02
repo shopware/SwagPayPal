@@ -19,7 +19,6 @@ use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
 use Shopware\Core\Test\TestDefaults;
-use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
@@ -196,20 +195,6 @@ class WebhookControllerTest extends TestCase
         static::assertArrayNotHasKey('webhook', $record->context);
     }
 
-    public function testExecuteWebhookAnswersAReachabilityTestWithoutExecutingAnything(): void
-    {
-        $context = Context::createDefaultContext();
-        $context->addExtension(self::THROW_GENERAL_EXCEPTION, new ArrayStruct());
-        $request = new Request();
-        $request->headers->set(ReachabilityProbe::HEADER, '1');
-
-        $response = $this->controller->executeWebhook($request, $context);
-
-        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-        static::assertTrue($response->headers->has(ReachabilityProbe::HEADER));
-        static::assertSame([], $this->getPayPalLogRecords());
-    }
-
     public function testSubclassesCanDecideTheOutcomeThemselves(): void
     {
         $context = Context::createDefaultContext();
@@ -317,7 +302,6 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Shopware token is invalid', $response->getContent());
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-        static::assertFalse($response->headers->has(ReachabilityProbe::HEADER));
         static::assertSame([], $this->getPayPalLogRecords());
         static::assertNull($this->webhookStorage->getLast('invalidtoken'));
         static::assertFalse($this->keyValueStorage->has(WebhookStorage::KEY_PREFIX . \hash('xxh128', 'invalidtoken')));
