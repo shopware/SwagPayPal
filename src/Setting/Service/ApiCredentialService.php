@@ -17,6 +17,7 @@ use Shopware\PayPalSDK\Struct\V1\MerchantIntegrations\Credentials;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\PartnerId;
+use Symfony\Component\HttpFoundation\Response;
 
 #[Package('checkout')]
 class ApiCredentialService
@@ -40,10 +41,30 @@ class ApiCredentialService
             $sandboxActive,
         ))->withPartnerAttributionId(PartnerAttributionId::PAYPAL_PPCP);
 
-        if ($merchantPayerId) {
-            $this->customerGateway->getMerchantIntegrations($sandboxActive ? PartnerId::SANDBOX : PartnerId::LIVE, $merchantPayerId, $context);
-        } else {
+        try {
             $this->tokenGateway->getToken($context);
+        } catch (PayPalApiException $e) {
+            if ($e->getStatusCode() === Response::HTTP_UNAUTHORIZED) {
+                throw $this->withIssue($e, PayPalApiException::ERROR_CODE_INVALID_CREDENTIALS);
+            }
+
+            throw $e;
+        }
+
+        if (!$merchantPayerId) {
+            return true;
+        }
+
+        try {
+            // the token is cached, so only the merchant ID is checked here
+            $this->customerGateway->getMerchantIntegrations($sandboxActive ? PartnerId::SANDBOX : PartnerId::LIVE, $merchantPayerId, $context);
+        } catch (PayPalApiException $e) {
+            // PayPal answers an unknown or foreign merchant ID with cryptic messages like "Account type is null"
+            if ($e->getStatusCode() < Response::HTTP_INTERNAL_SERVER_ERROR && $e->getStatusCode() !== Response::HTTP_TOO_MANY_REQUESTS) {
+                throw $this->withIssue($e, PayPalApiException::ERROR_CODE_INVALID_MERCHANT_ID);
+            }
+
+            throw $e;
         }
 
         return true;
@@ -57,5 +78,19 @@ class ApiCredentialService
         ))->withPartnerAttributionId(PartnerAttributionId::PAYPAL_PPCP);
 
         return $this->customerGateway->getCredentials($sandboxActive ? PartnerId::SANDBOX : PartnerId::LIVE, $context);
+    }
+
+    private function withIssue(PayPalApiException $e, string $issue): PayPalApiException
+    {
+        $message = $e->getParameter('message');
+
+        return new PayPalApiException(
+            $e->getName(),
+            \is_string($message) ? $message : $e->getMessage(),
+            $e->getStatusCode(),
+            $issue,
+            null,
+            $e,
+        );
     }
 }

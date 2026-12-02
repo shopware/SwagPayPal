@@ -3,6 +3,7 @@
     "errors": {
       "UNKNOWN": "Ein unbekannter Fehler ist aufgetreten",
       "SWAG_PAYPAL__API_INVALID_CREDENTIALS": "Die API-Zugangsdaten sind ungültig",
+      "SWAG_PAYPAL__API_INVALID_MERCHANT_ID": "Die API-Zugangsdaten sind gültig, aber PayPal hat die PayPal-Händler-ID für diese Zugangsdaten abgelehnt. Bitte prüfe die PayPal-Händler-ID (siehe Geschäftsangaben in den PayPal-Kontoeinstellungen). PayPal meldet: {message}",
       "SWAG_PAYPAL__API_NOT_AVAILABLE": "Die PayPal-Services sind derzeit nicht verfügbar. Bitte versuchen Sie es später errneut.",
       "SWAG_PAYPAL__INVALID_API_CREDENTIALS": "Die API-Zugangsdaten sind ungültig"
     },
