@@ -80,7 +80,7 @@ class WebhookDiagnostics
             ? $this->missedEventsChecker->check($salesChannelId, $lastWebhook)
             : null;
         $isInvalid = $registration->status === WebhookRegistrationStatus::Invalid;
-        $expectedUrl = $isInvalid ? $this->buildExpectedUrl($salesChannelId) : null;
+        $expectedUrl = $isInvalid ? $this->buildExpectedUrl() : null;
 
         return new WebhookResult(
             $registration->status,
@@ -115,7 +115,7 @@ class WebhookDiagnostics
             $body->setWebhookId($webhookId);
         } else {
             // sent to PayPal only, never to the browser
-            $body->setUrl($this->urlBuilder->build($executeToken, $salesChannelId));
+            $body->setUrl($this->urlBuilder->build($executeToken));
         }
 
         // Before PayPal is asked, as it may deliver the test webhook before answering
@@ -146,13 +146,13 @@ class WebhookDiagnostics
 
         $token = Uuid::randomHex();
 
-        return $this->reachabilityProbe->probe([$this->urlBuilder->build($token, $salesChannelId)], $token);
+        return $this->reachabilityProbe->probe([$this->urlBuilder->build($token)], $token);
     }
 
-    private function buildExpectedUrl(string $salesChannelId): ?string
+    private function buildExpectedUrl(): ?string
     {
         try {
-            return WebhookUrlBuilder::maskToken($this->urlBuilder->build(Uuid::randomHex(), $salesChannelId));
+            return WebhookUrlBuilder::maskToken($this->urlBuilder->build(Uuid::randomHex()));
         } catch (WebhookAppUrlMissingException) {
             return null;
         }
