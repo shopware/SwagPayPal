@@ -16,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
@@ -42,10 +43,15 @@ class WebhookSystemConfigHelper
 
     private SettingsValidationServiceInterface $settingsValidationService;
 
+    /**
+     * @var EntityRepository<SystemConfigCollection>
+     */
     private EntityRepository $systemConfigRepository;
 
     /**
      * @internal
+     *
+     * @param EntityRepository<SystemConfigCollection> $systemConfigRepository
      */
     public function __construct(
         LoggerInterface $logger,
@@ -214,24 +220,15 @@ class WebhookSystemConfigHelper
             new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
         );
 
-        /** @var SystemConfigCollection $configs */
         $configs = $this->systemConfigRepository->search($criteria, new Context(new SystemSource()))->getEntities();
 
         $rootWebhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID);
-        $candidates = [];
-        foreach ($configs as $config) {
-            $salesChannelId = $config->getSalesChannelId();
-            if ($salesChannelId === null) {
-                continue;
-            }
 
+        return \array_values($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
             $value = $config->getConfigurationValue();
-            if (\is_string($value) && $value !== '' && $value !== $rootWebhookId) {
-                $candidates[$salesChannelId] = true;
-            }
-        }
 
-        return \array_map('strval', \array_keys($candidates));
+            return \is_string($value) && $value !== '' && $value !== $rootWebhookId ? $config->getSalesChannelId() : null;
+        }));
     }
 
     private function fetchSettings(?string $salesChannelId, bool $inherit = false): array
