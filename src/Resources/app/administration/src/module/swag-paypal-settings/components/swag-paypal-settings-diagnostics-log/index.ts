@@ -1,27 +1,17 @@
 import type * as PayPal from 'SwagPayPal/types';
-import { DATE_FORMAT, type LogEntriesFilter } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
-import { LOG_LEVELS } from 'SwagPayPal/constant/swag-paypal-settings.constant';
+import { formatDiagnosticsDate, type LogEntriesFilter } from 'SwagPayPal/constant/swag-paypal-diagnostics.constant';
+import { LOG_ENTRY_LEVEL_NAMES, LOG_LEVELS } from 'SwagPayPal/constant/swag-paypal-settings.constant';
 import template from './swag-paypal-settings-diagnostics-log.html.twig';
 import './swag-paypal-settings-diagnostics-log.scss';
 
 const { Criteria } = Shopware.Data;
 
-// the tones of the diagnostics rows' status badge
-type LevelTone = 'critical' | 'attention' | 'brand' | 'secondary';
+type LevelVariant = 'danger' | 'warning' | 'info' | 'neutral';
 
 interface SelectOption<T> {
     value: T;
     label: string;
 }
-
-const LEVEL_NAMES: Record<number, string> = {
-    100: 'debug',
-    200: 'info',
-    250: 'notice',
-    300: 'warning',
-    400: 'error',
-    500: 'critical',
-};
 
 const PAGE_LIMIT = 25;
 
@@ -107,7 +97,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         levelOptions(): SelectOption<number>[] {
-            return Object.keys(LEVEL_NAMES)
+            return Object.keys(LOG_ENTRY_LEVEL_NAMES)
                 .map((level) => ({ value: Number(level), label: this.levelLabel(Number(level)) }))
                 .reverse();
         },
@@ -138,9 +128,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         logLevelLabel(): string {
-            const name = Object.entries(LOG_LEVELS).find(([, value]) => value === this.logLevel)?.[0];
-
-            return name ? this.$t(`swag-paypal-settings.logs.level.${name}`) : String(this.logLevel);
+            return this.logsOff ? this.$t('swag-paypal-settings.logs.level.off') : this.levelLabel(this.logLevel);
         },
 
         emptyText(): string {
@@ -209,7 +197,6 @@ export default Shopware.Component.wrapComponentConfig({
             criteria.addSorting(Criteria.sort('createdAt', 'DESC'));
             // entries of the same millisecond keep their order across pages
             criteria.addSorting(Criteria.sort('id', 'DESC'));
-            criteria.setTotalCountMode(1);
 
             const term = this.searchTerm.trim();
             if (term !== '') {
@@ -277,7 +264,8 @@ export default Shopware.Component.wrapComponentConfig({
         async loadFilterOptions() {
             const request = ++this.filterOptionsRequest;
             const criteria = new Criteria(1, 1);
-            criteria.addAggregation(Criteria.terms('codes', 'code'));
+            criteria.setTotalCountMode(0);
+            criteria.addAggregation(Criteria.terms('codes', 'code', null, Criteria.sort('code', 'ASC')));
             criteria.addFilter(Criteria.not('AND', [Criteria.equals('code', null)]));
 
             const salesChannelFilter = this.salesChannelFilter;
@@ -292,13 +280,10 @@ export default Shopware.Component.wrapComponentConfig({
                     return;
                 }
 
-                const buckets = (result.aggregations?.codes as { buckets?: { key: string | null }[] } | undefined)
+                const buckets = (result.aggregations?.codes as { buckets?: { key: string }[] } | undefined)
                     ?.buckets ?? [];
 
-                this.codes = buckets
-                    .map((bucket) => bucket.key)
-                    .filter((key): key is string => !!key)
-                    .sort((a, b) => a.localeCompare(b));
+                this.codes = buckets.map((bucket) => bucket.key);
             } catch (errorResponse) {
                 if (request !== this.filterOptionsRequest) {
                     return;
@@ -382,7 +367,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         formatTime(createdAt: string): string {
-            return Shopware.Filter.getByName('date')(createdAt, DATE_FORMAT);
+            return formatDiagnosticsDate(createdAt);
         },
 
         formatJson(value?: Record<string, unknown> | null): string {
@@ -390,7 +375,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         levelName(level: number): string {
-            return LEVEL_NAMES[level] ?? String(level);
+            return LOG_ENTRY_LEVEL_NAMES[level] ?? String(level);
         },
 
         levelLabel(level: number): string {
@@ -399,16 +384,16 @@ export default Shopware.Component.wrapComponentConfig({
             return this.$te(snippet) ? this.$t(snippet) : String(level);
         },
 
-        levelTone(level: number): LevelTone {
+        levelVariant(level: number): LevelVariant {
             if (level >= LOG_LEVELS.error) {
-                return 'critical';
+                return 'danger';
             }
 
             if (level >= LOG_LEVELS.warning) {
-                return 'attention';
+                return 'warning';
             }
 
-            return level >= LOG_LEVELS.info ? 'brand' : 'secondary';
+            return level >= LOG_LEVELS.info ? 'info' : 'neutral';
         },
     },
 });

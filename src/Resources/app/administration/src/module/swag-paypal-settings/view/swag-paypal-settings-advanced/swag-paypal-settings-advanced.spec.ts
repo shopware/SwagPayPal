@@ -25,10 +25,6 @@ async function createWrapper() {
 }
 
 describe('swag-paypal-settings-advanced', () => {
-    afterEach(() => {
-        Shopware.Store.get('swagPayPalSettings').$reset();
-    });
-
     it('should be a Vue.js component', async () => {
         const wrapper = await createWrapper();
 
