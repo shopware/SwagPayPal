@@ -11,6 +11,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Diagnostics\Util\StoredValue;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -53,18 +54,10 @@ class ExpressCallbackStorage
 
     public function getLastCallback(string $salesChannelId): ?LastCallback
     {
-        $value = $this->read(self::KEY_PREFIX . $salesChannelId);
+        $value = StoredValue::decode($this->keyValueStorage->get(self::KEY_PREFIX . $salesChannelId));
+        $at = StoredValue::date($value, 'at');
 
-        if (!\is_array($value) || !\is_string($value['at'] ?? null) || !\is_string($value['origin'] ?? null)) {
-            return null;
-        }
-
-        $at = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value['at']);
-        if ($at === false) {
-            return null;
-        }
-
-        return new LastCallback($at, $value['origin']);
+        return $at !== null && \is_string($value['origin'] ?? null) ? new LastCallback($at, $value['origin']) : null;
     }
 
     /**
@@ -90,13 +83,5 @@ class ExpressCallbackStorage
         $value = $this->keyValueStorage->get(self::STORE_API_URL_KEY_PREFIX . $salesChannelId);
 
         return \is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function read(string $key): mixed
-    {
-        $value = $this->keyValueStorage->get($key);
-
-        // The MySQL storage returns arrays JSON encoded
-        return \is_string($value) ? \json_decode($value, true) : $value;
     }
 }
