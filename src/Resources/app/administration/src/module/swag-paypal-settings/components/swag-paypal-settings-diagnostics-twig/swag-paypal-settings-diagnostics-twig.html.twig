@@ -83,18 +83,18 @@
                             </dd>
                         </template>
 
-                        <template v-if="paypalBlocks(override).length > 0">
+                        <template v-if="override.paypalBlocks.length > 0">
                             <dt>
                                 {{ $t(
                                     override.block
                                         ? 'swag-paypal-settings.diagnostics.twig.labelContainedBlocks'
                                         : 'swag-paypal-settings.diagnostics.twig.labelPayPalBlocks',
-                                    paypalBlocks(override).length,
+                                    override.paypalBlocks.length,
                                 ) }}
                             </dt>
                             <dd class="swag-paypal-settings-diagnostics-twig__paypal-blocks">
                                 <code
-                                    v-for="block in paypalBlocks(override)"
+                                    v-for="block in override.paypalBlocks"
                                     :key="block"
                                 >{{ block }}</code>
                             </dd>

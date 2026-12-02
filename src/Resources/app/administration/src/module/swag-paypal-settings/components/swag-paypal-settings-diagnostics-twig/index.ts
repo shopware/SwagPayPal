@@ -9,11 +9,6 @@ import './swag-paypal-settings-diagnostics-twig.scss';
 type TwigResult = PayPal.Diagnostics<'twig_result'>;
 type TemplateOverride = PayPal.Diagnostics<'twig_template_override'>;
 
-type Check =
-    | { status: 'checking' }
-    | { status: 'failed' }
-    | { status: 'done'; result: TwigResult };
-
 const AREAS: (keyof TwigResult)[] = ['storefront', 'documents'];
 
 /**
@@ -22,87 +17,36 @@ const AREAS: (keyof TwigResult)[] = ['storefront', 'documents'];
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'SwagPayPalDiagnosticsService',
-    ],
-
     mixins: [
-        Shopware.Mixin.getByName('swag-paypal-notification'),
+        Shopware.Mixin.getByName('swag-paypal-diagnostics-check'),
     ],
 
-    data(): {
-        checks: Record<string, Check>;
-    } {
+    data(): { checkName: 'twig' } {
         return {
-            checks: {},
+            checkName: 'twig',
         };
     },
 
     computed: {
-        settingsStore() {
-            return Shopware.Store.get('swagPayPalSettings');
-        },
-
-        check(): Check | null {
-            return this.settingsStore.salesChannel ? this.checks[this.settingsStore.salesChannel] ?? null : null;
-        },
-
-        isChecking(): boolean {
-            return this.check?.status === 'checking';
-        },
-
         areas() {
             if (this.check?.status !== 'done') {
                 return [];
             }
 
-            const result = this.check.result;
+            const result = this.check.result as TwigResult;
 
             return AREAS.map((name) => ({
                 name,
                 applicable: result[name].applicable,
-                overrides: result[name].overrides,
+                overrides: result[name].overrides.map((override) => ({
+                    ...override,
+                    paypalBlocks: this.paypalBlocks(override),
+                })),
             }));
         },
     },
 
-    watch: {
-        'settingsStore.salesChannel': {
-            immediate: true,
-            handler(salesChannelId: string | null) {
-                if (salesChannelId && !this.checks[salesChannelId]) {
-                    this.runCheck(salesChannelId);
-                }
-            },
-        },
-    },
-
     methods: {
-        async runCheck(salesChannelId: string) {
-            this.checks[salesChannelId] = { status: 'checking' };
-
-            try {
-                const result = await this.SwagPayPalDiagnosticsService.twig(salesChannelId);
-
-                this.checks[salesChannelId] = { status: 'done', result };
-            } catch (errorResponse) {
-                this.checks[salesChannelId] = { status: 'failed' };
-
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.twig.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.twig.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
-            }
-        },
-
-        onCheck() {
-            if (this.settingsStore.salesChannel) {
-                this.runCheck(this.settingsStore.salesChannel);
-            }
-        },
-
         overrideStatus(override: TemplateOverride): DiagnosticsStatus {
             return SEVERITY_STATUSES[override.severity];
         },

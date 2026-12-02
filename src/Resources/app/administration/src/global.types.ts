@@ -5,6 +5,7 @@ import type { PropType as TPropType } from 'vue';
 import type SwagPaypalNotificationMixin from './mixin/swag-paypal-notification.mixin';
 import type SwagPaypalPosCatchErrorMixin from './mixin/swag-paypal-pos-catch-error.mixin';
 import type SwagPaypalPosLogLabelMixin from './mixin/swag-paypal-pos-log-label.mixin';
+import type SwagPaypalDiagnosticsCheckMixin from './mixin/swag-paypal-diagnostics-check.mixin';
 import type SwagPaypalSettingsMixin from './mixin/swag-paypal-settings.mixin';
 import type SwagPaypalMerchantInformationMixin from './mixin/swag-paypal-merchant-information.mixin';
 import type SwagPayPalDisputeApiService from './core/service/api/swag-paypal-dispute.api.service';
@@ -33,6 +34,7 @@ declare global {
         'swag-paypal-notification': typeof SwagPaypalNotificationMixin;
         'swag-paypal-pos-catch-error': typeof SwagPaypalPosCatchErrorMixin;
         'swag-paypal-pos-log-label': typeof SwagPaypalPosLogLabelMixin;
+        'swag-paypal-diagnostics-check': typeof SwagPaypalDiagnosticsCheckMixin;
         'swag-paypal-settings': typeof SwagPaypalSettingsMixin;
         'swag-paypal-merchant-information': typeof SwagPaypalMerchantInformationMixin;
     }
