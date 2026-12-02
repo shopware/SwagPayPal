@@ -122,6 +122,11 @@ jobs:
           php-version: ${{ matrix.PHP_VERSION }}
           shopware-version: ${{ matrix.PLATFORM_BRANCH }}
 
+      - name: Install UCP SDK
+        run: |
+          version="$(jq -r '."require-dev"["ucp-php-sdk/core"]' custom/plugins/SwagPayPal/composer.json)"
+          composer require --dev "ucp-php-sdk/core:${version}" --no-interaction
+
       - name: Run PHPUnit
         working-directory: custom/plugins/SwagPayPal
         run: composer phpunit -- --coverage-cobertura cobertura.xml --coverage-text --only-summary-for-coverage-text
