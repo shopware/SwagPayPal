@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
+use Swag\PayPal\Diagnostics\Util\TrustedHosts;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
