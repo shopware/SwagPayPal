@@ -87,9 +87,10 @@
             />
         </div>
 
-        <div
+        <mt-banner
             v-if="loadError !== null"
             class="swag-paypal-settings-diagnostics-log__error"
+            variant="critical"
         >
             <p>
                 {{ $t('swag-paypal-settings.diagnostics.log.errorMessage', { message: loadError }) }}
@@ -103,7 +104,7 @@
             >
                 {{ $t('swag-paypal-settings.diagnostics.log.reload') }}
             </mt-button>
-        </div>
+        </mt-banner>
 
         <p
             v-else-if="lines.length === 0 && !isLoading"
@@ -126,12 +127,14 @@
             </template>
 
             <template #column-level="{ item }">
-                <span
+                <sw-label
                     class="swag-paypal-settings-diagnostics-log__level"
-                    :class="`swag-paypal-settings-diagnostics-log__level--${levelTone(item.level)}`"
+                    appearance="pill"
+                    size="small"
+                    :variant="levelVariant(item.level)"
                 >
                     {{ levelLabel(item.level) }}
-                </span>
+                </sw-label>
             </template>
 
             <template #column-message="{ item }">
@@ -172,12 +175,14 @@
 
         <dt>{{ $t('swag-paypal-settings.diagnostics.log.columnLevel') }}</dt>
         <dd>
-            <span
-                class="swag-paypal-settings-diagnostics-log__level swag-paypal-settings-diagnostics-log-detail__level"
-                :class="`swag-paypal-settings-diagnostics-log__level--${levelTone(detailLine.level)}`"
+            <sw-label
+                class="swag-paypal-settings-diagnostics-log-detail__level"
+                appearance="pill"
+                size="small"
+                :variant="levelVariant(detailLine.level)"
             >
                 {{ levelLabel(detailLine.level) }}
-            </span>
+            </sw-label>
         </dd>
 
         <template v-if="detailLine.code">

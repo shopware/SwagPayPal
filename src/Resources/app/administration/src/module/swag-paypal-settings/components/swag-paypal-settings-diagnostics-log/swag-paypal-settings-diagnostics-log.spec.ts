@@ -1,4 +1,5 @@
 import { config, mount, type VueWrapper } from '@vue/test-utils';
+import EntityCollection from '@shopware-ag/meteor-admin-sdk/es/_internals/data/EntityCollection';
 import type { LOG_LEVEL } from 'SwagPayPal/constant/swag-paypal-settings.constant';
 import SwagPayPalSettingsDiagnosticsLog from '.';
 
@@ -39,6 +40,8 @@ const stubs = {
         emits: ['update:modelValue'],
         template: '<div class="mt-select" />',
     },
+    'mt-banner': { props: ['variant'], template: '<div class="mt-banner"><slot /></div>' },
+    'sw-label': { props: ['variant', 'appearance', 'size'], template: '<span class="sw-label"><slot /></span>' },
     'mt-button': { emits: ['click'], template: '<button class="mt-button" @click="$emit(\'click\')"><slot /></button>' },
     'mt-icon': true,
     'mt-link': { props: ['to', 'type'], template: '<a class="mt-link"><slot /></a>' },
@@ -79,17 +82,17 @@ function createLine(line: Partial<Omit<Line, 'id'>> & { id?: string } = {}): Lin
 }
 
 function createLines(lines: Line[], total = lines.length) {
-    return Object.assign([...lines], { total }) as unknown as TEntityCollection<'swag_paypal_log'>;
+    return new EntityCollection<'swag_paypal_log'>('/swag-paypal-log', 'swag_paypal_log', Shopware.Context.api, null, lines, total);
 }
 
 async function createWrapper({
     lines = createLines([createLine()]),
     privileges = ['swag_paypal_log:read'],
-    codes = ['CHECKOUT_PAYMENT_FAILED', 'API_REQUEST_FAILED'],
+    codes = ['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED'],
 }: {
     lines?: ReturnType<typeof createLines>;
     privileges?: string[];
-    codes?: (string | null)[];
+    codes?: string[];
 } = {}) {
     const logSearch = jest.fn((criteria: TCriteria) => {
         if (criteria.aggregations.length > 0) {
@@ -177,10 +180,6 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             'swag-paypal-settings.diagnostics.log.subtitle': 'Level {level}, change it in the {advanced} tab.',
             'swag-paypal-settings.tabs.advanced': 'Advanced',
         });
-    });
-
-    afterEach(() => {
-        Shopware.Store.get('swagPayPalSettings').$reset();
     });
 
     describe('lines', () => {
@@ -469,7 +468,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             older.resolve(createLines([createLine({ id: 'older' })], 7));
             await first;
 
-            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['newer']);
+            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['newer']);
             expect(wrapper.vm.total).toBe(1);
             expect(wrapper.vm.isLoading).toBe(false);
         });
@@ -493,7 +492,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             newer.resolve(createLines([createLine({ id: 'newer' })]));
             await second;
 
-            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['newer']);
+            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['newer']);
             expect(wrapper.vm.isLoading).toBe(false);
         });
 
@@ -519,7 +518,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             options.resolve({ aggregations: { codes: { buckets: [] } } });
             await flushPromises();
 
-            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['current']);
+            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['current']);
             expect(wrapper.vm.isLoading).toBe(false);
         });
 
@@ -553,11 +552,15 @@ describe('swag-paypal-settings-diagnostics-log', () => {
                 .toEqual(['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED']);
         });
 
-        it('should leave out lines without a code', async () => {
-            const { wrapper } = await createWrapper({ codes: [null, 'API_REQUEST_FAILED'] });
+        it('should sort the codes in the database without counting the lines', async () => {
+            const { logSearch } = await createWrapper();
 
-            expect((select(wrapper, 'code').options as { value: string }[]).map((option) => option.value))
-                .toEqual(['API_REQUEST_FAILED']);
+            const criteria = lastCodeCriteria(logSearch);
+            expect(criteria.totalCountMode).toBe(0);
+            expect(criteria.aggregations[0]).toEqual(expect.objectContaining({
+                type: 'terms',
+                sort: { field: 'code', order: 'ASC', naturalSorting: false },
+            }));
         });
 
         it('should not narrow them by the search or the level', async () => {
@@ -685,24 +688,23 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             const { wrapper } = await createWrapper();
 
             expect(wrapper.find('.sw-data-grid__row').text()).toContain(wrapper.vm.formatTime('2026-11-20T14:30:15.000+00:00'));
-            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').classes())
-                .toContain('swag-paypal-settings-diagnostics-log__level--critical');
+            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log__level'))
+                .toEqual(expect.objectContaining({ variant: 'danger', appearance: 'pill', size: 'small' }));
             expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').text())
                 .toBe('swag-paypal-settings.logs.level.error');
         });
 
         it.each([
-            [100, 'secondary'],
-            [200, 'brand'],
-            [250, 'brand'],
-            [300, 'attention'],
-            [400, 'critical'],
-            [500, 'critical'],
-        ])('should show level %i with the %s tone', async (level, variant) => {
+            [100, 'neutral'],
+            [200, 'info'],
+            [250, 'info'],
+            [300, 'warning'],
+            [400, 'danger'],
+            [500, 'danger'],
+        ])('should show level %i as a %s label', async (level, variant) => {
             const { wrapper } = await createWrapper({ lines: createLines([createLine({ level })]) });
 
-            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').classes())
-                .toContain(`swag-paypal-settings-diagnostics-log__level--${variant}`);
+            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log__level').variant).toBe(variant);
         });
     });
 
@@ -771,7 +773,7 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__message').text())
                 .toBe('Could not capture PayPal order 5O190127TN364715T');
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__code').text()).toBe('CHECKOUT_PAYMENT_FAILED');
-            expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__level').classes()).toContain('swag-paypal-settings-diagnostics-log__level--critical');
+            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log-detail__level').variant).toBe('danger');
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__context').text())
                 .toBe(JSON.stringify({ orderId: 'abc', nested: { a: 1 } }, null, 2));
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__extra').text())
