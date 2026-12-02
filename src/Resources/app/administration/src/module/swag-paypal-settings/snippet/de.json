@@ -165,7 +165,7 @@
             "summary": "PayPal ruft diesen Shop nicht auf. Schalte sie im {advancedTab} eines Live-Shops aus."
           },
           "disabled": {
-            "title": "„Versandarten im PayPal-Dialog auswählbar“ ist aus",
+            "title": "\"Versandarten im PayPal-Dialog auswählbar\" ist aus",
             "summary": "Käufer können die Versandart in PayPal nicht wechseln, daher ruft PayPal diesen Shop nicht auf. Du kannst sie im {storefrontTab} einschalten."
           }
         },
@@ -370,8 +370,8 @@
         "not-observed": "Nicht beobachtet"
       },
       "sectionActivity": "Konfiguration & Aktivität",
-      "advancedTab": "Tab „Fortgeschritten“",
-      "storefrontTab": "Tab „Storefront-Darstellung“"
+      "advancedTab": "Tab \"Fortgeschritten\"",
+      "storefrontTab": "Tab \"Storefront-Darstellung\""
     }
   },
   "swag-paypal-settings-sales-channel-switch": {
