@@ -280,10 +280,6 @@ describe('swag-paypal-settings-webhook', () => {
         });
 
         describe('when app_url is configured without an APP_URL', () => {
-            afterEach(() => {
-                Shopware.Store.get('swagPayPalSettings').setConfig(null, {});
-            });
-
             it('should keep app_url visible and selected', async () => {
                 Shopware.Store.get('swagPayPalSettings').setConfig(null, { 'SwagPayPal.settings.webhookUrlSource': 'app_url' });
 
