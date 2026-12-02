@@ -92,38 +92,14 @@ class ExpressCallbackStorageTest extends TestCase
         static::assertSame('Database is gone', $record->context[Log::EXCEPTION]['message'] ?? null);
     }
 
-    #[DataProvider('callbackUrlProvider')]
-    public function testRecordsTheBaseUrlPerSalesChannel(string $callbackUrl, string $baseUrl): void
+    public function testRecordsTheBaseUrlPerSalesChannel(): void
     {
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
 
-        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $callbackUrl);
+        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://shop.example:8443/shop');
 
-        static::assertSame($baseUrl, $storage->getStoreApiUrl(self::SALES_CHANNEL_ID));
+        static::assertSame('https://shop.example:8443/shop', $storage->getStoreApiUrl(self::SALES_CHANNEL_ID));
         static::assertNull($storage->getStoreApiUrl('0188da1fd6ee4a7f8e7d8a6eb2cbd2c1'));
-    }
-
-    public static function callbackUrlProvider(): \Generator
-    {
-        $path = '/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/f6a2f1c4b5d34e0a9a1f2b3c4d5e6f70';
-
-        yield 'host' => ['https://api.shop.example' . $path, 'https://api.shop.example'];
-        yield 'port' => ['https://api.shop.example:8443' . $path, 'https://api.shop.example:8443'];
-        yield 'base path' => ['https://shop.example/shop' . $path, 'https://shop.example/shop'];
-        yield 'base path with a store-api segment' => ['https://shop.example/store-api/proxy' . $path, 'https://shop.example/store-api/proxy'];
-    }
-
-    public function testNeverStoresTheToken(): void
-    {
-        $keyValueStorage = new KeyValueStorageMock();
-        $token = 'f6a2f1c4b5d34e0a9a1f2b3c4d5e6f70';
-
-        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->recordStoreApiUrl(
-            self::SALES_CHANNEL_ID,
-            'https://api.shop.example/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . $token,
-        );
-
-        static::assertStringNotContainsString($token, (string) \json_encode($keyValueStorage->get(ExpressCallbackStorage::KEY_PREFIX . 'store_api_url.' . self::SALES_CHANNEL_ID)));
     }
 
     public function testWritesOnlyWhenTheUrlChanged(): void
@@ -133,17 +109,8 @@ class ExpressCallbackStorageTest extends TestCase
         $keyValueStorage->expects($this->once())->method('set')->with(ExpressCallbackStorage::KEY_PREFIX . 'store_api_url.' . self::SALES_CHANNEL_ID, 'https://other.shop.example');
 
         $storage = new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger());
-        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
-        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://other.shop.example/store-api/paypal/express/shipping-callback/a/b');
-    }
-
-    public function testRecordsNothingWithoutStoreApiPath(): void
-    {
-        $keyValueStorage = new KeyValueStorageMock();
-
-        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), new NullLogger()))->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://shop.example/paypal/express/shipping-callback/a/b');
-
-        static::assertFalse($keyValueStorage->has(ExpressCallbackStorage::KEY_PREFIX . 'store_api_url.' . self::SALES_CHANNEL_ID));
+        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://api.shop.example');
+        $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://other.shop.example');
     }
 
     #[DataProvider('invalidStoreApiUrlProvider')]
@@ -165,10 +132,7 @@ class ExpressCallbackStorageTest extends TestCase
         $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
-        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordStoreApiUrl(
-            self::SALES_CHANNEL_ID,
-            'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b',
-        );
+        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordStoreApiUrl(self::SALES_CHANNEL_ID, 'https://api.shop.example');
 
         $record = $this->assertPayPalLogged(
             LogCode::DIAGNOSTICS_STORE_API_URL_RECORDING_FAILED,
