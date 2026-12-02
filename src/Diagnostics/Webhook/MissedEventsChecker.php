@@ -10,8 +10,9 @@ namespace Swag\PayPal\Diagnostics\Webhook;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
-use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
+use Shopware\PayPalSDK\Struct\V1\Webhook\EventCollection;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Util\Log\Log;
@@ -29,7 +30,7 @@ class MissedEventsChecker
     private const PAGE_SIZE = 20;
 
     public function __construct(
-        private readonly WebhookEventGateway $webhookEventGateway,
+        private readonly WebhookGateway $webhookGateway,
         private readonly ApiContextFactoryInterface $apiContextFactory,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
@@ -49,13 +50,13 @@ class MissedEventsChecker
                 return null;
             }
 
-            $events = $this->webhookEventGateway->getEvents(
+            $events = $this->webhookGateway->getWebhookEvents(
                 $this->apiContextFactory->getApiContext($salesChannelId),
                 $start,
                 $end,
                 // one more than shown tells whether there are more
                 self::PAGE_SIZE + 1,
-            )->getEvents();
+            )->getEvents() ?? new EventCollection();
         } catch (\Throwable $e) {
             $this->logger->warning('Could not fetch the webhook events from PayPal, the diagnostics don\'t check for missed webhook events', Log::context(
                 code: LogCode::DIAGNOSTICS_WEBHOOK_EVENTS_UNAVAILABLE,
@@ -67,20 +68,19 @@ class MissedEventsChecker
         }
 
         // PayPal lists the newest event first, and the last webhook's own event is no missed one
-        $events = \iterator_to_array($events);
-        $missed = \array_values(\array_filter(
-            \array_slice($events, 0, self::PAGE_SIZE),
+        $missed = $events->slice(0, self::PAGE_SIZE)->filter(
             static fn (Event $event) => !$event->isset('id') || $event->getId() !== $lastWebhook->eventId,
-        ));
-        if ($missed === []) {
+        );
+        $newest = $missed->first();
+        if ($newest === null) {
             return null;
         }
 
         return new MissedEvents(
-            \count($missed),
-            \count($events) > self::PAGE_SIZE,
-            $missed[0]->isset('createTime') ? $missed[0]->getCreateTime() : '',
-            $missed[0]->isset('eventType') ? $missed[0]->getEventType() : '',
+            $missed->count(),
+            $events->count() > self::PAGE_SIZE,
+            $newest->isset('createTime') ? $newest->getCreateTime() : '',
+            $newest->isset('eventType') ? $newest->getEventType() : '',
         );
     }
 }

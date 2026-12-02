@@ -17,11 +17,11 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\PayPalSDK\Gateway\WebhookGateway;
+use Shopware\PayPalSDK\Struct\V1\Webhook\SimulateEvent;
 use Swag\PayPal\Diagnostics\DiagnosticsException;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
-use Swag\PayPal\Diagnostics\Webhook\Api\SimulateEvent;
-use Swag\PayPal\Diagnostics\Webhook\Api\WebhookEventGateway;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
@@ -59,7 +59,7 @@ class WebhookDiagnostics
         private readonly ReachabilityProbe $reachabilityProbe,
         private readonly LoggerInterface $logger,
         private readonly ApiContextFactoryInterface $apiContextFactory,
-        private readonly WebhookEventGateway $webhookEventGateway,
+        private readonly WebhookGateway $webhookGateway,
         private readonly ClockInterface $clock,
         private readonly MissedEventsChecker $missedEventsChecker,
     ) {
@@ -120,7 +120,7 @@ class WebhookDiagnostics
 
         // Before PayPal is asked, as it may deliver the test webhook before answering
         $sentAt = $this->clock->now();
-        $event = $this->webhookEventGateway->simulateEvent($body, $this->apiContextFactory->getApiContext($salesChannelId));
+        $event = $this->webhookGateway->simulateEvent($body, $this->apiContextFactory->getApiContext($salesChannelId));
 
         $test = new TestWebhook($event->getId(), $sentAt);
         $this->webhookStorage->expectTest($executeToken, $test);
