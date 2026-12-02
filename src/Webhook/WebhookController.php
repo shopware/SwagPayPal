@@ -16,7 +16,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
-use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
@@ -168,11 +167,6 @@ class WebhookController extends AbstractController
     #[Route(path: '/api/_action/paypal/webhook/execute', name: 'api.action.paypal.webhook.execute', methods: ['POST'], defaults: ['auth_required' => false])]
     public function executeWebhook(Request $request, Context $context): Response
     {
-        // answers before anything is executed
-        if (ReachabilityProbe::isProbe($request)) {
-            return ReachabilityProbe::answer(new Response(status: Response::HTTP_NO_CONTENT));
-        }
-
         $token = $request->query->getAlnum(WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME);
         if (!$this->validateShopwareToken($token, $context)) {
             if ($id = $request->request->get('id')) {
