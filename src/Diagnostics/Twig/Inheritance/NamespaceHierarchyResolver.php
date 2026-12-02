@@ -70,7 +70,9 @@ class NamespaceHierarchyResolver
      */
     public function resolveForDocuments(string $salesChannelId, Context $context): array
     {
-        $this->loadSalesChannel($salesChannelId, $context);
+        if ($this->salesChannelRepository->searchIds(new Criteria([$salesChannelId]), $context)->firstId() === null) {
+            throw SalesChannelException::salesChannelNotFound($salesChannelId);
+        }
 
         $themeName = $this->getDocumentThemeName($salesChannelId, $context);
 
