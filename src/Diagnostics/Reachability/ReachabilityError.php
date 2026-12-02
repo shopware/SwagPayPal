@@ -9,6 +9,7 @@ namespace Swag\PayPal\Diagnostics\Reachability;
 
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\Severity;
+use Swag\PayPal\Diagnostics\Util\HostResolution;
 
 /**
  * When several errors apply, the first case wins.

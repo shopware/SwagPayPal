@@ -5,15 +5,15 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Diagnostics\Reachability;
+namespace Swag\PayPal\Test\Diagnostics\Util;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Diagnostics\Reachability\HostResolution;
-use Swag\PayPal\Diagnostics\Reachability\HostResolver;
-use Swag\PayPal\Diagnostics\Reachability\ResolvedHost;
+use Swag\PayPal\Diagnostics\Util\HostResolution;
+use Swag\PayPal\Diagnostics\Util\HostResolver;
+use Swag\PayPal\Diagnostics\Util\ResolvedHost;
 
 /**
  * @internal
