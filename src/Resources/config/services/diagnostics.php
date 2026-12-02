@@ -7,6 +7,7 @@
 
 use Swag\PayPal\Diagnostics\Reachability\HostResolver;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
+use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbeSubscriber;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -23,4 +24,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(HttpClientInterface::class),
             service(HostResolver::class),
         ]);
+
+    $services->set(ReachabilityProbeSubscriber::class)
+        ->tag('kernel.event_subscriber');
 };
