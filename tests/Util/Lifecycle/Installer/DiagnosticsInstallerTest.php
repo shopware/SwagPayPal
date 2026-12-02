@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Util\Hasher;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Util\Lifecycle\Installer\DiagnosticsInstaller;
@@ -32,14 +33,14 @@ class DiagnosticsInstallerTest extends TestCase
         $recorded = ExpressCallbackStorage::KEY_PREFIX . '98432def39fc4624b33213a56b8c944d';
         // Would match the prefix if its underscores weren't escaped
         $similar = 'swagXpaypal.express_callback.98432def39fc4624b33213a56b8c944d';
-        $recordedWebhook = WebhookStorage::KEY_PREFIX . \hash('xxh128', 'a1b2c3d4e5f60718293a4b5c6d7e8f90');
-        $similarWebhook = 'swagXpaypal.webhook.' . \hash('xxh128', 'a1b2c3d4e5f60718293a4b5c6d7e8f90');
+        $recordedWebhook = WebhookStorage::KEY_PREFIX . Hasher::hash('a1b2c3d4e5f60718293a4b5c6d7e8f90');
+        $similarWebhook = 'swagXpaypal.webhook.' . Hasher::hash('a1b2c3d4e5f60718293a4b5c6d7e8f90');
         $connection->insert('app_config', ['`key`' => $recorded, 'value' => '{}']);
         $connection->insert('app_config', ['`key`' => $similar, 'value' => '{}']);
         $connection->insert('app_config', ['`key`' => $recordedWebhook, 'value' => '{}']);
         $connection->insert('app_config', ['`key`' => $similarWebhook, 'value' => '{}']);
-        $pendingTest = WebhookStorage::TEST_KEY_PREFIX . 'pending.' . \hash('xxh128', 'a1b2c3d4e5f60718293a4b5c6d7e8f90');
-        $arrivedTest = WebhookStorage::TEST_KEY_PREFIX . 'arrival.' . \hash('xxh128', 'a1b2c3d4e5f60718293a4b5c6d7e8f90');
+        $pendingTest = WebhookStorage::TEST_KEY_PREFIX . 'pending.' . Hasher::hash('a1b2c3d4e5f60718293a4b5c6d7e8f90');
+        $arrivedTest = WebhookStorage::TEST_KEY_PREFIX . 'arrival.' . Hasher::hash('a1b2c3d4e5f60718293a4b5c6d7e8f90');
         $connection->insert('app_config', ['`key`' => $pendingTest, 'value' => '{}']);
         $connection->insert('app_config', ['`key`' => $arrivedTest, 'value' => '{}']);
 

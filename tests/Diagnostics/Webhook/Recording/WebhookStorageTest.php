@@ -16,12 +16,13 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -43,7 +44,7 @@ class WebhookStorageTest extends TestCase
     public function testKeepsTheLastWebhookPerToken(): void
     {
         $clock = new MockClock('2026-11-12 10:00:00', 'UTC');
-        $storage = self::createStorage(new KeyValueStorageMock(), $clock, new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), $clock, new NullLogger());
 
         $storage->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled);
         $clock->modify('+1 hour');
@@ -58,7 +59,7 @@ class WebhookStorageTest extends TestCase
 
     public function testKeepsTheEventsId(): void
     {
-        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
 
         $storage->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-123');
 
@@ -68,18 +69,18 @@ class WebhookStorageTest extends TestCase
 
     public function testDoesNotStoreTheToken(): void
     {
-        $keyValueStorage = new KeyValueStorageMock();
+        $keyValueStorage = new ArrayKeyValueStorage();
 
         self::createStorage($keyValueStorage, new MockClock(), new NullLogger())->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled);
 
-        static::assertTrue($keyValueStorage->has(WebhookStorage::KEY_PREFIX . \hash('xxh128', self::TOKEN)));
+        static::assertTrue($keyValueStorage->has(WebhookStorage::KEY_PREFIX . Hasher::hash(self::TOKEN)));
         static::assertFalse($keyValueStorage->has(WebhookStorage::KEY_PREFIX . self::TOKEN));
     }
 
     public function testReadsTheJsonTheMySqlStorageReturns(): void
     {
-        $keyValueStorage = new KeyValueStorageMock([
-            WebhookStorage::KEY_PREFIX . \hash('xxh128', self::TOKEN) => '{"at":"2026-11-12T10:00:00+00:00","eventType":"PAYMENT.CAPTURE.COMPLETED","outcome":"failed","eventId":"WH-1"}',
+        $keyValueStorage = new ArrayKeyValueStorage([
+            WebhookStorage::KEY_PREFIX . Hasher::hash(self::TOKEN) => '{"at":"2026-11-12T10:00:00+00:00","eventType":"PAYMENT.CAPTURE.COMPLETED","outcome":"failed","eventId":"WH-1"}',
         ]);
 
         $lastWebhook = self::createStorage($keyValueStorage, new MockClock(), new NullLogger())->getLast(self::TOKEN);
@@ -90,7 +91,7 @@ class WebhookStorageTest extends TestCase
     #[DataProvider('invalidValueProvider')]
     public function testIgnoresInvalidValues(mixed $value): void
     {
-        $keyValueStorage = new KeyValueStorageMock([WebhookStorage::KEY_PREFIX . \hash('xxh128', self::TOKEN) => $value]);
+        $keyValueStorage = new ArrayKeyValueStorage([WebhookStorage::KEY_PREFIX . Hasher::hash(self::TOKEN) => $value]);
 
         static::assertNull(self::createStorage($keyValueStorage, new MockClock(), new NullLogger())->getLast(self::TOKEN));
     }
@@ -123,7 +124,7 @@ class WebhookStorageTest extends TestCase
     public function testRecordsTheArrivalOfTheTestWebhook(): void
     {
         $clock = new MockClock(self::SENT_AT);
-        $storage = self::createStorage(new KeyValueStorageMock(), $clock, new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), $clock, new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', $clock->now()));
 
         $storage->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-OTHER');
@@ -138,7 +139,7 @@ class WebhookStorageTest extends TestCase
 
     public function testATestWebhookWithoutAPendingTestIsTheLastWebhook(): void
     {
-        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock(self::SENT_AT), new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), new MockClock(self::SENT_AT), new NullLogger());
 
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
 
@@ -148,7 +149,7 @@ class WebhookStorageTest extends TestCase
 
     public function testAnArrivalBeforeSendingIsNoArrival(): void
     {
-        $keyValueStorage = new KeyValueStorageMock();
+        $keyValueStorage = new ArrayKeyValueStorage();
         $clock = new MockClock('2026-11-12 10:00:05', 'UTC');
         $storage = self::createStorage($keyValueStorage, $clock, new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
@@ -166,7 +167,7 @@ class WebhookStorageTest extends TestCase
 
     public function testATestWebhookThatArrivedBeforeTheTestWasStoredCounts(): void
     {
-        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock('2026-11-12 10:00:05', 'UTC'), new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), new MockClock('2026-11-12 10:00:05', 'UTC'), new NullLogger());
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
 
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
@@ -176,7 +177,7 @@ class WebhookStorageTest extends TestCase
 
     public function testATestWebhookArrivingInTheSecondOfSendingCounts(): void
     {
-        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock('2026-11-12 10:00:00.700', 'UTC'), new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), new MockClock('2026-11-12 10:00:00.700', 'UTC'), new NullLogger());
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
 
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable('2026-11-12T10:00:00.400+00:00')));
@@ -186,7 +187,7 @@ class WebhookStorageTest extends TestCase
 
     public function testAWebhookFromBeforeTheTestIsNoArrival(): void
     {
-        $storage = self::createStorage(new KeyValueStorageMock(), new MockClock(self::SENT_AT), new NullLogger());
+        $storage = self::createStorage(new ArrayKeyValueStorage(), new MockClock(self::SENT_AT), new NullLogger());
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
 
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable('2026-11-12T10:00:01+00:00')));
@@ -196,14 +197,14 @@ class WebhookStorageTest extends TestCase
 
     public function testReadsTheTestJsonTheMySqlStorageReturns(): void
     {
-        $keyValueStorage = new KeyValueStorageMock();
+        $keyValueStorage = new ArrayKeyValueStorage();
         $storage = self::createStorage($keyValueStorage, new MockClock('2026-11-12 10:00:05', 'UTC'), new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
         $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
 
-        $encoded = new KeyValueStorageMock();
+        $encoded = new ArrayKeyValueStorage();
         foreach (['pending.', 'arrival.'] as $kind) {
-            $key = WebhookStorage::TEST_KEY_PREFIX . $kind . \hash('xxh128', self::TOKEN);
+            $key = WebhookStorage::TEST_KEY_PREFIX . $kind . Hasher::hash(self::TOKEN);
             $encoded->set($key, \json_encode($keyValueStorage->get($key), \JSON_THROW_ON_ERROR));
         }
 
@@ -212,11 +213,11 @@ class WebhookStorageTest extends TestCase
 
     public function testDoesNotStoreTheTokenOfATest(): void
     {
-        $keyValueStorage = new KeyValueStorageMock();
+        $keyValueStorage = new ArrayKeyValueStorage();
 
         self::createStorage($keyValueStorage, new MockClock(), new NullLogger())->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
 
-        static::assertTrue($keyValueStorage->has(WebhookStorage::TEST_KEY_PREFIX . 'pending.' . \hash('xxh128', self::TOKEN)));
+        static::assertTrue($keyValueStorage->has(WebhookStorage::TEST_KEY_PREFIX . 'pending.' . Hasher::hash(self::TOKEN)));
         static::assertFalse($keyValueStorage->has(WebhookStorage::TEST_KEY_PREFIX . 'pending.' . self::TOKEN));
     }
 
