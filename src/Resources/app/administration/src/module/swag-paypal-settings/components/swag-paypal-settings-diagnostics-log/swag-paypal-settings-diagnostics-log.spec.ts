@@ -497,6 +497,32 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(wrapper.vm.isLoading).toBe(false);
         });
 
+        it('should drop the pending lines of the previous Sales Channel while its code options load', async () => {
+            const { wrapper } = await createWrapper({ lines: createLines([]) });
+            const pending = deferred<ReturnType<typeof createLines>>();
+            const options = deferred<unknown>();
+            wrapper.vm.logRepository.search = jest.fn()
+                .mockReturnValueOnce(pending.promise)
+                .mockReturnValueOnce(options.promise)
+                .mockResolvedValueOnce(createLines([createLine({ id: 'current' })]));
+
+            const request = wrapper.vm.loadLines();
+            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
+            await flushPromises();
+
+            pending.resolve(createLines([createLine({ id: 'previous' })]));
+            await request;
+
+            expect(wrapper.vm.lines).toHaveLength(0);
+            expect(wrapper.vm.isLoading).toBe(true);
+
+            options.resolve({ aggregations: { codes: { buckets: [] } } });
+            await flushPromises();
+
+            expect((wrapper.vm.lines as Line[]).map((line) => line.id)).toEqual(['current']);
+            expect(wrapper.vm.isLoading).toBe(false);
+        });
+
         it('should ignore a code options response that arrives after the one of a newer request', async () => {
             const { wrapper } = await createWrapper();
             const older = deferred<unknown>();

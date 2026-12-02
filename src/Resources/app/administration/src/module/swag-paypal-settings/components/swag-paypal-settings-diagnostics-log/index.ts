@@ -185,6 +185,9 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             this.page = 1;
+            // a pending request belongs to the previous Sales Channel, and must not render while the options load
+            this.linesRequest += 1;
+            this.isLoading = true;
             await this.loadFilterOptions();
             // a code without lines in this Sales Channel would empty the table without showing in the select
             this.selectedCodes = this.selectedCodes.filter((code) => this.codes.includes(code));
