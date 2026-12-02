@@ -312,10 +312,9 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         $urlBuilder->method('getCallbackUrls')->willReturn(['https://shop.example/paypal/express/shipping-callback/a/b', 'https://other.example/paypal/express/shipping-callback/a/b']);
 
         $httpClient = new MockHttpClient([
-            // the route answers a test request with an error status and its header
-            new MockResponse('{"error":"Invalid payload"}', ['http_code' => 400, 'response_headers' => [ReachabilityProbe::HEADER . ': 1']]),
-            // another server may answer the same text, but not with the header
-            new MockResponse('{"error":"Invalid payload"}', ['http_code' => 400]),
+            new MockResponse('', ['http_code' => 204, 'response_headers' => [ReachabilityProbe::HEADER . ': 1']]),
+            // another server may answer the same status, but not with the header
+            new MockResponse('', ['http_code' => 204]),
         ]);
         // the probe lists the errors first
         $probe = new ReachabilityProbe($httpClient, new HostResolver(static fn () => ['93.184.216.34']));

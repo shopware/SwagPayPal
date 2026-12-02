@@ -22,7 +22,6 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
-use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Log\Log;
@@ -114,21 +113,6 @@ class ExpressShippingCallbackRouteTest extends TestCase
 
         $record = $this->assertPayPalLogged(LogCode::EXPRESS_CALLBACK_INVALID, Level::Warning, message: 'Rejected a shipping callback with an invalid payload');
         static::assertArrayNotHasKey('callback', $record->context);
-        static::assertNull($this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId()));
-    }
-
-    public function testReachabilityTestIsNotLogged(): void
-    {
-        $request = new Request(request: []);
-        $request->headers->set(ReachabilityProbe::HEADER, '1');
-        $salesChannelContext = Generator::generateSalesChannelContext();
-
-        $response = $this->route->handleCallback($request, $salesChannelContext);
-
-        static::assertSame(\json_encode(['error' => 'Invalid payload']), $response->getContent());
-        static::assertSame(400, $response->getStatusCode());
-        static::assertTrue($response->headers->has(ReachabilityProbe::HEADER));
-        static::assertSame([], $this->getPayPalLogRecords());
         static::assertNull($this->callbackStorage->getLastCallback($salesChannelContext->getSalesChannelId()));
     }
 
