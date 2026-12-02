@@ -59,6 +59,16 @@ export const LOG_LEVELS = {
     error: 400,
 } as const;
 
+// log entries can be written at levels above the highest one the setting offers
+export const LOG_ENTRY_LEVEL_NAMES: Record<number, string> = {
+    ...Object.fromEntries(
+        Object.entries(LOG_LEVELS)
+            .filter(([, level]) => level > LOG_LEVELS.off)
+            .map(([name, level]) => [level, name]),
+    ),
+    500: 'critical',
+};
+
 export type LOG_LEVEL = typeof LOG_LEVELS[keyof typeof LOG_LEVELS];
 
 export const INTENTS = [
