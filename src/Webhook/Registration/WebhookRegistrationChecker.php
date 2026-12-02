@@ -67,7 +67,7 @@ class WebhookRegistrationChecker
         }
 
         try {
-            return $this->urlBuilder->build($token, $salesChannelId);
+            return $this->urlBuilder->build($token);
         } catch (WebhookAppUrlMissingException) {
             return null;
         }

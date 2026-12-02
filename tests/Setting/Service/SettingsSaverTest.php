@@ -677,4 +677,14 @@ class SettingsSaverTest extends TestCase
 
         $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
     }
+
+    public function testSaveDoesNotCheckTheWebhookForTheUrlSourceOfASalesChannel(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookBefore');
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+
+        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url'], 'sales-channel-id');
+    }
 }

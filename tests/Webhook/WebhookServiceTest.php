@@ -269,28 +269,25 @@ class WebhookServiceTest extends TestCase
         static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(null));
     }
 
-    public function testRegisterWebhookCreatesAnOwnWebhookForASalesChannelThatOnlyOverridesTheUrlSource(): void
+    public function testRegisterWebhookUpdatesAnOwnWebhookOfASalesChannelForTheRootSource(): void
     {
         [$service] = $this->createServiceWithAppUrl('https://app.example');
         $this->systemConfig->set(Settings::WEBHOOK_ID, 'rootId');
         $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 'rootToken');
-        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url', TestDefaults::SALES_CHANNEL);
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'ownId', TestDefaults::SALES_CHANNEL);
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 'ownToken', TestDefaults::SALES_CHANNEL);
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'administration', TestDefaults::SALES_CHANNEL);
 
-        $this->webhookResource->expects($this->never())->method('getWebhookUrl');
-        $this->webhookResource->expects($this->never())->method('updateWebhook');
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://shop.example/api/_action/paypal/webhook/execute?sw-token=ownToken');
+        $this->webhookResource->expects($this->never())->method('createWebhook');
         $this->webhookResource->expects($this->never())->method('deleteWebhook');
         $this->webhookResource
             ->expects($this->once())
-            ->method('createWebhook')
-            ->with(static::matchesRegularExpression('#^https://app\.example/api/_action/paypal/webhook/execute\?sw-token=[a-zA-Z0-9]{32}$#'), static::anything(), TestDefaults::SALES_CHANNEL)
-            ->willReturn('ownId');
+            ->method('updateWebhook')
+            ->with('https://app.example/api/_action/paypal/webhook/execute?sw-token=ownToken', 'ownId', TestDefaults::SALES_CHANNEL);
 
-        static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(TestDefaults::SALES_CHANNEL));
-
-        static::assertSame('ownId', $this->systemConfig->get(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
-        static::assertNotSame('rootToken', $this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN, TestDefaults::SALES_CHANNEL));
-        static::assertSame('rootId', $this->systemConfig->get(Settings::WEBHOOK_ID));
-        static::assertSame('rootToken', $this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN));
+        static::assertSame(WebhookService::WEBHOOK_UPDATED, $service->registerWebhook(TestDefaults::SALES_CHANNEL));
     }
 
     public function testRegisterWebhookUpdatesTheUrlForAChangedSource(): void

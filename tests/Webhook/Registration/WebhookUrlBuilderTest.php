@@ -38,7 +38,7 @@ class WebhookUrlBuilderTest extends TestCase
     {
         $router = $this->createRouter($scheme, $port);
 
-        $url = $this->createBuilder($router, false, '')->build('token', null);
+        $url = $this->createBuilder($router, false, '')->build('token');
 
         static::assertSame('https://' . $expectedHost . '/api/_action/paypal/webhook/execute?sw-token=token', $url);
         static::assertSame($scheme, $router->getContext()->getScheme());
@@ -67,7 +67,7 @@ class WebhookUrlBuilderTest extends TestCase
         );
 
         try {
-            $this->createBuilder($router, false, '')->build('token', null);
+            $this->createBuilder($router, false, '')->build('token');
             static::fail('Expected an exception');
         } catch (\Exception) {
             static::assertSame('http', $router->getContext()->getScheme());
@@ -78,15 +78,15 @@ class WebhookUrlBuilderTest extends TestCase
     {
         $builder = $this->createBuilder($this->createRouter('http', 8000), true, 'https://app.example');
 
-        static::assertSame(WebhookUrlSource::Administration, $builder->getSource(null));
-        static::assertSame('https://shop.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t', null));
+        static::assertSame(WebhookUrlSource::Administration, $builder->getSource());
+        static::assertSame('https://shop.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t'));
     }
 
     public function testAdministrationSourceFallsBackToTheAppUrlWithoutARequest(): void
     {
         $builder = $this->createBuilder($this->createRouter('http', 8000), false, 'https://app.example');
 
-        static::assertSame('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t', null));
+        static::assertSame('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t'));
     }
 
     #[DataProvider('provideAppUrls')]
@@ -101,7 +101,7 @@ class WebhookUrlBuilderTest extends TestCase
         }
 
         try {
-            static::assertSame($expected, $builder->build('t', null));
+            static::assertSame($expected, $builder->build('t'));
         } finally {
             static::assertSame($context, $router->getContext());
             static::assertSame('http', $context->getScheme());
@@ -127,7 +127,7 @@ class WebhookUrlBuilderTest extends TestCase
         $builder = $this->createBuilder($this->createRouter('http', 8000), true, '', [Settings::WEBHOOK_URL_SOURCE => 'app_url']);
 
         try {
-            $builder->build('t', null);
+            $builder->build('t');
             static::fail('Expected an exception');
         } catch (WebhookAppUrlMissingException $e) {
             static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
@@ -135,24 +135,21 @@ class WebhookUrlBuilderTest extends TestCase
         }
     }
 
-    public function testSourceIsInheritedPerSalesChannel(): void
+    public function testSourceOfASalesChannelIsIgnored(): void
     {
-        $salesChannelId = Uuid::randomHex();
-        $otherSalesChannelId = Uuid::randomHex();
         $config = SystemConfigServiceMock::createWithoutCredentials([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
-        $config->set(Settings::WEBHOOK_URL_SOURCE, 'administration', $salesChannelId);
+        $config->set(Settings::WEBHOOK_URL_SOURCE, 'administration', Uuid::randomHex());
         $builder = new WebhookUrlBuilder($this->createRouter('http', 8000), $this->createRequestStack(true), $config, 'https://app.example');
 
-        static::assertSame('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t', null));
-        static::assertSame('https://shop.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t', $salesChannelId));
-        static::assertSame('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t', $otherSalesChannelId));
+        static::assertSame(WebhookUrlSource::AppUrl, $builder->getSource());
+        static::assertSame('https://app.example/api/_action/paypal/webhook/execute?sw-token=t', $builder->build('t'));
     }
 
     public function testUnknownSourceIsTheAdministration(): void
     {
         $builder = $this->createBuilder($this->createRouter('http', 8000), true, 'https://app.example', [Settings::WEBHOOK_URL_SOURCE => 'other']);
 
-        static::assertSame(WebhookUrlSource::Administration, $builder->getSource(null));
+        static::assertSame(WebhookUrlSource::Administration, $builder->getSource());
     }
 
     /**

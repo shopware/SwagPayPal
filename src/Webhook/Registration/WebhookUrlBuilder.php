@@ -34,15 +34,15 @@ class WebhookUrlBuilder
     /**
      * @throws WebhookAppUrlMissingException
      */
-    public function build(string $token, ?string $salesChannelId): string
+    public function build(string $token): string
     {
-        return $this->buildFor($token, $this->getSource($salesChannelId))
+        return $this->buildFor($token, $this->getSource())
             ?? throw new WebhookAppUrlMissingException();
     }
 
-    public function getSource(?string $salesChannelId): WebhookUrlSource
+    public function getSource(): WebhookUrlSource
     {
-        return WebhookUrlSource::tryFrom($this->systemConfigService->getString(Settings::WEBHOOK_URL_SOURCE, $salesChannelId))
+        return WebhookUrlSource::tryFrom($this->systemConfigService->getString(Settings::WEBHOOK_URL_SOURCE))
             ?? WebhookUrlSource::Administration;
     }
 

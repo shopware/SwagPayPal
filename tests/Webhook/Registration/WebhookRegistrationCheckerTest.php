@@ -185,7 +185,7 @@ class WebhookRegistrationCheckerTest extends TestCase
         static::assertEquals(new WebhookRegistration(WebhookRegistrationStatus::Invalid, self::URL), $registration);
     }
 
-    public function testTheSourceOfTheSalesChannelCounts(): void
+    public function testTheSourceOfTheSalesChannelIsIgnored(): void
     {
         $this->appUrl = 'https://app.example';
         $this->webhookResource->method('getWebhookUrl')->willReturn(self::URL);
@@ -195,7 +195,7 @@ class WebhookRegistrationCheckerTest extends TestCase
         );
 
         static::assertSame(WebhookRegistrationStatus::Invalid, $checker->check(null)->status);
-        static::assertSame(WebhookRegistrationStatus::Valid, $checker->check($this->salesChannelId)->status);
+        static::assertSame(WebhookRegistrationStatus::Invalid, $checker->check($this->salesChannelId)->status);
     }
 
     public function testOtherPayPalErrorsPropagate(): void

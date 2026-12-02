@@ -25,13 +25,13 @@ export default Shopware.Component.wrapComponentConfig({
 
     data(): {
         allWebhookStatus: Record<string, string | undefined>;
-        allUrlSources: Record<string, UrlSources | undefined>;
+        urlSources: UrlSources;
         failedSalesChannels: Record<string, boolean>;
         status: 'none' | 'fetching' | 'refreshing';
     } {
         return {
             allWebhookStatus: {},
-            allUrlSources: {},
+            urlSources: [],
             failedSalesChannels: {},
             status: 'none',
         };
@@ -44,10 +44,6 @@ export default Shopware.Component.wrapComponentConfig({
 
         webhookStatus(): string | undefined {
             return this.allWebhookStatus[String(this.settingsStore.salesChannel)];
-        },
-
-        urlSources(): UrlSources {
-            return this.allUrlSources[String(this.settingsStore.salesChannel)] ?? [];
         },
 
         urlSourceOptions(): UrlSourceOption[] {
@@ -142,7 +138,12 @@ export default Shopware.Component.wrapComponentConfig({
             this.SwagPayPalWebhookService.status(salesChannelId)
                 .then((response) => {
                     this.allWebhookStatus[String(salesChannelId)] = response.result;
-                    this.allUrlSources[String(salesChannelId)] = response.urlSources;
+
+                    // the hosts of the installation don't depend on the Sales Channel
+                    if (salesChannelId === null) {
+                        this.urlSources = response.urlSources ?? [];
+                    }
+
                     this.status = 'none';
                 })
                 .catch((errorResponse: PayPal.ServiceError) => {
@@ -160,7 +161,6 @@ export default Shopware.Component.wrapComponentConfig({
 
         forgetWebhookStatus(salesChannelId: string | null) {
             delete this.allWebhookStatus[String(salesChannelId)];
-            delete this.allUrlSources[String(salesChannelId)];
             delete this.failedSalesChannels[String(salesChannelId)];
         },
 

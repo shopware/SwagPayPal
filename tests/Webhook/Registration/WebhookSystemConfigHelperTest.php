@@ -42,7 +42,6 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
-        Settings::WEBHOOK_URL_SOURCE,
     ];
 
     private const VALID_SETTINGS = [
@@ -136,33 +135,9 @@ class WebhookSystemConfigHelperTest extends TestCase
         ];
 
         yield 'url source changed' => [
-            true,
+            false,
             ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
             ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
-        ];
-
-        yield 'url source unchanged' => [
-            false,
-            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
-            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
-        ];
-
-        yield 'url source of the sales channel changed' => [
-            true,
-            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => 'app_url']],
-            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
-        ];
-
-        yield 'url source of the sales channel changed to the inherited one' => [
-            true,
-            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => null]],
-            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
-        ];
-
-        yield 'url source of the sales channel stays the inherited one' => [
-            false,
-            [self::SALES_CHANNEL_ID => [Settings::WEBHOOK_URL_SOURCE => null]],
-            ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], self::SALES_CHANNEL_ID => [...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
         ];
     }
 
@@ -261,31 +236,19 @@ class WebhookSystemConfigHelperTest extends TestCase
         }
     }
 
-    public function testCheckWebhookAfterRegistersASalesChannelThatOnlyOverridesTheUrlSource(): void
+    public function testCheckWebhookAfterIgnoresASalesChannelThatOnlyOverridesTheUrlSource(): void
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url'], self::SALES_CHANNEL_ID);
-
-        $this->webhookService
-            ->expects($this->once())
-            ->method('registerWebhook')
-            ->with(self::SALES_CHANNEL_ID);
-
-        static::assertSame([], $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]));
-    }
-
-    public function testCheckWebhookAfterSkipsASalesChannelWithoutOwnConfiguration(): void
-    {
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
 
         $this->webhookService->expects($this->never())->method('registerWebhook');
 
         $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
     }
 
-    public function testCheckWebhookAfterSkipsAnOverridingSalesChannelWithoutEffectiveCredentials(): void
+    public function testCheckWebhookAfterSkipsASalesChannelWithoutOwnConfiguration(): void
     {
-        $this->systemConfigService->setMultiple([Settings::WEBHOOK_URL_SOURCE => 'app_url'], self::SALES_CHANNEL_ID);
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
 
         $this->webhookService->expects($this->never())->method('registerWebhook');
 
@@ -307,49 +270,6 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
         static::assertSame([null, 'sc-moved'], $registered());
-    }
-
-    public function testRegistersASalesChannelWithOwnSourceAndWebhookThatInheritsTheCredentials(): void
-    {
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id', Settings::WEBHOOK_URL_SOURCE => 'administration']);
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url'], 'sc-own-source');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
-            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-own-source'),
-            $this->config('2', Settings::WEBHOOK_URL_SOURCE, 'app_url', 'sc-own-source'),
-        ])];
-        $registered = $this->collectRegistrations();
-
-        $this->helper->checkWebhookAfter([null]);
-
-        static::assertSame([null, 'sc-own-source'], $registered());
-    }
-
-    public function testRegistersASalesChannelStoringTheRootsUrlSourceAfterTheRootSourceChanged(): void
-    {
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']);
-        $this->systemConfigService->setMultiple([...self::OWN_CREDENTIALS, Settings::WEBHOOK_URL_SOURCE => 'administration'], 'sc-stored-source');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
-            $this->config('1', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-stored-source'),
-        ])];
-        $registered = $this->collectRegistrations();
-
-        $this->helper->checkWebhookAfter([null]);
-
-        static::assertSame([null, 'sc-stored-source'], $registered());
-    }
-
-    public function testDoesNotRegisterASalesChannelWhoseStoredUrlSourceStillEqualsTheRoots(): void
-    {
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']);
-        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration'], 'sc-stored-source');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
-            $this->config('1', Settings::WEBHOOK_URL_SOURCE, 'administration', 'sc-stored-source'),
-        ])];
-        $registered = $this->collectRegistrations();
-
-        $this->helper->checkWebhookAfter([null]);
-
-        static::assertSame([null], $registered());
     }
 
     #[DataProvider('provideRootIds')]

@@ -80,7 +80,7 @@ class WebhookService implements WebhookServiceInterface
             $webhookExecuteToken = Random::getAlphanumericString(self::PAYPAL_WEBHOOK_TOKEN_LENGTH);
         }
 
-        $webhookUrl = $this->urlBuilder->build($webhookExecuteToken, $salesChannelId);
+        $webhookUrl = $this->urlBuilder->build($webhookExecuteToken);
         $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
 
         if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString(Settings::WEBHOOK_ID)) {
