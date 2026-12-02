@@ -12,6 +12,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
+use Swag\PayPal\Diagnostics\Util\StoredValue;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -72,17 +73,14 @@ class WebhookStorage
     {
         $value = $this->read($this->getKey(self::KEY_PREFIX, $executeToken));
 
-        if (!\is_string($value['at'] ?? null) || !\is_string($value['eventType'] ?? null) || !\is_string($value['outcome'] ?? null) || !\is_string($value['eventId'] ?? null)) {
+        if (!\is_string($value['eventType'] ?? null) || !\is_string($value['outcome'] ?? null) || !\is_string($value['eventId'] ?? null)) {
             return null;
         }
 
-        $at = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value['at']);
+        $at = StoredValue::date($value, 'at');
         $outcome = WebhookOutcome::tryFrom($value['outcome']);
-        if ($at === false || $outcome === null) {
-            return null;
-        }
 
-        return new LastWebhook($at, $value['eventType'], $outcome, $value['eventId']);
+        return $at !== null && $outcome !== null ? new LastWebhook($at, $value['eventType'], $outcome, $value['eventId']) : null;
     }
 
     public function expectTest(string $executeToken, TestWebhook $test): void
@@ -107,7 +105,7 @@ class WebhookStorage
     {
         $pending = $this->getPending($executeToken);
         $arrival = $this->read($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
-        $arrivedAt = $this->readDate($arrival, 'at');
+        $arrivedAt = StoredValue::date($arrival, 'at');
 
         return $pending !== null
             && ($arrival['eventId'] ?? null) === $pending->eventId
@@ -143,19 +141,9 @@ class WebhookStorage
     private function getPending(string $executeToken): ?TestWebhook
     {
         $pending = $this->read($this->getKey(self::PENDING_KEY_PREFIX, $executeToken));
-        $sentAt = $this->readDate($pending, 'sentAt');
+        $sentAt = StoredValue::date($pending, 'sentAt');
 
         return \is_string($pending['eventId'] ?? null) && $sentAt !== null ? new TestWebhook($pending['eventId'], $sentAt) : null;
-    }
-
-    /**
-     * @param array<string, mixed> $value
-     */
-    private function readDate(array $value, string $key): ?\DateTimeImmutable
-    {
-        $date = \is_string($value[$key] ?? null) ? \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value[$key]) : false;
-
-        return $date === false ? null : $date;
     }
 
     /**
@@ -163,13 +151,7 @@ class WebhookStorage
      */
     private function read(string $key): array
     {
-        $value = $this->keyValueStorage->get($key);
-        // The MySQL storage returns arrays JSON encoded
-        if (\is_string($value)) {
-            $value = \json_decode($value, true);
-        }
-
-        return \is_array($value) ? $value : [];
+        return StoredValue::decode($this->keyValueStorage->get($key));
     }
 
     /**
