@@ -22,6 +22,7 @@ class ReachabilityProbeSubscriber implements EventSubscriberInterface
 {
     private const PROBED_ROUTES = [
         'api.action.paypal.webhook.execute',
+        'frontend.paypal.express.shipping_callback',
         'store-api.paypal.express.shipping_callback',
     ];
 
