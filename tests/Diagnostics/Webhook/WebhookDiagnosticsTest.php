@@ -14,16 +14,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\PayPalSDK\Exception\ApiException;
-use Shopware\PayPalSDK\Gateway\WebhookGateway;
-use Shopware\PayPalSDK\RequestService;
 use Shopware\PayPalSDK\Test\Gateway\TestGateways;
 use Shopware\PayPalSDK\Test\Request\TestClient;
 use Shopware\PayPalSDK\Test\Request\TestRequestContext;
@@ -42,7 +42,6 @@ use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
 use Swag\PayPal\Diagnostics\Webhook\WebhookTestTarget;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -86,7 +85,7 @@ class WebhookDiagnosticsTest extends TestCase
 
     private MockClock $clock;
 
-    private KeyValueStorageMock $keyValueStorage;
+    private AbstractKeyValueStorage $keyValueStorage;
 
     private WebhookStorage $webhookStorage;
 
@@ -95,7 +94,7 @@ class WebhookDiagnosticsTest extends TestCase
         $this->salesChannelId = Uuid::randomHex();
         $this->client = new TestClient();
         $this->clock = new MockClock('2026-11-12 10:00:00', 'UTC');
-        $this->keyValueStorage = new KeyValueStorageMock();
+        $this->keyValueStorage = new ArrayKeyValueStorage();
         $this->webhookStorage = new WebhookStorage($this->keyValueStorage, $this->clock, new NullLogger());
     }
 
@@ -600,7 +599,7 @@ class WebhookDiagnosticsTest extends TestCase
         $contextFactory = new ApiContextFactoryMock();
         $gateways = new TestGateways($client);
         $gateways->setCachedToken($contextFactory->getApiContext($this->salesChannelId));
-        $gateway = new WebhookGateway($client, $gateways->tokenGateway(), new RequestService());
+        $gateway = $gateways->webhookGateway();
 
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository(\array_fill(0, 10, $salesChannelExists ? [$this->salesChannelId] : []));

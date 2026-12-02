@@ -12,19 +12,21 @@ use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\WebhookControllerSubclass;
@@ -70,7 +72,7 @@ class WebhookControllerTest extends TestCase
 
     private WebhookController $controller;
 
-    private KeyValueStorageMock $keyValueStorage;
+    private AbstractKeyValueStorage $keyValueStorage;
 
     private WebhookStorage $webhookStorage;
 
@@ -82,7 +84,7 @@ class WebhookControllerTest extends TestCase
         );
 
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
-        $this->keyValueStorage = new KeyValueStorageMock();
+        $this->keyValueStorage = new ArrayKeyValueStorage();
         $this->webhookStorage = new WebhookStorage($this->keyValueStorage, new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
 
         $this->controller = new WebhookController(
@@ -304,7 +306,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         static::assertSame([], $this->getPayPalLogRecords());
         static::assertNull($this->webhookStorage->getLast('invalidtoken'));
-        static::assertFalse($this->keyValueStorage->has(WebhookStorage::KEY_PREFIX . \hash('xxh128', 'invalidtoken')));
+        static::assertFalse($this->keyValueStorage->has(WebhookStorage::KEY_PREFIX . Hasher::hash('invalidtoken')));
     }
 
     public function testExecuteWebhookInvalidTokenWithId(): void
