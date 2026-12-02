@@ -25,8 +25,6 @@ class ExpressCallbackStorage
     // under the last callback's prefix, so uninstalling removes it
     private const STORE_API_URL_KEY_PREFIX = self::KEY_PREFIX . 'store_api_url.';
 
-    private const STORE_API_PATH = '/store-api/';
-
     public function __construct(
         private readonly AbstractKeyValueStorage $keyValueStorage,
         private readonly ClockInterface $clock,
@@ -72,17 +70,9 @@ class ExpressCallbackStorage
     /**
      * Never throws, recording must not break the order creation
      */
-    public function recordStoreApiUrl(string $salesChannelId, string $callbackUrl): void
+    public function recordStoreApiUrl(string $salesChannelId, string $baseUrl): void
     {
         try {
-            $position = \strrpos($callbackUrl, self::STORE_API_PATH);
-            if ($position === false) {
-                return;
-            }
-
-            // the last one, a base path may contain the segment too. The rest holds the customer's context token
-            $baseUrl = \substr($callbackUrl, 0, $position);
-
             if ($this->getStoreApiUrl($salesChannelId) !== $baseUrl) {
                 $this->keyValueStorage->set(self::STORE_API_URL_KEY_PREFIX . $salesChannelId, $baseUrl);
             }

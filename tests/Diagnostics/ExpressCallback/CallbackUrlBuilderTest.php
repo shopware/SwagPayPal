@@ -110,7 +110,7 @@ class CallbackUrlBuilderTest extends TestCase
     {
         $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($storeApiUrl !== null) {
-            $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $storeApiUrl . '/store-api/paypal/express/shipping-callback/a/b');
+            $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $storeApiUrl);
         }
 
         $trustedHosts = $this->createMock(TrustedHosts::class);
