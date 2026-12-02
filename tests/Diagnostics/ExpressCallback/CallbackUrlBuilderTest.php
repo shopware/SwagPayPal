@@ -17,10 +17,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Util\TrustedHosts;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -108,7 +108,7 @@ class CallbackUrlBuilderTest extends TestCase
 
     private function createBuilder(?string $storeApiUrl = null, bool $trusted = true): CallbackUrlBuilder
     {
-        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
         if ($storeApiUrl !== null) {
             $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $storeApiUrl);
         }
