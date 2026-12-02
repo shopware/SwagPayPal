@@ -16,7 +16,6 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -34,7 +33,6 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
     public function __construct(
         private readonly ExpressShippingCallbackService $shippingCallbackService,
         private readonly LoggerInterface $logger,
-        private readonly ExpressCallbackStorage $callbackStorage,
     ) {
     }
 
@@ -68,8 +66,6 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
 
             return new JsonResponse(['error' => 'Invalid payload'], Response::HTTP_BAD_REQUEST);
         }
-
-        $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), $request->getSchemeAndHttpHost());
 
         try {
             $order = $this->shippingCallbackService->recalculateCart($callback, $salesChannelContext);

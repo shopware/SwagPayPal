@@ -14,6 +14,7 @@ use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\TwigDiagnosticsController;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\TrustedHosts;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
@@ -77,6 +78,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
             service('monolog.logger.paypal'),
         ]);
+
+    $services->set(ExpressCallbackRecordingSubscriber::class)
+        ->args([
+            service(ExpressCallbackStorage::class),
+        ])
+        ->tag('kernel.event_subscriber');
 
     // Reachability
     $services->set(HostResolver::class);

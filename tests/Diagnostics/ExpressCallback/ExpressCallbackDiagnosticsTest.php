@@ -375,7 +375,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $storage->recordCallback($salesChannel->getId(), 'https://shop.example');
         }
         if ($storeApiUrlKnown) {
-            $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example/store-api/paypal/express/shipping-callback/a/b');
+            $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example');
         }
 
         $trustedHosts = $this->createMock(TrustedHosts::class);
