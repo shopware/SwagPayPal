@@ -1,3 +1,6 @@
+# 10.10.1
+- Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
+
 # 10.10.0
 - Behebt ein Problem, bei dem das Fenster des PayPal Express Checkouts auf Produktdetail-, Listing- und Suchergebnisseiten leer blieb, wenn "Offcanvas-Warenkorb nach dem Hinzufügen eines Produkts öffnen" deaktiviert war (shopware/SwagPayPal#858)
 - Behebt ein Problem, bei dem eine abgebrochene Zahlung nicht als teilweise bezahlt markiert wurde, wenn danach ein Teilbetrag eingezogen wurde (shopware/SwagPayPal#841)

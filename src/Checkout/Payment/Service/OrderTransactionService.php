@@ -27,6 +27,16 @@ class OrderTransactionService
     ) {
     }
 
+    public function isReserved(string $paypalOrderId): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT 1
+             FROM `swag_paypal_order_transactions`
+             WHERE `paypal_order_id` = :paypalOrderId',
+            ['paypalOrderId' => $paypalOrderId],
+        );
+    }
+
     public function reserve(string $paypalOrderId, string $transactionId): void
     {
         try {
