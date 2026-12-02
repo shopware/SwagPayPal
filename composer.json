@@ -14,7 +14,8 @@
         "shopware/paypal-sdk": "^1.11.1"
     },
     "require-dev": {
-        "shopwarelabs/phpstan-shopware": "0.2.4"
+        "shopwarelabs/phpstan-shopware": "0.2.4",
+        "ucp-php-sdk/core": ">=0.0.10 <0.1.0"
     },
     "extra": {
         "shopware-plugin-class": "Swag\\PayPal\\SwagPayPal",

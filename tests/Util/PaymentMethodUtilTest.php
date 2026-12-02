@@ -119,6 +119,29 @@ class PaymentMethodUtilTest extends TestCase
         }
     }
 
+    public function testGetActivePaymentMethodIdWithoutAssignedPaymentMethod(): void
+    {
+        static::assertNull($this->paymentMethodUtil->getActivePaymentMethodId(PayPalPaymentHandler::class, TestDefaults::SALES_CHANNEL));
+    }
+
+    public function testGetActivePaymentMethodIdWithInactivePaymentMethod(): void
+    {
+        $this->assignPaymentMethods([new PayPalMethodData(static::getContainer())], false);
+
+        static::assertNull($this->paymentMethodUtil->getActivePaymentMethodId(PayPalPaymentHandler::class, TestDefaults::SALES_CHANNEL));
+    }
+
+    public function testGetActivePaymentMethodIdWithActivePaymentMethod(): void
+    {
+        $this->assignPaymentMethods([new PayPalMethodData(static::getContainer())], true);
+
+        static::assertSame(
+            $this->paymentMethodUtil->getPayPalPaymentMethodId(Context::createDefaultContext()),
+            $this->paymentMethodUtil->getActivePaymentMethodId(PayPalPaymentHandler::class, TestDefaults::SALES_CHANNEL),
+        );
+        static::assertNull($this->paymentMethodUtil->getActivePaymentMethodId(DefaultPayment::class, TestDefaults::SALES_CHANNEL));
+    }
+
     public function testGetPaymentMethodIdWithWrongHandler(): void
     {
         static::assertNull($this->paymentMethodUtil->getPaymentMethodId('non.existing.handler'));

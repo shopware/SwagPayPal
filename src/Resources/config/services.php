@@ -32,6 +32,7 @@ return static function (ContainerBuilder $container): void {
     $loader->load('setting.php');
     $loader->load('shipping.php');
     $loader->load('storefront.php');
+    $loader->load('ucp.php');
     $loader->load('util.php');
     $loader->load('webhook.php');
 
