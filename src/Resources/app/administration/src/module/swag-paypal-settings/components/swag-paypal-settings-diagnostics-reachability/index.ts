@@ -10,7 +10,7 @@ type ReachabilityResult = PayPal.Diagnostics<'reachability'>;
 
 type ReachabilityTest =
     | { status: 'testing' }
-    | { status: 'failed' }
+    | { status: 'failed'; message: string }
     | { status: 'done'; results: ReachabilityResult[] };
 
 /**
