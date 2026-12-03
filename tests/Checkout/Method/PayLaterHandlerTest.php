@@ -22,10 +22,12 @@ use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\OrdersApi\Patch\PurchaseUnitPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
@@ -44,7 +46,7 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
         $systemConfig = $this->createDefaultSystemConfig([Settings::SPB_APP_SWITCH_ENABLED => true]);
         $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
         $handler = new PayLaterHandler(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -55,13 +57,14 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
             new OrderPatchService($systemConfig, $this->getContainer()->get(PurchaseUnitPatchBuilder::class), $orderResource),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 static::createStub(OrderTransactionService::class),
             ),
             $orderResource,
             static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             new NullLogger(),
+            new TestModeScope(),
             $this->createOrderBuilder($systemConfig),
         );
         $context = Context::createDefaultContext();

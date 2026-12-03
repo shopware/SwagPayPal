@@ -27,6 +27,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\APM\AbstractAPMOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\APM\BancontactOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\APM\BlikOrderBuilder;
@@ -40,6 +41,7 @@ use Swag\PayPal\OrdersApi\Builder\APM\TrustlyOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\FullCheckoutTrait;
@@ -145,7 +147,7 @@ class APMHandlerTest extends TestCase
         $logger = new NullLogger();
 
         return new APMHandler(
-            new SettingsValidationService($systemConfig, $logger),
+            new SettingsValidationService($systemConfig, $logger, new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
             $this->getContainer()->get(StateMachineRegistry::class),
             $this->getContainer()->get(OrderExecuteService::class),
             $this->getContainer()->get(OrderPatchService::class),
@@ -154,6 +156,7 @@ class APMHandlerTest extends TestCase
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
             $logger,
+            new TestModeScope(),
             $orderBuilder,
         );
     }

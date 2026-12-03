@@ -9,12 +9,14 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\System\SystemConfig\Validation\SystemConfigValidator;
 use Shopware\PayPalSDK\Contract\Gateway\TokenGatewayInterface;
 use Shopware\PayPalSDK\Gateway\CustomerGateway;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\MerchantIntegrationsService;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsSaver;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
@@ -47,6 +49,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CredentialsUtil::class)
         ->args([
             service(SystemConfigService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(MerchantIntegrationsService::class)
@@ -70,6 +73,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SystemConfigService::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
+            service(SandboxCredentialsCheck::class),
+        ]);
+
+    $services->set(SandboxCredentialsCheck::class)
+        ->args([
+            service(SystemConfigService::class),
         ]);
 
     $services->set(SettingsSaver::class)

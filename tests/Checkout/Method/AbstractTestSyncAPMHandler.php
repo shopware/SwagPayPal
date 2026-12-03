@@ -30,6 +30,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -41,6 +42,7 @@ use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Checkout\Payment\PayPalPaymentHandlerTest;
@@ -256,7 +258,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         $handlerClass = $this->getPaymentHandlerClassName();
 
         $handler = new $handlerClass(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -283,7 +285,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
             ),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
@@ -291,9 +293,11 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                 $this->createMock(EntityRepository::class),
                 $this->createMock(EntityRepository::class),
                 null,
+                new TestModeScope(),
             ),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createMock(AbstractOrderBuilder::class),
         );
 

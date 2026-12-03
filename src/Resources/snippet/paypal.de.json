@@ -101,6 +101,9 @@
                     "estimatedTime": "%days% Tage"
                 }
             }
+        },
+        "testMode": {
+            "unavailable": "PayPal ist für Testbestellungen erst verfügbar, wenn das PayPal-Sandbox-Konto in den PayPal-Einstellungen vollständig eingerichtet ist."
         }
     }
 }

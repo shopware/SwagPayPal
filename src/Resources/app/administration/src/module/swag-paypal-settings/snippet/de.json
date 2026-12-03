@@ -65,7 +65,8 @@
     },
     "credentialsSandbox": {
       "title": "Sandbox-API-Zugangsdaten",
-      "test": "Testen"
+      "test": "Testen",
+      "testOrders": "Testbestellungen werden mit Deinem PayPal-Sandbox-Konto bezahlt. PayPal wird in Testsitzungen erst angezeigt, wenn Client-ID und Client-Secret des Kontos hinterlegt sind."
     },
     "behavior": {
       "title": "Verhalten"

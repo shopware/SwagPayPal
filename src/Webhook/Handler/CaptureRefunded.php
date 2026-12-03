@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
@@ -35,6 +36,7 @@ class CaptureRefunded extends AbstractWebhookHandler
         OrderTransactionStateHandler $orderTransactionStateHandler,
         PaymentStatusUtilV2 $paymentStatusUtil,
         OrderResource $orderResource,
+        private readonly TestModeScope $testModeScope,
     ) {
         parent::__construct($orderTransactionRepository, $orderTransactionStateHandler);
         $this->paymentStatusUtil = $paymentStatusUtil;
@@ -64,7 +66,8 @@ class CaptureRefunded extends AbstractWebhookHandler
             throw new WebhookException($this->getEventType(), \sprintf('Order transaction with ID "%s" does not contain needed custom fields', $orderTransaction->getId()));
         }
         $paypalOrderId = $customFields[SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID];
-        $paypalOrder = $this->orderResource->get($paypalOrderId, $shopwareOrder->getSalesChannelId());
+        // the PayPal order of a test order is in the sandbox
+        $paypalOrder = $this->testModeScope->runForOrder($shopwareOrder, fn () => $this->orderResource->get($paypalOrderId, $shopwareOrder->getSalesChannelId()));
 
         if ($this->isChangeAllowed($orderTransaction, OrderTransactionStates::STATE_REFUNDED)) {
             $this->paymentStatusUtil->applyRefundState($orderTransaction->getId(), $refund, $paypalOrder, $context);

@@ -26,6 +26,7 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Card;
 use Shopware\PayPalSDK\Struct\V3\PaymentToken;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenCreated;
@@ -45,6 +46,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $this->createMock(VaultTokenService::class),
             $this->createMock(PaymentTransactionStructFactory::class),
             $this->createMock(OrderResource::class),
+            new TestModeScope(),
         );
 
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_CREATED, $handler->getEventType());
@@ -105,6 +107,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $vaultTokenService,
             $paymentTransactionStructFactory,
             $orderResource,
+            new TestModeScope(),
         );
 
         $handler->invoke($webhook, $context);
@@ -137,6 +140,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $vaultTokenService,
             $this->createMock(PaymentTransactionStructFactory::class),
             $this->createMock(OrderResource::class),
+            new TestModeScope(),
         );
 
         $handler->invoke($webhook, $context);
@@ -163,6 +167,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $vaultTokenService,
             $this->createMock(PaymentTransactionStructFactory::class),
             $this->createMock(OrderResource::class),
+            new TestModeScope(),
         );
 
         $handler->invoke($webhook, $context);
@@ -196,6 +201,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $vaultTokenService,
             $this->createMock(PaymentTransactionStructFactory::class),
             $this->createMock(OrderResource::class),
+            new TestModeScope(),
         );
 
         $handler->invoke($webhook, $context);
@@ -245,6 +251,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $vaultTokenService,
             $paymentTransactionStructFactory,
             $orderResource,
+            new TestModeScope(),
         );
 
         $handler->invoke($webhook, $context);

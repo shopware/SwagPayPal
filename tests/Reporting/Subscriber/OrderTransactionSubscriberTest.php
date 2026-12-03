@@ -32,8 +32,10 @@ use Shopware\Core\System\StateMachine\Event\StateMachineStateChangeEvent;
 use Shopware\Core\System\StateMachine\StateMachineEntity;
 use Shopware\Core\System\StateMachine\Transition;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Reporting\Subscriber\OrderTransactionSubscriber;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 
 /**
@@ -64,6 +66,7 @@ class OrderTransactionSubscriberTest extends TestCase
             $this->methodDataRegistry,
             $this->transactionReportRepository,
             $this->orderTransactionRepository,
+            new TestModeScope(),
         );
     }
 
@@ -123,6 +126,21 @@ class OrderTransactionSubscriberTest extends TestCase
     {
         $transaction = $this->createTransaction('transaction-id');
         $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true]);
+
+        $this->expectTransactionSearch('transaction-id', $transaction);
+
+        $this->transactionReportRepository->expects($this->never())->method(static::anything());
+
+        $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+    }
+
+    public function testOnTransactionStateChangeWithTestOrderMarkedAsPaidWithoutPayPalPayment(): void
+    {
+        // e.g. marked as paid in the Administration, so no PayPal payment stamped the transaction as sandbox
+        $transaction = $this->createTransaction('transaction-id');
+        $transaction->setOrder(TestOrderFactory::createOrder()->assign([
+            'currency' => (new CurrencyEntity())->assign(['isoCode' => 'EUR']),
+        ]));
 
         $this->expectTransactionSearch('transaction-id', $transaction);
 

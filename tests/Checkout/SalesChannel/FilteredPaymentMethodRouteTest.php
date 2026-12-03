@@ -29,6 +29,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParamete
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\PaymentMethodTrait;
@@ -93,6 +94,19 @@ class FilteredPaymentMethodRouteTest extends TestCase
         static::assertCount(0, $this->loadPaymentMethods(new Request(['onlyAvailable' => true])));
     }
 
+    public function testRouteHidesPayPalInATestSessionWithoutSandboxCredentials(): void
+    {
+        static::assertCount(0, $this->loadPaymentMethods(new Request(['onlyAvailable' => true]), testSession: true));
+    }
+
+    public function testRouteShowsPayPalInATestSessionWithSandboxCredentials(): void
+    {
+        $this->systemConfig->set(Settings::CLIENT_ID_SANDBOX, 'sandboxClientId');
+        $this->systemConfig->set(Settings::CLIENT_SECRET_SANDBOX, 'sandboxClientSecret');
+
+        static::assertNotCount(0, $this->loadPaymentMethods(new Request(['onlyAvailable' => true]), testSession: true));
+    }
+
     public function testRouteDoesNotInterfereWithUnavailable(): void
     {
         $this->systemConfig->delete(Settings::CLIENT_ID);
@@ -101,9 +115,12 @@ class FilteredPaymentMethodRouteTest extends TestCase
         static::assertNotCount(0, $this->loadPaymentMethods(new Request()));
     }
 
-    private function loadPaymentMethods(Request $request, float $price = 25.0): PaymentMethodCollection
+    private function loadPaymentMethods(Request $request, float $price = 25.0, bool $testSession = false): PaymentMethodCollection
     {
         $salesChannelContext = $this->getContainer()->get(SalesChannelContextService::class)->get(new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, Uuid::randomHex()));
+        if ($testSession) {
+            $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+        }
 
         /** @var EntityRepository $paymentMethodRepository */
         $paymentMethodRepository = $this->getContainer()->get('payment_method.repository');

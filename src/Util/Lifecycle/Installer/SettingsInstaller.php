@@ -14,7 +14,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 
@@ -69,8 +71,8 @@ class SettingsInstaller
 
     private function validSettingsExists(): bool
     {
-        // since we don't have access to the regular service, we create it
-        $validation = new SettingsValidationService($this->systemConfig, new NullLogger());
+        // since we don't have access to the regular service, we create it, the installer never runs for a test order
+        $validation = new SettingsValidationService($this->systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfig));
 
         try {
             $validation->validate();

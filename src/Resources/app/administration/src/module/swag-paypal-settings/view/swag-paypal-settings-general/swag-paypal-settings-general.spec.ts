@@ -34,11 +34,28 @@ async function createWrapper() {
     );
 }
 
+// test orders came with `order.isTest`, the definition of the admin under test may have it or not
+const definitions = Shopware.EntityDefinition.getDefinitionRegistry() as Map<string, unknown>;
+const orderDefinition = definitions.get('order');
+
+function setOrderProperties(properties: Record<string, unknown>) {
+    Shopware.EntityDefinition.add('order', { entity: 'order', properties });
+}
+
 describe('swag-paypal-settings-general', () => {
     const store = Shopware.Store.get('swagPayPalSettings');
 
     beforeEach(() => {
         store.setConfig(null, SettingsFixture.Default);
+        setOrderProperties({});
+    });
+
+    afterAll(() => {
+        if (orderDefinition) {
+            definitions.set('order', orderDefinition);
+        } else {
+            definitions.delete('order');
+        }
     });
 
     it('should be a Vue.js component', async () => {
@@ -155,5 +172,63 @@ describe('swag-paypal-settings-general', () => {
 
         expect(live.map((setting) => settings[setting]?.vm.formAttrs.disabled)).toStrictEqual(Array(3).fill(false));
         expect(sandbox.map((setting) => settings[setting]?.vm.formAttrs.disabled)).toStrictEqual(Array(3).fill(true));
+    });
+
+    describe('test orders', () => {
+        const notice = '.swag-paypal-settings-sandbox-credentials__test-orders';
+
+        it('should keep sandbox credentials editable while live', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.set('SwagPayPal.settings.sandbox', false);
+
+            const wrapper = await createWrapper();
+
+            const components = wrapper.findAllComponents<typeof SwagPayPalSetting>({ name: 'swag-paypal-setting' });
+            const disabled = components
+                .filter((el) => el.props().path.endsWith('Sandbox'))
+                .map((el) => el.vm.formAttrs.disabled);
+
+            expect(disabled).toStrictEqual(Array(3).fill(false));
+        });
+
+        it('should tell why PayPal is missing from test sessions without sandbox credentials', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, SettingsFixture.WithCredentials);
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).text()).toContain('swag-paypal-settings.credentialsSandbox.testOrders');
+            expect(wrapper.find(`${notice} swag-paypal-onboarding-button-stub`).attributes('mode')).toBe('sandbox');
+        });
+
+        it('should not need the sandbox merchant id', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, {
+                ...SettingsFixture.WithSandboxCredentials,
+                'SwagPayPal.settings.merchantPayerIdSandbox': '',
+            });
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(false);
+        });
+
+        it('should not show the notice with sandbox credentials', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...SettingsFixture.WithSandboxCredentials });
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(false);
+        });
+
+        it('should not show the notice without test orders', async () => {
+            setOrderProperties({ orderNumber: { type: 'string' } });
+            store.setConfig(null, SettingsFixture.WithCredentials);
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(false);
+        });
     });
 });

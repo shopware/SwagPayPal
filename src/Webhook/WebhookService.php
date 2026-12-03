@@ -69,7 +69,7 @@ class WebhookService implements WebhookServiceInterface
             return self::STATUS_WEBHOOK_DISABLED;
         }
 
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+        $webhookId = $this->systemConfigService->getString($this->getWebhookIdKey(), $salesChannelId);
         if ($webhookId === '') {
             return self::STATUS_WEBHOOK_MISSING;
         }
@@ -80,7 +80,7 @@ class WebhookService implements WebhookServiceInterface
             return self::STATUS_WEBHOOK_MISSING;
         }
 
-        $webhookExecuteToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
+        $webhookExecuteToken = $this->systemConfigService->getString($this->getExecuteTokenKey(), $salesChannelId);
         $webhookUrl = $this->createWebhookUrl($webhookExecuteToken);
 
         return $registeredWebhookUrl === $webhookUrl ? self::STATUS_WEBHOOK_VALID : self::STATUS_WEBHOOK_INVALID;
@@ -88,9 +88,9 @@ class WebhookService implements WebhookServiceInterface
 
     public function registerWebhook(?string $salesChannelId): string
     {
-        $webhookExecuteToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
+        $webhookExecuteToken = $this->systemConfigService->getString($this->getExecuteTokenKey(), $salesChannelId);
 
-        if ($salesChannelId !== null && $webhookExecuteToken === $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN)) {
+        if ($salesChannelId !== null && $webhookExecuteToken === $this->systemConfigService->getString($this->getExecuteTokenKey())) {
             // inherited
             $webhookExecuteToken = '';
         }
@@ -100,9 +100,9 @@ class WebhookService implements WebhookServiceInterface
         }
 
         $webhookUrl = $this->createWebhookUrl($webhookExecuteToken);
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+        $webhookId = $this->systemConfigService->getString($this->getWebhookIdKey(), $salesChannelId);
 
-        if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString(Settings::WEBHOOK_ID)) {
+        if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString($this->getWebhookIdKey())) {
             return $this->createWebhook($salesChannelId, $webhookUrl, $webhookExecuteToken);
         }
 
@@ -142,13 +142,13 @@ class WebhookService implements WebhookServiceInterface
 
     public function deregisterWebhook(?string $salesChannelId): string
     {
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+        $webhookId = $this->systemConfigService->getString($this->getWebhookIdKey(), $salesChannelId);
 
         if ($webhookId === '') {
             return WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
         }
 
-        if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString(Settings::WEBHOOK_ID)) {
+        if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString($this->getWebhookIdKey())) {
             // inherited
             return WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
         }
@@ -166,10 +166,26 @@ class WebhookService implements WebhookServiceInterface
             $deleted = false;
         }
 
-        $this->systemConfigService->delete(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
-        $this->systemConfigService->delete(Settings::WEBHOOK_ID, $salesChannelId);
+        $this->systemConfigService->delete($this->getExecuteTokenKey(), $salesChannelId);
+        $this->systemConfigService->delete($this->getWebhookIdKey(), $salesChannelId);
 
         return $deleted ? WebhookService::WEBHOOK_DELETED : WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
+    }
+
+    /**
+     * The setting that holds the ID of the webhook at PayPal
+     */
+    protected function getWebhookIdKey(): string
+    {
+        return Settings::WEBHOOK_ID;
+    }
+
+    /**
+     * The setting that holds the token in the webhook's URL, which authenticates its events
+     */
+    protected function getExecuteTokenKey(): string
+    {
+        return Settings::WEBHOOK_EXECUTE_TOKEN;
     }
 
     private function createWebhook(
@@ -192,8 +208,8 @@ class WebhookService implements WebhookServiceInterface
                 $salesChannelId
             );
 
-            $this->systemConfigService->set(Settings::WEBHOOK_EXECUTE_TOKEN, $webhookExecuteToken, $salesChannelId);
-            $this->systemConfigService->set(Settings::WEBHOOK_ID, $webhookId, $salesChannelId);
+            $this->systemConfigService->set($this->getExecuteTokenKey(), $webhookExecuteToken, $salesChannelId);
+            $this->systemConfigService->set($this->getWebhookIdKey(), $webhookId, $salesChannelId);
 
             $this->logger->info('Registered PayPal webhook {webhookId}', Log::context(
                 code: LogCode::WEBHOOK_REGISTERED,
@@ -207,7 +223,7 @@ class WebhookService implements WebhookServiceInterface
 
             foreach ($webhooks as $webhook) {
                 if ($webhook->getUrl() === $webhookUrl) {
-                    $this->systemConfigService->set(Settings::WEBHOOK_ID, $webhook->getId(), $salesChannelId);
+                    $this->systemConfigService->set($this->getWebhookIdKey(), $webhook->getId(), $salesChannelId);
 
                     break;
                 }

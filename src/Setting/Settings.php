@@ -27,6 +27,8 @@ final class Settings
     public const SUBMIT_CART = self::SYSTEM_CONFIG_DOMAIN . 'submitCart';
     public const WEBHOOK_ID = self::SYSTEM_CONFIG_DOMAIN . 'webhookId';
     public const WEBHOOK_EXECUTE_TOKEN = self::SYSTEM_CONFIG_DOMAIN . 'webhookExecuteToken';
+    public const WEBHOOK_ID_SANDBOX = self::SYSTEM_CONFIG_DOMAIN . 'webhookIdSandbox';
+    public const WEBHOOK_EXECUTE_TOKEN_SANDBOX = self::SYSTEM_CONFIG_DOMAIN . 'webhookExecuteTokenSandbox';
     public const BRAND_NAME = self::SYSTEM_CONFIG_DOMAIN . 'brandName';
     public const LANDING_PAGE = self::SYSTEM_CONFIG_DOMAIN . 'landingPage';
     public const SEND_ORDER_NUMBER = self::SYSTEM_CONFIG_DOMAIN . 'sendOrderNumber';

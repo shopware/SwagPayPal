@@ -31,7 +31,9 @@ use Swag\PayPal\Checkout\Payment\Method\SEPAHandler;
 use Swag\PayPal\Checkout\Payment\Method\VenmoHandler;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
@@ -303,7 +305,7 @@ class CheckoutSubscriberTest extends TestCase
             Settings::SPB_CHECKOUT_ENABLED => true,
             Settings::SPB_SHOW_PAY_LATER => true,
         ], $settingsOverride));
-        $credentialsUtil = new CredentialsUtil($settings);
+        $credentialsUtil = new CredentialsUtil($settings, new TestModeScope());
 
         $localeCodeProvider = $this->getContainer()->get(LocaleCodeProvider::class);
         $router = $this->getContainer()->get('router');
@@ -384,9 +386,10 @@ class CheckoutSubscriberTest extends TestCase
         $spbMethodDataMock->method('getHandler')->willReturn(PayPalPaymentHandler::class);
 
         return new CheckoutDataSubscriber(
-            new SettingsValidationService($settings, new NullLogger()),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($settings)),
             $requestStack,
             $this->eventDispatcher,
+            new TestModeScope(),
             [
                 $acdcMethodDataMock,
                 $sepaMethodDataMock,

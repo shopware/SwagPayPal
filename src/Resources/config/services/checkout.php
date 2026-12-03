@@ -48,6 +48,8 @@ use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\FilteredPaymentMethodRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -68,6 +70,14 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $services = $containerConfigurator->services();
+
+    $services->set(TestModeScope::class)
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(CustomerOrderLoader::class)
+        ->args([
+            service('order.repository'),
+        ]);
 
     $services->set(CheckoutSubscriber::class)
         ->args([
@@ -91,6 +101,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExcludedProductValidator::class),
             service(AvailabilityService::class),
             service(MethodEligibilityStateService::class),
+            service(TestModeScope::class),
         ])
         ->tag('shopware.cart.validator')
         ->tag('subscription.cart.validator');
@@ -126,6 +137,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('monolog.logger.paypal'),
             service(PaymentTransactionStructFactory::class),
             service(SetPaymentOrderRoute::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(CustomerVaultTokenRoute::class)
@@ -133,12 +145,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('swag_paypal_vault_token.repository'),
             service(TokenResource::class),
+            service(TestModeScope::class),
+            service(CustomerOrderLoader::class),
         ]);
 
     $services->set(ClientTokenRoute::class)
         ->public()
         ->args([
             service(TokenResource::class),
+            service(TestModeScope::class),
+            service(CustomerOrderLoader::class),
         ]);
 
     $services->set(FilteredPaymentMethodRoute::class)
@@ -155,6 +171,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AvailabilityService::class),
             service('order.repository'),
             service(MethodEligibilityStateService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(AbstractCardValidator::class)
@@ -183,6 +200,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(VaultTokenService::class),
             service('order_transaction.repository'),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ]);
 
     $services->set(ACDCHandler::class)
@@ -270,6 +288,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('swag_paypal_vault_token.repository'),
             service('customer.repository'),
             service('subscription.repository')->nullOnInvalid(),
+            service(TestModeScope::class),
         ]);
 
     $services->set(ClearVaultRoute::class)
@@ -311,6 +330,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderResource::class),
             service(TransactionDataService::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ])
         ->tag('messenger.message_handler');
 };

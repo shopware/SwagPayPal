@@ -27,6 +27,7 @@ use Shopware\PayPalSDK\Contract\Struct\V2\Order\PaymentSource\VaultablePaymentSo
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\Vault;
 use Swag\PayPal\Checkout\Exception\SubscriptionTypeNotSupportedException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\Extension\CustomerExtension;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
@@ -51,6 +52,7 @@ class VaultTokenService
         private readonly EntityRepository $vaultTokenRepository,
         private readonly EntityRepository $customerRepository,
         private readonly ?EntityRepository $subscriptionRepository,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -79,6 +81,11 @@ class VaultTokenService
         }
 
         if (!$criteria->getIds()) {
+            // the saved payment methods of the customer are live ones, a test order only uses tokens of its test subscriptions
+            if ($this->testModeScope->isActive()) {
+                return null;
+            }
+
             $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
         }
 
@@ -96,6 +103,11 @@ class VaultTokenService
     {
         if ($isRecurring) {
             return $this->getAvailableToken($struct, $orderTransaction, $order, $context);
+        }
+
+        // the saved payment methods of the customer are live ones
+        if ($this->testModeScope->isActive()) {
+            return null;
         }
 
         $customerId = $order->getOrderCustomer()?->getCustomerId();
@@ -131,7 +143,10 @@ class VaultTokenService
             ], $context);
         }
 
-        $this->saveTokenToCustomer($tokenId, $orderTransaction->getPaymentMethodId(), $customerId, $context);
+        // a sandbox token of a test order must not replace a live saved payment method, only its test subscriptions use it
+        if (!$this->testModeScope->isActive()) {
+            $this->saveTokenToCustomer($tokenId, $orderTransaction->getPaymentMethodId(), $customerId, $context);
+        }
 
         if ($subscriptions = $this->getSubscriptions($struct)) {
             $this->saveTokenToSubscriptions($subscriptions, $tokenId, $orderTransaction->getPaymentMethodId(), $context);
@@ -217,7 +232,8 @@ class VaultTokenService
             return true;
         }
 
-        if ($bag && $bag->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT)) {
+        // a test session saves no payment methods for the customer, see saveToken()
+        if ($bag && $bag->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT) && !$this->testModeScope->isActive()) {
             return true;
         }
 

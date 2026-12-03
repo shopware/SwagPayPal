@@ -17,7 +17,9 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Util\PriceFormatter;
+use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Handler\CaptureDenied;
+use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
 /**
@@ -53,6 +55,23 @@ class CaptureDeniedTest extends AbstractWebhookHandlerTestCase
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_CAPTURE, $orderTransactionId);
         $reason = \sprintf('with custom ID "%s" (order transaction ID)', $orderTransactionId);
         $this->assertInvokeWithoutTransaction(WebhookEventTypes::PAYMENT_CAPTURE_DENIED, $webhook, $reason);
+    }
+
+    public function testInvokeIgnoresAnEventOfTheSandboxWebhookForALiveOrder(): void
+    {
+        $context = Context::createDefaultContext();
+        $transactionId = $this->getTransactionId($context, $this->getContainer());
+        $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_CAPTURE, $transactionId);
+        $context->addExtension(WebhookEnvironment::EXTENSION_NAME, new WebhookEnvironment(true, true));
+
+        try {
+            $this->webhookHandler->invoke($webhook, $context);
+            static::fail('The event of the sandbox changed a live order');
+        } catch (WebhookOrderTransactionInvalidIdException $e) {
+            static::assertStringContainsString('the event comes from the PayPal sandbox', $e->getMessage());
+        }
+
+        $this->assertOrderTransactionState(OrderTransactionStates::STATE_OPEN, $transactionId, $context);
     }
 
     public function testInvokeWithSameInitialState(): void

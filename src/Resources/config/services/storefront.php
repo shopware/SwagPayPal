@@ -23,10 +23,15 @@ use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Storefront\Controller\ApplePayController;
 use Swag\PayPal\Storefront\Controller\PayPalController;
+use Swag\PayPal\Storefront\Controller\ScriptConfigController;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
 use Swag\PayPal\Storefront\Data\FundingSubscriber;
 use Swag\PayPal\Storefront\Data\Service\AbstractCheckoutDataService;
@@ -79,6 +84,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->call('setContainer', [service('service_container')]);
 
+    $services->set(TestModeHintSubscriber::class)
+        ->args([
+            service(TestModeScope::class),
+            service(SandboxCredentialsCheck::class),
+            service(PaymentMethodUtil::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(ScriptConfigController::class)
+        ->public()
+        ->args([
+            service(TestModeScope::class),
+            service(CustomerOrderLoader::class),
+            service(SettingsValidationService::class),
+            service(CredentialsUtil::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
     $services->set(ReturnTokenService::class)
         ->args([
             service('shopware.jwt_config'),
@@ -116,6 +139,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service(FundingEligibilityDataService::class),
             service(PaymentMethodUtil::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -123,6 +147,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SettingsValidationService::class),
             service(VaultDataService::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -141,6 +166,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('swag_paypal_vault_token.repository'),
             service(PaymentMethodDataRegistry::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(AbstractCheckoutDataService::class)
@@ -192,6 +218,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service('request_stack'),
             service('event_dispatcher'),
+            service(TestModeScope::class),
             tagged_iterator('swag.paypal.payment.storefront.checkout.data'),
         ])
         ->tag('kernel.event_subscriber');

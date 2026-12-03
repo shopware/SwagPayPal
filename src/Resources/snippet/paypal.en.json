@@ -101,6 +101,9 @@
                     "estimatedTime": "%days% days"
                 }
             }
+        },
+        "testMode": {
+            "unavailable": "PayPal isn't available for test orders until the PayPal sandbox account is completely set up in the PayPal settings."
         }
     }
 }

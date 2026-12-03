@@ -39,6 +39,7 @@ use Shopware\Storefront\Page\Product\ProductPage;
 use Shopware\Storefront\Page\Product\ProductPageLoadedEvent;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -98,7 +99,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
             $router,
             $this->paymentMethodUtil,
             $this->systemConfigService,
-            new CredentialsUtil($this->systemConfigService),
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             new CartPriceService(new PriceFormatter()),
             $this->payLaterMethodData
         );
@@ -267,7 +268,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
             $this->getContainer()->get('router'),
             $this->paymentMethodUtil,
             $this->systemConfigService,
-            new CredentialsUtil($this->systemConfigService),
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             $this->getContainer()->get(CartPriceService::class),
             $payLaterMethodData
         );

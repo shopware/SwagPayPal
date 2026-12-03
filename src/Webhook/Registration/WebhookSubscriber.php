@@ -64,6 +64,9 @@ class WebhookSubscriber implements EventSubscriberInterface
                     exception: $e,
                 ));
             }
+
+            // the webhook of the sales channel's sandbox account for its test orders
+            $this->webhookSystemConfigHelper->deregisterSandboxWebhook($salesChannelId);
         }
     }
 
