@@ -30,7 +30,7 @@
         class="swag-paypal-settings-diagnostics-twig__failed"
         variant="critical"
     >
-        {{ $t('swag-paypal-settings.diagnostics.twig.failed') }}
+        {{ $t('swag-paypal-settings.diagnostics.twig.failed', { message: check.message }) }}
     </mt-banner>
 
     <div
