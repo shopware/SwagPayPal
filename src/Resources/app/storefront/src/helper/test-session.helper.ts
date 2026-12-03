@@ -1,3 +1,4 @@
+import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
 import { RequestHelper } from './request.helper';
 
 export type ScriptConfig =
@@ -17,14 +18,14 @@ export type ScriptConfig =
  */
 export class TestSessionHelper {
     /**
-     * Core sets this cookie during a test session. It is only a hint, the route decides from the session.
+     * The name of the cookie core sets during a test session. It is only a hint, the route decides from the session.
      */
-    private static readonly MARKER_COOKIE = 'sw-test-session=1';
+    private static readonly MARKER_COOKIE = 'sw-test-session';
 
     private static configs: Record<string, Promise<ScriptConfig>> = {};
 
     public static isTestSession(): boolean {
-        return document.cookie.split(';').some((cookie) => cookie.trim() === this.MARKER_COOKIE);
+        return Boolean(CookieStorageHelper.getItem(this.MARKER_COOKIE));
     }
 
     /**
