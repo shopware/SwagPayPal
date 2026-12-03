@@ -190,11 +190,19 @@ describe('swag-paypal-settings-diagnostics-twig', () => {
         Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
 
-        const wrapper = await createWrapper(() => Promise.reject({ response: { data: { errors: [{ code: 'SYSTEM__INTERNAL', detail: 'Something broke' }] } } }));
+        const wrapper = await createWrapper(() => Promise.reject({ response: { data: { errors: [
+            { code: 'SYSTEM__INTERNAL', detail: 'Something broke' },
+            { code: 'SYSTEM__INTERNAL', detail: 'And more' },
+        ] } } }), {
+            $t: (key: string, params?: { message?: string }) => `${key} ${params?.message ?? ''}`,
+        });
         await flushPromises();
 
-        expect(wrapper.find('.swag-paypal-settings-diagnostics-twig__failed').exists()).toBe(true);
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        const failed = wrapper.find('.swag-paypal-settings-diagnostics-twig__failed').text();
+        expect(failed).toContain('Something broke');
+        expect(failed).toContain('And more');
+        expect(failed).not.toContain('<br>');
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.find('.swag-paypal-settings-diagnostics-twig__check-button').attributes('disabled')).toBeUndefined();
     });
 

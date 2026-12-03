@@ -4,7 +4,7 @@ export type DiagnosticsCheckName = 'twig';
 
 export type DiagnosticsCheck<Result = unknown> =
     | { status: 'checking' }
-    | { status: 'failed' }
+    | { status: 'failed'; message: string }
     | { status: 'done'; result: Result };
 
 /**
@@ -67,14 +67,10 @@ export default Shopware.Mixin.register('swag-paypal-diagnostics-check', Shopware
             try {
                 result = await this.SwagPayPalDiagnosticsService[this.checkName](salesChannelId);
             } catch (errorResponse) {
-                this.checks[salesChannelId] = { status: 'failed' };
-
-                this.createNotificationError({
-                    title: this.$t(`swag-paypal-settings.diagnostics.${this.checkName}.title`),
-                    message: this.$t(`swag-paypal-settings.diagnostics.${this.checkName}.errorMessage`, {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
+                this.checks[salesChannelId] = {
+                    status: 'failed',
+                    message: this.createMessageFromError(errorResponse as PayPal.ServiceError, ' '),
+                };
 
                 return;
             }
