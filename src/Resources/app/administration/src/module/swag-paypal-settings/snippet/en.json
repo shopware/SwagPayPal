@@ -153,8 +153,7 @@
         "subtitle": "PayPal calls this shop to update the shipping costs when a buyer changes the shipping method in the PayPal dialog.",
         "buttonCheck": "Check again",
         "selectSalesChannel": "Select a Sales Channel to check its callback.",
-        "failed": "The callback couldn't be checked.",
-        "errorMessage": "The callback couldn't be checked:<br>{message}",
+        "failed": "The callback couldn't be checked: {message}",
         "status": {
           "inactive": {
             "title": "Express Checkout isn't active",
@@ -202,7 +201,6 @@
         "title": "Reachability",
         "description": "Sends a test request to the URLs PayPal calls, like PayPal does. It runs from this server, so a pass means the URL answers here, not that PayPal gets through.",
         "failed": "The reachability couldn't be tested",
-        "errorMessage": "The reachability couldn't be tested:<br>{message}",
         "labelStatusCode": "Status code",
         "labelLocation": "Redirects to",
         "labelAddresses": "Addresses",

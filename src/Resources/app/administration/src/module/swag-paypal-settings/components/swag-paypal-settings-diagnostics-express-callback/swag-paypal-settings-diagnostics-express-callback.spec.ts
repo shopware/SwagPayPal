@@ -372,11 +372,12 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
 
         const wrapper = await createWrapper({
             expressCallback: () => Promise.reject(error),
+            translate: jest.fn((key: string, params?: { message?: string }) => `${key} ${params?.message ?? ''}`),
         });
         await flushPromises();
 
-        expect(wrapper.find(`${BLOCK}__failed`).exists()).toBe(true);
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        expect(wrapper.find(`${BLOCK}__failed`).text()).toContain('Something broke');
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.vm.SwagPayPalDiagnosticsService.expressCallbackReachability).not.toHaveBeenCalled();
     });
 
@@ -389,7 +390,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         });
         await flushPromises();
 
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.find(`${REACHABILITY}__failed`).exists()).toBe(true);
         expect(wrapper.find(`${BLOCK}__check-button`).attributes('disabled')).toBeUndefined();
     });
