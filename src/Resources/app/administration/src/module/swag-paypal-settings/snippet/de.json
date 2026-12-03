@@ -153,8 +153,7 @@
         "subtitle": "PayPal ruft diesen Shop auf, um die Versandkosten zu aktualisieren, wenn Käufer im PayPal-Dialog die Versandart wechseln.",
         "buttonCheck": "Erneut prüfen",
         "selectSalesChannel": "Wähle einen Verkaufskanal aus, um seinen Callback zu prüfen.",
-        "failed": "Der Callback konnte nicht geprüft werden.",
-        "errorMessage": "Der Callback konnte nicht geprüft werden:<br>{message}",
+        "failed": "Der Callback konnte nicht geprüft werden: {message}",
         "status": {
           "inactive": {
             "title": "Express Checkout ist nicht aktiv",
@@ -202,7 +201,6 @@
         "title": "Erreichbarkeit",
         "description": "Sendet eine Testanfrage an die URLs, die PayPal aufruft. Die Anfrage läuft von diesem Server aus, daher heißt ein Erfolg, dass die URL hier antwortet, nicht dass PayPal durchkommt.",
         "failed": "Die Erreichbarkeit konnte nicht getestet werden",
-        "errorMessage": "Die Erreichbarkeit konnte nicht getestet werden:<br>{message}",
         "labelStatusCode": "Statuscode",
         "labelLocation": "Leitet weiter zu",
         "labelAddresses": "Adressen",

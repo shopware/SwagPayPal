@@ -94,13 +94,16 @@ describe('swag-paypal-settings-diagnostics-reachability', () => {
         expect(onBusyChange.mock.calls).toEqual([[true], [false]]);
     });
 
-    it('should show a failed test as a critical item and notify', async () => {
+    it('should show a failed test as a critical item with its reason', async () => {
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
-        const wrapper = await createWrapper({}, { callback: () => Promise.reject({ response: { data: { errors: [] } } }) });
+        const error = { response: { data: { errors: [{ code: 'SYSTEM__INTERNAL', detail: 'Something broke' }] } } };
+        const wrapper = await createWrapper({}, { callback: () => Promise.reject(error) });
         await flushPromises();
 
-        expect(itemStatus(wrapper.find(`${BLOCK}__failed`).classes())).toBe('swag-paypal-settings-diagnostics-item--error');
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        const failed = wrapper.find(`${BLOCK}__failed`);
+        expect(itemStatus(failed.classes())).toBe('swag-paypal-settings-diagnostics-item--error');
+        expect(failed.find('.swag-paypal-settings-diagnostics-item__subtitle').text()).toBe('Something broke');
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.emitted('busy-change')).toEqual([[true], [false]]);
     });
 
