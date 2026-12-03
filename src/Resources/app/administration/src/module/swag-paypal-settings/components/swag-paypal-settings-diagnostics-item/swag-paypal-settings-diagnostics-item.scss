@@ -1,3 +1,5 @@
+@import "../../diagnostics-badge";
+
 $statuses: (
     error: critical,
     warning: attention,
@@ -65,20 +67,7 @@ $statuses: (
     }
 
     &__badge {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        gap: var(--scale-size-4);
-        height: var(--scale-size-20);
-        padding: 0 var(--scale-size-8);
-        border: 1px solid var(--color-border-primary-default);
-        border-radius: var(--border-radius-round);
-        background-color: var(--color-background-secondary-default);
-        color: var(--color-text-primary-default);
-        font-size: var(--font-size-2xs);
-        font-weight: var(--font-weight-medium);
-        line-height: var(--font-line-height-2xs);
-        white-space: nowrap;
+        @include swag-paypal-diagnostics-badge;
     }
 
     @each $status, $tone in $statuses {
@@ -88,8 +77,7 @@ $statuses: (
         }
 
         &--#{$status} &__badge {
-            border-color: var(--color-border-#{$tone}-default);
-            background-color: var(--color-background-#{$tone}-default);
+            @include swag-paypal-diagnostics-badge-tone($tone);
 
             .mt-icon {
                 color: var(--color-icon-#{$tone}-default);
