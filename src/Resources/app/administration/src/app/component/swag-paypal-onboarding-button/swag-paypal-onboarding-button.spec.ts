@@ -114,6 +114,49 @@ describe('swag-paypal-onboarding-button', () => {
         });
     });
 
+    describe('test orders', () => {
+        // test orders came with `order.isTest`, the definition of the admin under test may have it or not
+        const definitions = Shopware.EntityDefinition.getDefinitionRegistry() as Map<string, unknown>;
+        const orderDefinition = definitions.get('order');
+
+        afterEach(() => {
+            if (orderDefinition) {
+                definitions.set('order', orderDefinition);
+            } else {
+                definitions.delete('order');
+            }
+        });
+
+        it('should keep a live sales channel live when connecting a sandbox account for them', async () => {
+            Shopware.EntityDefinition.add('order', { entity: 'order', properties: { isTest: { type: 'boolean' } } });
+            const wrapper = await createWrapper();
+            const store = Shopware.Store.get('swagPayPalSettings');
+
+            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
+            wrapper.setProps({ mode: 'sandbox' });
+            await wrapper.vm.$nextTick();
+
+            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+
+            expect(store.get('SwagPayPal.settings.sandbox')).toBe(false);
+            expect(store.get('SwagPayPal.settings.clientIdSandbox')).toBe('client-id');
+        });
+
+        it('should switch to sandbox when connecting a sandbox account without them', async () => {
+            Shopware.EntityDefinition.add('order', { entity: 'order', properties: {} });
+            const wrapper = await createWrapper();
+            const store = Shopware.Store.get('swagPayPalSettings');
+
+            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
+            wrapper.setProps({ mode: 'sandbox' });
+            await wrapper.vm.$nextTick();
+
+            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+
+            expect(store.get('SwagPayPal.settings.sandbox')).toBe(true);
+        });
+    });
+
     it('should have right onboarding url', async () => {
         const wrapper = await createWrapper();
 

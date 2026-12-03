@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\Storefront\Data\Struct\VaultData;
 use Swag\PayPal\Util\Lifecycle\Method\ACDCMethodData;
@@ -27,6 +28,7 @@ class VaultDataService
     public function __construct(
         private readonly EntityRepository $vaultRepository,
         private readonly PaymentMethodDataRegistry $paymentMethodDataRegistry,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -39,6 +41,11 @@ class VaultDataService
 
         $paymentMethod = $this->paymentMethodDataRegistry->getPaymentMethodByHandler($context->getPaymentMethod()->getHandlerIdentifier());
         if ($paymentMethod === null) {
+            return null;
+        }
+
+        // a test session never offers or saves payment methods of the customer, see VaultTokenService::saveToken()
+        if ($this->testModeScope->isActive()) {
             return null;
         }
 

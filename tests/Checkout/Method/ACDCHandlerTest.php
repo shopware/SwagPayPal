@@ -51,6 +51,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -58,6 +59,7 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -108,6 +110,7 @@ class ACDCHandlerTest extends TestCase
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
+            new TestModeScope(),
             $this->orderBuilder = $this->createMock(ACDCOrderBuilder::class),
             $this->acdcValidator = $this->createMock(CardValidatorInterface::class),
         );
@@ -884,6 +887,54 @@ class ACDCHandlerTest extends TestCase
             $paymentTransaction,
             $context,
         );
+    }
+
+    public function testRecurringOfATestOrderRunsInTestMode(): void
+    {
+        if (!\class_exists(SubscriptionDefinition::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $testModeScope = new TestModeScope();
+        $handler = new ACDCHandler(
+            $this->settingsValidationService,
+            $this->stateMachineRegistry,
+            $this->orderExecuteService,
+            $this->orderPatchService,
+            $this->transactionDataService,
+            $this->orderResource,
+            $this->vaultTokenService,
+            $this->orderTransactionRepository,
+            new NullLogger(),
+            $testModeScope,
+            $this->orderBuilder,
+            $this->acdcValidator,
+        );
+
+        $order = TestOrderFactory::createOrder();
+        $order->setId('orderId');
+        $order->setSalesChannelId('salesChannelId');
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId('orderTransactionId');
+        $transaction->setOrder($order);
+        $this->orderTransactionRepository->addSearch([$transaction]);
+
+        $payPalOrder = $this->createOrderObject();
+        $this->vaultTokenService->method('getSubscriptions')->willReturn(new SubscriptionCollection());
+        $this->orderBuilder->method('getRecurringOrder')->willReturn($payPalOrder);
+        $this->orderExecuteService->method('captureOrAuthorizeOrder')->willReturn($payPalOrder);
+        $this->orderResource
+            ->expects($this->once())
+            ->method('create')
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
+                static::assertTrue($testModeScope->isActive(), 'A renewal of a test subscription must be charged in the sandbox');
+
+                return $payPalOrder;
+            });
+
+        $handler->recurring(new PaymentTransactionStruct('orderTransactionId', null), Context::createDefaultContext());
+
+        static::assertFalse($testModeScope->isActive());
     }
 
     #[DataProvider('successfulTransactionStateProvider')]

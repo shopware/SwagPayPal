@@ -23,6 +23,7 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Util\ShopwareCartTransformer;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\Request;
@@ -68,6 +69,7 @@ class CreateCartRouteTest extends TestCase
             $this->registerRoute,
             $this->orderBuilder,
             $this->orderResource,
+            new TestModeScope(),
         );
     }
 

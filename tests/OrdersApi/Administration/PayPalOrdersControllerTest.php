@@ -11,15 +11,20 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Administration\Exception\OrderNotFoundException;
 use Swag\PayPal\OrdersApi\Administration\Exception\RequestParameterInvalidException;
 use Swag\PayPal\OrdersApi\Administration\PayPalOrdersController;
@@ -28,6 +33,7 @@ use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\RestApi\V2\Resource\RefundResource;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -383,6 +389,43 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         }
     }
 
+    public function testRefundCaptureOfATestOrderRunsInTestMode(): void
+    {
+        $order = TestOrderFactory::createOrder();
+        $order->setId('orderId');
+        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId('orderTransactionId');
+        $transaction->setOrder($order);
+
+        $testModeScope = new TestModeScope();
+        $captureResource = $this->createMock(CaptureResource::class);
+        $captureResource
+            ->expects($this->once())
+            ->method('refund')
+            ->willReturnCallback(static function () use ($testModeScope): Refund {
+                static::assertTrue($testModeScope->isActive(), 'A test order must be refunded in the sandbox');
+
+                return (new Refund())->assign(['id' => 'refundId', 'status' => ConstantsV2::ORDER_REFUND_PENDING]);
+            });
+
+        $controller = new PayPalOrdersController(
+            $this->createMock(OrderResource::class),
+            $this->createMock(AuthorizationResource::class),
+            $captureResource,
+            $this->createMock(RefundResource::class),
+            new StaticEntityRepository([new OrderTransactionCollection([$transaction])]),
+            $this->createMock(PaymentStatusUtilV2::class),
+            new CaptureRefundCreator(new PriceFormatter()),
+            $this->createPayPalLogger(),
+            $testModeScope,
+        );
+
+        $controller->refundCapture('orderTransactionId', 'captureId', 'paypalOrderId', Context::createDefaultContext(), $this->createCaptureRefundRequest());
+
+        static::assertFalse($testModeScope->isActive());
+    }
+
     private function createController(?PaymentStatusUtilV2 $paymentStatusUtil = null): PayPalOrdersController
     {
         $orderTransactionRepo = new OrderTransactionRepoMock();
@@ -400,6 +443,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
                 new PriceFormatter()
             ),
             $this->createPayPalLogger(),
+            new TestModeScope(),
         );
     }
 
@@ -420,6 +464,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
             $paymentStatusUtil,
             new CaptureRefundCreator(new PriceFormatter()),
             $this->createPayPalLogger(),
+            new TestModeScope(),
         );
     }
 

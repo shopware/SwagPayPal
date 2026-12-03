@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -30,7 +31,7 @@ class SettingsValidatorServiceTest extends TestCase
 
         // If the settings are invalid, an exception gets thrown.
         // That means able to assert after this statement, everything is fine.
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $validationService->validate();
         $validationService->validate(TestDefaults::SALES_CHANNEL);
         static::expectNotToPerformAssertions();
@@ -42,7 +43,7 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings->set(Settings::CLIENT_ID, 'SomeClientId', TestDefaults::SALES_CHANNEL);
         $systemSettings->set(Settings::CLIENT_SECRET, 'SomeClientSecret', TestDefaults::SALES_CHANNEL);
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $validationService->validate(TestDefaults::SALES_CHANNEL);
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
@@ -57,7 +58,7 @@ class SettingsValidatorServiceTest extends TestCase
 
         // If the settings are invalid, an exception gets thrown.
         // That means able to assert after this statement, everything is fine.
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $validationService->validate();
         $validationService->validate(TestDefaults::SALES_CHANNEL);
         static::expectNotToPerformAssertions();
@@ -70,7 +71,7 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings->set(Settings::CLIENT_SECRET_SANDBOX, 'SomeClientSecret');
         $systemSettings->set(Settings::SANDBOX, false);
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
     }
@@ -82,7 +83,7 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings->set(Settings::CLIENT_SECRET, 'SomeClientSecret');
         $systemSettings->set(Settings::SANDBOX, true);
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
     }
@@ -92,7 +93,7 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings = SystemConfigServiceMock::createWithoutCredentials();
         $systemSettings->set(Settings::CLIENT_ID, 'SomeClientId');
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
     }
@@ -101,7 +102,7 @@ class SettingsValidatorServiceTest extends TestCase
     {
         $systemSettings = SystemConfigServiceMock::createWithoutCredentials();
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
     }
@@ -112,7 +113,7 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings->set(Settings::CLIENT_ID_SANDBOX, 'SomeClientId');
         $systemSettings->set(Settings::SANDBOX, true);
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
     }
@@ -122,8 +123,37 @@ class SettingsValidatorServiceTest extends TestCase
         $systemSettings = SystemConfigServiceMock::createWithoutCredentials();
         $systemSettings->set(Settings::SANDBOX, true);
 
-        $validationService = new SettingsValidationService($systemSettings, new NullLogger());
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), new TestModeScope());
         $this->expectException(PayPalSettingsInvalidException::class);
         $validationService->validate();
+    }
+
+    public function testTestModeNeedsSandboxCredentialsOfALiveSalesChannel(): void
+    {
+        $systemSettings = SystemConfigServiceMock::createWithoutCredentials();
+        $systemSettings->set(Settings::CLIENT_ID, 'SomeClientId');
+        $systemSettings->set(Settings::CLIENT_SECRET, 'SomeClientSecret');
+        $scope = new TestModeScope();
+
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), $scope);
+        $validationService->validate();
+
+        $this->expectExceptionObject(new PayPalSettingsInvalidException(Settings::CLIENT_ID_SANDBOX));
+        $scope->run(true, static fn () => $validationService->validate());
+    }
+
+    public function testTestModeWithCompleteSandboxCredentials(): void
+    {
+        $systemSettings = SystemConfigServiceMock::createWithoutCredentials();
+        // like a sales channel set to sandbox, test orders need no merchant ID
+        $systemSettings->set(Settings::CLIENT_ID_SANDBOX, 'SomeClientId', TestDefaults::SALES_CHANNEL);
+        $systemSettings->set(Settings::CLIENT_SECRET_SANDBOX, 'SomeClientSecret', TestDefaults::SALES_CHANNEL);
+        $scope = new TestModeScope();
+
+        $validationService = new SettingsValidationService($systemSettings, new NullLogger(), $scope);
+        $scope->run(true, static fn () => $validationService->validate(TestDefaults::SALES_CHANNEL));
+
+        $this->expectExceptionObject(new PayPalSettingsInvalidException(Settings::CLIENT_ID_SANDBOX));
+        $scope->run(true, static fn () => $validationService->validate());
     }
 }

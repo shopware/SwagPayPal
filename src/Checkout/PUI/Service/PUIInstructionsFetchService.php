@@ -17,10 +17,12 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Exception\IllegalTransitionException;
 use Shopware\Core\System\StateMachine\Exception\UnnecessaryTransitionException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\PayUponInvoice;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
 use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 
@@ -35,6 +37,7 @@ class PUIInstructionsFetchService
         private readonly OrderResource $orderResource,
         private readonly OrderTransactionStateHandler $orderTransactionStateHandler,
         private readonly TransactionDataService $transactionDataService,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -55,7 +58,9 @@ class PUIInstructionsFetchService
             throw OrderException::orderTransactionNotFound($transaction->getId());
         }
 
-        $order = $this->orderResource->get($paypalOrderId, $salesChannelId);
+        // the instructions of a test order come from the sandbox
+        $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
+
         try {
             if ($order->getStatus() === ConstantsV2::ORDER_APPROVED) {
                 $this->orderTransactionStateHandler->authorize($transaction->getId(), $context);

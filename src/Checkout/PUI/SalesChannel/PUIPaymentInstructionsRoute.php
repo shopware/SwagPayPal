@@ -63,7 +63,7 @@ class PUIPaymentInstructionsRoute extends AbstractPUIPaymentInstructionsRoute
     {
         /** @var OrderTransactionEntity|null $transaction */
         $transaction = $this->orderTransactionRepository->search(
-            (new Criteria([$transactionId]))->addAssociation('stateMachineState'),
+            (new Criteria([$transactionId]))->addAssociation('stateMachineState')->addAssociation('order'),
             $salesChannelContext->getContext()
         )->getEntities()->first();
 

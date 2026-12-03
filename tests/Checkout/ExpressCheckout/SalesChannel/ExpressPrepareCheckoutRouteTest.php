@@ -28,6 +28,7 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\CheckoutRouteTrait;
@@ -157,7 +158,8 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
-            new NullLogger()
+            new NullLogger(),
+            new TestModeScope(),
         );
     }
 

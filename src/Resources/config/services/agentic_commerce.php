@@ -44,6 +44,7 @@ use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Util\ShopwareCartTransformer;
 use Swag\PayPal\AgenticCommerce\Validation\ValidationIssues;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -103,6 +104,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RegisterRoute::class),
             service(PayPalOrderBuilder::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(GetCartRoute::class)
@@ -132,6 +134,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderResource::class),
             service(PayPalPaymentHandler::class),
             service(PayPalCartTransformer::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(ValidationIssues::class)

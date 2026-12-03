@@ -42,6 +42,7 @@ use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
@@ -70,6 +71,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
         private readonly PaymentMethodUtil $paymentMethodUtil,
         private readonly ExcludedProductValidator $excludedProductValidator,
         private readonly EntityRepository $customerRepository,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -107,66 +109,75 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
      */
     public function addExpressCheckoutDataToPage(PageLoadedEvent $event): void
     {
-        $addProductToCart = $event instanceof ProductPageLoadedEvent
-            || $event instanceof NavigationPageLoadedEvent
-            || $event instanceof SearchPageLoadedEvent;
+        // cacheable output uses the configured environment, see TestModeScope::runForPage()
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            $addProductToCart = $event instanceof ProductPageLoadedEvent
+                || $event instanceof NavigationPageLoadedEvent
+                || $event instanceof SearchPageLoadedEvent;
 
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData(
-            $event,
-            $addProductToCart
-        );
+            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData(
+                $event,
+                $addProductToCart
+            );
 
-        if ($expressCheckoutButtonData === null) {
-            return;
-        }
+            if ($expressCheckoutButtonData === null) {
+                return;
+            }
 
-        if ($event instanceof ProductPageLoadedEvent
-            && $this->excludedProductValidator->isProductExcluded($event->getPage()->getProduct(), $event->getSalesChannelContext())) {
-            return;
-        }
+            if ($event instanceof ProductPageLoadedEvent
+                && $this->excludedProductValidator->isProductExcluded($event->getPage()->getProduct(), $event->getSalesChannelContext())) {
+                return;
+            }
 
-        if (!$addProductToCart
-            && $this->excludedProductValidator->cartContainsExcludedProduct($event->getPage()->getCart(), $event->getSalesChannelContext())) {
-            return;
-        }
+            if (!$addProductToCart
+                && $this->excludedProductValidator->cartContainsExcludedProduct($event->getPage()->getCart(), $event->getSalesChannelContext())) {
+                return;
+            }
 
-        $event->getPage()->addExtension(
-            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-            $expressCheckoutButtonData
-        );
+            $event->getPage()->addExtension(
+                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+                $expressCheckoutButtonData
+            );
+        });
     }
 
     public function addExpressCheckoutDataToPagelet(PageletLoadedEvent $event): void
     {
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event, true);
+        // cacheable output uses the configured environment, see TestModeScope::runForPage()
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event, true);
 
-        if ($expressCheckoutButtonData === null) {
-            return;
-        }
+            if ($expressCheckoutButtonData === null) {
+                return;
+            }
 
-        if ($event instanceof QuickviewPageletLoadedEvent
-            && $this->excludedProductValidator->isProductExcluded($event->getPagelet()->getProduct(), $event->getSalesChannelContext())) {
-            return;
-        }
+            if ($event instanceof QuickviewPageletLoadedEvent
+                && $this->excludedProductValidator->isProductExcluded($event->getPagelet()->getProduct(), $event->getSalesChannelContext())) {
+                return;
+            }
 
-        $event->getPagelet()->addExtension(
-            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-            $expressCheckoutButtonData
-        );
+            $event->getPagelet()->addExtension(
+                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+                $expressCheckoutButtonData
+            );
+        });
     }
 
     public function addExpressCheckoutDataToBuyBoxSwitch(SwitchBuyBoxVariantEvent $event): void
     {
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event);
+        // cacheable output uses the configured environment, see TestModeScope::runForPage()
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event);
 
-        if ($expressCheckoutButtonData === null) {
-            return;
-        }
+            if ($expressCheckoutButtonData === null) {
+                return;
+            }
 
-        $event->getProduct()->addExtension(
-            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-            $expressCheckoutButtonData
-        );
+            $event->getProduct()->addExtension(
+                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+                $expressCheckoutButtonData
+            );
+        });
     }
 
     /**

@@ -36,6 +36,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
@@ -94,6 +95,7 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
+            new TestModeScope(),
             $this->orderBuilder = $this->createMock(VenmoOrderBuilder::class),
         );
     }
@@ -226,7 +228,7 @@ Subscription not found', '/') . '\z/');
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 
         $handler = new VenmoHandler(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -253,7 +255,7 @@ Subscription not found', '/') . '\z/');
             ),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
@@ -261,9 +263,11 @@ Subscription not found', '/') . '\z/');
                 $this->createMock(EntityRepository::class),
                 $this->createMock(EntityRepository::class),
                 null,
+                new TestModeScope(),
             ),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createMock(VenmoOrderBuilder::class),
         );
 

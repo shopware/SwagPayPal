@@ -18,9 +18,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -32,6 +34,7 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
@@ -70,6 +73,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
             $container->get(PUIInstructionsFetchService::class),
             $this->createMock(TransactionDataService::class),
             $this->createMock(OrderResource::class),
+            new TestModeScope(),
         );
 
         $webhookService = $this->createMock(WebhookServiceInterface::class);
@@ -87,6 +91,8 @@ class WebhookControllerPaymentStatusTest extends TestCase
             $logger,
             $webhookService,
             $systemConfigRepo,
+            new StaticSystemConfigService(),
+            $this->createMock(WebhookSystemConfigHelper::class),
         );
     }
 

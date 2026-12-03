@@ -31,6 +31,7 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\Tracker;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessage;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessageHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
@@ -62,6 +63,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             $this->orderDeliveryRepository,
             $this->orderResource,
             $this->createPayPalLogger(),
+            new TestModeScope(),
         );
     }
 

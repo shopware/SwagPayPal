@@ -31,6 +31,7 @@ use Shopware\Storefront\Pagelet\Footer\FooterPageletLoadedEvent;
 use Swag\PayPal\Checkout\Payment\Method\SEPAHandler;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -72,13 +73,13 @@ class FundingSubscriberTest extends TestCase
     {
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
 
-        $credentialsUtil = new CredentialsUtil($this->systemConfigService);
+        $credentialsUtil = new CredentialsUtil($this->systemConfigService, new TestModeScope());
 
         $localeCodeProvider = $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
         $localeCodeProvider->method('getFormattedLocaleCode')->willReturn('en_GB');
 
         $router = $this->router = $this->createMock(RouterInterface::class);
-        $router->expects($this->atMost(2))->method('generate')->willReturn('/paypal/payment-method-eligibility');
+        $router->expects($this->atMost(3))->method('generate')->willReturn('/paypal/payment-method-eligibility');
 
         $this->session = new Session(new MockArraySessionStorage());
         $this->session->set(MethodEligibilityRoute::SESSION_KEY, [SEPAHandler::class]);
@@ -96,7 +97,7 @@ class FundingSubscriberTest extends TestCase
                 || $handlerIdentifier === [SEPAHandler::class]);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService = new FundingEligibilityDataService(
                 $credentialsUtil,
                 $this->systemConfigService,
@@ -107,6 +108,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
     }
 
@@ -174,9 +176,10 @@ class FundingSubscriberTest extends TestCase
             ->willReturn(false);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -219,9 +222,9 @@ class FundingSubscriberTest extends TestCase
             ->willReturnCallback(static fn (SalesChannelContext $context, ?array $handlerIdentifier = null): bool => $handlerIdentifier !== [SEPAHandler::class]);
 
         $subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             new FundingEligibilityDataService(
-                new CredentialsUtil($this->systemConfigService),
+                new CredentialsUtil($this->systemConfigService, new TestModeScope()),
                 $this->systemConfigService,
                 $this->localeCodeProvider,
                 $this->router,
@@ -230,6 +233,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();

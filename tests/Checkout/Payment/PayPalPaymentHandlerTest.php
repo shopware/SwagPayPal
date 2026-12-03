@@ -42,6 +42,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -766,6 +767,7 @@ class PayPalPaymentHandlerTest extends TestCase
             $this->createMock(VaultTokenService::class),
             $this->createMock(EntityRepository::class),
             new NullLogger(),
+            new TestModeScope(),
             $orderBuilder ?? $this->createMock(AbstractOrderBuilder::class),
         ];
     }
@@ -789,7 +791,7 @@ class PayPalPaymentHandlerTest extends TestCase
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 
         $handler = new PayPalPaymentHandler(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -816,13 +818,14 @@ class PayPalPaymentHandlerTest extends TestCase
             ),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
             $vaultTokenService ?? $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createOrderBuilder($systemConfig),
         );
 

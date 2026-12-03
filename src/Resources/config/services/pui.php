@@ -19,6 +19,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -72,6 +73,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderResource::class),
             service(OrderTransactionStateHandler::class),
             service(TransactionDataService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(PUISubscriber::class)
@@ -79,6 +81,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service(PUIFraudNetDataService::class),
             service(PUIPaymentInstructionDataService::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 

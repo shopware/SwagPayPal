@@ -57,6 +57,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutSubscriber;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -572,11 +573,11 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $router,
                 $this->getContainer()->get(PaymentMethodUtil::class),
                 $settings,
-                new CredentialsUtil($settings),
+                new CredentialsUtil($settings, new TestModeScope()),
                 new CartPriceService(new PriceFormatter()),
                 new PayLaterMethodData($this->getContainer())
             ),
-            new SettingsValidationService($settings, new NullLogger()),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $settings,
             $this->getContainer()->get(PaymentMethodUtil::class),
             new ExcludedProductValidator(
@@ -584,6 +585,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $this->createMock(SalesChannelRepository::class)
             ),
             $this->createMock(EntityRepository::class),
+            new TestModeScope(),
         );
     }
 

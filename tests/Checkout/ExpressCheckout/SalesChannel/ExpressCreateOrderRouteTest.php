@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\Exception\OrderZeroValueException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -78,6 +79,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(RouterInterface::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         static::expectException(OrderZeroValueException::class);
@@ -102,6 +104,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(RouterInterface::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         static::expectException(EmptyCartException::class);
@@ -159,6 +162,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(RouterInterface::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         $route->createPayPalOrder(new Request(), $this->getSalesChannelContext());
@@ -327,6 +331,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $systemConfig,
             $router ?? $this->createMock(RouterInterface::class),
             new NullLogger(),
+            new TestModeScope(),
         );
     }
 }

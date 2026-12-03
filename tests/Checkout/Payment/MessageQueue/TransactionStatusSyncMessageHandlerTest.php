@@ -29,9 +29,11 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessage;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessageHandler;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -68,7 +70,51 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             $this->orderResource,
             $this->transactionDataService,
             $this->createPayPalLogger(),
+            new TestModeScope(),
         );
+    }
+
+    public function testInvokeForATestOrderFetchesThePayPalOrderInTestMode(): void
+    {
+        $testModeScope = new TestModeScope();
+        $handler = new TransactionStatusSyncMessageHandler(
+            $this->orderTransactionRepository,
+            $this->orderTransactionStateHandler,
+            $this->orderResource,
+            $this->transactionDataService,
+            $this->createPayPalLogger(),
+            $testModeScope,
+        );
+
+        $this->orderTransactionRepository
+            ->method('search')
+            ->willReturnCallback(static function (Criteria $criteria, Context $context): EntitySearchResult {
+                static::assertTrue($criteria->hasAssociation('order'));
+
+                $stateMachineState = new StateMachineStateEntity();
+                $stateMachineState->setTechnicalName(OrderTransactionStates::STATE_UNCONFIRMED);
+
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('transaction-id');
+                $orderTransactionEntity->setStateMachineState($stateMachineState);
+                $orderTransactionEntity->setOrder(TestOrderFactory::createOrder());
+
+                return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
+            });
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope): Order {
+                // a sandbox order fetched with live credentials would be failed as unknown
+                static::assertTrue($testModeScope->isActive(), 'A test order must be synced from the sandbox');
+
+                return (new Order())->assign(['intent' => ConstantsV2::INTENT_CAPTURE, 'purchaseUnits' => [['payments' => ['captures' => [['status' => ConstantsV2::ORDER_CAPTURE_COMPLETED]]]]]]);
+            });
+
+        $handler(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
+
+        static::assertFalse($testModeScope->isActive());
     }
 
     #[DataProvider('dataProviderInvokeWithAllMatchingStatus')]

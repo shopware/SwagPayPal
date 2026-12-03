@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
 use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
@@ -70,7 +71,8 @@ class PUIInstructionsFetchServiceTest extends TestCase
             $this->orderTransactionRepository,
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $this->getContainer()->get(OrderTransactionStateHandler::class),
-            $this->getContainer()->get(TransactionDataService::class)
+            $this->getContainer()->get(TransactionDataService::class),
+            new TestModeScope(),
         );
     }
 

@@ -11,6 +11,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Context\ApiContext;
 use Shopware\PayPalSDK\Context\CredentialsOAuthContext;
+use Swag\PayPal\Checkout\TestMode\TestModeException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
@@ -25,6 +27,7 @@ class ApiContextFactory implements ApiContextFactoryInterface
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly SystemConfigService $systemConfigService,
         private readonly CredentialsUtilInterface $credentialsUtil,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -35,6 +38,11 @@ class ApiContextFactory implements ApiContextFactoryInterface
         $this->settingsValidationService->validate($salesChannelId);
 
         $sandbox = $this->credentialsUtil->isSandbox($salesChannelId);
+        if (!$sandbox && $this->testModeScope->isActive()) {
+            // e.g. a replaced credentials util, which does not know about test orders
+            throw TestModeException::liveEnvironmentRefused($salesChannelId);
+        }
+
         $merchantId = $this->credentialsUtil->getMerchantPayerId($salesChannelId);
         $clientId = $this->credentialsUtil->getClientId($salesChannelId);
         $clientSecret = $this->systemConfigService->getString(

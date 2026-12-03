@@ -24,6 +24,7 @@ use Swag\PayPal\Util\CancellationPolicy;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookHandler;
 
 #[Package('checkout')]
@@ -75,6 +76,8 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
     }
 
@@ -111,7 +114,32 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
+    }
+
+    /**
+     * An event never changes an order paid in the other PayPal environment, and nothing retries it in the other one
+     *
+     * @throws WebhookOrderTransactionInvalidIdException
+     */
+    protected function checkEnvironment(OrderTransactionEntity $orderTransaction, Context $context): void
+    {
+        $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
+        $order = $orderTransaction->getOrder();
+        if (!$environment instanceof WebhookEnvironment || $order === null || $environment->accepts($order)) {
+            return;
+        }
+
+        throw new WebhookOrderTransactionInvalidIdException(
+            \sprintf(
+                '"%s": the event comes from the PayPal %s, the order is paid in the other environment',
+                $orderTransaction->getId(),
+                $environment->isSandbox() ? 'sandbox' : 'live environment',
+            ),
+            $this->getEventType()
+        );
     }
 
     protected function isChangeAllowed(OrderTransactionEntity $orderTransaction, string $invalidStatus): bool

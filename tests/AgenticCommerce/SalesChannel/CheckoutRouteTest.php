@@ -25,6 +25,7 @@ use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CheckoutRoute;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -43,7 +44,8 @@ class CheckoutRouteTest extends TestCase
             $this->createMock(CartService::class),
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::invalidCartId());
@@ -67,7 +69,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::cartNotFound($token));
@@ -102,7 +105,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::orderSystemError());
@@ -178,7 +182,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $orderResource,
             $paymentHandler,
-            $transformer
+            $transformer,
+            new TestModeScope(),
         );
 
         $response = $route->checkout($token, $request, $context);
@@ -260,7 +265,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $orderResource,
             $paymentHandler,
-            $transformer
+            $transformer,
+            new TestModeScope(),
         );
 
         $response = $route->checkout($token, $request, $context);
