@@ -175,14 +175,7 @@
         "errorMessage": "The log couldn't be loaded: {message}",
         "emptyFiltered": "No log entries match your search or filters.",
         "filter": {
-          "level": "Level",
-          "code": "Code",
-          "period": {
-            "all": "All time",
-            "hour": "Last hour",
-            "day": "Last 24 hours",
-            "week": "Last 7 days"
-          }
+          "level": "Level"
         },
         "detail": {
           "title": "Log entry",

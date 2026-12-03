@@ -35,8 +35,8 @@ describe('swag-paypal-settings-diagnostics', () => {
         const wrapper = await createWrapper();
         const card = (wrapper.findComponent('.express-callback') as VueWrapper).vm as unknown as { swagPayPalShowLogEntries: ShowLogEntries };
 
-        await card.swagPayPalShowLogEntries({ term: 'EXPRESS_CALLBACK', code: null, level: 400 });
+        await card.swagPayPalShowLogEntries({ term: 'EXPRESS_CALLBACK', level: 400 });
 
-        expect(showEntries).toHaveBeenCalledWith({ term: 'EXPRESS_CALLBACK', code: null, level: 400 });
+        expect(showEntries).toHaveBeenCalledWith({ term: 'EXPRESS_CALLBACK', level: 400 });
     });
 });
