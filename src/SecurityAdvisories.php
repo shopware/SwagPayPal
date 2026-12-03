@@ -32,6 +32,10 @@ class SecurityAdvisories
             'description' => 'PayPal transaction custom fields can trigger stored XSS in the Administration',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-297q-7w28-fxwf',
         ],
+        'GHSA5vvw6g7hmrmq' => [
+            'description' => 'PayPal webhooks are not verified to be sent by PayPal',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-5vvw-6g7h-mrmq',
+        ],
     ];
 
     /**
