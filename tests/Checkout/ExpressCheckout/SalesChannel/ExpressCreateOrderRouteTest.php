@@ -29,6 +29,7 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Exception\EmptyCartException;
 use Swag\PayPal\Checkout\Exception\OrderZeroValueException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
@@ -48,7 +49,6 @@ use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -76,7 +76,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(RouterInterface::class),
+            $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -100,7 +100,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(RouterInterface::class),
+            $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -157,7 +157,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(RouterInterface::class),
+            $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -239,14 +239,14 @@ class ExpressCreateOrderRouteTest extends TestCase
     {
         $salesChannelContext = $this->getSalesChannelContextWithCart();
 
-        $router = $this->createMock(RouterInterface::class);
-        $router
+        $urlGenerator = $this->createMock(ShippingCallbackUrlGenerator::class);
+        $urlGenerator
             ->expects($this->once())
             ->method('generate')
-            ->with('store-api.paypal.express.shipping_callback')
+            ->with($salesChannelContext->getSalesChannelId(), $salesChannelContext->getToken(), false)
             ->willReturn('generatedUrl');
 
-        $response = $this->createRoute([], $router)->createPayPalOrder(new Request(), $salesChannelContext);
+        $response = $this->createRoute([], $urlGenerator)->createPayPalOrder(new Request(), $salesChannelContext);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
@@ -265,17 +265,17 @@ class ExpressCreateOrderRouteTest extends TestCase
     {
         $salesChannelContext = $this->getSalesChannelContextWithCart();
 
-        $router = $this->createMock(RouterInterface::class);
-        $router
+        $urlGenerator = $this->createMock(ShippingCallbackUrlGenerator::class);
+        $urlGenerator
             ->expects($this->once())
             ->method('generate')
-            ->with('frontend.paypal.express.shipping_callback')
+            ->with($salesChannelContext->getSalesChannelId(), $salesChannelContext->getToken(), true)
             ->willReturn('generatedUrl');
 
         $request = new Request();
         $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StorefrontRouteScope::ID]);
 
-        $response = $this->createRoute([], $router)->createPayPalOrder($request, $salesChannelContext);
+        $response = $this->createRoute([], $urlGenerator)->createPayPalOrder($request, $salesChannelContext);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
@@ -295,7 +295,7 @@ class ExpressCreateOrderRouteTest extends TestCase
      */
     private function createRoute(
         array $systemConfigSettings = [],
-        ?RouterInterface $router = null,
+        ?ShippingCallbackUrlGenerator $urlGenerator = null,
     ): ExpressCreateOrderRoute {
         $systemConfig = $this->createSystemConfigServiceMock([
             Settings::CLIENT_ID => 'testClientId',
@@ -325,7 +325,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $this->getContainer()->get(CartPriceService::class),
             $systemConfig,
-            $router ?? $this->createMock(RouterInterface::class),
+            $urlGenerator ?? $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
     }

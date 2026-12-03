@@ -10,6 +10,7 @@ namespace Swag\PayPal\Diagnostics\ExpressCallback\Recording;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,8 +26,8 @@ class ExpressCallbackRecordingSubscriber implements EventSubscriberInterface
     private const CREATE_ORDER_ROUTE = 'store-api.paypal.express.create_order';
 
     private const CALLBACK_ROUTES = [
-        'frontend.paypal.express.shipping_callback',
-        'store-api.paypal.express.shipping_callback',
+        ShippingCallbackUrlGenerator::STOREFRONT_ROUTE,
+        ShippingCallbackUrlGenerator::STORE_API_ROUTE,
     ];
 
     public function __construct(private readonly ExpressCallbackStorage $callbackStorage)

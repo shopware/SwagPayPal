@@ -18,6 +18,7 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelD
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Util\TrustedHosts;
@@ -116,14 +117,14 @@ class CallbackUrlBuilderTest extends TestCase
         $trustedHosts = $this->createMock(TrustedHosts::class);
         $trustedHosts->method('contains')->willReturn($trusted);
 
-        return new CallbackUrlBuilder($this->createRouter(), $storage, $trustedHosts);
+        return new CallbackUrlBuilder(new ShippingCallbackUrlGenerator($this->createRouter()), $storage, $trustedHosts);
     }
 
     private function createRouter(): RouterInterface
     {
         $routes = new RouteCollection();
-        $routes->add('frontend.paypal.express.shipping_callback', new Route('/paypal/express/shipping-callback/{salesChannelId}/{token}'));
-        $routes->add('store-api.paypal.express.shipping_callback', new Route('/store-api/paypal/express/shipping-callback/{salesChannelId}/{token}'));
+        $routes->add(ShippingCallbackUrlGenerator::STOREFRONT_ROUTE, new Route('/paypal/express/shipping-callback/{salesChannelId}/{token}'));
+        $routes->add(ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Route('/store-api/paypal/express/shipping-callback/{salesChannelId}/{token}'));
 
         $router = $this->createMock(RouterInterface::class);
         $router->method('getRouteCollection')->willReturn($routes);

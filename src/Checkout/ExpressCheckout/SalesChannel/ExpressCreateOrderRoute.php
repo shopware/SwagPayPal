@@ -21,6 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\OrderUpda
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\DigitalGoodsCategoryRemover;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
@@ -33,8 +34,6 @@ use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Routing\RouterInterface;
 
 #[Package('checkout')]
 #[Route(defaults: ['_routeScope' => ['store-api']])]
@@ -49,7 +48,7 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
         private readonly OrderResource $orderResource,
         private readonly CartPriceService $cartPriceService,
         private readonly SystemConfigService $systemConfigService,
-        private readonly RouterInterface $router,
+        private readonly ShippingCallbackUrlGenerator $shippingCallbackUrlGenerator,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -106,10 +105,10 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
                     );
 
                     $callbackConfig = new OrderUpdateCallbackConfig();
-                    $callbackUrl = $this->router->generate(
-                        $isStorefront ? 'frontend.paypal.express.shipping_callback' : 'store-api.paypal.express.shipping_callback',
-                        ['salesChannelId' => $salesChannelContext->getSalesChannelId(), 'token' => $salesChannelContext->getToken()],
-                        UrlGeneratorInterface::ABSOLUTE_URL,
+                    $callbackUrl = $this->shippingCallbackUrlGenerator->generate(
+                        $salesChannelContext->getSalesChannelId(),
+                        $salesChannelContext->getToken(),
+                        $isStorefront,
                     );
 
                     $callbackConfig->setCallbackUrl($callbackUrl);
