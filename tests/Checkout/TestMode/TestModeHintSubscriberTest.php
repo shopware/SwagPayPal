@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPage;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
@@ -111,7 +112,8 @@ class TestModeHintSubscriberTest extends TestCase
 
         return new TestModeHintSubscriber(
             new TestModeScope(),
-            new SandboxCredentialsCheck(new StaticSystemConfigService($settings)),
+            // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
+            new SandboxCredentialsCheck(new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => $settings])),
             $paymentMethodUtil,
         );
     }

@@ -147,6 +147,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TokenResource::class),
             service(TestModeScope::class),
             service(CustomerOrderLoader::class),
+            service('request_stack'),
         ]);
 
     $services->set(ClientTokenRoute::class)

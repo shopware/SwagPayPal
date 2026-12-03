@@ -907,12 +907,11 @@ class VaultTokenServiceTest extends TestCase
     public function testTestSessionDoesNotOfferSavingAPaymentMethod(): void
     {
         $testModeScope = new TestModeScope();
-        $vaultTokenService = new VaultTokenService(
-            new StaticEntityRepository([], new VaultTokenDefinition()),
-            new StaticEntityRepository([], new CustomerDefinition()),
-            null,
-            $testModeScope,
-        );
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
         $bag = new ParameterBag([VaultTokenService::REQUEST_CREATE_VAULT => true]);
 
         static::assertTrue($vaultTokenService->shouldRequestVaulting(bag: $bag));

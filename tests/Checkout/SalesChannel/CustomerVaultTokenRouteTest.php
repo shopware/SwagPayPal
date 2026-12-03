@@ -26,6 +26,7 @@ use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -50,13 +51,16 @@ class CustomerVaultTokenRouteTest extends TestCase
      */
     private StaticEntityRepository $orderRepository;
 
+    private RequestStack $requestStack;
+
     protected function setUp(): void
     {
         $this->repository = new StaticEntityRepository([]);
         $this->tokenResource = $this->createMock(TokenResource::class);
         $this->orderRepository = new StaticEntityRepository([]);
 
-        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource, new TestModeScope(), new CustomerOrderLoader($this->orderRepository));
+        $this->requestStack = new RequestStack();
+        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource, new TestModeScope(), new CustomerOrderLoader($this->orderRepository), $this->requestStack);
     }
 
     public function testGetVaultTokenWithoutCustomer(): void
@@ -144,7 +148,8 @@ class CustomerVaultTokenRouteTest extends TestCase
             ->with($salesChannelContext->getSalesChannelId(), 'token-customer-id')
             ->willReturn($token);
 
-        $response = $this->route->getVaultToken($salesChannelContext, new Request(['orderId' => $order->getId()]));
+        $this->requestStack->push(new Request(['orderId' => $order->getId()]));
+        $response = $this->route->getVaultToken($salesChannelContext);
 
         static::assertSame('live-token', $response->getToken());
     }

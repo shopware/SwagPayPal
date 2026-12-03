@@ -53,7 +53,9 @@ class CreateOrderRouteTestModeTest extends TestCase
         $context = Generator::generateSalesChannelContext(customer: $this->createCustomer());
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        $route = $this->createRoute(new StaticEntityRepository([]), expectedTestMode: true);
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([]);
+        $route = $this->createRoute($orderRepository, expectedTestMode: true);
 
         static::assertSame('paypal-order-id', $route->createPayPalOrder($context, new Request())->getToken());
         static::assertFalse($this->testModeScope->isActive());
@@ -73,7 +75,9 @@ class CreateOrderRouteTestModeTest extends TestCase
         $order->setTransactions(new OrderTransactionCollection([$transaction]));
 
         // an existing order decides itself, like its payment
-        $route = $this->createRoute(new StaticEntityRepository([new OrderCollection([$order])]), expectedTestMode: false);
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
+        $route = $this->createRoute($orderRepository, expectedTestMode: false);
 
         $route->createPayPalOrder($context, new Request(request: ['orderId' => 'order-id']));
     }

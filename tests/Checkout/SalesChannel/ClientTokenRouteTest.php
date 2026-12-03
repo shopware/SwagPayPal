@@ -46,7 +46,10 @@ class ClientTokenRouteTest extends TestCase
 
     public function testTokenOfATestSession(): void
     {
-        $this->createRoute(new StaticEntityRepository([]))->getClientToken(new Request(), $this->createContext(testSession: true));
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([]);
+
+        $this->createRoute($orderRepository)->getClientToken(new Request(), $this->createContext(testSession: true));
 
         static::assertTrue($this->testModeOfToken);
     }
@@ -74,7 +77,9 @@ class ClientTokenRouteTest extends TestCase
     public function testTokenForAnOrderOfSomeoneElseFollowsTheSession(): void
     {
         // the criteria filters by the customer, so another customer's order is not found
-        $route = $this->createRoute(new StaticEntityRepository([new OrderCollection()]));
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([new OrderCollection()]);
+        $route = $this->createRoute($orderRepository);
 
         $route->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $this->createContext(testSession: false));
 
@@ -84,7 +89,10 @@ class ClientTokenRouteTest extends TestCase
     public function testInvalidOrderIdIsIgnored(): void
     {
         // no search: a malformed ID would fail in the database
-        $this->createRoute(new StaticEntityRepository([]))->getClientToken(new Request(['orderId' => 'abc']), $this->createContext(testSession: true));
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([]);
+
+        $this->createRoute($orderRepository)->getClientToken(new Request(['orderId' => 'abc']), $this->createContext(testSession: true));
 
         static::assertTrue($this->testModeOfToken);
     }

@@ -43,10 +43,11 @@ class WebhookControllerEnvironmentTest extends TestCase
     {
         $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sales-channel-id', new StaticSystemConfigService());
 
-        static::assertNotNull($this->environment);
-        static::assertTrue($this->environment->isSandbox());
-        static::assertTrue($this->environment->accepts(TestOrderFactory::createOrder()));
-        static::assertFalse($this->environment->accepts(TestOrderFactory::createOrder(false)));
+        $environment = $this->environment;
+        static::assertNotNull($environment);
+        static::assertTrue($environment->isSandbox());
+        static::assertTrue($environment->accepts(TestOrderFactory::createOrder()));
+        static::assertFalse($environment->accepts(TestOrderFactory::createOrder(false)));
     }
 
     public function testEventOfTheWebhookOfASandboxSalesChannel(): void
@@ -55,18 +56,20 @@ class WebhookControllerEnvironmentTest extends TestCase
             'sales-channel-id' => [Settings::SANDBOX => true],
         ]));
 
-        static::assertNotNull($this->environment);
-        static::assertTrue($this->environment->isSandbox());
-        static::assertTrue($this->environment->accepts(TestOrderFactory::createOrder(false)));
+        $environment = $this->environment;
+        static::assertNotNull($environment);
+        static::assertTrue($environment->isSandbox());
+        static::assertTrue($environment->accepts(TestOrderFactory::createOrder(false)));
     }
 
     public function testEventOfTheWebhookOfALiveSalesChannel(): void
     {
         $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, null, new StaticSystemConfigService([Settings::SANDBOX => false]));
 
-        static::assertNotNull($this->environment);
-        static::assertFalse($this->environment->isSandbox());
-        static::assertFalse($this->environment->accepts(TestOrderFactory::createOrder()));
+        $environment = $this->environment;
+        static::assertNotNull($environment);
+        static::assertFalse($environment->isSandbox());
+        static::assertFalse($environment->accepts(TestOrderFactory::createOrder()));
     }
 
     public function testRegisterWebhookAlsoChecksTheSandboxWebhook(): void

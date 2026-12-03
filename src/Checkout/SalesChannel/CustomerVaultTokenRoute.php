@@ -20,7 +20,7 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -39,6 +39,7 @@ class CustomerVaultTokenRoute
         private TokenResourceInterface $tokenResource,
         private readonly TestModeScope $testModeScope,
         private readonly CustomerOrderLoader $customerOrderLoader,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -95,7 +96,7 @@ class CustomerVaultTokenRoute
     )]
     #[Route(path: '/store-api/paypal/vault-token', name: 'store-api.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false], methods: ['GET'])]
     #[Route(path: '/store-api/subscription/paypal/vault-token', name: 'store-api.subscription.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false, '_subscriptionCart' => true, '_subscriptionContext' => true], methods: ['GET'])]
-    public function getVaultToken(SalesChannelContext $context, ?Request $request = null): TokenResponse
+    public function getVaultToken(SalesChannelContext $context): TokenResponse
     {
         $customer = $context->getCustomer();
         if (!$customer || $customer->getGuest()) {
@@ -120,8 +121,10 @@ class CustomerVaultTokenRoute
             return new TokenResponse($token);
         };
 
-        // paying an existing order again follows the order
-        $order = $request !== null ? $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $context) : null;
+        // paying a placed order again follows that order. When the checkout data of a storefront page asks, the scope of
+        // that page decides.
+        $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
+        $order = $this->customerOrderLoader->load($orderId, $context);
 
         return $this->testModeScope->runForOrderOrContext($order, $context, $getVaultToken);
     }

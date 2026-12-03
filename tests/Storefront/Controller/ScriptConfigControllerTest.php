@@ -18,6 +18,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -94,11 +95,14 @@ class ScriptConfigControllerTest extends TestCase
     private function getConfig(array $settings, bool $testSession, ?OrderCollection $orders = null, ?string $orderId = null): array
     {
         $testModeScope = new TestModeScope();
-        $systemConfigService = new StaticSystemConfigService($settings);
+        // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
+        $systemConfigService = new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => $settings]);
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository($orders !== null ? [$orders] : []);
 
         $controller = new ScriptConfigController(
             $testModeScope,
-            new CustomerOrderLoader(new StaticEntityRepository($orders !== null ? [$orders] : [])),
+            new CustomerOrderLoader($orderRepository),
             new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope, new SandboxCredentialsCheck($systemConfigService)),
             new CredentialsUtil($systemConfigService, $testModeScope),
         );
