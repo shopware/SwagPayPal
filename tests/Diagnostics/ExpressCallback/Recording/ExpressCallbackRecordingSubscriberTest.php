@@ -16,6 +16,7 @@ use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
@@ -34,7 +35,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 class ExpressCallbackRecordingSubscriberTest extends TestCase
 {
     private const CREATE_ORDER_ROUTE = 'store-api.paypal.express.create_order';
-    private const STORE_API_CALLBACK_ROUTE = 'store-api.paypal.express.shipping_callback';
 
     private ExpressCallbackStorage $storage;
 
@@ -79,7 +79,7 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
      */
     public static function provideReceivedCallbacks(): \Generator
     {
-        foreach ([self::STORE_API_CALLBACK_ROUTE, 'frontend.paypal.express.shipping_callback'] as $route) {
+        foreach ([ShippingCallbackUrlGenerator::STORE_API_ROUTE, ShippingCallbackUrlGenerator::STOREFRONT_ROUTE] as $route) {
             yield $route . ' answered' => [$route, Response::HTTP_OK];
             yield $route . ' without shipping' => [$route, Response::HTTP_UNPROCESSABLE_ENTITY];
             yield $route . ' failed' => [$route, Response::HTTP_INTERNAL_SERVER_ERROR];
@@ -96,7 +96,7 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
 
     public function testDoesNotRecordTheCallbackOfAnInvalidPayload(): void
     {
-        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), self::STORE_API_CALLBACK_ROUTE, new Response(status: Response::HTTP_BAD_REQUEST));
+        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Response(status: Response::HTTP_BAD_REQUEST));
 
         static::assertNull($this->storage->getLastCallback($this->context->getSalesChannelId()));
     }
@@ -106,7 +106,7 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
         $request = Request::create('https://shop.example/callback', 'POST');
         $request->headers->set(ReachabilityProbe::HEADER, '1');
 
-        $this->dispatch($request, self::STORE_API_CALLBACK_ROUTE, new Response(status: Response::HTTP_NO_CONTENT));
+        $this->dispatch($request, ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Response(status: Response::HTTP_NO_CONTENT));
 
         static::assertNull($this->storage->getLastCallback($this->context->getSalesChannelId()));
     }
@@ -123,14 +123,14 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
 
     public function testIgnoresSubRequests(): void
     {
-        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), self::STORE_API_CALLBACK_ROUTE, new Response(), HttpKernelInterface::SUB_REQUEST);
+        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Response(), HttpKernelInterface::SUB_REQUEST);
 
         static::assertNull($this->storage->getLastCallback($this->context->getSalesChannelId()));
     }
 
     public function testRecordsNothingWithoutSalesChannelContext(): void
     {
-        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), self::STORE_API_CALLBACK_ROUTE, new Response(), context: false);
+        $this->dispatch(Request::create('https://shop.example/callback', 'POST'), ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Response(), context: false);
 
         static::assertNull($this->storage->getLastCallback($this->context->getSalesChannelId()));
     }

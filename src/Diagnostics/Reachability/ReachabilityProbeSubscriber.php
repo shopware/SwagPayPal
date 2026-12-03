@@ -9,6 +9,7 @@ namespace Swag\PayPal\Diagnostics\Reachability;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\KernelListenerPriorities;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
@@ -22,8 +23,8 @@ class ReachabilityProbeSubscriber implements EventSubscriberInterface
 {
     private const PROBED_ROUTES = [
         'api.action.paypal.webhook.execute',
-        'frontend.paypal.express.shipping_callback',
-        'store-api.paypal.express.shipping_callback',
+        ShippingCallbackUrlGenerator::STOREFRONT_ROUTE,
+        ShippingCallbackUrlGenerator::STORE_API_ROUTE,
     ];
 
     public static function getSubscribedEvents(): array

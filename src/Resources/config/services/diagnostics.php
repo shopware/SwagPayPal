@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\TwigDiagnosticsController;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
@@ -61,7 +62,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(CallbackUrlBuilder::class)
         ->args([
-            service('router'),
+            service(ShippingCallbackUrlGenerator::class),
             service(ExpressCallbackStorage::class),
             service(TrustedHosts::class),
         ]);
