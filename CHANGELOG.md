@@ -2,6 +2,7 @@
 - Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)
 - Fixes an issue, where Pay Upon Invoice payment instructions could be retrieved for orders of other customers (GHSA-425g-2mfx-6q9w)
 - Fixes an issue, where a manipulated PayPal resource ID of an order transaction could inject HTML into the order detail page of the Administration (GHSA-297q-7w28-fxwf)
+- Fixes an issue, where a crafted Administration URL could be mistaken for an onboarding URL and change the PayPal merchant ID (GHSA-9h6w-p6cr-fqx4)
 
 # 9.13.6
 - Fixes an issue, where a denied capture or a cancelled authorization marked a paid, partially paid or refunded payment as cancelled (shopware/SwagPayPal#841)

@@ -19,23 +19,16 @@ async function loadScript(script: Element) {
     await flushPromises();
 }
 
-async function createWrapper() {
-    const route: Record<string, unknown> = {
-        path: '/sw/path',
-        query: {},
-    };
-
+async function createWrapper(query: Record<string, string> = {}) {
     return mount(
         await Shopware.Component.build('swag-paypal-onboarding-button') as typeof SwagPayPalOnboardingButton,
         {
             global: {
                 mocks: {
                     $t: (key: string) => key,
-                    $route: route,
-                    $router: {
-                        replace: jest.fn((params: Record<string, unknown>) => {
-                            route.query = params.query;
-                        }),
+                    $route: {
+                        path: '/sw/path',
+                        query,
                     },
                 },
                 provide: {
@@ -139,7 +132,7 @@ describe('swag-paypal-onboarding-button', () => {
             ['partnerId', 'DYKPBPEAW5JNA'],
             ['partnerClientId', 'AR1aQ13lHxH1c6b3CDd8wSY6SWad2Lt5fv5WkNIZg-qChBoGNfHr2kT180otUmvE_xXtwkgahXUBBurW'],
             ['sellerNonce', 'live-nonce'],
-            ['returnToPartnerUrl', 'http://localhost/#/sw/path?ppOnboarding=live'],
+            ['returnToPartnerUrl', 'http://localhost/#/sw/path'],
         ]);
 
         wrapper.setProps({ type: 'sandbox' });
@@ -153,61 +146,22 @@ describe('swag-paypal-onboarding-button', () => {
             ['partnerId', '45KXQA7PULGAG'],
             ['partnerClientId', 'AQ9g8qMYHpE8s028VCq_GO3Roy9pjeqGDjKTkR_sxzX0FtncBb3QUWbFtoQMtdpe2lG9NpnDT419dK8s'],
             ['sellerNonce', 'sandbox-nonce'],
-            ['returnToPartnerUrl', 'http://localhost/#/sw/path?ppOnboarding=sandbox'],
+            ['returnToPartnerUrl', 'http://localhost/#/sw/path'],
         ]);
     });
 
-    it('should complete onboarding', async () => {
-        const wrapper = await createWrapper();
-
+    it.each(['live', 'sandbox'])('should not take the merchant id from the %s onboarding return url', async (mode) => {
         const store = Shopware.Store.get('swagPayPalSettings');
-
         store.setConfig(null, {});
-        wrapper.vm.$router.replace({
-            query: {
-                ppOnboarding: 'sandbox',
-                merchantIdInPayPal: 'payer-id-sandbox',
-            },
+
+        const wrapper = await createWrapper({
+            ppOnboarding: mode,
+            merchantIdInPayPal: 'foreign-merchant-id',
         });
+        await flushPromises();
 
-        wrapper.vm.onMounted();
-
-        expect(wrapper.vm.$route.query).toStrictEqual({});
-        expect(store.allConfigs).toStrictEqual({
-            null: {
-                'SwagPayPal.settings.merchantPayerIdSandbox': 'payer-id-sandbox',
-            },
-        });
-
-        store.setConfig(null, {});
-        wrapper.vm.$router.replace({
-            query: {
-                ppOnboarding: 'live',
-                merchantIdInPayPal: 'payer-id-live',
-            },
-        });
-
-        wrapper.vm.onMounted();
-
-        expect(wrapper.vm.$route.query).toStrictEqual({});
-        expect(store.allConfigs).toStrictEqual({
-            null: {
-                'SwagPayPal.settings.merchantPayerId': 'payer-id-live',
-            },
-        });
-
-        store.setConfig(null, {});
-        wrapper.vm.$router.replace({
-            query: {
-                ppOnboarding: 'sdf-live',
-                merchantIdInPayPal: 'merchant-id-live',
-            },
-        });
-
-        wrapper.vm.onMounted();
-
-        expect(wrapper.vm.$route.query).toStrictEqual({});
         expect(store.allConfigs).toStrictEqual({ null: {} });
+        expect(wrapper.emitted('onboarded')).toBeUndefined();
     });
 
     it('should be able to change type after creation', async () => {

@@ -32,6 +32,10 @@ class SecurityAdvisories
             'description' => 'PayPal transaction custom fields can trigger stored XSS in the Administration',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-297q-7w28-fxwf',
         ],
+        'GHSA9h6wp6crfqx4' => [
+            'description' => 'PayPal onboarding return URL can change the saved merchant ID',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-9h6w-p6cr-fqx4',
+        ],
     ];
 
     /**
