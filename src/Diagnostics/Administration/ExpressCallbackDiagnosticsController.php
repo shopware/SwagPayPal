@@ -13,8 +13,8 @@ use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackResult;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
+use Swag\PayPal\Diagnostics\Util\UntrustedProxy;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,7 +58,7 @@ class ExpressCallbackDiagnosticsController extends AbstractController
     )]
     public function check(string $salesChannelId, Request $request, Context $context): JsonResponse
     {
-        return new JsonResponse($this->expressCallbackDiagnostics->check($salesChannelId, $context, $this->isBehindUntrustedProxy($request)));
+        return new JsonResponse($this->expressCallbackDiagnostics->check($salesChannelId, $context, UntrustedProxy::isBehind($request)));
     }
 
     #[OA\Post(
@@ -89,25 +89,5 @@ class ExpressCallbackDiagnosticsController extends AbstractController
     public function testReachability(string $salesChannelId, Context $context): JsonResponse
     {
         return new JsonResponse($this->expressCallbackDiagnostics->testReachability($salesChannelId, $context));
-    }
-
-    private function isBehindUntrustedProxy(Request $request): bool
-    {
-        if ($request->isSecure()) {
-            return false;
-        }
-
-        if (\str_starts_with(\strtolower((string) $request->headers->get('X-Forwarded-Proto')), 'https')) {
-            return true;
-        }
-
-        // the standard Forwarded header names it `proto`, e.g. `for=192.0.2.60;proto=https`
-        foreach (HeaderUtils::split(\strtolower((string) $request->headers->get('Forwarded')), ',;=') as $element) {
-            if ((HeaderUtils::combine($element)['proto'] ?? null) === 'https') {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

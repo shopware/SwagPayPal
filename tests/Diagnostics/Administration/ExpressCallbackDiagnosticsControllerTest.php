@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Diagnostics\Administration;
 use OpenApi\Annotations\OpenApi;
 use OpenApi\Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
@@ -61,34 +60,18 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
         ], \json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
     }
 
-    #[DataProvider('proxyProvider')]
-    /**
-     * @param array<string, string> $headers
-     */
-    public function testDetectsAnUntrustedHttpsProxy(string $url, array $headers, bool $untrusted): void
+    public function testPassesTheUntrustedProxyFlagToTheCheck(): void
     {
-        $request = Request::create($url, server: ['REMOTE_ADDR' => '203.0.113.10']);
-        $request->headers->add($headers);
+        $request = Request::create('http://shop.example/api', server: ['REMOTE_ADDR' => '203.0.113.10']);
+        $request->headers->set('X-Forwarded-Proto', 'https');
 
         $diagnostics = $this->createMock(ExpressCallbackDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('check')
-            ->with(TestDefaults::SALES_CHANNEL, static::anything(), $untrusted)
+            ->with(TestDefaults::SALES_CHANNEL, static::anything(), true)
             ->willReturn(new ExpressCallbackResult(ExpressCallbackStatus::Active, null, []));
 
         (new ExpressCallbackDiagnosticsController($diagnostics))->check(TestDefaults::SALES_CHANNEL, $request, Context::createDefaultContext());
-    }
-
-    public static function proxyProvider(): \Generator
-    {
-        yield 'plain HTTP without proxy' => ['http://shop.example/api', [], false];
-        yield 'HTTPS without proxy' => ['https://shop.example/api', [], false];
-        yield 'untrusted HTTPS proxy, Symfony sees plain HTTP' => ['http://shop.example/api', ['X-Forwarded-Proto' => 'https'], true];
-        yield 'trusted HTTPS proxy, Symfony sees HTTPS' => ['https://shop.example/api', ['X-Forwarded-Proto' => 'https'], false];
-        yield 'HTTP proxy' => ['http://shop.example/api', ['X-Forwarded-Proto' => 'http'], false];
-        yield 'untrusted HTTPS proxy with the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for=192.0.2.60;proto=https;by=203.0.113.43'], true];
-        yield 'quoted proto in the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for="[2001:db8::1]";proto="HTTPS"'], true];
-        yield 'HTTP proxy with the Forwarded header' => ['http://shop.example/api', ['Forwarded' => 'for=192.0.2.60;proto=http'], false];
     }
 
     public function testReturnsTheReachabilityOfEachUrl(): void
