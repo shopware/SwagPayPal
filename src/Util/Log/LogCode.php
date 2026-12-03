@@ -99,6 +99,7 @@ final class LogCode
     public const STOREFRONT_BUYER_CANCELLED = BrowserErrorCode::USER_CANCELLED;
     public const STOREFRONT_PAYMENT_DECLINED = BrowserErrorCode::DECLINED;
     public const STOREFRONT_SCRIPT_FAILED = BrowserErrorCode::SCRIPT;
+    public const STOREFRONT_SCRIPT_NOT_LOADED = BrowserErrorCode::SCRIPT_NOT_LOADED;
     public const STOREFRONT_ERROR_REPORTED = 'STOREFRONT_ERROR_REPORTED';
 
     // Reporting, agentic commerce, POS

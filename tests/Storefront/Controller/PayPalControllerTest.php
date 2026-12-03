@@ -310,6 +310,7 @@ class PayPalControllerTest extends TestCase
         $cancelled = 'The browser reported that the buyer closed the PayPal window';
         $declined = 'The browser reported that PayPal declined the payment method';
         $script = 'The browser reported that the PayPal script failed';
+        $scriptNotLoaded = 'The browser reported that the PayPal script couldn\'t be loaded';
         $reported = 'The browser reported a PayPal error';
         $unavailable = 'The browser reported that PayPal is unavailable for this buyer';
 
@@ -318,10 +319,10 @@ class PayPalControllerTest extends TestCase
             yield 'user cancelled' . $suffix => ['SWAG_PAYPAL__USER_CANCELLED', $fatal, Level::Notice, LogCode::STOREFRONT_BUYER_CANCELLED, $cancelled];
             yield 'express user cancelled' . $suffix => ['SWAG_PAYPAL__EXPRESS_USER_CANCELLED', $fatal, Level::Notice, LogCode::STOREFRONT_BUYER_CANCELLED, $cancelled];
             yield 'declined' . $suffix => ['SWAG_PAYPAL__DECLINED_ERROR', $fatal, Level::Notice, LogCode::STOREFRONT_PAYMENT_DECLINED, $declined];
-            yield 'script error' . $suffix => ['SWAG_PAYPAL__SCRIPT_ERROR', $fatal, Level::Notice, LogCode::STOREFRONT_SCRIPT_FAILED, $script];
-            yield 'script not loaded' . $suffix => ['SWAG_PAYPAL__SCRIPT_NOT_LOADED', $fatal, Level::Notice, LogCode::STOREFRONT_SCRIPT_FAILED, $script];
+            yield 'script error' . $suffix => ['SWAG_PAYPAL__SCRIPT_ERROR', $fatal, Level::Warning, LogCode::STOREFRONT_SCRIPT_FAILED, $script];
+            yield 'script not loaded' . $suffix => ['SWAG_PAYPAL__SCRIPT_NOT_LOADED', $fatal, Level::Notice, LogCode::STOREFRONT_SCRIPT_NOT_LOADED, $scriptNotLoaded];
             yield 'generic error' . $suffix => ['SWAG_PAYPAL__GENERIC_ERROR', $fatal, Level::Notice, LogCode::STOREFRONT_ERROR_REPORTED, $reported];
-            yield 'script load failed' . $suffix => ['SWAG_PAYPAL__GENERIC_ERROR', $fatal, Level::Notice, LogCode::STOREFRONT_SCRIPT_FAILED, $script, 'SCRIPT_LOAD'];
+            yield 'script load failed' . $suffix => ['SWAG_PAYPAL__GENERIC_ERROR', $fatal, Level::Notice, LogCode::STOREFRONT_SCRIPT_NOT_LOADED, $scriptNotLoaded, 'SCRIPT_LOAD'];
             yield 'browser unsupported' . $suffix => ['SWAG_PAYPAL__BROWSER_UNSUPPORTED', $fatal, Level::Debug, null, $unavailable];
             yield 'not eligible' . $suffix => ['SWAG_PAYPAL__NOT_ELIGIBLE', $fatal, Level::Debug, null, $unavailable];
         }
