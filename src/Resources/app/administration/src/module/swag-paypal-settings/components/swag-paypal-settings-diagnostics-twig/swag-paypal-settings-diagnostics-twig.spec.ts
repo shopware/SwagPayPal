@@ -231,8 +231,7 @@ describe('swag-paypal-settings-diagnostics-twig', () => {
         const row = wrapper.find('.swag-paypal-settings-diagnostics-twig__area--documents .swag-paypal-settings-diagnostics-twig__no-overrides');
         expect(row.classes()).toContain('swag-paypal-settings-diagnostics-item--passed');
         expect(row.element.tagName).toBe('DIV');
-        expect(row.find('.swag-paypal-settings-diagnostics-item__subtitle').text())
-            .toBe('swag-paypal-settings.diagnostics.twig.noOverridesSubtitle');
+        expect(row.find('.swag-paypal-settings-diagnostics-item__subtitle').exists()).toBe(false);
         expect(wrapper.findAll('.swag-paypal-settings-diagnostics-section__title').map((title) => title.text())).toEqual([
             'swag-paypal-settings.diagnostics.twig.areas.storefront.title',
             'swag-paypal-settings.diagnostics.twig.areas.documents.title',
