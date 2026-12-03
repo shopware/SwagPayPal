@@ -40,6 +40,10 @@ class SecurityAdvisories
             'description' => 'Unauthenticated Agentic Commerce requests can repeatedly fetch PayPal signing keys',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-v7mf-35jv-xq23',
         ],
+        'GHSA5vvw6g7hmrmq' => [
+            'description' => 'PayPal webhooks are not verified to be sent by PayPal',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-5vvw-6g7h-mrmq',
+        ],
     ];
 
     /**

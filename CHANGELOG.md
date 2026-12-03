@@ -4,6 +4,7 @@
 - Fixes an issue, where a manipulated PayPal resource ID of an order transaction could inject HTML into the order detail page of the Administration (GHSA-297q-7w28-fxwf)
 - Fixes an issue, where a crafted Administration URL could be mistaken for an onboarding URL and change the PayPal merchant ID (GHSA-9h6w-p6cr-fqx4)
 - Fixes an issue, where requests to the Agentic Commerce API could fetch PayPal's signing keys repeatedly, even if no Agentic Commerce sales channel was set up (GHSA-v7mf-35jv-xq23)
+- Fixes an issue, where the signature of PayPal webhooks was not verified, so webhooks could be sent by others than PayPal under certain conditions (GHSA-5vvw-6g7h-mrmq)
 
 # 9.13.6
 - Fixes an issue, where a denied capture or a cancelled authorization marked a paid, partially paid or refunded payment as cancelled (shopware/SwagPayPal#841)
