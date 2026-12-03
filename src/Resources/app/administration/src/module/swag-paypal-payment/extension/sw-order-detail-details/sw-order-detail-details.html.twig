@@ -11,10 +11,13 @@
             :placeholder="$t('sw-order-detail.payPalCarrierPlaceholder')"
         />
 
-        <div
-            class="swag-paypal-order-carrier__description"
-            v-html="payPalCarrierDescription"
-        />
+        <i18n-t tag="div" keypath="sw-order-detail.payPalCarrierDescription" class="swag-paypal-order-carrier__description">
+            <template #orderLink>
+                <a target="_blank" rel="noopener noreferrer" :href="payPalOrderLink">
+                    {{ $t('sw-order-detail.payPalCarrierDescriptionClickHere') }}
+                </a>
+            </template>
+        </i18n-t>
     </div>
     {% endblock %}
 

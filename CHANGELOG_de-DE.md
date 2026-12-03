@@ -1,6 +1,7 @@
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
 - Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
+- Behebt ein Problem, bei dem eine manipulierte PayPal-Ressourcen-ID einer Bestelltransaktion HTML in die Bestelldetailseite der Administration einschleusen konnte (GHSA-297q-7w28-fxwf)
 
 # 10.10.0
 - Behebt ein Problem, bei dem das Fenster des PayPal Express Checkouts auf Produktdetail-, Listing- und Suchergebnisseiten leer blieb, wenn "Offcanvas-Warenkorb nach dem Hinzufügen eines Produkts öffnen" deaktiviert war (shopware/SwagPayPal#858)
