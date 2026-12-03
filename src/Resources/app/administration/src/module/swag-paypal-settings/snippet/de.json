@@ -175,14 +175,7 @@
         "errorMessage": "Das Log konnte nicht geladen werden: {message}",
         "emptyFiltered": "Keine Logeinträge passen zu Deiner Suche oder Deinen Filtern.",
         "filter": {
-          "level": "Level",
-          "code": "Code",
-          "period": {
-            "all": "Gesamter Zeitraum",
-            "hour": "Letzte Stunde",
-            "day": "Letzte 24 Stunden",
-            "week": "Letzte 7 Tage"
-          }
+          "level": "Level"
         },
         "detail": {
           "title": "Logeintrag",

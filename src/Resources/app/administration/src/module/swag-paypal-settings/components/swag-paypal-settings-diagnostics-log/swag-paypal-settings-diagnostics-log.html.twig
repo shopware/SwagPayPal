@@ -29,19 +29,10 @@
     <template #grid>
         <div class="swag-paypal-settings-diagnostics-log__toolbar">
             <sw-container
-                columns="1fr 1fr 1fr auto"
+                columns="1fr auto"
                 gap="var(--scale-size-16)"
                 align="start"
             >
-                <mt-select
-                    class="swag-paypal-settings-diagnostics-log__period-filter"
-                    :model-value="period"
-                    :options="periodOptions"
-                    small
-                    hide-clearable-button
-                    @update:model-value="onPeriodChange"
-                />
-
                 <mt-select
                     class="swag-paypal-settings-diagnostics-log__level-filter"
                     :model-value="selectedLevels"
@@ -50,16 +41,6 @@
                     enable-multi-selection
                     small
                     @update:model-value="onLevelsChange"
-                />
-
-                <mt-select
-                    class="swag-paypal-settings-diagnostics-log__code-filter"
-                    :model-value="selectedCodes"
-                    :options="codeOptions"
-                    :placeholder="$t('swag-paypal-settings.diagnostics.log.filter.code')"
-                    enable-multi-selection
-                    small
-                    @update:model-value="onCodesChange"
                 />
 
                 <mt-button

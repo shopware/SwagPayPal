@@ -15,15 +15,6 @@ interface SelectOption<T> {
 
 const PAGE_LIMIT = 25;
 
-const PERIODS = {
-    all: 0,
-    hour: 60 * 60 * 1000,
-    day: 24 * 60 * 60 * 1000,
-    week: 7 * 24 * 60 * 60 * 1000,
-} as const;
-
-type Period = keyof typeof PERIODS;
-
 /**
  * @private
  */
@@ -47,13 +38,9 @@ export default Shopware.Component.wrapComponentConfig({
         isLoading: boolean;
         searchTerm: string;
         selectedLevels: number[];
-        selectedCodes: string[];
-        period: Period;
-        codes: string[];
         detailLineId: string | null;
         loadError: string | null;
         linesRequest: number;
-        filterOptionsRequest: number;
         searchFieldKey: number;
     } {
         return {
@@ -64,13 +51,9 @@ export default Shopware.Component.wrapComponentConfig({
             isLoading: false,
             searchTerm: '',
             selectedLevels: [],
-            selectedCodes: [],
-            period: 'all',
-            codes: [],
             detailLineId: null,
             loadError: null,
             linesRequest: 0,
-            filterOptionsRequest: 0,
             searchFieldKey: 0,
         };
     },
@@ -102,20 +85,8 @@ export default Shopware.Component.wrapComponentConfig({
                 .reverse();
         },
 
-        periodOptions(): SelectOption<Period>[] {
-            return (Object.keys(PERIODS) as Period[]).map((period) => ({
-                value: period,
-                label: this.$t(`swag-paypal-settings.diagnostics.log.filter.period.${period}`),
-            }));
-        },
-
-        codeOptions(): SelectOption<string>[] {
-            return this.codes.map((code) => ({ value: code, label: code }));
-        },
-
         isFiltered(): boolean {
-            return this.searchTerm.trim() !== '' || this.selectedLevels.length > 0
-                || this.selectedCodes.length > 0 || this.period !== 'all';
+            return this.searchTerm.trim() !== '' || this.selectedLevels.length > 0;
         },
 
         logLevel(): number {
@@ -167,31 +138,23 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     watch: {
-        async 'settingsStore.salesChannel'() {
+        'settingsStore.salesChannel'() {
             if (!this.acl.can('swag_paypal_log:read')) {
                 return;
             }
 
             this.page = 1;
-            // a pending request belongs to the previous Sales Channel, and must not render while the options load
-            this.linesRequest += 1;
-            this.isLoading = true;
-            await this.loadFilterOptions();
-            // a code without lines in this Sales Channel would empty the table without showing in the select
-            this.selectedCodes = this.selectedCodes.filter((code) => this.codes.includes(code));
-            await this.loadLines();
+            this.loadLines();
         },
     },
 
     created() {
         if (this.acl.can('swag_paypal_log:read')) {
             this.loadLines();
-            this.loadFilterOptions();
         }
     },
 
     methods: {
-        // not a computed, so every load measures the period from now
         createCriteria(): TCriteria {
             const criteria = new Criteria(this.page, this.limit);
             criteria.addSorting(Criteria.sort('createdAt', 'DESC'));
@@ -215,16 +178,6 @@ export default Shopware.Component.wrapComponentConfig({
 
             if (this.selectedLevels.length > 0) {
                 criteria.addFilter(Criteria.equalsAny('level', this.selectedLevels));
-            }
-
-            if (this.selectedCodes.length > 0) {
-                criteria.addFilter(Criteria.equalsAny('code', this.selectedCodes));
-            }
-
-            if (this.period !== 'all') {
-                criteria.addFilter(Criteria.range('createdAt', {
-                    gte: new Date(Date.now() - PERIODS[this.period]).toISOString(),
-                }));
             }
 
             return criteria;
@@ -261,46 +214,6 @@ export default Shopware.Component.wrapComponentConfig({
             }
         },
 
-        async loadFilterOptions() {
-            const request = ++this.filterOptionsRequest;
-            const criteria = new Criteria(1, 1);
-            criteria.setTotalCountMode(0);
-            criteria.addAggregation(Criteria.terms('codes', 'code', null, Criteria.sort('code', 'ASC')));
-            criteria.addFilter(Criteria.not('AND', [Criteria.equals('code', null)]));
-
-            const salesChannelFilter = this.salesChannelFilter;
-            if (salesChannelFilter) {
-                criteria.addFilter(salesChannelFilter);
-            }
-
-            try {
-                const result = await this.logRepository.search(criteria, Shopware.Context.api);
-
-                if (request !== this.filterOptionsRequest) {
-                    return;
-                }
-
-                const buckets = (result.aggregations?.codes as { buckets?: { key: string }[] } | undefined)
-                    ?.buckets ?? [];
-
-                this.codes = buckets.map((bucket) => bucket.key);
-            } catch (errorResponse) {
-                if (request !== this.filterOptionsRequest) {
-                    return;
-                }
-
-                // the options of another Sales Channel would filter by codes this one may not have
-                this.codes = [];
-
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.log.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.log.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
-            }
-        },
-
         onPageChange({ page, limit }: { page: number; limit: number }) {
             this.page = page;
             this.limit = limit;
@@ -322,25 +235,9 @@ export default Shopware.Component.wrapComponentConfig({
             return this.loadLines();
         },
 
-        onCodesChange(codes: string[]) {
-            this.selectedCodes = codes;
-            this.page = 1;
-
-            return this.loadLines();
-        },
-
-        onPeriodChange(period: Period) {
-            this.period = period;
-            this.page = 1;
-
-            return this.loadLines();
-        },
-
-        async showEntries({ term, code, level }: LogEntriesFilter) {
+        async showEntries({ term, level }: LogEntriesFilter) {
             this.searchTerm = term ?? '';
-            this.selectedCodes = code ? [code] : [];
             this.selectedLevels = typeof level === 'number' ? [level] : [];
-            this.period = 'all';
             this.page = 1;
             // the search field only takes its initial term
             this.searchFieldKey += 1;
@@ -355,7 +252,7 @@ export default Shopware.Component.wrapComponentConfig({
         onReload() {
             this.page = 1;
 
-            return Promise.all([this.loadLines(), this.loadFilterOptions()]);
+            return this.loadLines();
         },
 
         onOpenDetails(id: string) {

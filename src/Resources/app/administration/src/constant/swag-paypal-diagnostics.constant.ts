@@ -28,7 +28,6 @@ export function formatDiagnosticsDate(value: string): string {
 // a missing or null value leaves that filter out
 export type LogEntriesFilter = {
     term?: string | null;
-    code?: string | null;
     level?: number | null;
 };
 
