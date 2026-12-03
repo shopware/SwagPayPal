@@ -88,19 +88,11 @@ function createLines(lines: Line[], total = lines.length) {
 async function createWrapper({
     lines = createLines([createLine()]),
     privileges = ['swag_paypal_log:read'],
-    codes = ['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED'],
 }: {
     lines?: ReturnType<typeof createLines>;
     privileges?: string[];
-    codes?: string[];
 } = {}) {
-    const logSearch = jest.fn((criteria: TCriteria) => {
-        if (criteria.aggregations.length > 0) {
-            return Promise.resolve({ aggregations: { codes: { buckets: codes.map((key) => ({ key, count: 1 })) } } });
-        }
-
-        return Promise.resolve(lines);
-    });
+    const logSearch = jest.fn(() => Promise.resolve(lines));
 
     const wrapper = mount(
         await Shopware.Component.build('swag-paypal-settings-diagnostics-log') as typeof SwagPayPalSettingsDiagnosticsLog,
@@ -137,13 +129,11 @@ const search = (wrapper: Wrapper, term: string) => emit(wrapper, '.sw-card-filte
 
 const propsOf = (wrapper: Wrapper, selector: string) => vmOf(wrapper, selector).$props;
 
-function select(wrapper: Wrapper, name: 'period' | 'level' | 'code') {
-    return propsOf(wrapper, `.swag-paypal-settings-diagnostics-log__${name}-filter`);
-}
+const levelSelect = (wrapper: Wrapper) => propsOf(wrapper, '.swag-paypal-settings-diagnostics-log__level-filter');
 
-const selectValues = (wrapper: Wrapper, name: 'period' | 'level' | 'code', values: unknown) => emit(
+const selectLevels = (wrapper: Wrapper, values: number[]) => emit(
     wrapper,
-    `.swag-paypal-settings-diagnostics-log__${name}-filter`,
+    '.swag-paypal-settings-diagnostics-log__level-filter',
     'update:modelValue',
     values,
 );
@@ -153,11 +143,7 @@ async function changePage(wrapper: Wrapper, page: number, limit = 25) {
 }
 
 function lineCriteria(logSearch: jest.Mock): TCriteria[] {
-    return logSearch.mock.calls.map(([criteria]) => criteria as TCriteria).filter((c) => c.aggregations.length === 0);
-}
-
-function codeCriteria(logSearch: jest.Mock): TCriteria[] {
-    return logSearch.mock.calls.map(([criteria]) => criteria as TCriteria).filter((c) => c.aggregations.length > 0);
+    return logSearch.mock.calls.map(([criteria]) => criteria as TCriteria);
 }
 
 function deferred<T>() {
@@ -168,7 +154,6 @@ function deferred<T>() {
 }
 
 const lastLineCriteria = (logSearch: jest.Mock) => lineCriteria(logSearch).at(-1) as TCriteria;
-const lastCodeCriteria = (logSearch: jest.Mock) => codeCriteria(logSearch).at(-1) as TCriteria;
 
 describe('swag-paypal-settings-diagnostics-log', () => {
     beforeAll(() => {
@@ -244,104 +229,38 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             }]);
         });
 
-        it.each([
-            ['level', [400, 500], 'level', '400|500'],
-            ['code', ['API_REQUEST_FAILED'], 'code', 'API_REQUEST_FAILED'],
-        ] as const)('should filter by the %s and go back to the first page', async (name, values, field, value) => {
+        it('should filter by the level and go back to the first page', async () => {
             const { wrapper, logSearch } = await createWrapper({ lines: createLines([createLine()], 60) });
             await changePage(wrapper, 2);
 
-            await selectValues(wrapper, name, [...values]);
+            await selectLevels(wrapper, [400, 500]);
 
             const criteria = lastLineCriteria(logSearch);
             expect(criteria.page).toBe(1);
-            expect(criteria.filters).toEqual([{ type: 'equalsAny', field, value }]);
+            expect(criteria.filters).toEqual([{ type: 'equalsAny', field: 'level', value: '400|500' }]);
 
-            await selectValues(wrapper, name, []);
+            await selectLevels(wrapper, []);
             expect(lastLineCriteria(logSearch).filters).toEqual([]);
         });
 
-        it('should combine the Sales Channel, the search, the level and the code', async () => {
+        it('should combine the Sales Channel, the search and the level', async () => {
             Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
             const { wrapper, logSearch } = await createWrapper();
 
             await search(wrapper, 'abc');
-            await selectValues(wrapper, 'level', [400]);
-            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
+            await selectLevels(wrapper, [400]);
 
             expect(lastLineCriteria(logSearch).filters.map((filter) => filter.type))
-                .toEqual(['multi', 'multi', 'equalsAny', 'equalsAny']);
-        });
-
-        describe('period', () => {
-            const NOW = new Date('2026-11-27T12:00:00.000Z');
-
-            beforeEach(() => {
-                jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'queueMicrotask'] });
-                jest.setSystemTime(NOW);
-            });
-
-            afterEach(() => {
-                jest.useRealTimers();
-            });
-
-            it('should add no range for all time', async () => {
-                const { wrapper, logSearch } = await createWrapper();
-
-                expect(select(wrapper, 'period').modelValue).toBe('all');
-                expect(lastLineCriteria(logSearch).filters).toEqual([]);
-            });
-
-            it.each([
-                ['hour', '2026-11-27T11:00:00.000Z'],
-                ['day', '2026-11-26T12:00:00.000Z'],
-                ['week', '2026-11-20T12:00:00.000Z'],
-            ])('should load the lines of the last %s and go back to the first page', async (period, from) => {
-                const { wrapper, logSearch } = await createWrapper({ lines: createLines([createLine()], 60) });
-                await changePage(wrapper, 2);
-
-                await selectValues(wrapper, 'period', period);
-
-                const criteria = lastLineCriteria(logSearch);
-                expect(criteria.page).toBe(1);
-                expect(criteria.filters).toEqual([{ type: 'range', field: 'createdAt', parameters: { gte: from } }]);
-            });
-
-            it('should move the window on reload and not narrow the code options', async () => {
-                const { wrapper, logSearch } = await createWrapper();
-                await selectValues(wrapper, 'period', 'hour');
-
-                jest.setSystemTime(new Date('2026-11-27T12:30:00.000Z'));
-                await wrapper.find('.swag-paypal-settings-diagnostics-log__reload').trigger('click');
-                await flushPromises();
-
-                expect(lastLineCriteria(logSearch).filters).toEqual([
-                    { type: 'range', field: 'createdAt', parameters: { gte: '2026-11-27T11:30:00.000Z' } },
-                ]);
-                expect(lastCodeCriteria(logSearch).filters).toEqual([
-                    { type: 'not', operator: 'AND', queries: [{ type: 'equals', field: 'code', value: null }] },
-                ]);
-            });
-
-            it('should offer the periods and count as a filter', async () => {
-                const { wrapper } = await createWrapper({ lines: createLines([]) });
-
-                expect((select(wrapper, 'period').options as { value: string }[]).map((option) => option.value))
-                    .toEqual(['all', 'hour', 'day', 'week']);
-
-                await selectValues(wrapper, 'period', 'day');
-                expect(wrapper.find('.swag-paypal-settings-diagnostics-log__empty').text())
-                    .toBe('swag-paypal-settings.diagnostics.log.emptyFiltered');
-            });
+                .toEqual(['multi', 'multi', 'equalsAny']);
         });
 
         it('should offer the levels from critical to debug', async () => {
             const { wrapper } = await createWrapper();
 
-            const options = select(wrapper, 'level').options as { value: number }[];
+            const options = levelSelect(wrapper).options as { value: number }[];
             expect(options.map((option) => option.value)).toEqual([500, 400, 300, 250, 200, 100]);
-            expect(select(wrapper, 'level').placeholder).toBe('swag-paypal-settings.diagnostics.log.filter.level');
-            expect(select(wrapper, 'level').enableMultiSelection).toBe(true);
+            expect(levelSelect(wrapper).placeholder).toBe('swag-paypal-settings.diagnostics.log.filter.level');
+            expect(levelSelect(wrapper).enableMultiSelection).toBe(true);
         });
 
         it('should load the page and the page size from the pagination', async () => {
@@ -402,19 +321,17 @@ describe('swag-paypal-settings-diagnostics-log', () => {
 
             expect(wrapper.find('.swag-paypal-settings-diagnostics-log__reload').exists()).toBe(true);
             expect(wrapper.find('.sw-card-filter').exists()).toBe(true);
-            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__period-filter').exists()).toBe(true);
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level-filter').exists()).toBe(true);
         });
 
         it('should reload from the error state and show the grid again after a success', async () => {
             const { wrapper } = await createFailedWrapper();
-            wrapper.vm.logRepository.search = jest.fn((criteria: TCriteria) => Promise.resolve(
-                criteria.aggregations.length > 0 ? { aggregations: {} } as unknown as ReturnType<typeof createLines> : createLines([createLine()]),
-            ));
+            wrapper.vm.logRepository.search = jest.fn(() => Promise.resolve(createLines([createLine()])));
 
             await wrapper.find('.swag-paypal-settings-diagnostics-log__error-reload').trigger('click');
             await flushPromises();
 
-            expect(wrapper.vm.logRepository.search).toHaveBeenCalledTimes(2);
+            expect(wrapper.vm.logRepository.search).toHaveBeenCalledTimes(1);
             expect(wrapper.vm.loadError).toBeNull();
             expect(wrapper.find(ERROR).exists()).toBe(false);
             expect(wrapper.find('.sw-data-grid').exists()).toBe(true);
@@ -496,13 +413,11 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(wrapper.vm.isLoading).toBe(false);
         });
 
-        it('should drop the pending lines of the previous Sales Channel while its code options load', async () => {
+        it('should drop the pending lines of the previous Sales Channel', async () => {
             const { wrapper } = await createWrapper({ lines: createLines([]) });
             const pending = deferred<ReturnType<typeof createLines>>();
-            const options = deferred<unknown>();
             wrapper.vm.logRepository.search = jest.fn()
                 .mockReturnValueOnce(pending.promise)
-                .mockReturnValueOnce(options.promise)
                 .mockResolvedValueOnce(createLines([createLine({ id: 'current' })]));
 
             const request = wrapper.vm.loadLines();
@@ -512,126 +427,21 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             pending.resolve(createLines([createLine({ id: 'previous' })]));
             await request;
 
-            expect(wrapper.vm.lines).toHaveLength(0);
-            expect(wrapper.vm.isLoading).toBe(true);
-
-            options.resolve({ aggregations: { codes: { buckets: [] } } });
-            await flushPromises();
-
             expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['current']);
-            expect(wrapper.vm.isLoading).toBe(false);
-        });
-
-        it('should ignore a code options response that arrives after the one of a newer request', async () => {
-            const { wrapper } = await createWrapper();
-            const older = deferred<unknown>();
-            const newer = deferred<unknown>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(older.promise)
-                .mockReturnValueOnce(newer.promise);
-
-            const first = wrapper.vm.loadFilterOptions();
-            const second = wrapper.vm.loadFilterOptions();
-
-            newer.resolve({ aggregations: { codes: { buckets: [{ key: 'NEWER' }] } } });
-            await second;
-            older.resolve({ aggregations: { codes: { buckets: [{ key: 'OLDER' }] } } });
-            await first;
-
-            expect(wrapper.vm.codes).toEqual(['NEWER']);
-        });
-    });
-
-    describe('code options', () => {
-        it('should aggregate the codes of all lines', async () => {
-            const { wrapper, logSearch } = await createWrapper();
-
-            expect(lastCodeCriteria(logSearch).aggregations[0])
-                .toEqual(expect.objectContaining({ type: 'terms', name: 'codes', field: 'code' }));
-            expect((select(wrapper, 'code').options as { value: string }[]).map((option) => option.value))
-                .toEqual(['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED']);
-        });
-
-        it('should sort the codes in the database without counting the lines', async () => {
-            const { logSearch } = await createWrapper();
-
-            const criteria = lastCodeCriteria(logSearch);
-            expect(criteria.totalCountMode).toBe(0);
-            expect(criteria.aggregations[0]).toEqual(expect.objectContaining({
-                type: 'terms',
-                sort: { field: 'code', order: 'ASC', naturalSorting: false },
-            }));
-        });
-
-        it('should not narrow them by the search or the level', async () => {
-            const { wrapper, logSearch } = await createWrapper();
-            const before = codeCriteria(logSearch).length;
-
-            await search(wrapper, 'abc');
-            await selectValues(wrapper, 'level', [400]);
-
-            expect(codeCriteria(logSearch)).toHaveLength(before);
-            expect(lastCodeCriteria(logSearch).filters).toEqual([
-                { type: 'not', operator: 'AND', queries: [{ type: 'equals', field: 'code', value: null }] },
-            ]);
-        });
-
-        it('should be scoped to the selected Sales Channel and reloaded when it changes', async () => {
-            const { logSearch } = await createWrapper();
-            expect(codeCriteria(logSearch)).toHaveLength(1);
-
-            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-            await flushPromises();
-
-            expect(codeCriteria(logSearch)).toHaveLength(2);
-            expect(lastCodeCriteria(logSearch).filters).toContainEqual(SALES_CHANNEL_FILTER);
-        });
-
-        it('should drop selected codes without lines in the new Sales Channel', async () => {
-            const codes = ['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED'];
-            const { wrapper, logSearch } = await createWrapper({ codes });
-            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED', 'CHECKOUT_PAYMENT_FAILED']);
-
-            codes.splice(0, 1);
-            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-            await flushPromises();
-
-            expect(select(wrapper, 'code').modelValue).toEqual(['CHECKOUT_PAYMENT_FAILED']);
-            expect(lastLineCriteria(logSearch).filters)
-                .toContainEqual({ type: 'equalsAny', field: 'code', value: 'CHECKOUT_PAYMENT_FAILED' });
-        });
-
-        it('should clear the options and the selected codes when loading them for a new Sales Channel fails', async () => {
-            const { wrapper } = await createWrapper();
-            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
-
-            const failingCodes = jest.fn((criteria: TCriteria) => (criteria.aggregations.length > 0
-                ? Promise.reject(new Error('failed'))
-                : Promise.resolve(createLines([createLine()]))));
-            wrapper.vm.logRepository.search = failingCodes;
-            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-            await flushPromises();
-
-            expect(select(wrapper, 'code').options).toEqual([]);
-            expect(select(wrapper, 'code').modelValue).toEqual([]);
-            expect(lastLineCriteria(failingCodes).filters)
-                .not.toContainEqual(expect.objectContaining({ type: 'equalsAny', field: 'code' }));
         });
     });
 
     describe('reload', () => {
-        it('should reload the lines and the code options on the first page and keep the filters', async () => {
+        it('should reload the lines on the first page and keep the filters', async () => {
             const { wrapper, logSearch } = await createWrapper({ lines: createLines([createLine()], 60) });
             await search(wrapper, 'abc');
             await changePage(wrapper, 2);
             const lines = lineCriteria(logSearch).length;
-            const codes = codeCriteria(logSearch).length;
 
             await wrapper.find('.swag-paypal-settings-diagnostics-log__reload').trigger('click');
             await flushPromises();
 
             expect(lineCriteria(logSearch)).toHaveLength(lines + 1);
-            expect(codeCriteria(logSearch)).toHaveLength(codes + 1);
             expect(lastLineCriteria(logSearch).page).toBe(1);
             expect(lastLineCriteria(logSearch).filters).toHaveLength(1);
         });
@@ -736,10 +546,10 @@ describe('swag-paypal-settings-diagnostics-log', () => {
                 .toBe('swag-paypal-settings.diagnostics.log.emptyFiltered');
         });
 
-        it.each(['level', 'code'] as const)('should say that no line matches while filtering by the %s', async (name) => {
+        it('should say that no line matches while filtering by the level', async () => {
             const { wrapper } = await createWrapper({ lines: createLines([]) });
 
-            await selectValues(wrapper, name, name === 'level' ? [400] : ['API_REQUEST_FAILED']);
+            await selectLevels(wrapper, [400]);
 
             expect(wrapper.find('.swag-paypal-settings-diagnostics-log__empty').text())
                 .toBe('swag-paypal-settings.diagnostics.log.emptyFiltered');
@@ -803,14 +613,12 @@ describe('swag-paypal-settings-diagnostics-log', () => {
     });
 
     describe('showing entries', () => {
-        it('should search the term with the other filters reset, on the first page, and scroll to the card', async () => {
+        it('should search the term with the level reset, on the first page, and scroll to the card', async () => {
             const scrollIntoView = jest.fn();
             Element.prototype.scrollIntoView = scrollIntoView;
             const { wrapper, logSearch } = await createWrapper({ lines: createLines([createLine()], 60) });
             await changePage(wrapper, 2);
-            await selectValues(wrapper, 'level', [400]);
-            await selectValues(wrapper, 'code', ['API_REQUEST_FAILED']);
-            await selectValues(wrapper, 'period', 'hour');
+            await selectLevels(wrapper, [400]);
 
             await wrapper.vm.showEntries({ term: 'EXPRESS_CALLBACK' });
             await flushPromises();
@@ -826,27 +634,23 @@ describe('swag-paypal-settings-diagnostics-log', () => {
                     value: 'EXPRESS_CALLBACK',
                 })),
             }]);
-            expect(select(wrapper, 'level').modelValue).toEqual([]);
-            expect(select(wrapper, 'code').modelValue).toEqual([]);
-            expect(select(wrapper, 'period').modelValue).toBe('all');
+            expect(levelSelect(wrapper).modelValue).toEqual([]);
             expect(propsOf(wrapper, '.sw-card-filter').initialSearchTerm).toBe('EXPRESS_CALLBACK');
             expect(scrollIntoView).toHaveBeenCalledTimes(1);
         });
 
-        it('should filter by the code and the level, without a search for null', async () => {
+        it('should filter by the level, without a search for null', async () => {
             Element.prototype.scrollIntoView = jest.fn();
             const { wrapper, logSearch } = await createWrapper();
             await search(wrapper, 'abc');
 
-            await wrapper.vm.showEntries({ term: null, code: 'API_REQUEST_FAILED', level: 400 });
+            await wrapper.vm.showEntries({ term: null, level: 400 });
             await flushPromises();
 
             expect(lastLineCriteria(logSearch).filters).toEqual([
                 { type: 'equalsAny', field: 'level', value: '400' },
-                { type: 'equalsAny', field: 'code', value: 'API_REQUEST_FAILED' },
             ]);
-            expect(select(wrapper, 'level').modelValue).toEqual([400]);
-            expect(select(wrapper, 'code').modelValue).toEqual(['API_REQUEST_FAILED']);
+            expect(levelSelect(wrapper).modelValue).toEqual([400]);
             expect(propsOf(wrapper, '.sw-card-filter').initialSearchTerm).toBe('');
         });
     });
