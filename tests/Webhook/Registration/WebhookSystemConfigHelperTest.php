@@ -16,7 +16,6 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -71,7 +70,6 @@ class WebhookSystemConfigHelperTest extends TestCase
                 $this->systemConfigService,
                 new NullLogger(),
                 new TestModeScope(),
-                new SandboxCredentialsCheck($this->systemConfigService),
             ),
             $this->sandboxWebhookService = $this->createMock(SandboxWebhookService::class),
         );
@@ -176,7 +174,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->createPayPalLogger(),
             $this->webhookService,
             $this->systemConfigService,
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->sandboxWebhookService,
         );
         $helper->checkWebhookAfter([null]);
@@ -287,7 +285,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->createPayPalLogger(),
             $this->webhookService,
             $this->systemConfigService,
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->sandboxWebhookService,
         );
 

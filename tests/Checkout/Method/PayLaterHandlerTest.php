@@ -27,7 +27,6 @@ use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\OrdersApi\Patch\PurchaseUnitPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
@@ -46,7 +45,7 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
         $systemConfig = $this->createDefaultSystemConfig([Settings::SPB_APP_SWITCH_ENABLED => true]);
         $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
         $handler = new PayLaterHandler(
-            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,

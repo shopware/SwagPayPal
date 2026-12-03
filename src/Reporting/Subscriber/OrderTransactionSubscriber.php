@@ -35,7 +35,6 @@ class OrderTransactionSubscriber implements EventSubscriberInterface
         private readonly PaymentMethodDataRegistry $methodDataRegistry,
         private readonly EntityRepository $transactionReportRepository,
         private readonly EntityRepository $orderTransactionRepository,
-        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -74,7 +73,7 @@ class OrderTransactionSubscriber implements EventSubscriberInterface
             // a test order is no turnover, also when it was marked as paid without a PayPal payment, which leaves no sandbox stamp
             if (!\is_string($handlerId)
                 || $isSandbox
-                || ($order !== null && $this->testModeScope->isTestOrder($order))
+                || ($order !== null && TestModeScope::isTestOrder($order))
                 || !\in_array($handlerId, $this->methodDataRegistry->getPaymentHandlers(), true)
             ) {
                 return;

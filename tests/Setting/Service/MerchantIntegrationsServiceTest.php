@@ -19,7 +19,6 @@ use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\MerchantIntegrationsService;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -144,7 +143,7 @@ class MerchantIntegrationsServiceTest extends TestCase
             });
 
         $apiContextFactory = new ApiContextFactory(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->systemConfigService,
             new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             new TestModeScope(),

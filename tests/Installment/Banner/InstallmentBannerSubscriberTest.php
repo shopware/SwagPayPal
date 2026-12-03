@@ -50,7 +50,6 @@ use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Installment\Banner\InstallmentBannerSubscriber;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
@@ -372,7 +371,7 @@ class InstallmentBannerSubscriberTest extends TestCase
         ]);
 
         return new InstallmentBannerSubscriber(
-            new SettingsValidationService($settings, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($settings)),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $this->paymentMethodUtil,
             new BannerDataService(
                 $this->localeCodeProvider,

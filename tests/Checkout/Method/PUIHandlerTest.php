@@ -36,7 +36,6 @@ use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\FullCheckoutTrait;
@@ -224,7 +223,7 @@ class PUIHandlerTest extends TestCase
         $request->setSession($this->session);
 
         $handler = new PUIHandler(
-            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->getContainer()->get(StateMachineRegistry::class),
             $this->getContainer()->get(OrderExecuteService::class),
             $this->getContainer()->get(OrderPatchService::class),

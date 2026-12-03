@@ -9,19 +9,19 @@ namespace Swag\PayPal\Test\Checkout\TestMode;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
-use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
-use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPage;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
+use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -110,10 +110,12 @@ class TestModeHintSubscriberTest extends TestCase
         $paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
         $paymentMethodUtil->method('isPaymentMethodActive')->willReturn($payPalActive);
 
+        // the subscriber and the validation share the scope, as in the service container
+        $testModeScope = new TestModeScope();
+
         return new TestModeHintSubscriber(
-            new TestModeScope(),
-            // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
-            new SandboxCredentialsCheck(new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => $settings])),
+            $testModeScope,
+            new SettingsValidationService(SystemConfigServiceMock::createWithoutCredentials($settings), new NullLogger(), $testModeScope),
             $paymentMethodUtil,
         );
     }

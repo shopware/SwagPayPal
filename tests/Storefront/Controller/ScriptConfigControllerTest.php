@@ -23,7 +23,6 @@ use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Controller\ScriptConfigController;
@@ -103,7 +102,7 @@ class ScriptConfigControllerTest extends TestCase
         $controller = new ScriptConfigController(
             $testModeScope,
             new CustomerOrderLoader($orderRepository),
-            new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope, new SandboxCredentialsCheck($systemConfigService)),
+            new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope),
             new CredentialsUtil($systemConfigService, $testModeScope),
         );
 

@@ -32,7 +32,6 @@ use Shopware\Core\System\StateMachine\Event\StateMachineStateChangeEvent;
 use Shopware\Core\System\StateMachine\StateMachineEntity;
 use Shopware\Core\System\StateMachine\Transition;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Reporting\Subscriber\OrderTransactionSubscriber;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
@@ -66,7 +65,6 @@ class OrderTransactionSubscriberTest extends TestCase
             $this->methodDataRegistry,
             $this->transactionReportRepository,
             $this->orderTransactionRepository,
-            new TestModeScope(),
         );
     }
 

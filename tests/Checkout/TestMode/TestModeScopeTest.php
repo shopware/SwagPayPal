@@ -43,14 +43,14 @@ class TestModeScopeTest extends TestCase
 
     public function testIsTestOrder(): void
     {
-        static::assertTrue($this->scope->isTestOrder(TestOrderFactory::createOrder()));
-        static::assertFalse($this->scope->isTestOrder(TestOrderFactory::createOrder(false)));
+        static::assertTrue(TestModeScope::isTestOrder(TestOrderFactory::createOrder()));
+        static::assertFalse(TestModeScope::isTestOrder(TestOrderFactory::createOrder(false)));
     }
 
     public function testOrderWithoutTestFlagIsNoTestOrder(): void
     {
         // as on core versions before test orders
-        static::assertFalse($this->scope->isTestOrder(new OrderEntity()));
+        static::assertFalse(TestModeScope::isTestOrder(new OrderEntity()));
     }
 
     public function testIsInactiveOutsideAScope(): void

@@ -19,7 +19,6 @@ use Swag\PayPal\RestApi\ApiContextFactory;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
@@ -91,7 +90,7 @@ class ApiContextFactoryTest extends TestCase
     private function createFactory(?CredentialsUtilInterface $credentialsUtil = null): ApiContextFactory
     {
         return new ApiContextFactory(
-            new SettingsValidationService($this->systemConfig, new NullLogger(), $this->testModeScope, new SandboxCredentialsCheck($this->systemConfig)),
+            new SettingsValidationService($this->systemConfig, new NullLogger(), $this->testModeScope),
             $this->systemConfig,
             $credentialsUtil ?? new CredentialsUtil($this->systemConfig, $this->testModeScope),
             $this->testModeScope,

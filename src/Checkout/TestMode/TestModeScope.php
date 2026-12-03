@@ -54,7 +54,7 @@ class TestModeScope implements ResetInterface
         return $context->hasState(self::CONTEXT_STATE);
     }
 
-    public function isTestOrder(OrderEntity $order): bool
+    public static function isTestOrder(OrderEntity $order): bool
     {
         // the property exists from the core version on that introduced test orders
         return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
@@ -105,7 +105,7 @@ class TestModeScope implements ResetInterface
      */
     public function runForOrder(OrderEntity $order, \Closure $callback): mixed
     {
-        return $this->run($this->isTestOrder($order), $callback);
+        return $this->run(self::isTestOrder($order), $callback);
     }
 
     /**

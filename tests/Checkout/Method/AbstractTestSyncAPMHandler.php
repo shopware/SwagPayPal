@@ -42,7 +42,6 @@ use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Checkout\Payment\PayPalPaymentHandlerTest;
@@ -258,7 +257,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         $handlerClass = $this->getPaymentHandlerClassName();
 
         $handler = new $handlerClass(
-            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($systemConfig)),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,

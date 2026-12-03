@@ -33,7 +33,6 @@ use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\FundingSubscriber;
@@ -98,7 +97,7 @@ class FundingSubscriberTest extends TestCase
                 || $handlerIdentifier === [SEPAHandler::class]);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService = new FundingEligibilityDataService(
                 $credentialsUtil,
                 $this->systemConfigService,
@@ -177,7 +176,7 @@ class FundingSubscriberTest extends TestCase
             ->willReturn(false);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
             new TestModeScope(),
@@ -223,7 +222,7 @@ class FundingSubscriberTest extends TestCase
             ->willReturnCallback(static fn (SalesChannelContext $context, ?array $handlerIdentifier = null): bool => $handlerIdentifier !== [SEPAHandler::class]);
 
         $subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($this->systemConfigService)),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             new FundingEligibilityDataService(
                 new CredentialsUtil($this->systemConfigService, new TestModeScope()),
                 $this->systemConfigService,

@@ -27,7 +27,6 @@ use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Storefront\Controller\ApplePayController;
 use Swag\PayPal\Storefront\Controller\PayPalController;
@@ -87,7 +86,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(TestModeHintSubscriber::class)
         ->args([
             service(TestModeScope::class),
-            service(SandboxCredentialsCheck::class),
+            service(SettingsValidationService::class),
             service(PaymentMethodUtil::class),
         ])
         ->tag('kernel.event_subscriber');

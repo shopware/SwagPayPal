@@ -59,7 +59,6 @@ use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataServic
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -578,7 +577,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 new CartPriceService(new PriceFormatter()),
                 new PayLaterMethodData($this->getContainer())
             ),
-            new SettingsValidationService($settings, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($settings)),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $settings,
             $this->getContainer()->get(PaymentMethodUtil::class),
             new ExcludedProductValidator(

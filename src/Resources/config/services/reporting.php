@@ -7,7 +7,6 @@
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionReportDefinition;
 use Swag\PayPal\Reporting\ScheduledTask\TurnoverReportingTask;
 use Swag\PayPal\Reporting\ScheduledTask\TurnoverReportingTaskHandler;
@@ -44,7 +43,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentMethodDataRegistry::class),
             service('swag_paypal_transaction_report.repository'),
             service('order_transaction.repository'),
-            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 };

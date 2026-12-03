@@ -13,7 +13,8 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Shopware\Storefront\Page\Page;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
+use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
+use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -31,7 +32,7 @@ class TestModeHintSubscriber implements EventSubscriberInterface
 
     public function __construct(
         private readonly TestModeScope $testModeScope,
-        private readonly SandboxCredentialsCheck $sandboxCredentialsCheck,
+        private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly PaymentMethodUtil $paymentMethodUtil,
     ) {
     }
@@ -55,7 +56,7 @@ class TestModeHintSubscriber implements EventSubscriberInterface
     {
         // paying a placed order again follows the order, but a customer of a test order created in the Administration
         // sees the page outside a test session
-        if ($this->testModeScope->isTestOrder($event->getPage()->getOrder())
+        if (TestModeScope::isTestOrder($event->getPage()->getOrder())
             && $this->testModeScope->isTestContext($event->getSalesChannelContext())) {
             $this->addHint($event->getPage(), $event->getSalesChannelContext());
         }
@@ -63,11 +64,25 @@ class TestModeHintSubscriber implements EventSubscriberInterface
 
     private function addHint(Page $page, SalesChannelContext $salesChannelContext): void
     {
-        if ($this->sandboxCredentialsCheck->getMissingSetting($salesChannelContext->getSalesChannelId()) === null
+        if ($this->canPayInSandbox($salesChannelContext->getSalesChannelId())
             || !$this->paymentMethodUtil->isPaymentMethodActive($salesChannelContext)) {
             return;
         }
 
         $page->addExtension(self::EXTENSION_NAME, new ArrayStruct());
+    }
+
+    /**
+     * The check that hides PayPal in test sessions and for test orders
+     */
+    private function canPayInSandbox(string $salesChannelId): bool
+    {
+        try {
+            $this->testModeScope->run(true, fn () => $this->settingsValidationService->validate($salesChannelId));
+        } catch (PayPalSettingsInvalidException) {
+            return false;
+        }
+
+        return true;
     }
 }

@@ -33,7 +33,6 @@ use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SandboxCredentialsCheck;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
@@ -386,7 +385,7 @@ class CheckoutSubscriberTest extends TestCase
         $spbMethodDataMock->method('getHandler')->willReturn(PayPalPaymentHandler::class);
 
         return new CheckoutDataSubscriber(
-            new SettingsValidationService($settings, new NullLogger(), new TestModeScope(), new SandboxCredentialsCheck($settings)),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $requestStack,
             $this->eventDispatcher,
             new TestModeScope(),

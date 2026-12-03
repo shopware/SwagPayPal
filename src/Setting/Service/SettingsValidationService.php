@@ -29,7 +29,6 @@ class SettingsValidationService implements SettingsValidationServiceInterface
         SystemConfigService $systemConfigService,
         LoggerInterface $logger,
         private readonly TestModeScope $testModeScope,
-        private readonly SandboxCredentialsCheck $sandboxCredentialsCheck,
     ) {
         $this->systemConfigService = $systemConfigService;
         $this->logger = $logger;
@@ -44,9 +43,11 @@ class SettingsValidationService implements SettingsValidationServiceInterface
     {
         $testMode = $this->testModeScope->isActive();
 
-        $missingSetting = $testMode
-            ? $this->sandboxCredentialsCheck->getMissingSetting($salesChannelId)
-            : $this->checkForMissingSetting($this->fetchSettings($salesChannelId));
+        $settings = $this->fetchSettings($salesChannelId);
+        // they are paid in the sandbox, so they need what a sales channel set to sandbox needs
+        $settings[Settings::SANDBOX] = $settings[Settings::SANDBOX] || $testMode;
+
+        $missingSetting = $this->checkForMissingSetting($settings);
 
         if ($missingSetting === null) {
             return;

@@ -43,9 +43,6 @@ final class WebhookEnvironment extends Struct
      */
     public function accepts(OrderEntity $order): bool
     {
-        // see TestModeScope::isTestOrder()
-        $testOrder = $order->has(TestModeScope::ORDER_PROPERTY) && $order->get(TestModeScope::ORDER_PROPERTY) === true;
-
-        return $testOrder ? $this->sandbox : !$this->sandboxWebhook;
+        return TestModeScope::isTestOrder($order) ? $this->sandbox : !$this->sandboxWebhook;
     }
 }

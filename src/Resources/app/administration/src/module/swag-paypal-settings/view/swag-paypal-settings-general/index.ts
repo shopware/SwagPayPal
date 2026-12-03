@@ -6,7 +6,7 @@ import { supportsTestOrders } from 'SwagPayPal/app/util/test-orders';
 
 const { Criteria } = Shopware.Data;
 
-// like a sales channel set to sandbox, test orders need no merchant ID, see SandboxCredentialsCheck
+// like a sales channel set to sandbox, test orders need no merchant ID, see SettingsValidationService::validate()
 const SANDBOX_CREDENTIALS = [
     'SwagPayPal.settings.clientIdSandbox',
     'SwagPayPal.settings.clientSecretSandbox',
