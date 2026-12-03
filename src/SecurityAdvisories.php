@@ -28,6 +28,10 @@ class SecurityAdvisories
             'description' => 'PayPal Pay Upon Invoice instructions can be retrieved for orders of other customers',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-425g-2mfx-6q9w',
         ],
+        'GHSA297q7w28fxwf' => [
+            'description' => 'PayPal transaction custom fields can trigger stored XSS in the Administration',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-297q-7w28-fxwf',
+        ],
     ];
 
     /**

@@ -1,6 +1,7 @@
 # 8.12.7
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
 - Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
+- Behebt ein Problem, bei dem eine manipulierte PayPal-Ressourcen-ID einer Bestelltransaktion HTML in die Bestelldetailseite der Administration einschleusen konnte (GHSA-297q-7w28-fxwf)
 
 # 8.12.6
 - Behebt ein Problem, bei dem ein abgelehnter Einzug oder eine abgebrochene Autorisierung eine bezahlte, teilweise bezahlte oder erstattete Zahlung als abgebrochen markierte (shopware/SwagPayPal#841)
