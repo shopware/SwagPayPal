@@ -14,6 +14,7 @@
         class="swag-paypal-settings-diagnostics-reachability__failed"
         status="error"
         :title="$t('swag-paypal-settings.diagnostics.reachability.failed')"
+        :subtitle="test.message"
     />
 
     <template v-else-if="test?.status === 'done'">

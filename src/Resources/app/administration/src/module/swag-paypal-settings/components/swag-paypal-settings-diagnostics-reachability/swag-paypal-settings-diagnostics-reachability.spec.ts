@@ -56,10 +56,12 @@ describe('swag-paypal-settings-diagnostics-reachability', () => {
         expect(wrapper.text()).toContain('swag-paypal-settings.diagnostics.reachability.description');
     });
 
-    it('should show a failed test as a critical item', async () => {
-        const wrapper = await createWrapper({ test: { status: 'failed' } });
+    it('should show a failed test as a critical item with its reason', async () => {
+        const wrapper = await createWrapper({ test: { status: 'failed', message: 'Gateway timeout' } });
 
-        expect(itemStatus(wrapper.find(`${BLOCK}__failed`).classes())).toBe('swag-paypal-settings-diagnostics-item--error');
+        const failed = wrapper.find(`${BLOCK}__failed`);
+        expect(itemStatus(failed.classes())).toBe('swag-paypal-settings-diagnostics-item--error');
+        expect(failed.find('.swag-paypal-settings-diagnostics-item__subtitle').text()).toBe('Gateway timeout');
     });
 
     it('should render no section when there is no URL to test', async () => {
