@@ -1,0 +1,2 @@
+(window["webpackJsonpPluginswag-pay-pal"]=window["webpackJsonpPluginswag-pay-pal"]||[]).push([[2585],{5193:function(){},2585:function(o,n,a){"use strict";a.r(n),a.d(n,{default:function(){return p}}),a(6857);var p=Shopware.Component.wrapComponentConfig({template:'<icons-paypal-multicolor class="swag-paypal-settings-icon" />\n',compatConfig:Shopware.compatConfig})},6857:function(o,n,a){var p=a(5193);p.__esModule&&(p=p.default),"string"==typeof p&&(p=[[o.id,p,""]]),p.locals&&(o.exports=p.locals),a(5346).Z("14830cc2",p,!0,{})}}]);
+//# sourceMappingURL=d059c16881a2bc71384d.js.map
