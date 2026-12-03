@@ -206,7 +206,7 @@ export default Shopware.Component.wrapComponentConfig({
                 // the old lines belong to other criteria
                 this.lines = [];
                 this.total = 0;
-                this.loadError = this.createMessageFromError(errorResponse as PayPal.ServiceError);
+                this.loadError = this.createMessageFromError(errorResponse as PayPal.ServiceError, ' ');
             } finally {
                 if (request === this.linesRequest) {
                     this.isLoading = false;
