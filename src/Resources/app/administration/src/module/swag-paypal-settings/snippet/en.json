@@ -207,7 +207,7 @@
             "description": "PayPal sent a test webhook to the registered URL, but it didn't arrive within a minute. PayPal only sends test webhooks to HTTPS URLs on port 443, and the shop rejects webhooks with an outdated token. The reachability test below shows whether the URL answers.",
             "descriptionExpected": "PayPal sent a test webhook to the expected URL, but it didn't arrive within a minute. Webhooks won't arrive there either. PayPal only sends webhooks to HTTPS URLs on port 443."
           },
-          "failed": "PayPal couldn't send a test webhook."
+          "failed": "PayPal couldn't send a test webhook"
         },
         "disabled": {
           "title": "Local development environment is on",
