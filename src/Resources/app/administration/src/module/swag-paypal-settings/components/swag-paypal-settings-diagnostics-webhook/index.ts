@@ -16,7 +16,7 @@ type WebhookTest =
     | { status: 'waiting'; target: WebhookTestTarget }
     | { status: 'arrived'; target: WebhookTestTarget; seconds: number }
     | { status: 'missing'; target: WebhookTestTarget }
-    | { status: 'failed'; target: WebhookTestTarget };
+    | { status: 'failed'; target: WebhookTestTarget; message: string };
 
 const TEST_POLL_INTERVAL = 3000;
 const TEST_POLL_ATTEMPTS = 20;
@@ -82,14 +82,11 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 await this.SwagPayPalDiagnosticsService.webhookTest(salesChannelId, target);
             } catch (errorResponse) {
-                this.webhookTests[salesChannelId] = { status: 'failed', target };
-
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.webhook.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.webhook.test.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
+                this.webhookTests[salesChannelId] = {
+                    status: 'failed',
+                    target,
+                    message: this.createMessageFromError(errorResponse as PayPal.ServiceError, ' '),
+                };
 
                 return;
             }

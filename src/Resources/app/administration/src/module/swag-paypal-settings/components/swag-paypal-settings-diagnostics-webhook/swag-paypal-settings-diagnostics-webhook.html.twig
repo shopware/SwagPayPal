@@ -41,7 +41,7 @@
         class="swag-paypal-settings-diagnostics-webhook__failed"
         variant="critical"
     >
-        {{ $t('swag-paypal-settings.diagnostics.webhook.failed') }}
+        {{ $t('swag-paypal-settings.diagnostics.webhook.failed', { message: check.message }) }}
     </mt-banner>
 
     <div
@@ -112,7 +112,7 @@
                     class="swag-paypal-settings-diagnostics-webhook__test swag-paypal-settings-diagnostics-webhook__test--failed"
                     status="error"
                     :title="$t('swag-paypal-settings.diagnostics.webhook.test.failed')"
-                    :subtitle="testTargetLabel(webhookTest.target)"
+                    :subtitle="webhookTest.message"
                 />
 
                 <swag-paypal-settings-diagnostics-item

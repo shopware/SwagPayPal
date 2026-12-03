@@ -263,11 +263,14 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
         const error = { response: { data: { errors: [{ code: 'SYSTEM__INTERNAL', detail: 'Something broke' }] } } };
 
-        const wrapper = await createWrapper({ webhook: () => Promise.reject(error) });
+        const wrapper = await createWrapper({
+            webhook: () => Promise.reject(error),
+            translate: jest.fn((key: string, params?: { message?: string }) => `${key} ${params?.message ?? ''}`),
+        });
         await flushPromises();
 
-        expect(wrapper.find(`${BLOCK}__failed`).exists()).toBe(true);
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        expect(wrapper.find(`${BLOCK}__failed`).text()).toContain('Something broke');
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.vm.SwagPayPalDiagnosticsService.webhookReachability).not.toHaveBeenCalled();
     });
 
@@ -280,7 +283,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
         });
         await flushPromises();
 
-        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.find(`${REACHABILITY}__failed`).exists()).toBe(true);
         expect(wrapper.find(`${BLOCK}__check-button`).attributes('disabled')).toBeUndefined();
     });
@@ -529,7 +532,8 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
             expect(itemVariant(failed.classes())).toBe('swag-paypal-settings-diagnostics-item--error');
             expect(failed.classes()).toContain(`${BLOCK.slice(1)}__test--failed`);
             expect(failed.element.tagName).toBe('DIV');
-            expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+            expect(failed.find('.swag-paypal-settings-diagnostics-item__subtitle').text()).toBe('Not allowed');
+            expect(createNotification).not.toHaveBeenCalled();
             expect(wrapper.vm.SwagPayPalDiagnosticsService.webhookTestArrival).not.toHaveBeenCalled();
             expect(wrapper.find(`${BLOCK}__test-button`).attributes('disabled')).toBeUndefined();
         });

@@ -195,8 +195,7 @@
         "buttonCheck": "Check again",
         "buttonTest": "Send test webhook",
         "selectSalesChannel": "Select a Sales Channel to check its webhook.",
-        "failed": "The webhook couldn't be checked.",
-        "errorMessage": "The webhook couldn't be checked:<br>{message}",
+        "failed": "The webhook couldn't be checked: {message}",
         "test": {
           "waiting": "Waiting for PayPal's test webhook…",
           "arrived": {
@@ -208,8 +207,7 @@
             "description": "PayPal sent a test webhook to the registered URL, but it didn't arrive within a minute. PayPal only sends test webhooks to HTTPS URLs on port 443, and the shop rejects webhooks with an outdated token. The reachability test below shows whether the URL answers.",
             "descriptionExpected": "PayPal sent a test webhook to the expected URL, but it didn't arrive within a minute. Webhooks won't arrive there either. PayPal only sends webhooks to HTTPS URLs on port 443."
           },
-          "failed": "PayPal couldn't send a test webhook.",
-          "errorMessage": "PayPal couldn't send a test webhook:<br>{message}"
+          "failed": "PayPal couldn't send a test webhook."
         },
         "disabled": {
           "title": "Local development environment is on",
