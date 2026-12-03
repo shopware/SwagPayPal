@@ -30,7 +30,7 @@
         class="swag-paypal-settings-diagnostics-express-callback__failed"
         variant="critical"
     >
-        {{ $t('swag-paypal-settings.diagnostics.expressCallback.failed') }}
+        {{ $t('swag-paypal-settings.diagnostics.expressCallback.failed', { message: check.message }) }}
     </mt-banner>
 
     <div

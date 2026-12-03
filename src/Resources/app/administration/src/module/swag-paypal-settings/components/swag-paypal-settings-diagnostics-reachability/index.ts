@@ -118,14 +118,10 @@ export default Shopware.Component.wrapComponentConfig({
 
                 this.tests[salesChannelId] = { status: 'done', results };
             } catch (errorResponse) {
-                this.tests[salesChannelId] = { status: 'failed' };
-
-                this.createNotificationError({
-                    title: this.$t('swag-paypal-settings.diagnostics.reachability.title'),
-                    message: this.$t('swag-paypal-settings.diagnostics.reachability.errorMessage', {
-                        message: this.createMessageFromError(errorResponse as PayPal.ServiceError),
-                    }),
-                });
+                this.tests[salesChannelId] = {
+                    status: 'failed',
+                    message: this.createMessageFromError(errorResponse as PayPal.ServiceError, ' '),
+                };
             }
         },
 
