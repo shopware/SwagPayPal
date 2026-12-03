@@ -316,8 +316,7 @@
           "sdk_configuration": "Konfiguration des PayPal-Skripts",
           "vault": "Gespeicherte Zahlungsarten",
           "wallet_scripts": "Skripte für Apple Pay und Google Pay"
-        },
-        "noOverridesSubtitle": "Erweiterungen von Shopware werden nicht geprüft."
+        }
       },
       "status": {
         "error": "Fehler",

@@ -316,8 +316,7 @@
           "sdk_configuration": "PayPal script configuration",
           "vault": "Saved payment methods",
           "wallet_scripts": "Apple Pay and Google Pay scripts"
-        },
-        "noOverridesSubtitle": "Extensions made by Shopware aren't checked."
+        }
       },
       "status": {
         "error": "Error",
