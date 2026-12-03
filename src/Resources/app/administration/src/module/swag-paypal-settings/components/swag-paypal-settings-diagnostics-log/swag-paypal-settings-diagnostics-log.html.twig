@@ -28,44 +28,43 @@
 
     <template #grid>
         <div class="swag-paypal-settings-diagnostics-log__toolbar">
-            <sw-container
-                columns="1fr auto"
-                gap="var(--scale-size-16)"
-                align="start"
-            >
-                <mt-select
-                    class="swag-paypal-settings-diagnostics-log__level-filter"
-                    :model-value="selectedLevels"
-                    :options="levelOptions"
-                    :placeholder="$t('swag-paypal-settings.diagnostics.log.filter.level')"
-                    enable-multi-selection
-                    small
-                    @update:model-value="onLevelsChange"
-                />
-
-                <mt-button
-                    class="swag-paypal-settings-diagnostics-log__reload"
-                    :aria-label="$t('swag-paypal-settings.diagnostics.log.reload')"
-                    size="small"
-                    variant="secondary"
-                    square
-                    @click="onReload"
-                >
-                    <mt-icon
-                        name="solid-undo-s"
-                        size="var(--scale-size-16)"
-                        decorative
-                    />
-                </mt-button>
-            </sw-container>
-
             <sw-card-filter
                 :key="searchFieldKey"
                 class="swag-paypal-settings-diagnostics-log__search"
                 :initial-search-term="searchTerm"
                 :placeholder="$t('swag-paypal-settings.diagnostics.log.searchPlaceholder')"
                 @sw-card-filter-term-change="onSearch"
-            />
+            >
+                <template #filter>
+                    <div class="swag-paypal-settings-diagnostics-log__filters">
+                        <mt-select
+                            class="swag-paypal-settings-diagnostics-log__level-filter"
+                            :model-value="selectedLevels"
+                            :options="levelOptions"
+                            :placeholder="$t('swag-paypal-settings.diagnostics.log.filter.level')"
+                            :value-limit="2"
+                            enable-multi-selection
+                            small
+                            @update:model-value="onLevelsChange"
+                        />
+
+                        <mt-button
+                            class="swag-paypal-settings-diagnostics-log__reload"
+                            :aria-label="$t('swag-paypal-settings.diagnostics.log.reload')"
+                            size="small"
+                            variant="secondary"
+                            square
+                            @click="onReload"
+                        >
+                            <mt-icon
+                                name="solid-undo-s"
+                                size="var(--scale-size-16)"
+                                decorative
+                            />
+                        </mt-button>
+                    </div>
+                </template>
+            </sw-card-filter>
         </div>
 
         <mt-banner
@@ -108,14 +107,12 @@
             </template>
 
             <template #column-level="{ item }">
-                <sw-label
+                <span
                     class="swag-paypal-settings-diagnostics-log__level"
-                    appearance="pill"
-                    size="small"
-                    :variant="levelVariant(item.level)"
+                    :class="`swag-paypal-settings-diagnostics-log__level--${levelTone(item.level)}`"
                 >
                     {{ levelLabel(item.level) }}
-                </sw-label>
+                </span>
             </template>
 
             <template #column-message="{ item }">
@@ -156,14 +153,12 @@
 
         <dt>{{ $t('swag-paypal-settings.diagnostics.log.columnLevel') }}</dt>
         <dd>
-            <sw-label
+            <span
                 class="swag-paypal-settings-diagnostics-log-detail__level"
-                appearance="pill"
-                size="small"
-                :variant="levelVariant(detailLine.level)"
+                :class="`swag-paypal-settings-diagnostics-log-detail__level--${levelTone(detailLine.level)}`"
             >
                 {{ levelLabel(detailLine.level) }}
-            </sw-label>
+            </span>
         </dd>
 
         <template v-if="detailLine.code">

@@ -27,7 +27,7 @@ const stubs = {
     'sw-card-filter': {
         props: ['placeholder', 'initialSearchTerm'],
         emits: ['sw-card-filter-term-change'],
-        template: '<input class="sw-card-filter" :placeholder="placeholder" :value="initialSearchTerm">',
+        template: '<div class="sw-card-filter" :placeholder="placeholder"><slot name="filter" /></div>',
     },
     'mt-select': {
         props: {
@@ -41,7 +41,6 @@ const stubs = {
         template: '<div class="mt-select" />',
     },
     'mt-banner': { props: ['variant'], template: '<div class="mt-banner"><slot /></div>' },
-    'sw-label': { props: ['variant', 'appearance', 'size'], template: '<span class="sw-label"><slot /></span>' },
     'mt-button': { emits: ['click'], template: '<button class="mt-button" @click="$emit(\'click\')"><slot /></button>' },
     'mt-icon': true,
     'mt-link': { props: ['to', 'type'], template: '<a class="mt-link"><slot /></a>' },
@@ -498,23 +497,24 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             const { wrapper } = await createWrapper();
 
             expect(wrapper.find('.sw-data-grid__row').text()).toContain(wrapper.vm.formatTime('2026-11-20T14:30:15.000+00:00'));
-            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log__level'))
-                .toEqual(expect.objectContaining({ variant: 'danger', appearance: 'pill', size: 'small' }));
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').classes())
+                .toContain('swag-paypal-settings-diagnostics-log__level--critical');
             expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').text())
                 .toBe('swag-paypal-settings.logs.level.error');
         });
 
         it.each([
-            [100, 'neutral'],
-            [200, 'info'],
-            [250, 'info'],
-            [300, 'warning'],
-            [400, 'danger'],
-            [500, 'danger'],
-        ])('should show level %i as a %s label', async (level, variant) => {
+            [100, 'secondary'],
+            [200, 'brand'],
+            [250, 'brand'],
+            [300, 'attention'],
+            [400, 'critical'],
+            [500, 'critical'],
+        ])('should show level %i in the %s tone', async (level, tone) => {
             const { wrapper } = await createWrapper({ lines: createLines([createLine({ level })]) });
 
-            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log__level').variant).toBe(variant);
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__level').classes())
+                .toContain(`swag-paypal-settings-diagnostics-log__level--${tone}`);
         });
     });
 
@@ -583,7 +583,8 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__message').text())
                 .toBe('Could not capture PayPal order 5O190127TN364715T');
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__code').text()).toBe('CHECKOUT_PAYMENT_FAILED');
-            expect(propsOf(wrapper, '.swag-paypal-settings-diagnostics-log-detail__level').variant).toBe('danger');
+            expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__level').classes())
+                .toContain('swag-paypal-settings-diagnostics-log-detail__level--critical');
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__context').text())
                 .toBe(JSON.stringify({ orderId: 'abc', nested: { a: 1 } }, null, 2));
             expect(modal.find('.swag-paypal-settings-diagnostics-log-detail__extra').text())
