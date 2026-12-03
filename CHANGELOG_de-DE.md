@@ -3,6 +3,7 @@
 - Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
 - Behebt ein Problem, bei dem eine manipulierte PayPal-Ressourcen-ID einer Bestelltransaktion HTML in die Bestelldetailseite der Administration einschleusen konnte (GHSA-297q-7w28-fxwf)
 - Behebt ein Problem, bei dem eine manipulierte Administrations-URL fälschlicherweise als Onboarding-URL behandelt werden und die PayPal-Händler-ID ändern konnte (GHSA-9h6w-p6cr-fqx4)
+- Behebt ein Problem, bei dem Anfragen an die Agentic Commerce API die Signaturschlüssel von PayPal wiederholt abrufen konnten, auch wenn kein Agentic-Commerce-Verkaufskanal eingerichtet war (GHSA-v7mf-35jv-xq23)
 
 # 9.13.6
 - Behebt ein Problem, bei dem ein abgelehnter Einzug oder eine abgebrochene Autorisierung eine bezahlte, teilweise bezahlte oder erstattete Zahlung als abgebrochen markierte (shopware/SwagPayPal#841)

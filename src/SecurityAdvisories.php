@@ -36,6 +36,10 @@ class SecurityAdvisories
             'description' => 'PayPal onboarding return URL can change the saved merchant ID',
             'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-9h6w-p6cr-fqx4',
         ],
+        'GHSAv7mf35jvxq23' => [
+            'description' => 'Unauthenticated Agentic Commerce requests can repeatedly fetch PayPal signing keys',
+            'link' => 'https://github.com/shopware/SwagPayPal/security/advisories/GHSA-v7mf-35jv-xq23',
+        ],
     ];
 
     /**
