@@ -1,3 +1,5 @@
+@import "../../diagnostics-badge";
+
 .swag-paypal-settings-diagnostics-log {
     &__subtitle {
         color: var(--color-text-secondary-default);
@@ -6,9 +8,6 @@
     }
 
     &__toolbar {
-        display: flex;
-        flex-direction: column;
-        gap: var(--scale-size-16);
         padding: var(--scale-size-24);
         border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
         background: var(--color-elevation-surface-sunken);
@@ -20,6 +19,22 @@
 
     &__search {
         width: 100%;
+        align-items: flex-start;
+    }
+
+    &__filters {
+        display: flex;
+        gap: var(--scale-size-16);
+    }
+
+    // two levels, the "+N" of more and the select's 120px input stay on one line
+    &__level-filter {
+        width: 360px;
+
+        // Meteor sizes the input by its content, which would wrap it below the levels
+        .mt-select-selection-list .mt-select-selection-list__input-wrapper {
+            flex-basis: 0;
+        }
     }
 
     &__message {
@@ -52,9 +67,25 @@
         }
     }
 
+    // in the card's grid, Meteor's `margin: 0 auto` would shrink the banner to its text
+    & &__error.mt-banner {
+        margin: var(--scale-size-24);
+    }
+
     &__empty {
         padding: var(--scale-size-24);
         text-align: center;
+    }
+}
+
+.swag-paypal-settings-diagnostics-log__level,
+.swag-paypal-settings-diagnostics-log-detail__level {
+    @include swag-paypal-diagnostics-badge;
+
+    @each $tone in (critical, attention, brand, secondary) {
+        &--#{$tone} {
+            @include swag-paypal-diagnostics-badge-tone($tone);
+        }
     }
 }
 

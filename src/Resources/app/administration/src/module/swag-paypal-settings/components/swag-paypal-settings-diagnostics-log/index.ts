@@ -6,7 +6,8 @@ import './swag-paypal-settings-diagnostics-log.scss';
 
 const { Criteria } = Shopware.Data;
 
-type LevelVariant = 'danger' | 'warning' | 'info' | 'neutral';
+// Meteor color token groups
+type LevelTone = 'critical' | 'attention' | 'brand' | 'secondary';
 
 interface SelectOption<T> {
     value: T;
@@ -281,16 +282,16 @@ export default Shopware.Component.wrapComponentConfig({
             return this.$te(snippet) ? this.$t(snippet) : String(level);
         },
 
-        levelVariant(level: number): LevelVariant {
+        levelTone(level: number): LevelTone {
             if (level >= LOG_LEVELS.error) {
-                return 'danger';
+                return 'critical';
             }
 
             if (level >= LOG_LEVELS.warning) {
-                return 'warning';
+                return 'attention';
             }
 
-            return level >= LOG_LEVELS.info ? 'info' : 'neutral';
+            return level >= LOG_LEVELS.info ? 'brand' : 'secondary';
         },
     },
 });
