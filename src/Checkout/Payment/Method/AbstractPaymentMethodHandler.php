@@ -50,6 +50,7 @@ use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 #[Package('checkout')]
 abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler implements LoggerAwareInterface
@@ -258,12 +259,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
 
             $this->settingsValidationService->validate($order->getSalesChannelId());
             $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
-            $response = $this->orderResource->create(
+            $response = $this->sendOrderToPayPal(
                 $paypalOrder,
+                $orderTransaction,
                 $order->getSalesChannelId(),
                 PartnerAttributionId::PAYPAL_PPCP,
-                false,
-                $transaction->getOrderTransactionId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: ''),
             );
             $paypalOrderId = $response->getId();
 
@@ -514,14 +514,47 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
     ): Order {
         $paypalOrder = $this->orderBuilder->getOrder($transaction, $orderTransaction, $order, $context, $request);
 
-        return $this->orderResource->create(
+        return $this->sendOrderToPayPal(
             $paypalOrder,
+            $orderTransaction,
             $order->getSalesChannelId(),
             $this->resolvePartnerAttributionId($request),
-            false,
-            $transaction->getOrderTransactionId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: ''),
             $this->getMetaDataId($request),
         );
+    }
+
+    private function sendOrderToPayPal(
+        Order $paypalOrder,
+        OrderTransactionEntity $orderTransaction,
+        string $salesChannelId,
+        string $partnerAttributionId,
+        ?string $metaDataId = null,
+    ): Order {
+        $requestId = $orderTransaction->getId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: '');
+
+        try {
+            return $this->orderResource->create($paypalOrder, $salesChannelId, $partnerAttributionId, false, $requestId, $metaDataId);
+        } catch (PayPalApiException $e) {
+            $purchaseUnit = $paypalOrder->getPurchaseUnits()->first();
+            if ($e->getStatusCode() !== Response::HTTP_UNPROCESSABLE_ENTITY
+                || !$e->is(PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID)
+                || $purchaseUnit === null
+                || !$purchaseUnit->isset('invoiceId')) {
+                throw $e;
+            }
+
+            $this->logger?->warning('PayPal already has a payment with the same invoice ID, retried without it', Log::context(
+                code: LogCode::CHECKOUT_INVOICE_ID_DUPLICATE,
+                exception: $e,
+                orderTransaction: $orderTransaction,
+                paypalOrder: $paypalOrder,
+                salesChannelId: $salesChannelId,
+            ));
+
+            $purchaseUnit->unset('invoiceId');
+
+            return $this->orderResource->create($paypalOrder, $salesChannelId, $partnerAttributionId, false, $requestId . '-no-invoice-id', $metaDataId);
+        }
     }
 
     private function isTransactionSuccessful(OrderTransactionEntity $orderTransaction): bool
