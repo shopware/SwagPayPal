@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
+use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -28,6 +29,8 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Paypal;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Venmo;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
 use Swag\PayPal\Checkout\Payment\Exception\PayerActionRequiredException;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
 use Swag\PayPal\Checkout\Payment\Method\VenmoHandler;
@@ -159,6 +162,57 @@ class AbstractPaymentMethodHandlerTest extends TestCase
         yield 'Venmo' => [VenmoHandler::class, $paymentSource];
     }
 
+    public function testPayRetriesOrderCreationWithoutDuplicateInvoiceId(): void
+    {
+        $response = $this->expectOrderCreationRetriedWithoutInvoiceId();
+        $this->orderExecuteService->expects($this->once())->method('captureOrAuthorizeOrder')->willReturn($response);
+
+        static::assertNull($this->handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, self::RETURN_URL), Context::createDefaultContext(), null));
+
+        $this->assertPayPalLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => self::TRANSACTION_ID]);
+    }
+
+    public function testRecurringRetriesOrderCreationWithoutDuplicateInvoiceId(): void
+    {
+        if (!\class_exists(SubscriptionCollection::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $this->vaultTokenService->expects($this->once())->method('getSubscriptions')->willReturn(new SubscriptionCollection());
+        $response = $this->expectOrderCreationRetriedWithoutInvoiceId();
+        $this->orderExecuteService->expects($this->once())->method('captureOrAuthorizeOrder')->willReturn($response);
+
+        $this->handler->recurring(new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+
+        $this->assertPayPalLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => self::TRANSACTION_ID]);
+    }
+
+    #[DataProvider('orderCreationFailureProvider')]
+    public function testPayDoesNotRetryOtherOrderCreationFailures(?string $invoiceId, string $issue): void
+    {
+        $purchaseUnit = new PurchaseUnit();
+        $purchaseUnit->setInvoiceId($invoiceId);
+        $this->paypalOrder->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
+
+        $exception = new PayPalApiException('UNPROCESSABLE_ENTITY', 'The order cannot be created.', Response::HTTP_UNPROCESSABLE_ENTITY, $issue);
+        $this->orderResource->expects($this->once())->method('create')->willThrowException($exception);
+
+        try {
+            $this->handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, self::RETURN_URL), Context::createDefaultContext(), null);
+            static::fail('Expected the order creation exception.');
+        } catch (PayPalApiException $e) {
+            static::assertSame($exception, $e);
+        }
+
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE);
+    }
+
+    public static function orderCreationFailureProvider(): \Generator
+    {
+        yield 'other issue' => ['10000', ApiException::CODE_INSTRUMENT_DECLINED];
+        yield 'duplicate invoice ID without one sent' => [null, PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID];
+    }
+
     public function testPayPreservesPayerActionRequiredWhenConfirmationIsRejected(): void
     {
         $this->expectCaptureRequiringPayerAction();
@@ -283,6 +337,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
     {
         $orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $orderBuilder->method('getOrder')->willReturn($this->paypalOrder);
+        $orderBuilder->method('getRecurringOrder')->willReturn($this->paypalOrder);
 
         return new $handlerClass(
             static::createStub(SettingsValidationServiceInterface::class),
@@ -296,6 +351,43 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             $this->createPayPalLogger(),
             $orderBuilder,
         );
+    }
+
+    private function expectOrderCreationRetriedWithoutInvoiceId(): Order
+    {
+        $purchaseUnit = new PurchaseUnit();
+        $purchaseUnit->setInvoiceId('10000');
+        $this->paypalOrder->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
+
+        $response = new Order();
+        $response->setId(self::PAYPAL_ORDER_ID);
+        $response->setPaymentSource(new PaymentSource());
+
+        $duplicateInvoiceId = new PayPalApiException(
+            'UNPROCESSABLE_ENTITY',
+            'Duplicate Invoice ID detected.',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID,
+        );
+
+        $firstRequestId = null;
+        $this->orderResource->expects($this->exactly(2))
+            ->method('create')
+            ->willReturnCallback(static function (Order $order, string $salesChannelId, string $partnerAttributionId, bool $minimalResponse, string $requestId) use (&$firstRequestId, $duplicateInvoiceId, $response): Order {
+                if ($firstRequestId === null) {
+                    static::assertSame('10000', $order->getPurchaseUnits()->first()?->getInvoiceId());
+                    $firstRequestId = $requestId;
+
+                    throw $duplicateInvoiceId;
+                }
+
+                static::assertFalse($order->getPurchaseUnits()->first()?->isset('invoiceId'));
+                static::assertNotSame($firstRequestId, $requestId);
+
+                return $response;
+            });
+
+        return $response;
     }
 
     private function expectCaptureRequiringPayerAction(): void
