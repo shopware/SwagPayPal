@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/page/checkout/change-payment-modal.html.twig' %}
+
+{% block page_checkout_change_payment_form_redirect %}
+    {{ parent() }}
+
+    {# @deprecated tag:v11.0.0 - `page_checkout_change_payment_form_redirect_paypal_express_parameter` will be removed, use block `component_payment_form_redirect_paypal_express_parameter` instead #}
+    {% block page_checkout_change_payment_form_redirect_paypal_express_parameter %}
+    {% endblock %}
+{% endblock %}

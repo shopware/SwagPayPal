@@ -1,0 +1,17 @@
+{% sw_extends '@Storefront/storefront/page/checkout/confirm/confirm-item.html.twig' %}
+
+{% block page_checkout_item_quantity_redirect %}
+    {{ parent() }}
+
+    {# @deprecated tag:v11.0.0 - `page_checkout_item_quantity_redirect_paypal_express_parameter` will be removed, use block `component_line_item_quantity_redirect_paypal_express_parameter` instead #}
+    {% block page_checkout_item_quantity_redirect_paypal_express_parameter %}
+    {% endblock %}
+{% endblock %}
+
+{% block page_checkout_item_remove_redirect %}
+    {{ parent() }}
+
+    {# @deprecated tag:v11.0.0 - `page_checkout_item_remove_redirect_paypal_express_parameter` will be removed, use block `component_line_item_remove_redirect_paypal_express_parameter` instead #}
+    {% block page_checkout_item_remove_redirect_paypal_express_parameter %}
+    {% endblock %}
+{% endblock %}
