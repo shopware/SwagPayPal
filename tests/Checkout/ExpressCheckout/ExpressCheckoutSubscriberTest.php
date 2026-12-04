@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Checkout\ExpressCheckout;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -55,9 +54,7 @@ use Swag\CmsExtensions\Storefront\Pagelet\Quickview\QuickviewPageletLoader;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
-use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutSubscriber;
-use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -736,15 +733,14 @@ class ExpressCheckoutSubscriberTest extends TestCase
         $paymentMethodsFormSalesChannel = $salesChannelContext->getSalesChannel()->getPaymentMethods();
         static::assertNotNull($paymentMethodsFormSalesChannel);
 
-        $cart = new Cart(Uuid::randomHex());
-        if ($isExpressCheckout) {
-            $cart->addExtension(ExpressPrepareCheckoutRoute::PAYPAL_EXPRESS_CHECKOUT_CART_EXTENSION_ID, new ExpressCheckoutData('paypalOrderId'));
-        }
-
         $confirmPage = new CheckoutConfirmPage();
-        $confirmPage->setCart($cart);
         $confirmPage->setPaymentMethods($paymentMethodsFormSalesChannel);
 
-        return new CheckoutConfirmPageLoadedEvent($confirmPage, $salesChannelContext, new Request());
+        $request = new Request();
+        if ($isExpressCheckout) {
+            $request->query->set(PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID, '1');
+        }
+
+        return new CheckoutConfirmPageLoadedEvent($confirmPage, $salesChannelContext, $request);
     }
 }
