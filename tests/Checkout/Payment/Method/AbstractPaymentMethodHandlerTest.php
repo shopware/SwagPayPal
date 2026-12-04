@@ -174,6 +174,10 @@ class AbstractPaymentMethodHandlerTest extends TestCase
 
     public function testRecurringRetriesOrderCreationWithoutDuplicateInvoiceId(): void
     {
+        if (!\class_exists(SubscriptionCollection::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
         $this->vaultTokenService->expects($this->once())->method('getSubscriptions')->willReturn(new SubscriptionCollection());
         $response = $this->expectOrderCreationRetriedWithoutInvoiceId();
         $this->orderExecuteService->expects($this->once())->method('captureOrAuthorizeOrder')->willReturn($response);
