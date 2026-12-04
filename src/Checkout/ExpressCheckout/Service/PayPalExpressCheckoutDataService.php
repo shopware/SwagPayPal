@@ -16,7 +16,6 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Page\Product\ProductPageLoadedEvent;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
-use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\AbstractScriptDataService;
@@ -95,11 +94,7 @@ class PayPalExpressCheckoutDataService extends AbstractScriptDataService
             'payPalPaymentMethodId' => $this->paymentMethodUtil->getPayPalPaymentMethodId($context),
             'createOrderUrl' => $this->router->generate('frontend.paypal.express.create_order', $addProductToCart ? ['addProductToCart' => 1] : []),
             'prepareCheckoutUrl' => $this->router->generate('frontend.paypal.express.prepare_checkout'),
-            'checkoutConfirmUrl' => $this->router->generate(
-                'frontend.checkout.confirm.page',
-                [PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID => true],
-                RouterInterface::ABSOLUTE_URL
-            ),
+            'checkoutConfirmUrl' => $this->router->generate('frontend.checkout.confirm.page', [], RouterInterface::ABSOLUTE_URL),
             'handleErrorUrl' => $this->router->generate('frontend.paypal.handle-error'),
             'cancelRedirectUrl' => $this->router->generate($addProductToCart ? 'frontend.checkout.cart.page' : 'frontend.checkout.register.page'),
             'showPayLater' => $this->showPayLater($salesChannelId, $availabilityContext),
