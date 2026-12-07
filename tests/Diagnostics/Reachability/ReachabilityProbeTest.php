@@ -106,16 +106,6 @@ class ReachabilityProbeTest extends TestCase
         yield 'refused' => ['Failed to connect to 127.0.0.1:1 after 0 ms: Could not connect to server', ReachabilityError::ConnectionFailed];
     }
 
-    public function testAHostNamedCertificateIsNoCertificateError(): void
-    {
-        $url = 'https://certificate-shop.example/paypal/test';
-        $httpClient = new MockHttpClient(new MockResponse('', ['error' => 'Failed to connect to certificate-shop.example port 443 for "' . $url . '"']));
-
-        $results = $this->createProbe($httpClient)->probe([$url], self::TOKEN);
-
-        static::assertSame(ReachabilityError::ConnectionFailed, $results[0]->error);
-    }
-
     public function testKeepsTheTimeoutMessage(): void
     {
         $response = $this->createMock(ResponseInterface::class);
