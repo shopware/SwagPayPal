@@ -15,7 +15,7 @@
         v-model:value="settingsStore.salesChannel"
         :is-loading="isLoading || settingsStore.isLoading"
         :options="salesChannels"
-        :disabled="!canSelect || isLoading || settingsStore.isLoading"
+        :disabled="isLoading || settingsStore.isLoading"
     />
 
     <div
