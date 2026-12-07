@@ -59,7 +59,7 @@ class ExpressShippingCallbackRoute extends AbstractExpressShippingCallbackRoute
         $callback = (new OrderShippingCallback())->assign($request->request->all());
 
         if (!$callback->isset('id') || !$callback->isset('shippingAddress') || !$callback->isset('purchaseUnits')) {
-            $this->logger->notice('Rejected a shipping callback with an invalid payload', Log::context(
+            $this->logger->warning('Rejected a shipping callback with an invalid payload', Log::context(
                 code: LogCode::EXPRESS_CALLBACK_INVALID,
                 salesChannelId: $salesChannelContext->getSalesChannelId(),
             ));
