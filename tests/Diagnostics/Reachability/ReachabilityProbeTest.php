@@ -106,7 +106,7 @@ class ReachabilityProbeTest extends TestCase
         yield 'refused' => ['Failed to connect to 127.0.0.1:1 after 0 ms: Could not connect to server', ReachabilityError::ConnectionFailed];
     }
 
-    public function testKeepsTheTimeoutMessage(): void
+    public function testATimeoutIsAFailedConnection(): void
     {
         $response = $this->createMock(ResponseInterface::class);
         $response->method('getStatusCode')->willThrowException(new TimeoutException('Idle timeout reached'));
@@ -115,6 +115,7 @@ class ReachabilityProbeTest extends TestCase
 
         $results = $this->createProbe($httpClient)->probe([self::URL], self::TOKEN);
 
+        static::assertSame(ReachabilityError::ConnectionFailed, $results[0]->error);
         static::assertSame('Idle timeout reached', $results[0]->detail);
     }
 
@@ -126,18 +127,6 @@ class ReachabilityProbeTest extends TestCase
 
         static::assertNull($results[0]->detail);
         static::assertSame(404, $results[0]->statusCode);
-    }
-
-    public function testNoAnswerWithinPayPalsTimeLimit(): void
-    {
-        $response = $this->createMock(ResponseInterface::class);
-        $response->method('getStatusCode')->willThrowException(new TimeoutException('Idle timeout reached'));
-        $httpClient = $this->createMock(HttpClientInterface::class);
-        $httpClient->method('request')->willReturn($response);
-
-        $results = $this->createProbe($httpClient)->probe([self::URL], self::TOKEN);
-
-        static::assertSame(ReachabilityError::Timeout, $results[0]->error);
     }
 
     #[DataProvider('provideLocalAddresses')]

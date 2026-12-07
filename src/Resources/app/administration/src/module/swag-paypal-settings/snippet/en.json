@@ -200,13 +200,9 @@
             "title": "Resolves to a private address",
             "description": "The domain resolves to an address of a private network, which PayPal can't reach. Some servers resolve their own domain to their private address on purpose (split DNS). The internet then sees another address, and this is no problem."
           },
-          "timeout": {
-            "title": "No answer",
-            "description": "The URL didn't answer within 5 seconds, PayPal's limit. Servers often can't reach their own public URL, so PayPal may still get through."
-          },
           "connection_failed": {
             "title": "Connection failed",
-            "description": "The connection to the URL failed, for example because a firewall drops it. Servers often can't reach their own public URL, so PayPal may still get through."
+            "description": "The connection to the URL failed or didn't answer within 5 seconds, PayPal's limit, for example because a firewall drops it. Servers often can't reach their own public URL, so PayPal may still get through."
           }
         },
         "summary": {
@@ -241,7 +237,6 @@
             "server_error": "{count} server error | {count} server errors",
             "unexpected_answer": "{count} unexpected answer | {count} unexpected answers",
             "host_private": "{count} private address | {count} private addresses",
-            "timeout": "{count} endpoint without answer | {count} endpoints without answer",
             "connection_failed": "{count} failed connection | {count} failed connections"
           }
         },

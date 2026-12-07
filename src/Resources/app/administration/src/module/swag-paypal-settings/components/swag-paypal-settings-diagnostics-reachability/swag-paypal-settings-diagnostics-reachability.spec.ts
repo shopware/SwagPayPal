@@ -97,7 +97,7 @@ describe('swag-paypal-settings-diagnostics-reachability', () => {
     });
 
     it('should name the webhook in the summary of a webhook', async () => {
-        const results = [createResult({ error: 'timeout', severity: 'warning' })];
+        const results = [createResult({ error: 'connection_failed', severity: 'warning' })];
         const wrapper = await createWrapper({ subject: 'webhook', test: { status: 'done', results } });
 
         const summary = wrapper.find(`${BLOCK}__summary`);

@@ -572,7 +572,7 @@ export interface components {
              * @description Null when PayPal can reach the URL
              * @enum {string|null}
              */
-            error: "host_unresolved" | "host_local" | "not_https" | "certificate_invalid" | "redirected" | "denied" | "not_found" | "server_error" | "unexpected_answer" | "host_private" | "timeout" | "connection_failed" | null;
+            error: "host_unresolved" | "host_local" | "not_https" | "certificate_invalid" | "redirected" | "denied" | "not_found" | "server_error" | "unexpected_answer" | "host_private" | "connection_failed" | null;
             /**
              * @description Null when PayPal can reach the URL. `warning` when the shop may still be reachable from PayPal, as servers often can't reach their own public URL or resolve their own domain to a private address
              * @enum {string|null}
