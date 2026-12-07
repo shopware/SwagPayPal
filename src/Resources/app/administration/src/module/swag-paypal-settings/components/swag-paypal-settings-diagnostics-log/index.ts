@@ -25,6 +25,7 @@ export default Shopware.Component.wrapComponentConfig({
     inject: [
         'acl',
         'repositoryFactory',
+        'SwagPayPalDiagnosticsService',
     ],
 
     mixins: [
@@ -41,6 +42,7 @@ export default Shopware.Component.wrapComponentConfig({
         selectedLevels: number[];
         detailLineId: string | null;
         loadError: string | null;
+        isDisabledByEnvironment: boolean;
         searchFieldKey: number;
     } {
         return {
@@ -53,6 +55,7 @@ export default Shopware.Component.wrapComponentConfig({
             selectedLevels: [],
             detailLineId: null,
             loadError: null,
+            isDisabledByEnvironment: false,
             searchFieldKey: 0,
         };
     },
@@ -106,6 +109,10 @@ export default Shopware.Component.wrapComponentConfig({
                 return this.$t('swag-paypal-settings.diagnostics.log.emptyFiltered');
             }
 
+            if (this.isDisabledByEnvironment) {
+                return this.$t('swag-paypal-settings.diagnostics.log.emptyDisabledByEnvironment');
+            }
+
             return this.logsOff
                 ? this.$t('swag-paypal-settings.diagnostics.log.emptyOff')
                 : this.$t('swag-paypal-settings.diagnostics.log.empty');
@@ -150,6 +157,7 @@ export default Shopware.Component.wrapComponentConfig({
     created() {
         if (this.acl.can('swag_paypal_log:read')) {
             this.loadLines();
+            this.loadEnvironmentState();
         }
     },
 
@@ -198,6 +206,15 @@ export default Shopware.Component.wrapComponentConfig({
                 this.loadError = this.createMessageFromError(errorResponse as PayPal.ServiceError, ' ');
             } finally {
                 this.isLoading = false;
+            }
+        },
+
+        async loadEnvironmentState() {
+            try {
+                this.isDisabledByEnvironment = !(await this.SwagPayPalDiagnosticsService.log()).enabled;
+            } catch {
+                // the log then shows as on, the lines show their own error
+                this.isDisabledByEnvironment = false;
             }
         },
 

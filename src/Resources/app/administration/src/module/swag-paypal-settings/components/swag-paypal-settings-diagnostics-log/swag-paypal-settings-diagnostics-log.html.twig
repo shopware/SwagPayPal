@@ -6,7 +6,15 @@
     :title="$t('swag-paypal-settings.diagnostics.log.title')"
 >
     <template #subtitle>
+        <span
+            v-if="isDisabledByEnvironment"
+            class="swag-paypal-settings-diagnostics-log__subtitle"
+        >
+            {{ $t('swag-paypal-settings.diagnostics.log.subtitleDisabledByEnvironment') }}
+        </span>
+
         <i18n-t
+            v-else
             class="swag-paypal-settings-diagnostics-log__subtitle"
             keypath="swag-paypal-settings.diagnostics.log.subtitle"
             tag="span"

@@ -39,6 +39,14 @@ class DatabaseLogHandler extends AbstractProcessingHandler
         $this->pushProcessor(new PsrLogMessageProcessor());
     }
 
+    /**
+     * Whether the environment allows the handler at all, independent of the log level setting
+     */
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
+    }
+
     public function isHandling(LogRecord $record): bool
     {
         if (!$this->enabled) {
