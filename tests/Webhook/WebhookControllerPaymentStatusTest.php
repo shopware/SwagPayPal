@@ -19,7 +19,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
@@ -27,6 +26,7 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Webhook\_fixtures\WebhookDataFixture;
@@ -97,7 +97,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
             $logger,
             $webhookService,
             $systemConfigRepo,
-            new WebhookStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger()),
+            new WebhookStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
             $urlBuilder,
         );
     }
