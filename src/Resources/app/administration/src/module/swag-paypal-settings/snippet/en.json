@@ -300,7 +300,6 @@
           "card_fields": "Card payment fields",
           "checkout_buttons": "Payment buttons in the checkout",
           "express_checkout_button": "Express Checkout button",
-          "express_checkout_parameter": "Express Checkout after changing the payment or shipping method",
           "funding_eligibility": "Availability check of payment methods",
           "pay_later_banner": "'Pay Later' banner",
           "pui_bank_details": "Pay upon invoice bank details",
