@@ -150,6 +150,7 @@ class DatabaseLogHandlerTest extends TestCase
         $systemConfigService->expects($this->never())->method('get');
         $handler = new DatabaseLogHandler(static::getContainer()->get(Connection::class), $systemConfigService, false);
 
+        static::assertFalse($handler->isEnabled());
         static::assertFalse($handler->isHandling($this->createRecord(Level::Emergency)));
     }
 

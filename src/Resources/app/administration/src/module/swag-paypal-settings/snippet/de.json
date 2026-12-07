@@ -164,6 +164,7 @@
       "log": {
         "title": "Log",
         "subtitle": "Log-Level: {level}. Du kannst es im Tab \"{advanced}\" ändern.",
+        "subtitleDisabledByEnvironment": "Das Log ist auf dem Server ausgeschaltet (PAYPAL_DB_LOGGER).",
         "searchPlaceholder": "Nachricht, Code, Kontext und Extra durchsuchen",
         "reload": "Neu laden",
         "columnTime": "Zeit",
@@ -172,6 +173,7 @@
         "columnMessage": "Nachricht",
         "empty": "Es gibt noch keine Logeinträge.",
         "emptyOff": "Das Log-Level ist \"Aus\", daher werden keine Logeinträge gespeichert.",
+        "emptyDisabledByEnvironment": "Das Log ist auf dem Server ausgeschaltet, daher werden keine Logeinträge gespeichert.",
         "errorMessage": "Das Log konnte nicht geladen werden: {message}",
         "emptyFiltered": "Keine Logeinträge passen zu Deiner Suche oder Deinen Filtern.",
         "filter": {

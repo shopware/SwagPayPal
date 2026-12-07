@@ -14,6 +14,7 @@ use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
+use Swag\PayPal\Diagnostics\Administration\LogDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\TwigDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\WebhookDiagnosticsController;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
@@ -179,6 +180,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     // Logs, added to the `paypal` channel in packages/monolog.yaml
+    $services->set(LogDiagnosticsController::class)
+        ->public()
+        ->args([
+            service(DatabaseLogHandler::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
     $services->set(DatabaseLogHandler::class)
         ->args([
             service(Connection::class),

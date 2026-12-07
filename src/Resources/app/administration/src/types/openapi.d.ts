@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/_action/paypal/diagnostics/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tells whether the server stores the PayPal log, which the environment variable `PAYPAL_DB_LOGGER` can turn off */
+        get: operations["getPayPalLogDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/_action/paypal/diagnostics/twig/{salesChannelId}": {
         parameters: {
             query?: never;
@@ -2403,6 +2420,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["swag_paypal_diagnostics_reachability"][];
+                };
+            };
+        };
+    };
+    getPayPalLogDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
                 };
             };
         };

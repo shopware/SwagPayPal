@@ -164,6 +164,7 @@
       "log": {
         "title": "Log",
         "subtitle": "Log level: {level}. You can change it in the {advanced} tab.",
+        "subtitleDisabledByEnvironment": "The log is turned off on the server (PAYPAL_DB_LOGGER).",
         "searchPlaceholder": "Search message, code, context and extra",
         "reload": "Reload",
         "columnTime": "Time",
@@ -172,6 +173,7 @@
         "columnMessage": "Message",
         "empty": "There are no log entries yet.",
         "emptyOff": "The log level is Off, so no log entries are stored.",
+        "emptyDisabledByEnvironment": "The log is turned off on the server, so no log entries are stored.",
         "errorMessage": "The log couldn't be loaded: {message}",
         "emptyFiltered": "No log entries match your search or filters.",
         "filter": {

@@ -63,4 +63,11 @@ export default class SwagPayPalDiagnosticsService extends ApiService {
             { headers: this.getBasicHeaders() },
         ).then(ApiService.handleResponse.bind(this));
     }
+
+    log(): Promise<PayPal.Api.Operations<'getPayPalLogDiagnostics'>> {
+        return this.httpClient.get<PayPal.Api.Operations<'getPayPalLogDiagnostics'>>(
+            `_action/${this.getApiBasePath()}/diagnostics/log`,
+            { headers: this.getBasicHeaders() },
+        ).then(ApiService.handleResponse.bind(this));
+    }
 }

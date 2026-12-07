@@ -87,11 +87,14 @@ function createLines(lines: Line[], total = lines.length) {
 async function createWrapper({
     lines = createLines([createLine()]),
     privileges = ['swag_paypal_log:read'],
+    enabled = true,
 }: {
     lines?: ReturnType<typeof createLines>;
     privileges?: string[];
+    enabled?: boolean;
 } = {}) {
     const logSearch = jest.fn(() => Promise.resolve(lines));
+    const logState = jest.fn(() => Promise.resolve({ enabled }));
 
     const wrapper = mount(
         await Shopware.Component.build('swag-paypal-settings-diagnostics-log') as typeof SwagPayPalSettingsDiagnosticsLog,
@@ -103,13 +106,14 @@ async function createWrapper({
                     repositoryFactory: {
                         create: jest.fn(() => ({ search: logSearch })),
                     },
+                    SwagPayPalDiagnosticsService: { log: logState },
                 },
             },
         },
     );
     await flushPromises();
 
-    return { wrapper, logSearch };
+    return { wrapper, logSearch, logState };
 }
 
 function vmOf(wrapper: Wrapper, selector: string) {
@@ -378,6 +382,30 @@ describe('swag-paypal-settings-diagnostics-log', () => {
                 .toBe(`Level ${levelLabel}, change it in the swag-paypal-settings.tabs.advanced tab.`);
         });
 
+        it('should say that the server turned the log off', async () => {
+            const { wrapper } = await createWrapper({ enabled: false });
+
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__subtitle').text())
+                .toBe('swag-paypal-settings.diagnostics.log.subtitleDisabledByEnvironment');
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__subtitle .mt-link').exists()).toBe(false);
+        });
+
+        it('should keep the log level in the subtitle when the server stores the log', async () => {
+            const { wrapper, logState } = await createWrapper();
+
+            expect(logState).toHaveBeenCalledTimes(1);
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__subtitle .mt-link').exists()).toBe(true);
+        });
+
+        it('should show the log as on when the state cannot be loaded', async () => {
+            const { wrapper } = await createWrapper();
+            wrapper.vm.SwagPayPalDiagnosticsService.log = jest.fn(() => Promise.reject(new Error('failed')));
+
+            await wrapper.vm.loadEnvironmentState();
+
+            expect(wrapper.vm.isDisabledByEnvironment).toBe(false);
+        });
+
         it('should link to the log level setting in the Advanced tab', async () => {
             const { wrapper } = await createWrapper();
 
@@ -443,6 +471,13 @@ describe('swag-paypal-settings-diagnostics-log', () => {
 
             expect(wrapper.find('.swag-paypal-settings-diagnostics-log__empty').text())
                 .toBe('swag-paypal-settings.diagnostics.log.emptyOff');
+        });
+
+        it('should say that no logs are stored when the server turned the log off', async () => {
+            const { wrapper } = await createWrapper({ lines: createLines([]), enabled: false });
+
+            expect(wrapper.find('.swag-paypal-settings-diagnostics-log__empty').text())
+                .toBe('swag-paypal-settings.diagnostics.log.emptyDisabledByEnvironment');
         });
 
         it('should say that no line matches while searching', async () => {
