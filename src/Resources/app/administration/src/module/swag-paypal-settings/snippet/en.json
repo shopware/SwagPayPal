@@ -178,7 +178,7 @@
           },
           "redirected": {
             "title": "Redirected",
-            "description": "The URL redirects, and PayPal doesn't follow redirects. Common causes are a redirect to HTTPS or to the maintenance page."
+            "description": "The URL redirects, and PayPal doesn't follow redirects. Common causes are a redirect to another domain or to the maintenance page."
           },
           "denied": {
             "title": "Access denied",
