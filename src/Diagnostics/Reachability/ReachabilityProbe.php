@@ -134,9 +134,7 @@ class ReachabilityProbe
             $requestError = ReachabilityError::Timeout;
             $detail = $e->getMessage();
         } catch (TransportExceptionInterface $e) {
-            // Transport errors only carry a message, which contains the URL and the host
-            $message = \str_ireplace(self::hostOf($url), '', (string) \preg_replace('#https?://\S+#i', '', $e->getMessage()));
-            $requestError = \stripos($message, 'certificate') !== false ? ReachabilityError::CertificateInvalid : ReachabilityError::ConnectionFailed;
+            $requestError = \stripos($e->getMessage(), 'certificate') !== false ? ReachabilityError::CertificateInvalid : ReachabilityError::ConnectionFailed;
             $detail = $e->getMessage();
         }
 
