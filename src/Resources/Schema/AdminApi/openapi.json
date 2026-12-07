@@ -1492,7 +1492,6 @@
                             "server_error",
                             "unexpected_answer",
                             "host_private",
-                            "timeout",
                             "connection_failed"
                         ]
                     },

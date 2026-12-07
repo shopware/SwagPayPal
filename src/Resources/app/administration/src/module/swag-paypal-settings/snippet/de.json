@@ -200,13 +200,9 @@
             "title": "Wird zu einer privaten Adresse aufgelöst",
             "description": "Die Domain wird zu einer Adresse eines privaten Netzwerks aufgelöst, die PayPal nicht erreichen kann. Manche Server lösen ihre eigene Domain absichtlich zu ihrer privaten Adresse auf (Split DNS). Das Internet sieht dann eine andere Adresse, und das ist kein Problem."
           },
-          "timeout": {
-            "title": "Keine Antwort",
-            "description": "Die URL hat nicht innerhalb von 5 Sekunden geantwortet, dem Limit von PayPal. Server erreichen ihre eigene öffentliche URL oft nicht, daher kommt PayPal eventuell trotzdem durch."
-          },
           "connection_failed": {
             "title": "Verbindung fehlgeschlagen",
-            "description": "Die Verbindung zur URL ist fehlgeschlagen, zum Beispiel weil eine Firewall sie verwirft. Server erreichen ihre eigene öffentliche URL oft nicht, daher kommt PayPal eventuell trotzdem durch."
+            "description": "Die Verbindung zur URL ist fehlgeschlagen oder hat nicht innerhalb von 5 Sekunden geantwortet, dem Limit von PayPal, zum Beispiel weil eine Firewall sie verwirft. Server erreichen ihre eigene öffentliche URL oft nicht, daher kommt PayPal eventuell trotzdem durch."
           }
         },
         "summary": {
@@ -241,7 +237,6 @@
             "server_error": "{count} Serverfehler | {count} Serverfehler",
             "unexpected_answer": "{count} unerwartete Antwort | {count} unerwartete Antworten",
             "host_private": "{count} private Adresse | {count} private Adressen",
-            "timeout": "{count} Endpunkt ohne Antwort | {count} Endpunkte ohne Antwort",
             "connection_failed": "{count} fehlgeschlagene Verbindung | {count} fehlgeschlagene Verbindungen"
           }
         },

@@ -36,7 +36,6 @@ class ReachabilityResultTest extends TestCase
             'reached' => [null, [null, ReachabilityError::HostPrivate, ReachabilityError::HostLocal, ReachabilityError::HostUnresolved]],
             'certificate' => [ReachabilityError::CertificateInvalid, [ReachabilityError::CertificateInvalid, ReachabilityError::CertificateInvalid, ReachabilityError::HostLocal, ReachabilityError::HostUnresolved]],
             'not found' => [ReachabilityError::NotFound, [ReachabilityError::NotFound, ReachabilityError::NotFound, ReachabilityError::HostLocal, ReachabilityError::HostUnresolved]],
-            'timeout' => [ReachabilityError::Timeout, [ReachabilityError::Timeout, ReachabilityError::HostPrivate, ReachabilityError::HostLocal, ReachabilityError::HostUnresolved]],
             'connection failed' => [ReachabilityError::ConnectionFailed, [ReachabilityError::ConnectionFailed, ReachabilityError::HostPrivate, ReachabilityError::HostLocal, ReachabilityError::HostUnresolved]],
         ];
         $resolutions = [HostResolution::Public, HostResolution::Private, HostResolution::Local, HostResolution::Unresolved];
@@ -52,7 +51,7 @@ class ReachabilityResultTest extends TestCase
     {
         static::assertNull(ReachabilityError::first());
         static::assertNull(ReachabilityError::first(null, null));
-        static::assertSame(ReachabilityError::Timeout, ReachabilityError::first(null, ReachabilityError::Timeout));
+        static::assertSame(ReachabilityError::ConnectionFailed, ReachabilityError::first(null, ReachabilityError::ConnectionFailed));
     }
 
     public function testCasesAreOrderedByPriority(): void
@@ -75,7 +74,7 @@ class ReachabilityResultTest extends TestCase
         foreach (ReachabilityError::cases() as $error) {
             yield $error->value => [
                 $error,
-                \in_array($error, [ReachabilityError::HostPrivate, ReachabilityError::Timeout, ReachabilityError::ConnectionFailed], true) ? Severity::Warning : Severity::Error,
+                \in_array($error, [ReachabilityError::HostPrivate, ReachabilityError::ConnectionFailed], true) ? Severity::Warning : Severity::Error,
             ];
         }
     }

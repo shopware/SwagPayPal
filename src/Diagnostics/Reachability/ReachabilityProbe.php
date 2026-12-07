@@ -13,7 +13,6 @@ use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Swag\PayPal\Diagnostics\Util\ResolvedHost;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -130,9 +129,6 @@ class ReachabilityProbe
                     default => ReachabilityError::UnexpectedAnswer,
                 };
             }
-        } catch (TimeoutExceptionInterface $e) {
-            $requestError = ReachabilityError::Timeout;
-            $detail = $e->getMessage();
         } catch (TransportExceptionInterface $e) {
             $requestError = \stripos($e->getMessage(), 'certificate') !== false ? ReachabilityError::CertificateInvalid : ReachabilityError::ConnectionFailed;
             $detail = $e->getMessage();

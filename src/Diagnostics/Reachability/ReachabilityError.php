@@ -45,13 +45,12 @@ enum ReachabilityError: string
     /**
      * Servers often can't reach their own public URL, so the shop may still be reachable from PayPal
      */
-    case Timeout = 'timeout';
     case ConnectionFailed = 'connection_failed';
 
     public function severity(): Severity
     {
         return match ($this) {
-            self::HostPrivate, self::Timeout, self::ConnectionFailed => Severity::Warning,
+            self::HostPrivate, self::ConnectionFailed => Severity::Warning,
             default => Severity::Error,
         };
     }
