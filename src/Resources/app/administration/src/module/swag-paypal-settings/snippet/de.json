@@ -157,7 +157,7 @@
         "status": {
           "inactive": {
             "title": "Express Checkout ist nicht aktiv",
-            "summary": "Der Verkaufskanal ist inaktiv, oder PayPal, seine Express-Checkout-Buttons oder seine API-Zugangsdaten fehlen darin, daher ruft PayPal ihn nicht auf."
+            "summary": "Der Verkaufskanal ist inaktiv oder PayPal ist darin nicht aktiv, daher ruft PayPal ihn nicht auf."
           },
           "local_environment": {
             "title": "Lokale Entwicklungsumgebung ist aktiv",
@@ -186,14 +186,6 @@
           "sandbox": {
             "title": "Sandbox ist aktiv",
             "summary": "Die Sandbox von PayPal ist bei Callbacks unzuverlässig. Schlägt Express Checkout fehl, probiere es mit Live-Zugangsdaten."
-          },
-          "store_api_url_unknown": {
-            "title": "Callback-URL noch unbekannt",
-            "summary": "Der Shop erfährt sie beim ersten Express Checkout über die Store API."
-          },
-          "store_api_host_unknown": {
-            "title": "Callback-URL auf einem unbekannten Host",
-            "summary": "Die Store API wird auf {host} aufgerufen, das keine Domain dieses Shops ist, daher wird sie nicht getestet. Füge {host} als Domain eines Verkaufskanals hinzu, um sie zu testen."
           }
         }
       },

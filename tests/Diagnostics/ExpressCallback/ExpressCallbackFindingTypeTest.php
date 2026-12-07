@@ -34,7 +34,5 @@ class ExpressCallbackFindingTypeTest extends TestCase
     {
         yield 'an untrusted proxy is judged from the Administration\'s request' => [ExpressCallbackFindingType::UntrustedProxy, Severity::Warning];
         yield 'sandbox is only unreliable' => [ExpressCallbackFindingType::Sandbox, Severity::Notice];
-        yield 'the Store API URL is learned with the first Express Checkout' => [ExpressCallbackFindingType::StoreApiUrlUnknown, Severity::Unknown];
-        yield 'the Store API of another host isn\'t tested, so nothing is known' => [ExpressCallbackFindingType::StoreApiHostUnknown, Severity::Unknown];
     }
 }

@@ -618,11 +618,9 @@ export interface components {
         /** @description Something that keeps PayPal from reaching the shop, or makes it unreliable */
         swag_paypal_diagnostics_express_callback_finding: {
             /** @enum {string} */
-            type: "untrusted_proxy" | "sandbox" | "store_api_url_unknown" | "store_api_host_unknown";
+            type: "untrusted_proxy" | "sandbox";
             /** @enum {string} */
             severity: "error" | "warning" | "notice" | "unknown";
-            /** @description The host of a `store_api_host_unknown` finding */
-            host: string | null;
         };
         swag_paypal_diagnostics_express_callback_result: {
             /**

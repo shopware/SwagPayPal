@@ -157,7 +157,7 @@
         "status": {
           "inactive": {
             "title": "Express Checkout isn't active",
-            "summary": "The Sales Channel is inactive, or PayPal, its Express Checkout buttons or its API credentials are missing in it, so PayPal doesn't call it."
+            "summary": "The Sales Channel is inactive or PayPal isn't active in it, so PayPal doesn't call it."
           },
           "local_environment": {
             "title": "Local development environment is on",
@@ -186,14 +186,6 @@
           "sandbox": {
             "title": "Sandbox is active",
             "summary": "PayPal's sandbox is unreliable with callbacks. If Express Checkout fails, try live credentials."
-          },
-          "store_api_url_unknown": {
-            "title": "Callback URL not known yet",
-            "summary": "The shop learns it with the first Express Checkout through the Store API."
-          },
-          "store_api_host_unknown": {
-            "title": "Callback URL on an unknown host",
-            "summary": "The Store API is called on {host}, which isn't a domain of this shop, so it isn't tested. Add {host} as a domain of a Sales Channel to test it."
           }
         }
       },

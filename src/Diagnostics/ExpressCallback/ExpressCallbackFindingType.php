@@ -23,22 +23,11 @@ enum ExpressCallbackFindingType: string
 
     case Sandbox = 'sandbox';
 
-    /**
-     * Headless frontends call the Store API on a host only the first Express Checkout reveals
-     */
-    case StoreApiUrlUnknown = 'store_api_url_unknown';
-
-    /**
-     * Anyone can make the shop record a Store API URL, so the diagnostics don't send a request to a host that isn't the shop's
-     */
-    case StoreApiHostUnknown = 'store_api_host_unknown';
-
     public function severity(): Severity
     {
         return match ($this) {
             self::UntrustedProxy => Severity::Warning,
             self::Sandbox => Severity::Notice,
-            self::StoreApiUrlUnknown, self::StoreApiHostUnknown => Severity::Unknown,
         };
     }
 }

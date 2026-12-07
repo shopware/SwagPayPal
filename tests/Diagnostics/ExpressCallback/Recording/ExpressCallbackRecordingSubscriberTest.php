@@ -15,11 +15,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
+use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,8 +34,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[CoversClass(ExpressCallbackRecordingSubscriber::class)]
 class ExpressCallbackRecordingSubscriberTest extends TestCase
 {
-    private const CREATE_ORDER_ROUTE = 'store-api.paypal.express.create_order';
-
     private ExpressCallbackStorage $storage;
 
     private ExpressCallbackRecordingSubscriber $subscriber;
@@ -44,7 +42,7 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
+        $this->storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         $this->subscriber = new ExpressCallbackRecordingSubscriber($this->storage);
         $this->context = Generator::generateSalesChannelContext();
     }
@@ -52,26 +50,6 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
     public function testSubscribesToTheResponse(): void
     {
         static::assertArrayHasKey(KernelEvents::RESPONSE, ExpressCallbackRecordingSubscriber::getSubscribedEvents());
-    }
-
-    public function testRecordsTheStoreApiBaseUrlAfterTheOrderWasCreated(): void
-    {
-        $request = Request::create('https://shop.example:8443/shop/store-api/paypal/express/create-order', 'POST', server: [
-            'SCRIPT_FILENAME' => '/var/www/shop/index.php',
-            'SCRIPT_NAME' => '/shop/index.php',
-            'PHP_SELF' => '/shop/index.php',
-        ]);
-
-        $this->dispatch($request, self::CREATE_ORDER_ROUTE, new Response());
-
-        static::assertSame('https://shop.example:8443/shop', $this->storage->getStoreApiUrl($this->context->getSalesChannelId()));
-    }
-
-    public function testDoesNotRecordTheStoreApiBaseUrlOfAFailedOrder(): void
-    {
-        $this->dispatch(Request::create('https://shop.example/store-api/paypal/express/create-order', 'POST'), self::CREATE_ORDER_ROUTE, new Response(status: Response::HTTP_INTERNAL_SERVER_ERROR));
-
-        static::assertNull($this->storage->getStoreApiUrl($this->context->getSalesChannelId()));
     }
 
     /**
@@ -118,7 +96,6 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
         $this->dispatch($request, 'store-api.context.load', new Response());
 
         static::assertNull($this->storage->getLastCallback($this->context->getSalesChannelId()));
-        static::assertNull($this->storage->getStoreApiUrl($this->context->getSalesChannelId()));
     }
 
     public function testIgnoresSubRequests(): void

@@ -23,9 +23,6 @@ class ExpressCallbackStorage
 {
     public const KEY_PREFIX = 'swag_paypal.express_callback.';
 
-    // under the last callback's prefix, so uninstalling removes it
-    private const STORE_API_URL_KEY_PREFIX = self::KEY_PREFIX . 'store_api_url.';
-
     public function __construct(
         private readonly AbstractKeyValueStorage $keyValueStorage,
         private readonly ClockInterface $clock,
@@ -58,30 +55,5 @@ class ExpressCallbackStorage
         $at = StoredValue::date($value, 'at');
 
         return $at !== null && \is_string($value['origin'] ?? null) ? new LastCallback($at, $value['origin']) : null;
-    }
-
-    /**
-     * Never throws, recording must not break the order creation
-     */
-    public function recordStoreApiUrl(string $salesChannelId, string $baseUrl): void
-    {
-        try {
-            if ($this->getStoreApiUrl($salesChannelId) !== $baseUrl) {
-                $this->keyValueStorage->set(self::STORE_API_URL_KEY_PREFIX . $salesChannelId, $baseUrl);
-            }
-        } catch (\Throwable $e) {
-            $this->logger->warning('Could not record the Store API URL, the diagnostics can\'t test the shipping callback of the Sales Channel', Log::context(
-                code: LogCode::DIAGNOSTICS_STORE_API_URL_RECORDING_FAILED,
-                exception: $e,
-                salesChannelId: $salesChannelId,
-            ));
-        }
-    }
-
-    public function getStoreApiUrl(string $salesChannelId): ?string
-    {
-        $value = $this->keyValueStorage->get(self::STORE_API_URL_KEY_PREFIX . $salesChannelId);
-
-        return \is_string($value) && $value !== '' ? $value : null;
     }
 }

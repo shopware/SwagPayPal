@@ -9,20 +9,14 @@ namespace Swag\PayPal\Test\Diagnostics\ExpressCallback;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
-use Swag\PayPal\Diagnostics\Util\TrustedHosts;
-use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
@@ -38,12 +32,16 @@ class CallbackUrlBuilderTest extends TestCase
 
     private const TOKEN = '3c7f1d2e9a8b4c5d6e7f8091a2b3c4d5';
 
+    public function testHeadlessSalesChannelsHaveNoCallbackUrl(): void
+    {
+        static::assertSame([], $this->createBuilder()->getCallbackUrls($this->createSalesChannel(['https://shop.example'], Defaults::SALES_CHANNEL_TYPE_API), self::TOKEN));
+    }
+
     public function testStorefrontsGetTheCallbackOnEachDomain(): void
     {
         $urls = $this->createBuilder()->getCallbackUrls(
             $this->createSalesChannel(['https://shop.example', 'https://shop.example/', 'https://shop.example/en']),
             self::TOKEN,
-            Context::createDefaultContext(),
         );
 
         static::assertSame([
@@ -52,72 +50,9 @@ class CallbackUrlBuilderTest extends TestCase
         ], $urls);
     }
 
-    public function testHeadlessSalesChannelsGetTheCallbackOnTheRecordedStoreApiUrl(): void
+    private function createBuilder(): CallbackUrlBuilder
     {
-        $urls = $this->createBuilder('https://api.shop.example/shop')->getCallbackUrls(
-            $this->createSalesChannel(['https://shop.example'], Defaults::SALES_CHANNEL_TYPE_API),
-            self::TOKEN,
-            Context::createDefaultContext(),
-        );
-
-        static::assertSame(['https://api.shop.example/shop/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN], $urls);
-    }
-
-    public function testHeadlessSalesChannelsGetNoCallbackUrlOnAnUntrustedHost(): void
-    {
-        $builder = $this->createBuilder('https://evil.example', false);
-
-        static::assertSame([], $builder->getCallbackUrls($this->createSalesChannel([], Defaults::SALES_CHANNEL_TYPE_API), self::TOKEN, Context::createDefaultContext()));
-    }
-
-    public function testHeadlessSalesChannelsWithoutRecordHaveNoCallbackUrl(): void
-    {
-        static::assertSame([], $this->createBuilder()->getCallbackUrls($this->createSalesChannel([], Defaults::SALES_CHANNEL_TYPE_API), self::TOKEN, Context::createDefaultContext()));
-    }
-
-    public function testStorefrontsAlsoGetTheCallbackOnTheRecordedStoreApiUrl(): void
-    {
-        $urls = $this->createBuilder('https://api.shop.example/shop')->getCallbackUrls(
-            $this->createSalesChannel(['https://shop.example']),
-            self::TOKEN,
-            Context::createDefaultContext(),
-        );
-
-        static::assertSame([
-            'https://shop.example/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN,
-            'https://api.shop.example/shop/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN,
-        ], $urls);
-    }
-
-    public function testStorefrontsGetNoCallbackOnAnUntrustedRecordedStoreApiUrl(): void
-    {
-        $urls = $this->createBuilder('https://evil.example', false)->getCallbackUrls(
-            $this->createSalesChannel(['https://shop.example']),
-            self::TOKEN,
-            Context::createDefaultContext(),
-        );
-
-        static::assertSame(['https://shop.example/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN], $urls);
-    }
-
-    public function testStorefrontsWithoutDomainsGetTheRecordedStoreApiUrl(): void
-    {
-        $urls = $this->createBuilder('https://api.shop.example')->getCallbackUrls($this->createSalesChannel([]), self::TOKEN, Context::createDefaultContext());
-
-        static::assertSame(['https://api.shop.example/store-api/paypal/express/shipping-callback/' . self::SALES_CHANNEL_ID . '/' . self::TOKEN], $urls);
-    }
-
-    private function createBuilder(?string $storeApiUrl = null, bool $trusted = true): CallbackUrlBuilder
-    {
-        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
-        if ($storeApiUrl !== null) {
-            $storage->recordStoreApiUrl(self::SALES_CHANNEL_ID, $storeApiUrl);
-        }
-
-        $trustedHosts = $this->createMock(TrustedHosts::class);
-        $trustedHosts->method('contains')->willReturn($trusted);
-
-        return new CallbackUrlBuilder(new ShippingCallbackUrlGenerator($this->createRouter()), $storage, $trustedHosts);
+        return new CallbackUrlBuilder(new ShippingCallbackUrlGenerator($this->createRouter()));
     }
 
     private function createRouter(): RouterInterface

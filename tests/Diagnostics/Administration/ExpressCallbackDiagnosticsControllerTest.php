@@ -43,7 +43,7 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
             ->willReturn(new ExpressCallbackResult(
                 ExpressCallbackStatus::Active,
                 new LastCallback(new \DateTimeImmutable('2026-11-12T10:00:00+00:00'), 'https://shop.example'),
-                [new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy), new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')],
+                [new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy), new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox)],
             ));
 
         $response = (new ExpressCallbackDiagnosticsController($diagnostics))
@@ -53,8 +53,8 @@ class ExpressCallbackDiagnosticsControllerTest extends TestCase
             'status' => 'active',
             'lastCallback' => ['at' => '2026-11-12T10:00:00.000+00:00', 'origin' => 'https://shop.example', 'extensions' => []],
             'findings' => [
-                ['type' => 'untrusted_proxy', 'severity' => 'warning', 'host' => null, 'extensions' => []],
-                ['type' => 'store_api_host_unknown', 'severity' => 'unknown', 'host' => 'api.shop.example', 'extensions' => []],
+                ['type' => 'untrusted_proxy', 'severity' => 'warning', 'extensions' => []],
+                ['type' => 'sandbox', 'severity' => 'notice', 'extensions' => []],
             ],
             'extensions' => [],
         ], \json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));

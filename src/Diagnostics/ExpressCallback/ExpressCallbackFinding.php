@@ -18,11 +18,10 @@ use Swag\PayPal\Diagnostics\Severity;
 #[OA\Schema(
     schema: 'swag_paypal_diagnostics_express_callback_finding',
     description: 'Something that keeps PayPal from reaching the shop, or makes it unreliable',
-    required: ['type', 'severity', 'host'],
+    required: ['type', 'severity'],
     properties: [
-        new OA\Property(property: 'type', type: 'string', enum: ['untrusted_proxy', 'sandbox', 'store_api_url_unknown', 'store_api_host_unknown']),
+        new OA\Property(property: 'type', type: 'string', enum: ['untrusted_proxy', 'sandbox']),
         new OA\Property(property: 'severity', type: 'string', enum: ['error', 'warning', 'notice', 'unknown']),
-        new OA\Property(property: 'host', description: 'The host of a `store_api_host_unknown` finding', type: 'string', nullable: true),
     ],
 )]
 #[Package('checkout')]
@@ -32,7 +31,6 @@ final class ExpressCallbackFinding extends Struct
 
     public function __construct(
         public readonly ExpressCallbackFindingType $type,
-        public readonly ?string $host = null,
     ) {
         $this->severity = $type->severity();
     }

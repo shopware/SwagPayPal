@@ -23,7 +23,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -75,8 +74,11 @@ class ExpressCallbackDiagnosticsControllerKernelTest extends TestCase
 
     public function testViewerGetsTheReachabilityOfTheCallbackUrls(): void
     {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE sales_channel SET type_id = :typeId WHERE id = :id',
+            ['typeId' => Uuid::fromHexToBytes(Defaults::SALES_CHANNEL_TYPE_STOREFRONT), 'id' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL)],
+        );
         $this->addDomain('https://127.0.0.1');
-        static::getContainer()->get(ExpressCallbackStorage::class)->recordStoreApiUrl(TestDefaults::SALES_CHANNEL, 'https://127.0.0.1');
 
         $browser = $this->createClient(permissions: self::VIEWER_PRIVILEGES);
         $browser->request('POST', '/api/_action/paypal/diagnostics/express-callback/' . TestDefaults::SALES_CHANNEL . '/reachability');
@@ -85,9 +87,10 @@ class ExpressCallbackDiagnosticsControllerKernelTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
 
         $body = \json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        static::assertCount(1, $body);
-        static::assertStringStartsWith('https://127.0.0.1/store-api/paypal/express/shipping-callback/' . TestDefaults::SALES_CHANNEL . '/', $body[0]['url']);
-        static::assertSame('host_local', $body[0]['error']);
+        $loopback = \array_values(\array_filter($body, static fn (array $result) => \str_starts_with($result['url'], 'https://127.0.0.1/')));
+        static::assertCount(1, $loopback);
+        static::assertStringStartsWith('https://127.0.0.1/paypal/express/shipping-callback/' . TestDefaults::SALES_CHANNEL . '/', $loopback[0]['url']);
+        static::assertSame('host_local', $loopback[0]['error']);
     }
 
     #[DataProvider('endpointProvider')]

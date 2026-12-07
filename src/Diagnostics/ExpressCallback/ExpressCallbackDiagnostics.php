@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Diagnostics\ExpressCallback;
 
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -20,10 +19,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
-use Swag\PayPal\Diagnostics\Util\TrustedHosts;
-use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
-use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -34,14 +30,6 @@ use Swag\PayPal\Util\PaymentMethodUtil;
 #[Package('checkout')]
 class ExpressCallbackDiagnostics
 {
-    private const EXPRESS_BUTTON_SETTINGS = [
-        Settings::ECS_DETAIL_ENABLED,
-        Settings::ECS_CART_ENABLED,
-        Settings::ECS_OFF_CANVAS_ENABLED,
-        Settings::ECS_LOGIN_ENABLED,
-        Settings::ECS_LISTING_ENABLED,
-    ];
-
     /**
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      */
@@ -52,9 +40,7 @@ class ExpressCallbackDiagnostics
         private readonly ExpressCallbackStorage $callbackStorage,
         private readonly ReachabilityProbe $reachabilityProbe,
         private readonly CallbackUrlBuilder $callbackUrlBuilder,
-        private readonly TrustedHosts $trustedHosts,
         private readonly CredentialsUtilInterface $credentialsUtil,
-        private readonly SettingsValidationServiceInterface $settingsValidationService,
     ) {
     }
 
@@ -68,7 +54,7 @@ class ExpressCallbackDiagnostics
             return new ExpressCallbackResult($status, $lastCallback, []);
         }
 
-        return new ExpressCallbackResult($status, $lastCallback, $this->getFindings($salesChannel, $behindUntrustedProxy, $context));
+        return new ExpressCallbackResult($status, $lastCallback, $this->getFindings($salesChannel, $behindUntrustedProxy));
     }
 
     /**
@@ -79,7 +65,7 @@ class ExpressCallbackDiagnostics
         $token = Uuid::randomHex();
 
         return $this->reachabilityProbe->probe(
-            $this->callbackUrlBuilder->getCallbackUrls($this->getSalesChannel($salesChannelId, $context), $token, $context),
+            $this->callbackUrlBuilder->getCallbackUrls($this->getSalesChannel($salesChannelId, $context), $token),
             $token,
         );
     }
@@ -93,17 +79,6 @@ class ExpressCallbackDiagnostics
 
         $payPalId = $this->paymentMethodUtil->getPaymentMethodId(PayPalMethodData::class);
         if ($payPalId === null || !$salesChannel->getPaymentMethods()?->get($payPalId)?->getActive()) {
-            return ExpressCallbackStatus::Inactive;
-        }
-
-        try {
-            $this->settingsValidationService->validate($salesChannel->getId());
-        } catch (PayPalSettingsInvalidException) {
-            return ExpressCallbackStatus::Inactive;
-        }
-
-        // Headless frontends start Express Checkout without the storefront's buttons, which a recorded Store API URL tells
-        if ($this->isStorefront($salesChannel) && !$this->hasExpressButton($salesChannel->getId()) && $this->callbackStorage->getStoreApiUrl($salesChannel->getId()) === null) {
             return ExpressCallbackStatus::Inactive;
         }
 
@@ -121,22 +96,12 @@ class ExpressCallbackDiagnostics
     /**
      * @return list<ExpressCallbackFinding>
      */
-    private function getFindings(SalesChannelEntity $salesChannel, bool $behindUntrustedProxy, Context $context): array
+    private function getFindings(SalesChannelEntity $salesChannel, bool $behindUntrustedProxy): array
     {
         $findings = [];
 
         if ($behindUntrustedProxy) {
             $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy);
-        }
-
-        $storeApiUrl = $this->callbackStorage->getStoreApiUrl($salesChannel->getId());
-
-        if ($storeApiUrl === null) {
-            if (!$this->isStorefront($salesChannel)) {
-                $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiUrlUnknown);
-            }
-        } elseif (!$this->trustedHosts->contains($storeApiUrl, $context)) {
-            $findings[] = new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, TrustedHosts::hostOf($storeApiUrl));
         }
 
         if ($this->credentialsUtil->isSandbox($salesChannel->getId())) {
@@ -146,22 +111,6 @@ class ExpressCallbackDiagnostics
         \usort($findings, static fn (ExpressCallbackFinding $a, ExpressCallbackFinding $b) => $a->severity->compare($b->severity));
 
         return $findings;
-    }
-
-    private function hasExpressButton(string $salesChannelId): bool
-    {
-        foreach (self::EXPRESS_BUTTON_SETTINGS as $setting) {
-            if ($this->systemConfigService->getBool($setting, $salesChannelId)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function isStorefront(SalesChannelEntity $salesChannel): bool
-    {
-        return $salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT;
     }
 
     private function getSalesChannel(string $salesChannelId, Context $context): SalesChannelEntity
