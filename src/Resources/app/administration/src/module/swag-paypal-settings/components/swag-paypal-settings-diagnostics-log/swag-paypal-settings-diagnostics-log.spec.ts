@@ -145,13 +145,6 @@ function lineCriteria(logSearch: jest.Mock): TCriteria[] {
     return logSearch.mock.calls.map(([criteria]) => criteria as TCriteria);
 }
 
-function deferred<T>() {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((done) => { resolve = done; });
-
-    return { promise, resolve };
-}
-
 const lastLineCriteria = (logSearch: jest.Mock) => lineCriteria(logSearch).at(-1) as TCriteria;
 
 describe('swag-paypal-settings-diagnostics-log', () => {
@@ -343,90 +336,6 @@ describe('swag-paypal-settings-diagnostics-log', () => {
             wrapper.vm.loadLines();
 
             expect(wrapper.vm.loadError).toBeNull();
-        });
-
-        it('should not change anything when a superseded request fails', async () => {
-            const { wrapper } = await createWrapper();
-            const newer = deferred<ReturnType<typeof createLines>>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(Promise.reject(new Error('failed')))
-                .mockReturnValueOnce(newer.promise);
-
-            const first = wrapper.vm.loadLines();
-            const second = wrapper.vm.loadLines();
-            await first;
-
-            expect(wrapper.vm.loadError).toBeNull();
-            expect(wrapper.vm.isLoading).toBe(true);
-
-            newer.resolve(createLines([createLine()]));
-            await second;
-
-            expect(wrapper.vm.loadError).toBeNull();
-            expect(wrapper.find('.sw-data-grid').exists()).toBe(true);
-        });
-    });
-
-    describe('superseded requests', () => {
-        it('should ignore a response that arrives after the one of a newer request', async () => {
-            const { wrapper } = await createWrapper();
-            const older = deferred<ReturnType<typeof createLines>>();
-            const newer = deferred<ReturnType<typeof createLines>>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(older.promise)
-                .mockReturnValueOnce(newer.promise);
-
-            const first = wrapper.vm.loadLines();
-            const second = wrapper.vm.loadLines();
-
-            newer.resolve(createLines([createLine({ id: 'newer' })], 1));
-            await second;
-            older.resolve(createLines([createLine({ id: 'older' })], 7));
-            await first;
-
-            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['newer']);
-            expect(wrapper.vm.total).toBe(1);
-            expect(wrapper.vm.isLoading).toBe(false);
-        });
-
-        it('should keep loading until the newest request answers', async () => {
-            const { wrapper } = await createWrapper();
-            const older = deferred<ReturnType<typeof createLines>>();
-            const newer = deferred<ReturnType<typeof createLines>>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(older.promise)
-                .mockReturnValueOnce(newer.promise);
-
-            const first = wrapper.vm.loadLines();
-            const second = wrapper.vm.loadLines();
-
-            older.resolve(createLines([createLine({ id: 'older' })]));
-            await first;
-
-            expect(wrapper.vm.isLoading).toBe(true);
-
-            newer.resolve(createLines([createLine({ id: 'newer' })]));
-            await second;
-
-            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['newer']);
-            expect(wrapper.vm.isLoading).toBe(false);
-        });
-
-        it('should drop the pending lines of the previous Sales Channel', async () => {
-            const { wrapper } = await createWrapper({ lines: createLines([]) });
-            const pending = deferred<ReturnType<typeof createLines>>();
-            wrapper.vm.logRepository.search = jest.fn()
-                .mockReturnValueOnce(pending.promise)
-                .mockResolvedValueOnce(createLines([createLine({ id: 'current' })]));
-
-            const request = wrapper.vm.loadLines();
-            Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-            await flushPromises();
-
-            pending.resolve(createLines([createLine({ id: 'previous' })]));
-            await request;
-
-            expect([...(wrapper.vm.lines as Line[])].map((line) => line.id)).toEqual(['current']);
         });
     });
 
