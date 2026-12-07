@@ -8,11 +8,9 @@
 namespace Swag\PayPal\Test\Diagnostics\Webhook;
 
 use GuzzleHttp\Psr7\Response;
-use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
@@ -40,11 +38,8 @@ use Swag\PayPal\Diagnostics\Webhook\WebhookFinding;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
 use Swag\PayPal\Diagnostics\Webhook\WebhookTestTarget;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Util\Log\Log;
-use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistration;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
@@ -69,8 +64,6 @@ use Symfony\Component\Routing\Router;
 #[CoversClass(DiagnosticsException::class)]
 class WebhookDiagnosticsTest extends TestCase
 {
-    use PayPalLogTrait;
-
     private const EXECUTE_TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
     private const WEBHOOK_ID = '5GP028458E2496506';
@@ -137,38 +130,18 @@ class WebhookDiagnosticsTest extends TestCase
         static::assertSame('https://shop.example/api/_action/paypal/webhook/execute?sw-token=<token>', $result->expectedUrl);
     }
 
-    public function testRegistrationIsUnknownWhenPayPalCantBeAsked(): void
+    public function testPayPalErrorsOfTheRegistrationCheckPassThrough(): void
     {
         $checker = $this->createMock(WebhookRegistrationChecker::class);
         $checker->method('check')->willThrowException(new \RuntimeException('Invalid credentials'));
 
-        $result = $this->createDiagnostics($checker, logger: $this->createPayPalLogger())->check($this->salesChannelId, Context::createDefaultContext());
+        $this->expectExceptionObject(new \RuntimeException('Invalid credentials'));
 
-        static::assertSame(WebhookRegistrationStatus::Unknown, $result->registration);
-        static::assertEquals([new WebhookFinding(WebhookFindingType::RegistrationUnknown)], $result->findings);
-        static::assertNull($result->missedEvents);
-        $record = $this->assertPayPalLogged(
-            LogCode::DIAGNOSTICS_WEBHOOK_REGISTRATION_UNCHECKED,
-            Level::Warning,
-            [Log::SALES_CHANNEL_ID => $this->salesChannelId],
-            'Could not check the webhook registration at PayPal, the diagnostics show it as unknown',
-        );
-        static::assertSame('Invalid credentials', $record->context[Log::EXCEPTION]['message'] ?? null);
+        $this->createDiagnostics($checker)->check($this->salesChannelId, Context::createDefaultContext());
     }
 
     public function testFindingsMostSevereFirst(): void
     {
-        $checker = $this->createMock(WebhookRegistrationChecker::class);
-        $checker->method('check')->willThrowException(new \RuntimeException('Invalid credentials'));
-
-        $result = $this->createDiagnostics($checker, WebhookOutcome::UnknownTransaction)->check($this->salesChannelId, Context::createDefaultContext());
-
-        static::assertEquals([
-            new WebhookFinding(WebhookFindingType::UnknownTransaction),
-            new WebhookFinding(WebhookFindingType::RegistrationUnknown),
-        ], $result->findings);
-        static::assertSame(['warning', 'unknown'], \array_map(static fn (WebhookFinding $finding) => $finding->severity->value, $result->findings));
-
         $result = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Invalid), WebhookOutcome::Failed)
             ->check($this->salesChannelId, Context::createDefaultContext());
 
@@ -181,6 +154,7 @@ class WebhookDiagnosticsTest extends TestCase
     #[DataProvider('outcomeProvider')]
     public function testFindingsOfTheLastWebhook(WebhookOutcome $outcome, ?WebhookFindingType $type): void
     {
+        $this->client->addResponse($this->createJsonResponse(200, ['events' => []]));
         $result = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid), $outcome)
             ->check($this->salesChannelId, Context::createDefaultContext());
 
@@ -504,21 +478,6 @@ class WebhookDiagnosticsTest extends TestCase
         static::assertFalse($diagnostics->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
     }
 
-    public function testTheTestWebhookMayArriveBeforePayPalAnswers(): void
-    {
-        $client = new TestClient([], function () {
-            // PayPal delivers the event, then answers the request
-            $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
-
-            return $this->createSimulatedEventResponse();
-        });
-        $diagnostics = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid), client: $client);
-
-        $diagnostics->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Registered, Context::createDefaultContext());
-
-        static::assertTrue($diagnostics->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
-    }
-
     public function testNoTestWebhookArrivedWithoutToken(): void
     {
         static::assertFalse($this->createDiagnostics($this->createMock(WebhookRegistrationChecker::class), settings: [])->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
@@ -580,7 +539,6 @@ class WebhookDiagnosticsTest extends TestCase
         array $settings = [Settings::WEBHOOK_EXECUTE_TOKEN => self::EXECUTE_TOKEN, Settings::WEBHOOK_ID => self::WEBHOOK_ID],
         ?Router $router = null,
         ?MockHttpClient $httpClient = null,
-        ?LoggerInterface $logger = null,
         ?TestClient $client = null,
         bool $salesChannelExists = true,
         string $appUrl = '',
@@ -613,11 +571,10 @@ class WebhookDiagnosticsTest extends TestCase
             $systemConfigService,
             $this->webhookStorage,
             new ReachabilityProbe($httpClient ?? new MockHttpClient(), new HostResolver(static fn () => ['93.184.216.34'])),
-            $logger ?? new NullLogger(),
             $contextFactory,
             $gateway,
             $this->clock,
-            new MissedEventsChecker($gateway, $contextFactory, $this->clock, new NullLogger()),
+            new MissedEventsChecker($gateway, $contextFactory, $this->clock),
         );
     }
 

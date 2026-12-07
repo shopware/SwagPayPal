@@ -201,22 +201,6 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
         expect(wrapper.find(`${BLOCK}__no-webhook`).exists()).toBe(false);
     });
 
-    it('should not count an unchecked registration as an error', async () => {
-        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-
-        const wrapper = await createWrapper({
-            webhook: () => Promise.resolve(createResult({
-                registration: 'unknown',
-                findings: [{ type: 'registration_unknown', severity: 'unknown' }],
-            })),
-        });
-        await flushPromises();
-
-        expect(itemVariant(wrapper.find(`${BLOCK}__finding`).classes())).toBe('swag-paypal-settings-diagnostics-item--not-observed');
-        expect(wrapper.find(`${BLOCK}__finding .swag-paypal-settings-diagnostics-item__subtitle`).text())
-            .toBe('swag-paypal-settings.diagnostics.webhook.findings.registration_unknown.summary');
-    });
-
     it('should split the card into its sections', async () => {
         Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
 
@@ -429,7 +413,7 @@ describe('swag-paypal-settings-diagnostics-webhook', () => {
         await flushPromises();
         expect(valid.find(`${BLOCK}__test-button`).exists()).toBe(true);
 
-        for (const registration of ['invalid', 'missing', 'disabled', 'unknown'] as const) {
+        for (const registration of ['invalid', 'missing', 'disabled'] as const) {
             const wrapper = await createWrapper({ webhook: () => Promise.resolve(createResult({ registration })) });
             await flushPromises();
 

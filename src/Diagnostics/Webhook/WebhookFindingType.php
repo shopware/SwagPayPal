@@ -24,7 +24,6 @@ enum WebhookFindingType: string
      * Registered for the expected URL, but with another token
      */
     case RegistrationOutdated = 'registration_outdated';
-    case RegistrationUnknown = 'registration_unknown';
     case LastWebhookFailed = 'last_webhook_failed';
 
     /**
@@ -38,7 +37,6 @@ enum WebhookFindingType: string
         return match ($this) {
             self::RegistrationMissing, self::RegistrationAppUrlMissing, self::LastWebhookFailed => Severity::Error,
             self::RegistrationInvalid, self::RegistrationOutdated, self::UnknownTransaction, self::MissedEvents => Severity::Warning,
-            self::RegistrationUnknown => Severity::Unknown,
         };
     }
 }

@@ -22,7 +22,7 @@ use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
     schema: 'swag_paypal_diagnostics_webhook_result',
     required: ['registration', 'lastWebhook', 'registeredUrl', 'expectedUrl', 'missedEvents', 'findings'],
     properties: [
-        new OA\Property(property: 'registration', description: '`invalid` when the webhook is registered for another URL, `disabled` when the "Local development environment" is on, `unknown` when PayPal couldn\'t be asked', type: 'string', enum: ['valid', 'invalid', 'missing', 'disabled', 'unknown']),
+        new OA\Property(property: 'registration', description: '`invalid` when the webhook is registered for another URL, `disabled` when the "Local development environment" is on', type: 'string', enum: ['valid', 'invalid', 'missing', 'disabled']),
         new OA\Property(property: 'lastWebhook', ref: LastWebhook::class, nullable: true),
         new OA\Property(property: 'registeredUrl', description: 'The URL the webhook is registered for at PayPal, only when the registration is `invalid`. The token is replaced by `<token>`', type: 'string', nullable: true),
         new OA\Property(property: 'expectedUrl', description: 'The URL the webhook should be registered for, only when the registration is `invalid` and the configured source has a URL. The token is replaced by `<token>`', type: 'string', nullable: true),

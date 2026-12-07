@@ -244,10 +244,6 @@
             "summary": "PayPal has the right URL, but not the current token.",
             "description": "Refresh the webhook in the {advancedTab} to register the current token."
           },
-          "registration_unknown": {
-            "title": "Registration couldn't be checked",
-            "summary": "PayPal couldn't be asked, for example because the API credentials in the General tab are missing or invalid."
-          },
           "last_webhook_failed": {
             "title": "Last webhook failed",
             "summary": "The shop couldn't process the webhook from {date}. The log below has the details."

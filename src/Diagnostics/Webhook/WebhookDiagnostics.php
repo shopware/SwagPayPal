@@ -8,7 +8,6 @@
 namespace Swag\PayPal\Diagnostics\Webhook;
 
 use Psr\Clock\ClockInterface;
-use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -27,8 +26,6 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Util\Log\Log;
-use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistration;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
@@ -57,7 +54,6 @@ class WebhookDiagnostics
         private readonly SystemConfigService $systemConfigService,
         private readonly WebhookStorage $webhookStorage,
         private readonly ReachabilityProbe $reachabilityProbe,
-        private readonly LoggerInterface $logger,
         private readonly ApiContextFactoryInterface $apiContextFactory,
         private readonly WebhookGateway $webhookGateway,
         private readonly ClockInterface $clock,
@@ -69,7 +65,7 @@ class WebhookDiagnostics
     {
         $this->assertSalesChannelExists($salesChannelId, $context);
 
-        $registration = $this->getRegistration($salesChannelId);
+        $registration = $this->registrationChecker->check($salesChannelId);
         $lastWebhook = $this->findLastWebhook($salesChannelId);
 
         if ($registration->status === WebhookRegistrationStatus::Disabled) {
@@ -118,7 +114,6 @@ class WebhookDiagnostics
             $body->setUrl($this->urlBuilder->build($executeToken));
         }
 
-        // Before PayPal is asked, as it may deliver the test webhook before answering
         $sentAt = $this->clock->now();
         $event = $this->webhookGateway->simulateEvent($body, $this->apiContextFactory->getApiContext($salesChannelId));
 
@@ -158,21 +153,6 @@ class WebhookDiagnostics
         }
     }
 
-    private function getRegistration(string $salesChannelId): WebhookRegistration
-    {
-        try {
-            return $this->registrationChecker->check($salesChannelId);
-        } catch (\Throwable $e) {
-            $this->logger->warning('Could not check the webhook registration at PayPal, the diagnostics show it as unknown', Log::context(
-                code: LogCode::DIAGNOSTICS_WEBHOOK_REGISTRATION_UNCHECKED,
-                exception: $e,
-                salesChannelId: $salesChannelId,
-            ));
-
-            return new WebhookRegistration(WebhookRegistrationStatus::Unknown);
-        }
-    }
-
     private function findLastWebhook(string $salesChannelId): ?LastWebhook
     {
         $executeToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
@@ -190,7 +170,6 @@ class WebhookDiagnostics
         $registrationFinding = match ($registration->status) {
             WebhookRegistrationStatus::Missing => WebhookFindingType::RegistrationMissing,
             WebhookRegistrationStatus::Invalid => $isAppUrlMissing ? WebhookFindingType::RegistrationAppUrlMissing : ($registration->outdated ? WebhookFindingType::RegistrationOutdated : WebhookFindingType::RegistrationInvalid),
-            WebhookRegistrationStatus::Unknown => WebhookFindingType::RegistrationUnknown,
             default => null,
         };
         if ($registrationFinding !== null) {

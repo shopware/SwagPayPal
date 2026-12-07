@@ -8,7 +8,6 @@
 namespace Swag\PayPal\Test\Diagnostics\Webhook;
 
 use GuzzleHttp\Psr7\Response;
-use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -19,10 +18,7 @@ use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Util\Log\Log;
-use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -33,8 +29,6 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(MissedEvents::class)]
 class MissedEventsCheckerTest extends TestCase
 {
-    use PayPalLogTrait;
-
     private const LAST_EVENT_ID = 'WH-LAST';
 
     private TestClient $client;
@@ -59,7 +53,6 @@ class MissedEventsCheckerTest extends TestCase
             $gateways->webhookGateway(),
             $contextFactory,
             $this->clock,
-            $this->createPayPalLogger(),
         );
     }
 
@@ -142,17 +135,13 @@ class MissedEventsCheckerTest extends TestCase
         static::assertNull($this->client->getLast());
     }
 
-    public function testToleratesPayPalErrors(): void
+    public function testPayPalErrorsPassThrough(): void
     {
         $this->client->addResponse(new Response(500, ['Content-Type' => 'application/json'], '{"name":"INTERNAL_SERVER_ERROR"}'));
 
-        static::assertNull($this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00')));
-        $this->assertPayPalLogged(
-            LogCode::DIAGNOSTICS_WEBHOOK_EVENTS_UNAVAILABLE,
-            Level::Warning,
-            [Log::SALES_CHANNEL_ID => $this->salesChannelId],
-            'Could not fetch the webhook events from PayPal, the diagnostics don\'t check for missed webhook events',
-        );
+        $this->expectException(\Throwable::class);
+
+        $this->checker->check($this->salesChannelId, $this->createLastWebhook('2026-11-12 09:00:00'));
     }
 
     private function createLastWebhook(string $receivedAt): LastWebhook

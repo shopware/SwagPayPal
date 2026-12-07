@@ -244,10 +244,6 @@
             "summary": "PayPal kennt die richtige URL, aber nicht das aktuelle Token.",
             "description": "Aktualisiere den Webhook im {advancedTab}, um das aktuelle Token zu registrieren."
           },
-          "registration_unknown": {
-            "title": "Registrierung konnte nicht geprüft werden",
-            "summary": "PayPal konnte nicht gefragt werden, zum Beispiel weil die API-Zugangsdaten im Tab \"Allgemein\" fehlen oder ungültig sind."
-          },
           "last_webhook_failed": {
             "title": "Letzter Webhook fehlgeschlagen",
             "summary": "Der Shop konnte den Webhook vom {date} nicht verarbeiten. Details stehen im Log unten."

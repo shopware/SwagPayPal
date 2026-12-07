@@ -97,7 +97,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service(WebhookStorage::class),
             service(ReachabilityProbe::class),
-            service('monolog.logger.paypal'),
             service(ApiContextFactoryInterface::class),
             service(WebhookGateway::class),
             service(ClockInterface::class),
@@ -109,7 +108,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookGateway::class),
             service(ApiContextFactoryInterface::class),
             service(ClockInterface::class),
-            service('monolog.logger.paypal'),
         ]);
 
     $services->set(WebhookStorage::class)
