@@ -74,7 +74,7 @@ class ReachabilityProbeTest extends TestCase
         yield 'core\'s answer for an unassigned domain' => ['<html>Bad Request</html>', ['http_code' => 400], ReachabilityError::UnexpectedAnswer];
         yield 'the texts of the plugin\'s routes without the header' => ['{"error":"Invalid payload"}', ['http_code' => 400], ReachabilityError::UnexpectedAnswer];
         yield 'the text of the webhook route without the header' => ['Shopware token is invalid', ['http_code' => 400], ReachabilityError::UnexpectedAnswer];
-        yield 'redirect to HTTPS' => ['', ['http_code' => 301, 'response_headers' => ['Location: https://shop.example/']], ReachabilityError::Redirected, 'https://shop.example/'];
+        yield 'redirect to another domain' => ['', ['http_code' => 301, 'response_headers' => ['Location: https://shop.example/']], ReachabilityError::Redirected, 'https://shop.example/'];
         yield 'basic auth' => ['', ['http_code' => 401], ReachabilityError::Denied];
         yield 'firewall' => ['', ['http_code' => 403], ReachabilityError::Denied];
         yield 'blocked route' => ['', ['http_code' => 404], ReachabilityError::NotFound];

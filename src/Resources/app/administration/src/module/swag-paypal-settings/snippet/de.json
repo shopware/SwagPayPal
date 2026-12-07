@@ -178,7 +178,7 @@
           },
           "redirected": {
             "title": "Weitergeleitet",
-            "description": "Die URL leitet weiter, und PayPal folgt keinen Weiterleitungen. Häufige Ursachen sind eine Weiterleitung zu HTTPS oder zur Wartungsseite."
+            "description": "Die URL leitet weiter, und PayPal folgt keinen Weiterleitungen. Häufige Ursachen sind eine Weiterleitung auf eine andere Domain oder zur Wartungsseite."
           },
           "denied": {
             "title": "Zugriff verweigert",
