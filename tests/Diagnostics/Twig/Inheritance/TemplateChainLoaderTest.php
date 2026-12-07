@@ -63,14 +63,19 @@ class TemplateChainLoaderTest extends TestCase
         static::assertSame(['@Storefront/' . self::CONFIRM_PAGE], $this->names($chains[0]->below));
     }
 
-    public function testSkipsPluginTemplatesNothingComesAfter(): void
+    public function testLoadsPluginTemplatesNothingComesBefore(): void
     {
         $loader = $this->createLoader(new ArrayLoader([
             '@SwagPayPal/' . self::CONFIRM_PAGE => 'paypal',
+            '@OtherPlugin/' . self::CONFIRM_PAGE => 'other',
             '@Storefront/' . self::CONFIRM_PAGE => 'storefront',
         ]), '/var/www/shop');
 
-        static::assertSame([], $loader->load(['MyTheme', 'SwagPayPal', 'Storefront'], TemplateArea::Storefront));
+        $chains = $loader->load(['MyTheme', 'SwagPayPal', 'OtherPlugin', 'Storefront'], TemplateArea::Storefront);
+
+        static::assertCount(1, $chains);
+        static::assertSame([], $chains[0]->above);
+        static::assertSame(['@OtherPlugin/' . self::CONFIRM_PAGE, '@Storefront/' . self::CONFIRM_PAGE], $this->names($chains[0]->below));
     }
 
     public function testLoadsEveryStorefrontTemplateOfThePlugin(): void

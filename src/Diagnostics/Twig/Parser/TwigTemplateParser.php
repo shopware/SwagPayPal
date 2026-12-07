@@ -13,15 +13,9 @@ use Twig\Error\Error;
 use Twig\Error\SyntaxError;
 use Twig\Node\BlockNode;
 use Twig\Node\BlockReferenceNode;
-use Twig\Node\Expression\Binary\AndBinary;
-use Twig\Node\Expression\Binary\ElvisBinary;
-use Twig\Node\Expression\Binary\NullCoalesceBinary;
-use Twig\Node\Expression\Binary\OrBinary;
 use Twig\Node\Expression\BlockReferenceExpression;
-use Twig\Node\Expression\ConditionalExpression;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Expression\ParentExpression;
-use Twig\Node\Expression\Ternary\ConditionalTernary;
 use Twig\Node\Expression\Test\DefinedTest;
 use Twig\Node\ForNode;
 use Twig\Node\IfNode;
@@ -40,20 +34,6 @@ class TwigTemplateParser
 {
     // Twig drops comments while lexing, so the markers are read from the source
     private const MARKER_PATTERN = '/\{#-?\s*@diagnostics\s+([a-z0-9_]+)\s*-?#\}\s*\{%-?\s*block\s+([A-Za-z0-9_]+)/';
-
-    // Which classes Twig parses the operators to depends on its version, so classes it lacks are no error.
-    private const TERNARY_EXPRESSIONS = [
-        ConditionalExpression::class,
-        ConditionalTernary::class,
-    ];
-
-    // Evaluate their right operand only sometimes.
-    private const SHORT_CIRCUIT_EXPRESSIONS = [
-        ElvisBinary::class,
-        NullCoalesceBinary::class,
-        AndBinary::class,
-        OrBinary::class,
-    ];
 
     public function __construct(private readonly Environment $twig)
     {
@@ -216,42 +196,10 @@ class TwigTemplateParser
             return $this->findParentCallInIf($node, $alsoRendering);
         }
 
-        if ($node instanceof ForNode) {
-            return $this->findParentCallInFor($node, $alsoRendering);
-        }
-
         $find = fn (Node $child): ParentCall => $this->findParentCall($child, $alsoRendering);
-        $children = \array_values(\iterator_to_array($node));
+        $call = $this->inSequence(\array_map($find, \array_values(\iterator_to_array($node))));
 
-        if ($this->isInstanceOfAny($node, self::TERNARY_EXPRESSIONS) && \count($children) === 3) {
-            // the operands are named by the Twig version, but always in the order test, left, right
-            return $this->inSequence([
-                $find($children[0]),
-                $this->inAlternatives([$find($children[1]), $find($children[2])]),
-            ]);
-        }
-
-        if ($this->isInstanceOfAny($node, self::SHORT_CIRCUIT_EXPRESSIONS) && $node->hasNode('left') && $node->hasNode('right')) {
-            return $this->inSequence([$find($node->getNode('left')), $this->conditional($find($node->getNode('right')))]);
-        }
-
-        return $this->inSequence(\array_map($find, $children));
-    }
-
-    private function findParentCallInFor(ForNode $node, ?string $alsoRendering): ParentCall
-    {
-        $find = fn (Node $child): ParentCall => $this->findParentCall($child, $alsoRendering);
-
-        // Twig before 3.19 has no ForElseNode, so the node is read by its name
-        if (!$node->hasNode('else')) {
-            return $this->conditional($this->inSequence(\array_map($find, \array_values(\iterator_to_array($node)))));
-        }
-
-        // the body runs for a non-empty sequence, the else for an empty one
-        $others = \array_diff_key(\iterator_to_array($node), ['body' => true, 'else' => true]);
-        $loop = $this->inAlternatives([$find($node->getNode('body')), $find($node->getNode('else'))]);
-
-        return $this->inSequence([$this->conditional($this->inSequence(\array_map($find, \array_values($others)))), $loop]);
+        return $node instanceof ForNode ? $this->conditional($call) : $call;
     }
 
     private function findParentCallInIf(IfNode $node, ?string $alsoRendering): ParentCall
@@ -321,20 +269,6 @@ class TwigTemplateParser
     private function conditional(ParentCall $call): ParentCall
     {
         return $call === ParentCall::None ? ParentCall::None : ParentCall::Conditional;
-    }
-
-    /**
-     * @param list<class-string> $classes
-     */
-    private function isInstanceOfAny(Node $node, array $classes): bool
-    {
-        foreach ($classes as $class) {
-            if ($node instanceof $class) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
