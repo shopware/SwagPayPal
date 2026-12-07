@@ -12,6 +12,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * @extends EntityCollection<LogLineEntity>
+ *
+ * @internal
  */
 #[Package('checkout')]
 class LogLineCollection extends EntityCollection

@@ -10,6 +10,9 @@ namespace Swag\PayPal\Diagnostics\Log\Retention;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 
+/**
+ * @internal
+ */
 #[Package('checkout')]
 class LogCleanupTask extends ScheduledTask
 {
