@@ -89,13 +89,6 @@ class WebhookStorage
             'eventId' => $test->eventId,
             'sentAt' => $test->sentAt->format(\DateTimeInterface::ATOM),
         ]);
-        $this->keyValueStorage->remove($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
-
-        // it may have arrived before the test was stored; the stored time has whole seconds, the sending time doesn't
-        $last = $this->getLast($executeToken);
-        if ($last !== null && $last->eventId === $test->eventId && $last->at->getTimestamp() >= $test->sentAt->getTimestamp()) {
-            $this->recordArrival($executeToken, $test->eventId, $last->at);
-        }
     }
 
     /**
@@ -113,29 +106,17 @@ class WebhookStorage
     }
 
     /**
-     * Never throws, recording must not break the answer to PayPal
-     *
      * @return bool whether the event is the pending test
      */
     private function recordArrival(string $executeToken, string $eventId, \DateTimeImmutable $at): bool
     {
-        try {
-            if ($this->getPending($executeToken)?->eventId !== $eventId) {
-                return false;
-            }
-
-            $this->keyValueStorage->set($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken), ['eventId' => $eventId, 'at' => $at->format(\DateTimeInterface::ATOM)]);
-
-            return true;
-        } catch (\Throwable $e) {
-            $this->logger->warning('Could not record the arrival of the test webhook event {webhookEventId}, the diagnostics show it as missing', Log::context(
-                code: LogCode::DIAGNOSTICS_WEBHOOK_TEST_RECORDING_FAILED,
-                exception: $e,
-                webhookEventId: $eventId,
-            ));
-
+        if ($this->getPending($executeToken)?->eventId !== $eventId) {
             return false;
         }
+
+        $this->keyValueStorage->set($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken), ['eventId' => $eventId, 'at' => $at->format(\DateTimeInterface::ATOM)]);
+
+        return true;
     }
 
     private function getPending(string $executeToken): ?TestWebhook
