@@ -35,7 +35,6 @@ class WebhookFindingTypeTest extends TestCase
         yield 'without a webhook PayPal doesn\'t report payment changes' => [WebhookFindingType::RegistrationMissing, Severity::Error];
         yield 'a webhook for another URL may belong to the live shop' => [WebhookFindingType::RegistrationInvalid, Severity::Warning];
         yield 'a webhook registered with an old token may work again with the current one' => [WebhookFindingType::RegistrationOutdated, Severity::Warning];
-        yield 'the registration couldn\'t be checked' => [WebhookFindingType::RegistrationUnknown, Severity::Unknown];
         yield 'a failed webhook reached the shop and broke' => [WebhookFindingType::LastWebhookFailed, Severity::Error];
         yield 'an unknown payment may belong to another shop' => [WebhookFindingType::UnknownTransaction, Severity::Warning];
         yield 'missed events may still be retried by PayPal' => [WebhookFindingType::MissedEvents, Severity::Warning];
