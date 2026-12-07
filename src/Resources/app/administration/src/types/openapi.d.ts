@@ -749,18 +749,6 @@ export interface components {
             storefront: components["schemas"]["swag_paypal_diagnostics_twig_area_result"];
             documents: components["schemas"]["swag_paypal_diagnostics_twig_area_result"];
         };
-        /** @description PayPal requires either the webhook ID or the URL, not both. */
-        swag_paypal_diagnostics_webhook_simulate_event: {
-            /** @description The ID of a registered webhook, PayPal sends the event to its URL. Either this or `url` must be set */
-            webhook_id?: string;
-            /** @description The URL PayPal sends the event to. Either this or `webhook_id` must be set */
-            url?: string;
-            event_type: string;
-            resource_version: string;
-        };
-        swag_paypal_diagnostics_webhook_event_list: {
-            events: components["schemas"]["paypal_v1_webhook_event"][];
-        };
         /** @description Events PayPal created after the last webhook the shop received */
         swag_paypal_diagnostics_webhook_missed_events: {
             /**
@@ -802,16 +790,16 @@ export interface components {
         /** @description Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable */
         swag_paypal_diagnostics_webhook_finding: {
             /** @enum {string} */
-            type: "registration_missing" | "registration_invalid" | "registration_app_url_missing" | "registration_outdated" | "registration_unknown" | "last_webhook_failed" | "unknown_transaction" | "missed_events";
+            type: "registration_missing" | "registration_invalid" | "registration_app_url_missing" | "registration_outdated" | "last_webhook_failed" | "unknown_transaction" | "missed_events";
             /** @enum {string} */
             severity: "error" | "warning" | "notice" | "unknown";
         };
         swag_paypal_diagnostics_webhook_result: {
             /**
-             * @description `invalid` when the webhook is registered for another URL, `disabled` when the "Local development environment" is on, `unknown` when PayPal couldn't be asked
+             * @description `invalid` when the webhook is registered for another URL, `disabled` when the "Local development environment" is on
              * @enum {string}
              */
-            registration: "valid" | "invalid" | "missing" | "disabled" | "unknown";
+            registration: "valid" | "invalid" | "missing" | "disabled";
             lastWebhook: components["schemas"]["swag_paypal_diagnostics_webhook_last_webhook"] | (never | null);
             /** @description The URL the webhook is registered for at PayPal, only when the registration is `invalid`. The token is replaced by `<token>` */
             registeredUrl: string | null;
@@ -1603,6 +1591,18 @@ export interface components {
             links: components["schemas"]["paypal_v1_common_link"][];
             state: string;
             merchant_id: string | null;
+        };
+        /** @description PayPal requires either the webhook ID or the URL. */
+        paypal_v1_webhook_simulate_event: {
+            webhook_id?: string;
+            url?: string;
+            event_type?: string;
+            resource_version?: string;
+        };
+        paypal_v1_webhook_event_list: {
+            events: components["schemas"]["paypal_v1_webhook_event"][] | null;
+            count: number;
+            links: components["schemas"]["paypal_v1_common_link"][] | null;
         };
         paypal_v1_webhook_list: {
             webhooks: components["schemas"]["paypal_v1_webhook"][];
