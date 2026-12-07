@@ -41,7 +41,6 @@ export default Shopware.Component.wrapComponentConfig({
         selectedLevels: number[];
         detailLineId: string | null;
         loadError: string | null;
-        linesRequest: number;
         searchFieldKey: number;
     } {
         return {
@@ -54,7 +53,6 @@ export default Shopware.Component.wrapComponentConfig({
             selectedLevels: [],
             detailLineId: null,
             loadError: null,
-            linesRequest: 0,
             searchFieldKey: 0,
         };
     },
@@ -184,34 +182,22 @@ export default Shopware.Component.wrapComponentConfig({
             return criteria;
         },
 
-        // A response only counts while no newer request was started, the slower one may arrive last
         async loadLines() {
-            const request = ++this.linesRequest;
             this.isLoading = true;
             this.loadError = null;
 
             try {
                 const lines = await this.logRepository.search(this.createCriteria(), Shopware.Context.api);
 
-                if (request !== this.linesRequest) {
-                    return;
-                }
-
                 this.lines = lines;
                 this.total = lines.total ?? 0;
             } catch (errorResponse) {
-                if (request !== this.linesRequest) {
-                    return;
-                }
-
                 // the old lines belong to other criteria
                 this.lines = [];
                 this.total = 0;
                 this.loadError = this.createMessageFromError(errorResponse as PayPal.ServiceError, ' ');
             } finally {
-                if (request === this.linesRequest) {
-                    this.isLoading = false;
-                }
+                this.isLoading = false;
             }
         },
 
@@ -277,9 +263,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         levelLabel(level: number): string {
-            const snippet = `swag-paypal-settings.logs.level.${this.levelName(level)}`;
-
-            return this.$te(snippet) ? this.$t(snippet) : String(level);
+            return this.$t(`swag-paypal-settings.logs.level.${this.levelName(level)}`);
         },
 
         levelTone(level: number): LevelTone {
