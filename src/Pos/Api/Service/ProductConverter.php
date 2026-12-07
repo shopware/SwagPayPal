@@ -14,6 +14,7 @@ use Shopware\Core\System\Currency\CurrencyEntity;
 use Swag\PayPal\Pos\Api\Exception\PosConversionException;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition;
+use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition\Property;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
@@ -106,6 +107,8 @@ class ProductConverter
             } else {
                 $product->setVariantOptionDefinitions($this->optionGroupConverter->convertFromVariants(...$product->getVariants()));
             }
+
+            $this->removeUnusedOptionValues($product);
         }
 
         if (\count($product->getVariants()) === 0) {
@@ -121,15 +124,76 @@ class ProductConverter
         return $product;
     }
 
-    private function hasInvalidVariants(Product $product): bool
+    private function removeUnusedOptionValues(Product $product): void
     {
-        $validVariantCount = 1;
-        /** @var Definition[] $definitions */
-        $definitions = $product->getVariantOptionDefinitions()?->getDefinitions() ?? [];
-        foreach ($definitions as $definition) {
-            $validVariantCount *= \count($definition->getProperties());
+        $definitions = $product->getVariantOptionDefinitions();
+        if ($definitions === null) {
+            return;
         }
 
-        return $validVariantCount !== \count($product->getVariants());
+        $usedValues = [];
+        foreach ($product->getVariants() as $variant) {
+            foreach ($variant->getOptions() ?? [] as $option) {
+                $usedValues[$option->getName()][$option->getValue()] = true;
+            }
+        }
+
+        $remainingDefinitions = [];
+        foreach ($definitions->getDefinitions() as $definition) {
+            $used = $usedValues[$definition->getName()] ?? [];
+            $definition->setProperties(\array_values(\array_filter(
+                $definition->getProperties(),
+                static fn (Property $property) => isset($used[$property->getValue()]),
+            )));
+
+            if ($definition->getProperties() !== []) {
+                $remainingDefinitions[] = $definition;
+            }
+        }
+
+        $definitions->setDefinitions($remainingDefinitions);
+    }
+
+    private function hasInvalidVariants(Product $product): bool
+    {
+        if (\count($product->getVariants()) < 2) {
+            return false;
+        }
+
+        /** @var Definition[] $definitions */
+        $definitions = $product->getVariantOptionDefinitions()?->getDefinitions() ?? [];
+        $knownValues = [];
+        foreach ($definitions as $definition) {
+            foreach ($definition->getProperties() as $property) {
+                $knownValues[$definition->getName()][$property->getValue()] = true;
+            }
+        }
+
+        $combinations = [];
+        foreach ($product->getVariants() as $variant) {
+            $options = $variant->getOptions() ?? [];
+            if (\count($options) !== \count($definitions)) {
+                return true;
+            }
+
+            $combination = [];
+            foreach ($options as $option) {
+                if (!isset($knownValues[$option->getName()][$option->getValue()])) {
+                    return true;
+                }
+
+                $combination[$option->getName()] = $option->getValue();
+            }
+
+            \ksort($combination);
+            $key = \json_encode($combination, \JSON_THROW_ON_ERROR);
+            if (isset($combinations[$key])) {
+                return true;
+            }
+
+            $combinations[$key] = true;
+        }
+
+        return false;
     }
 }

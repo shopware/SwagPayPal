@@ -21,6 +21,11 @@ class Definition extends PosStruct
      */
     protected array $properties = [];
 
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
     public function setName(string $name): void
     {
         $this->name = $name;
