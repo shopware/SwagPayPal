@@ -21,7 +21,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\PayPalSDK\Exception\ApiException;
 use Shopware\PayPalSDK\Test\Gateway\TestGateways;
@@ -42,6 +41,7 @@ use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
 use Swag\PayPal\Diagnostics\Webhook\WebhookTestTarget;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -94,7 +94,7 @@ class WebhookDiagnosticsTest extends TestCase
         $this->salesChannelId = Uuid::randomHex();
         $this->client = new TestClient();
         $this->clock = new MockClock('2026-11-12 10:00:00', 'UTC');
-        $this->keyValueStorage = new ArrayKeyValueStorage();
+        $this->keyValueStorage = new KeyValueStorageMock();
         $this->webhookStorage = new WebhookStorage($this->keyValueStorage, $this->clock, new NullLogger());
     }
 

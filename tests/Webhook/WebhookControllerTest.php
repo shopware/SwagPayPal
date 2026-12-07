@@ -20,7 +20,6 @@ use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
@@ -28,6 +27,7 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\WebhookControllerSubclass;
@@ -90,7 +90,7 @@ class WebhookControllerTest extends TestCase
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $this->systemConfigService->set(Settings::WEBHOOK_ID, WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_ID);
 
-        $this->keyValueStorage = new ArrayKeyValueStorage();
+        $this->keyValueStorage = new KeyValueStorageMock();
         $this->webhookStorage = new WebhookStorage($this->keyValueStorage, new MockClock('2026-11-12 10:00:00', 'UTC'), new NullLogger());
 
         $this->controller = $this->createController(WebhookSignatureFixture::createCertificateRetriever());
