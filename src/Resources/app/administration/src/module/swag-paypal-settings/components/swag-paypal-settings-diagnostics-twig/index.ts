@@ -71,11 +71,7 @@ export default Shopware.Component.wrapComponentConfig({
         featureLabels(override: TemplateOverride): string {
             const features = new Set(override.affected.map(({ feature }) => feature));
 
-            return [...features].map((feature) => {
-                const snippet = `swag-paypal-settings.diagnostics.twig.features.${feature}`;
-
-                return this.$te(snippet) ? this.$t(snippet) : feature;
-            }).join(', ');
+            return [...features].map((feature) => this.$t(`swag-paypal-settings.diagnostics.twig.features.${feature}`)).join(', ');
         },
     },
 });

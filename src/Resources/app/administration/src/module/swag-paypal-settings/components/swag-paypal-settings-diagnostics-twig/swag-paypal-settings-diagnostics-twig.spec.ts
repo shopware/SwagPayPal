@@ -270,12 +270,4 @@ describe('swag-paypal-settings-diagnostics-twig', () => {
             'swag-paypal-settings.diagnostics.twig.features.pay_later_banner',
         ].join(', '));
     });
-
-    it('should name features without a snippet by their id', async () => {
-        const wrapper = await createWrapper(undefined, { $te: () => false });
-
-        expect(wrapper.vm.featureLabels(createOverride({
-            affected: [{ block: 'some_block', feature: 'some_new_feature' }],
-        }))).toBe('some_new_feature');
-    });
 });
