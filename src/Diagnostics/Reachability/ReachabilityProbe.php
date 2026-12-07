@@ -56,7 +56,7 @@ class ReachabilityProbe
             $host = $hosts[self::hostOf($url)];
 
             // the host or the scheme alone decides these findings, so they get no request
-            if (\in_array($host->resolution, [HostResolution::Local, HostResolution::Unresolved], true) || !self::isHttps($url)) {
+            if (\in_array($host->resolution, [HostResolution::Local, HostResolution::Private, HostResolution::Unresolved], true) || !self::isHttps($url)) {
                 continue;
             }
 
@@ -136,7 +136,7 @@ class ReachabilityProbe
 
         return new ReachabilityResult(
             $url,
-            ReachabilityError::first(ReachabilityError::fromResolution($host->resolution), $requestError),
+            $requestError,
             $host->addresses,
             $statusCode,
             $location,

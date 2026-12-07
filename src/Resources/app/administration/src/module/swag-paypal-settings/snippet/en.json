@@ -198,7 +198,7 @@
           },
           "host_private": {
             "title": "Resolves to a private address",
-            "description": "The domain resolves to an address of a private network, which PayPal can't reach. Some servers resolve their own domain to their private address on purpose (split DNS). The internet then sees another address, and this is no problem."
+            "description": "The domain resolves to an address of a private network, which PayPal can't reach. Some servers resolve their own domain to their private address on purpose (split DNS). The internet then sees another address, and this is no problem. The URL isn't tested."
           },
           "connection_failed": {
             "title": "Connection failed",

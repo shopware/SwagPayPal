@@ -198,7 +198,7 @@
           },
           "host_private": {
             "title": "Wird zu einer privaten Adresse aufgelöst",
-            "description": "Die Domain wird zu einer Adresse eines privaten Netzwerks aufgelöst, die PayPal nicht erreichen kann. Manche Server lösen ihre eigene Domain absichtlich zu ihrer privaten Adresse auf (Split DNS). Das Internet sieht dann eine andere Adresse, und das ist kein Problem."
+            "description": "Die Domain wird zu einer Adresse eines privaten Netzwerks aufgelöst, die PayPal nicht erreichen kann. Manche Server lösen ihre eigene Domain absichtlich zu ihrer privaten Adresse auf (Split DNS). Das Internet sieht dann eine andere Adresse, und das ist kein Problem. Die URL wird nicht getestet."
           },
           "connection_failed": {
             "title": "Verbindung fehlgeschlagen",
