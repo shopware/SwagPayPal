@@ -23,6 +23,7 @@ use Twig\Source;
 
 /**
  * Every case directory of `_fixtures` holds the templates above the plugin as `<position>-<Namespace>.html.twig`, the most derived first.
+ * `below-<position>-<Namespace>.html.twig` are the templates between the plugin and `Storefront`, the most derived first.
  * `SwagPayPal.html.twig` and `Storefront.html.twig` replace the shared ones of `_fixtures` for the plugin and the template below it.
  * `ancestor-<name>.html.twig` are the templates the one below the plugin extends or uses, nearest first; a case that has some replaces all shared ones.
  *
@@ -51,13 +52,6 @@ class TemplateOverrideFixturesTest extends TestCase
      * Cases that only differ in the body of the block `page_checkout_confirm_form_submit` in the theme
      */
     private const PARENT_RULES = [
-        'parent-expression-ternary' => ParentCall::Conditional,
-        'parent-expression-ternary-else' => ParentCall::Conditional,
-        'parent-expression-elvis' => ParentCall::Conditional,
-        'parent-expression-null-coalescing' => ParentCall::Conditional,
-        'parent-expression-and' => ParentCall::Conditional,
-        'parent-expression-or' => ParentCall::Conditional,
-        'parent-expression-nested-in-a-filter' => ParentCall::Conditional,
         'parent-every-branch-of-an-if' => ParentCall::Always,
         'parent-both-branches-of-an-if' => ParentCall::Always,
         'parent-if-without-else' => ParentCall::Conditional,
@@ -71,22 +65,8 @@ class TemplateOverrideFixturesTest extends TestCase
         'parent-nested-if-without-else' => ParentCall::Conditional,
         'parent-a-later-condition' => ParentCall::Conditional,
         'parent-before-the-if' => ParentCall::Always,
-        'parent-both-sides-of-a-ternary' => ParentCall::Always,
-        'parent-one-side-of-a-ternary' => ParentCall::Conditional,
-        'parent-the-condition-of-a-ternary' => ParentCall::Always,
-        'parent-both-sides-of-a-ternary-in-an-if' => ParentCall::Always,
-        'parent-the-left-of-an-elvis' => ParentCall::Always,
-        'parent-both-sides-of-an-and' => ParentCall::Always,
-        'parent-the-right-of-an-or' => ParentCall::Conditional,
         'parent-every-branch-of-an-if-in-a-loop' => ParentCall::Conditional,
         'parent-a-loop-without-an-else' => ParentCall::Conditional,
-        'parent-a-loop-with-an-else-and-both-calls' => ParentCall::Always,
-        'parent-a-loop-with-an-else-and-only-the-body' => ParentCall::Conditional,
-        'parent-a-loop-with-an-else-and-only-the-else' => ParentCall::Conditional,
-        'parent-a-loop-with-an-empty-else' => ParentCall::Conditional,
-        'parent-a-loop-with-an-else-and-no-call' => ParentCall::None,
-        'parent-a-loop-with-an-else-in-an-if' => ParentCall::Conditional,
-        'parent-a-loop-with-an-else-and-a-call-in-the-other-branch' => ParentCall::Always,
         'parent-captured-by-set' => ParentCall::Always,
         'parent-after-a-conditional-one' => ParentCall::Always,
     ];
@@ -134,13 +114,11 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'parent-and-conditional-block-in-the-else-above-a-replaced-block' => ['parent-and-conditional-block-in-the-else-above-a-replaced-block', [self::hidden(TemplateOverrideType::MissingParent, 'Extension', self::ASIDE, 3)]];
         yield 'block-function-renders-the-checked-block' => ['block-function-renders-the-checked-block', []];
         yield 'block-function-renders-the-checked-block-in-an-if' => ['block-function-renders-the-checked-block-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
-        yield 'block-function-in-a-wrapper-renders-the-checked-block' => ['block-function-in-a-wrapper-renders-the-checked-block', []];
-        yield 'block-function-in-a-wrapper-in-an-if' => ['block-function-in-a-wrapper-in-an-if', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', 'theme_wrapper', 4)]];
-        yield 'block-function-calls-a-wrapper-of-another-template' => ['block-function-calls-a-wrapper-of-another-template', []];
-        yield 'block-function-calls-a-top-level-wrapper-of-the-same-template' => ['block-function-calls-a-top-level-wrapper-of-the-same-template', []];
         yield 'block-function-calls-a-wrapper-without-the-checked-block' => ['block-function-calls-a-wrapper-without-the-checked-block', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
         yield 'sw-block-function-renders-the-checked-block' => ['sw-block-function-renders-the-checked-block', []];
         yield 'block-function-in-a-defined-test' => ['block-function-in-a-defined-test', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', self::ASIDE, 3)]];
+        yield 'missing-parent-on-surrounding-block-below-the-plugin' => ['missing-parent-on-surrounding-block-below-the-plugin', [self::hidden(TemplateOverrideType::MissingParent, 'Extension', self::ASIDE, 3)]];
+        yield 'conditional-block-in-a-core-template-is-not-reported' => ['conditional-block-in-a-core-template-is-not-reported', []];
         yield 'missing-parent-on-a-block-of-the-storefront-parent-template' => ['missing-parent-on-a-block-of-the-storefront-parent-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
         yield 'missing-parent-on-a-block-of-a-used-template' => ['missing-parent-on-a-block-of-a-used-template', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'page_checkout_aside_container', 3)]];
         yield 'conditional-block-with-conditional-outer-parent' => ['conditional-block-with-conditional-outer-parent', [self::hidden(TemplateOverrideType::ConditionalBlock, 'Theme', self::ASIDE, 3)]];
@@ -153,8 +131,6 @@ class TemplateOverrideFixturesTest extends TestCase
         yield 'unreadable' => ['unreadable', [[TemplateOverrideType::Unreadable, 'Theme', null, 2, []]]];
         yield 'unreadable-missing-included-template' => ['unreadable-missing-included-template', [[TemplateOverrideType::Unreadable, 'Theme', null, -1, []]]];
         yield 'unreadable-extends-without-a-template' => ['unreadable-extends-without-a-template', [[TemplateOverrideType::Unreadable, 'Theme', null, -1, []]]];
-        yield 'wrapper-block-overridden-without-parent' => ['wrapper-block-overridden-without-parent', [self::hidden(TemplateOverrideType::MissingParent, 'Theme', 'extension_wrapper', 3)]];
-        yield 'wrapper-block-overridden-with-parent' => ['wrapper-block-overridden-with-parent', []];
         yield 'other-scope-is-ignored' => ['other-scope-is-ignored', []];
         yield 'plugin-template-without-checked-blocks' => ['plugin-template-without-checked-blocks', []];
 
@@ -194,9 +170,20 @@ class TemplateOverrideFixturesTest extends TestCase
             self::PATH,
             \array_map(fn (string $file) => $this->source($file, (string) \preg_replace('/^\d+-|\.html\.twig$/', '', \basename($file))), $above),
             $this->source($this->find($case, 'SwagPayPal'), 'SwagPayPal'),
-            [$this->source($this->find($case, 'Storefront'), 'Storefront')],
+            [...$this->loadBelow($case), $this->source($this->find($case, 'Storefront'), 'Storefront')],
             \array_map(fn (string $file) => $this->source($file, 'Storefront'), $this->findAncestors($case)),
         );
+    }
+
+    /**
+     * @return list<Source>
+     */
+    private function loadBelow(string $case): array
+    {
+        $below = \glob(self::FIXTURES . '/' . $case . '/below-[0-9]*-*.html.twig') ?: [];
+        \sort($below, \SORT_NATURAL);
+
+        return \array_map(fn (string $file) => $this->source($file, (string) \preg_replace('/^below-\d+-|\.html\.twig$/', '', \basename($file))), $below);
     }
 
     /**

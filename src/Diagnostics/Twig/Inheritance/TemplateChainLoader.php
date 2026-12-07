@@ -65,7 +65,7 @@ class TemplateChainLoader
                 }
             }
 
-            if ($plugin !== null && $above !== []) {
+            if ($plugin !== null) {
                 $chains[] = new TemplateChain($templatePath, $above, $plugin, $below, $below === [] ? [] : $this->loadAncestors($below[\array_key_last($below)]));
             }
         }

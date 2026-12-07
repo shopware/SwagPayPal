@@ -9,6 +9,7 @@ namespace Swag\PayPal\Diagnostics\Twig\Override;
 
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\Twig\Inheritance\TemplateChain;
+use Swag\PayPal\Diagnostics\Twig\Inheritance\TemplateChainLoader;
 use Swag\PayPal\Diagnostics\Twig\Parser\BlockDefinition;
 use Swag\PayPal\Diagnostics\Twig\Parser\ParentCall;
 use Swag\PayPal\Diagnostics\Twig\Parser\TemplateStructure;
@@ -22,6 +23,9 @@ use Twig\Source;
 #[Package('checkout')]
 class TemplateOverrideAnalyzer
 {
+    // Their own conditional blocks would be reported in every shop
+    private const CORE_NAMESPACES = ['Storefront', 'Framework'];
+
     public function __construct(private readonly TwigTemplateParser $parser)
     {
     }
@@ -38,7 +42,8 @@ class TemplateOverrideAnalyzer
             }
 
             $above = \array_map($this->parser->parse(...), $chain->above);
-            $below = \array_map($this->parser->parse(...), [...$chain->below, ...$chain->ancestors]);
+            $below = \array_map($this->parser->parse(...), $chain->below);
+            $ancestors = \array_map($this->parser->parse(...), $chain->ancestors);
         } catch (Error $error) {
             return [$this->unreadable($chain, $error->getSourceContext() ?? $chain->plugin, $error->getTemplateLine())];
         }
@@ -50,7 +55,7 @@ class TemplateOverrideAnalyzer
             return [$chainBreak->withAffectedBlocks($plugin->checkedBlocks)];
         }
 
-        return $this->collectHiddenBlocks($chain->templatePath, $plugin, $below, $rendered);
+        return $this->collectHiddenBlocks($chain->templatePath, $plugin, $below, $ancestors, $rendered);
     }
 
     /**
@@ -124,18 +129,24 @@ class TemplateOverrideAnalyzer
     }
 
     /**
-     * @param list<TemplateStructure> $below the templates below the plugin's, most derived first, then the ancestors of the lowest
+     * @param list<TemplateStructure> $below the templates below the plugin's, most derived first
+     * @param list<TemplateStructure> $ancestors the core templates the lowest one extends or uses
      * @param list<TemplateStructure> $rendered most derived first
      *
      * @return list<TemplateOverride>
      */
-    private function collectHiddenBlocks(string $templatePath, TemplateStructure $plugin, array $below, array $rendered): array
+    private function collectHiddenBlocks(string $templatePath, TemplateStructure $plugin, array $below, array $ancestors, array $rendered): array
     {
-        $parentBlocks = $this->collectParentBlocks([$plugin, ...$below]);
+        $parentBlocks = $this->collectParentBlocks([$plugin, ...$below, ...$ancestors]);
+        $walk = [
+            ...$rendered,
+            $plugin,
+            ...\array_filter($below, static fn (TemplateStructure $template) => !\in_array($template->getNamespace(), self::CORE_NAMESPACES, true)),
+        ];
 
         $overrides = [];
         foreach ($plugin->checkedBlocks as $block => $feature) {
-            $hiding = $this->findHidingOverride($templatePath, $block, $rendered, $parentBlocks);
+            $hiding = $this->findHidingOverride($templatePath, $block, $walk, $parentBlocks);
 
             if ($hiding !== null) {
                 $key = $hiding->type->value . '|' . $hiding->namespace . '|' . $hiding->block;
@@ -170,46 +181,44 @@ class TemplateOverrideAnalyzer
     /**
      * An override further out decides whether inner blocks render, so the walk starts at the outermost one.
      *
-     * @param list<TemplateStructure> $rendered most derived first
+     * @param list<TemplateStructure> $walk the rendered templates above the plugin's, the plugin's, the ones below it that aren't core; most derived first
      * @param array<string, string> $parentBlocks
      */
-    private function findHidingOverride(string $templatePath, string $block, array $rendered, array $parentBlocks): ?TemplateOverride
+    private function findHidingOverride(string $templatePath, string $block, array $walk, array $parentBlocks): ?TemplateOverride
     {
         $path = [...\array_reverse($this->collectAncestors($block, $parentBlocks)), $block];
 
-        return $this->walkPath($templatePath, $path, $rendered);
+        return $this->walkPath($templatePath, $path, $walk);
     }
 
     /**
      * @param list<string> $path outermost block first, the first one is the block to inspect
-     * @param list<TemplateStructure> $rendered most derived first
-     * @param list<string> $walked
+     * @param list<TemplateStructure> $walk most derived first
      */
-    private function walkPath(string $templatePath, array $path, array $rendered, array $walked = []): ?TemplateOverride
+    private function walkPath(string $templatePath, array $path, array $walk): ?TemplateOverride
     {
         if ($path === []) {
             return null;
         }
 
-        $walked = [...$walked, ...$path];
-
-        foreach ($rendered as $template) {
+        foreach ($walk as $template) {
             $definition = $template->blocks[$path[0]] ?? null;
             if ($definition === null) {
                 continue;
             }
 
-            $found = $this->findRenderedBlock($template, $definition, $path, $rendered);
+            // The plugin's own definition replaces the ones below, whatever they do
+            if ($template->getNamespace() === TemplateChainLoader::PLUGIN_NAMESPACE) {
+                break;
+            }
+
+            $found = $this->findRenderedBlock($template, $definition, $path);
             if ($found !== null) {
                 [$position, $carriers] = $found;
 
-                // Rendering continues with the wrappers this template puts around the re-declared block, the path's blocks in between are bypassed.
+                // Rendering continues with the re-declared block, the path's blocks in between are bypassed.
                 // Twig registers the re-declared block whatever the condition says, so it replaces the checked path everywhere.
-                $rest = \array_slice($path, $position);
-                $wrappers = \array_map(static fn (BlockDefinition $block) => $block->name, $carriers);
-
-                // Templates may nest the same blocks the other way round, a walked block is never added again
-                $finding = $this->walkPath($templatePath, [...\array_reverse(\array_diff($wrappers, $walked)), ...$rest], $rendered, $walked);
+                $finding = $this->walkPath($templatePath, \array_slice($path, $position), $walk);
 
                 if ($finding !== null) {
                     return $finding;
@@ -234,7 +243,7 @@ class TemplateOverrideAnalyzer
             }
         }
 
-        return $this->walkPath($templatePath, \array_slice($path, 1), $rendered, $walked);
+        return $this->walkPath($templatePath, \array_slice($path, 1), $walk);
     }
 
     /**
@@ -257,14 +266,13 @@ class TemplateOverrideAnalyzer
 
     /**
      * @param list<string> $path
-     * @param list<TemplateStructure> $rendered most derived first
      *
      * @return array{int, list<BlockDefinition>}|null the position in the path of the first inner block that the template renders inside the first one, and the blocks it nests between them
      */
-    private function findRenderedBlock(TemplateStructure $template, BlockDefinition $definition, array $path, array $rendered): ?array
+    private function findRenderedBlock(TemplateStructure $template, BlockDefinition $definition, array $path): ?array
     {
         for ($position = 1; $position < \count($path); ++$position) {
-            $carriers = $this->findCarriers($template, $definition, $path[$position], $rendered);
+            $carriers = $this->findCarriers($template, $definition, $path[$position]);
 
             if ($carriers !== null) {
                 return [$position, $carriers];
@@ -275,65 +283,19 @@ class TemplateOverrideAnalyzer
     }
 
     /**
-     * The inner block is re-declared, or rendered with `block()`, by the outer block or by a block nested in it.
-     * A block the outer one renders carries it too, if its most derived definition does, whichever template defines it.
+     * The inner block is re-declared, or rendered with `block()`, by the outer block.
      *
-     * @param list<TemplateStructure> $rendered most derived first
-     * @param list<string> $visited
-     *
-     * @return list<BlockDefinition>|null the blocks between the outer block and the re-declaration or call, the innermost first
+     * @return list<BlockDefinition>|null the blocks between the outer block and the re-declaration, the innermost first
      */
-    private function findCarriers(TemplateStructure $template, BlockDefinition $outer, string $inner, array $rendered, array $visited = []): ?array
+    private function findCarriers(TemplateStructure $template, BlockDefinition $outer, string $inner): ?array
     {
         if (isset($outer->renderedBlocks[$inner])) {
             return [];
         }
 
         $nesting = $this->getBlocksBetween($template, $inner, $outer->name);
-        if ($nesting !== []) {
-            return \array_slice($nesting, 1);
-        }
 
-        foreach ($template->blocks as $caller) {
-            $nesting = isset($caller->renderedBlocks[$inner]) ? $this->getBlocksBetween($template, $caller->name, $outer->name) : [];
-
-            if ($nesting !== []) {
-                return $nesting;
-            }
-        }
-
-        $visited[] = $outer->name;
-        foreach (\array_keys($outer->renderedBlocks) as $name) {
-            $found = \in_array($name, $visited, true) ? null : $this->findMostDerived($name, $rendered);
-            if ($found === null) {
-                continue;
-            }
-
-            [$definingTemplate, $called] = $found;
-            $carriers = $this->findCarriers($definingTemplate, $called, $inner, $rendered, $visited);
-
-            if ($carriers !== null) {
-                return [...$carriers, $called];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param list<TemplateStructure> $rendered most derived first
-     *
-     * @return array{TemplateStructure, BlockDefinition}|null
-     */
-    private function findMostDerived(string $block, array $rendered): ?array
-    {
-        foreach ($rendered as $template) {
-            if (isset($template->blocks[$block])) {
-                return [$template, $template->blocks[$block]];
-            }
-        }
-
-        return null;
+        return $nesting === [] ? null : \array_slice($nesting, 1);
     }
 
     /**
