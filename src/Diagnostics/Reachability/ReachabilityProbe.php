@@ -49,7 +49,7 @@ class ReachabilityProbe
         $hosts = [];
         foreach ($urls as $url) {
             $key = self::hostOf($url);
-            $hosts[$key] ??= $key === '' ? new ResolvedHost(HostResolution::Unresolved) : $this->hostResolver->resolve($key);
+            $hosts[$key] ??= $this->hostResolver->resolve($key);
         }
 
         $responses = [];

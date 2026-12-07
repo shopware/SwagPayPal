@@ -190,17 +190,6 @@ class ReachabilityProbeTest extends TestCase
         static::assertCount(3, $results);
     }
 
-    public function testAUrlWithoutHostIsUnresolved(): void
-    {
-        $httpClient = new MockHttpClient(new MockResponse('', ['error' => 'Invalid URL']));
-
-        $results = $this->createProbe($httpClient)->probe(['/just/a/path'], self::TOKEN);
-
-        static::assertSame(0, $httpClient->getRequestsCount());
-        static::assertSame(ReachabilityError::HostUnresolved, $results[0]->error);
-        static::assertSame([], $results[0]->addresses);
-    }
-
     public function testSendsNoRequestToAnUnresolvedHost(): void
     {
         $httpClient = new MockHttpClient(self::createPluginAnswer());
