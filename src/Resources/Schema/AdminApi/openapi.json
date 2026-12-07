@@ -1999,44 +1999,6 @@
                 },
                 "type": "object"
             },
-            "swag_paypal_diagnostics_webhook_simulate_event": {
-                "description": "PayPal requires either the webhook ID or the URL, not both.",
-                "required": [
-                    "event_type",
-                    "resource_version"
-                ],
-                "properties": {
-                    "webhook_id": {
-                        "description": "The ID of a registered webhook, PayPal sends the event to its URL. Either this or `url` must be set",
-                        "type": "string"
-                    },
-                    "url": {
-                        "description": "The URL PayPal sends the event to. Either this or `webhook_id` must be set",
-                        "type": "string"
-                    },
-                    "event_type": {
-                        "type": "string"
-                    },
-                    "resource_version": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "swag_paypal_diagnostics_webhook_event_list": {
-                "required": [
-                    "events"
-                ],
-                "properties": {
-                    "events": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/paypal_v1_webhook_event"
-                        }
-                    }
-                },
-                "type": "object"
-            },
             "swag_paypal_diagnostics_webhook_missed_events": {
                 "description": "Events PayPal created after the last webhook the shop received",
                 "required": [
@@ -2131,7 +2093,6 @@
                             "registration_invalid",
                             "registration_app_url_missing",
                             "registration_outdated",
-                            "registration_unknown",
                             "last_webhook_failed",
                             "unknown_transaction",
                             "missed_events"
@@ -2160,14 +2121,13 @@
                 ],
                 "properties": {
                     "registration": {
-                        "description": "`invalid` when the webhook is registered for another URL, `disabled` when the \"Local development environment\" is on, `unknown` when PayPal couldn't be asked",
+                        "description": "`invalid` when the webhook is registered for another URL, `disabled` when the \"Local development environment\" is on",
                         "type": "string",
                         "enum": [
                             "valid",
                             "invalid",
                             "missing",
-                            "disabled",
-                            "unknown"
+                            "disabled"
                         ]
                     },
                     "lastWebhook": {
@@ -5566,6 +5526,54 @@
                     },
                     "merchant_id": {
                         "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "paypal_v1_webhook_simulate_event": {
+                "description": "PayPal requires either the webhook ID or the URL.",
+                "required": [
+                    "eventType"
+                ],
+                "properties": {
+                    "webhook_id": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "type": "string"
+                    },
+                    "resource_version": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "paypal_v1_webhook_event_list": {
+                "required": [
+                    "events",
+                    "count",
+                    "links"
+                ],
+                "properties": {
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_webhook_event"
+                        },
+                        "nullable": true
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_common_link"
+                        },
                         "nullable": true
                     }
                 },
