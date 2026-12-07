@@ -104,7 +104,7 @@ class HostResolverTest extends TestCase
     {
         yield 'public' => [['93.184.216.34', '93.184.216.35'], '93.184.216.34'];
         yield 'public after a private one' => [['10.0.0.1', '93.184.216.34'], '93.184.216.34'];
-        yield 'private only' => [['10.0.0.1', '10.0.0.2'], '10.0.0.1'];
+        yield 'private only' => [['10.0.0.1', '10.0.0.2'], null];
         yield 'local' => [['93.184.216.34', '127.0.0.1'], '93.184.216.34'];
         yield 'IPv4-mapped public' => [['::ffff:93.184.216.34'], '93.184.216.34'];
         yield 'IPv4-mapped local is skipped' => [['::ffff:127.0.0.1', '93.184.216.34'], '93.184.216.34'];

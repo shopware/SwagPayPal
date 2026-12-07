@@ -217,15 +217,15 @@ class ReachabilityProbeTest extends TestCase
         static::assertSame(0, $httpClient->getRequestsCount());
     }
 
-    public function testStillProbesAPrivateHost(): void
+    public function testSendsNoRequestToAPrivateHost(): void
     {
         $httpClient = new MockHttpClient(new MockResponse('', ['http_code' => 404]));
         $probe = new ReachabilityProbe($httpClient, new HostResolver(static fn () => ['10.0.0.5']));
 
         $results = $probe->probe([self::URL], self::TOKEN);
 
-        static::assertSame(1, $httpClient->getRequestsCount());
-        static::assertSame(ReachabilityError::NotFound, $results[0]->error);
+        static::assertSame(0, $httpClient->getRequestsCount());
+        static::assertSame(ReachabilityError::HostPrivate, $results[0]->error);
     }
 
     public function testShowsTheTokenOfTheUrlsAsAPlaceholder(): void
@@ -254,21 +254,6 @@ class ReachabilityProbeTest extends TestCase
 
         // the HTTP client would resolve the host again, and an attacker's DNS may answer differently
         static::assertSame([['shop.example' => '93.184.216.34']], $options);
-    }
-
-    public function testSendsTheRequestToAPrivateAddressIfThereIsNoPublicOne(): void
-    {
-        $options = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $requestOptions) use (&$options) {
-            $options[] = $requestOptions['resolve'] ?? null;
-
-            return self::createPluginAnswer();
-        });
-        $probe = new ReachabilityProbe($httpClient, new HostResolver(static fn () => ['10.0.0.5']));
-
-        $probe->probe([self::URL], self::TOKEN);
-
-        static::assertSame([['shop.example' => '10.0.0.5']], $options);
     }
 
     public function testDoesNotPinAnIpAddress(): void

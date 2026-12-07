@@ -68,7 +68,7 @@ class HostResolver
             default => HostResolution::Unresolved,
         };
 
-        return new ResolvedHost($resolution, $addresses, $isAddress ? null : ($public[0] ?? $private[0] ?? null));
+        return new ResolvedHost($resolution, $addresses, $isAddress ? null : ($public[0] ?? null));
     }
 
     /**
