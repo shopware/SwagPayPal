@@ -8,12 +8,9 @@
 namespace Swag\PayPal\Diagnostics\ExpressCallback;
 
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
-use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
-use Swag\PayPal\Diagnostics\Util\TrustedHosts;
 
 /**
  * @internal
@@ -23,15 +20,13 @@ class CallbackUrlBuilder
 {
     public function __construct(
         private readonly ShippingCallbackUrlGenerator $urlGenerator,
-        private readonly ExpressCallbackStorage $callbackStorage,
-        private readonly TrustedHosts $trustedHosts,
     ) {
     }
 
     /**
      * @return list<string>
      */
-    public function getCallbackUrls(SalesChannelEntity $salesChannel, string $token, Context $context): array
+    public function getCallbackUrls(SalesChannelEntity $salesChannel, string $token): array
     {
         $urls = [];
 
@@ -40,13 +35,6 @@ class CallbackUrlBuilder
             foreach ($salesChannel->getDomains() ?? [] as $domain) {
                 $urls[] = \rtrim($domain->getUrl(), '/') . $storefrontPath;
             }
-        }
-
-        // Headless clients may use the Store API of a storefront Sales Channel, PayPal then gets that callback
-        $storeApiPath = $this->urlGenerator->getPath($salesChannel->getId(), $token, storefront: false);
-        $storeApiUrl = $this->callbackStorage->getStoreApiUrl($salesChannel->getId());
-        if ($storeApiUrl !== null && $storeApiPath !== null && $this->trustedHosts->contains($storeApiUrl, $context)) {
-            $urls[] = $storeApiUrl . $storeApiPath;
         }
 
         return \array_values(\array_unique($urls));

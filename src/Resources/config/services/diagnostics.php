@@ -25,14 +25,11 @@ use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideAnalyzer;
 use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TwigDiagnostics;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
-use Swag\PayPal\Diagnostics\Util\TrustedHosts;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
-use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -55,22 +52,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExpressCallbackStorage::class),
             service(ReachabilityProbe::class),
             service(CallbackUrlBuilder::class),
-            service(TrustedHosts::class),
             service(CredentialsUtil::class),
-            service(SettingsValidationService::class),
         ]);
 
     $services->set(CallbackUrlBuilder::class)
         ->args([
             service(ShippingCallbackUrlGenerator::class),
-            service(ExpressCallbackStorage::class),
-            service(TrustedHosts::class),
-        ]);
-
-    $services->set(TrustedHosts::class)
-        ->args([
-            service('sales_channel_domain.repository'),
-            env('APP_URL')->default('')->string(),
         ]);
 
     $services->set(ExpressCallbackStorage::class)

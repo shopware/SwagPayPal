@@ -23,7 +23,6 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
 use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
@@ -34,13 +33,10 @@ use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityError;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
-use Swag\PayPal\Diagnostics\Severity;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
-use Swag\PayPal\Diagnostics\Util\TrustedHosts;
-use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
-use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\Clock\MockClock;
@@ -86,16 +82,6 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         yield 'Sales Channel inactive' => [self::ACTIVE_SETTINGS, self::createSalesChannel(active: false), ExpressCallbackStatus::Inactive];
         yield 'PayPal not assigned' => [self::ACTIVE_SETTINGS, self::createSalesChannel(payPal: null), ExpressCallbackStatus::Inactive];
         yield 'PayPal deactivated' => [self::ACTIVE_SETTINGS, self::createSalesChannel(payPal: false), ExpressCallbackStatus::Inactive];
-        yield 'storefront without Express Checkout buttons' => [
-            [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false],
-            self::createSalesChannel(),
-            ExpressCallbackStatus::Inactive,
-        ];
-        yield 'headless frontends don\'t need the buttons' => [
-            [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false],
-            self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API),
-            ExpressCallbackStatus::Active,
-        ];
         yield 'local development environment' => [
             [...self::ACTIVE_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true],
             self::createSalesChannel(),
@@ -109,30 +95,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         yield 'active' => [self::ACTIVE_SETTINGS, self::createSalesChannel(), ExpressCallbackStatus::Active];
     }
 
-    public function testStorefrontWithoutButtonsButARecordedStoreApiUrlIsActive(): void
-    {
-        $salesChannel = self::createSalesChannel();
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false], storeApiUrlKnown: true)
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame(ExpressCallbackStatus::Active, $result->status);
-    }
-
-    public function testStorefrontWithoutButtonsStaysInactiveWithoutARecordedStoreApiUrl(): void
-    {
-        $salesChannel = self::createSalesChannel();
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, [...self::ACTIVE_SETTINGS, Settings::ECS_CART_ENABLED => false])
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame(ExpressCallbackStatus::Inactive, $result->status);
-        static::assertSame([], $result->findings);
-    }
-
-    public function testFindingsOfAnActiveStorefrontMostSevereFirst(): void
+    public function testFindingsMostSevereFirst(): void
     {
         $salesChannel = self::createSalesChannel();
         $salesChannel->setId($this->salesChannelId);
@@ -144,30 +107,6 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             new ExpressCallbackFinding(ExpressCallbackFindingType::UntrustedProxy),
             new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox),
         ], $result->findings);
-    }
-
-    public function testHeadlessSalesChannelsOnlyNeedTheStoreApiUrl(): void
-    {
-        $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS)->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiUrlUnknown)], $result->findings);
-    }
-
-    public function testFindingsOfAHeadlessSalesChannelMostSevereFirst(): void
-    {
-        $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, sandbox: true)->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertEquals([
-            new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox),
-            new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiUrlUnknown),
-        ], $result->findings);
-        static::assertSame(['notice', 'unknown'], \array_map(static fn (ExpressCallbackFinding $finding) => $finding->severity->value, $result->findings));
     }
 
     public function testTheSandboxComesFromTheCredentialsUtil(): void
@@ -183,85 +122,6 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             ->check($this->salesChannelId, Context::createDefaultContext(), false);
 
         static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::Sandbox)], $result->findings);
-    }
-
-    #[DataProvider('provideSalesChannelTypes')]
-    public function testInactiveWithoutApiCredentials(string $typeId): void
-    {
-        $salesChannel = self::createSalesChannel(typeId: $typeId);
-        $salesChannel->setId($this->salesChannelId);
-
-        $settingsValidation = $this->createMock(SettingsValidationServiceInterface::class);
-        $settingsValidation->expects($this->once())->method('validate')->with($this->salesChannelId)->willThrowException(new PayPalSettingsInvalidException('clientId'));
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, settingsValidation: $settingsValidation)
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame(ExpressCallbackStatus::Inactive, $result->status);
-        static::assertSame([], $result->findings);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function provideSalesChannelTypes(): iterable
-    {
-        yield 'storefront' => [Defaults::SALES_CHANNEL_TYPE_STOREFRONT];
-        yield 'headless' => [Defaults::SALES_CHANNEL_TYPE_API];
-    }
-
-    public function testHeadlessSalesChannelsWithAStoreApiUrlOnAnotherHostAreNotTested(): void
-    {
-        $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true, trustedHost: false)
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')], $result->findings);
-        static::assertSame(Severity::Unknown, $result->findings[0]->severity);
-    }
-
-    public function testStorefrontsWithAStoreApiUrlOnAnotherHostAreNotTested(): void
-    {
-        $salesChannel = self::createSalesChannel();
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true, trustedHost: false)
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertEquals([new ExpressCallbackFinding(ExpressCallbackFindingType::StoreApiHostUnknown, 'api.shop.example')], $result->findings);
-    }
-
-    public function testStorefrontsWithATrustedStoreApiUrlHaveNoFinding(): void
-    {
-        $salesChannel = self::createSalesChannel();
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true)
-            ->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame([], $result->findings);
-    }
-
-    public function testHeadlessSalesChannelsWithRecordedStoreApiUrlHaveNoFinding(): void
-    {
-        $salesChannel = self::createSalesChannel(typeId: Defaults::SALES_CHANNEL_TYPE_API);
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS, storeApiUrlKnown: true)->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame([], $result->findings);
-    }
-
-    public function testStorefrontsNeedNoStoreApiUrl(): void
-    {
-        $salesChannel = self::createSalesChannel();
-        $salesChannel->setId($this->salesChannelId);
-
-        $result = $this->createDiagnostics($salesChannel, self::ACTIVE_SETTINGS)->check($this->salesChannelId, Context::createDefaultContext(), false);
-
-        static::assertSame([], $result->findings);
     }
 
     public function testNoFindingsUnlessActive(): void
@@ -291,7 +151,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
                 $token = $argument;
 
                 return \preg_match('/^[0-9a-f]{32}$/', $argument) === 1;
-            }), static::isInstanceOf(Context::class))
+            }))
             ->willReturn($urls);
 
         $probe = $this->createMock(ReachabilityProbe::class);
@@ -331,12 +191,10 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $this->createSalesChannelRepository(new SalesChannelCollection()),
             new StaticSystemConfigService(),
             $this->createPaymentMethodUtil(),
-            new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger()),
+            new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
             $this->createMock(ReachabilityProbe::class),
             $this->createMock(CallbackUrlBuilder::class),
-            $this->createMock(TrustedHosts::class),
             $this->createMock(CredentialsUtilInterface::class),
-            $this->createMock(SettingsValidationServiceInterface::class),
         );
 
         $this->expectExceptionObject(SalesChannelException::salesChannelNotFound($this->salesChannelId));
@@ -362,24 +220,15 @@ class ExpressCallbackDiagnosticsTest extends TestCase
         SalesChannelEntity $salesChannel,
         array $settings,
         bool $lastCallback = false,
-        bool $storeApiUrlKnown = false,
         bool $sandbox = false,
-        bool $trustedHost = true,
         ?CredentialsUtilInterface $credentialsUtil = null,
         ?ReachabilityProbe $probe = null,
         ?CallbackUrlBuilder $urlBuilder = null,
-        ?SettingsValidationServiceInterface $settingsValidation = null,
     ): ExpressCallbackDiagnostics {
-        $storage = new ExpressCallbackStorage(new ArrayKeyValueStorage(), new MockClock(), new NullLogger());
+        $storage = new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger());
         if ($lastCallback) {
             $storage->recordCallback($salesChannel->getId(), 'https://shop.example');
         }
-        if ($storeApiUrlKnown) {
-            $storage->recordStoreApiUrl($salesChannel->getId(), 'https://api.shop.example');
-        }
-
-        $trustedHosts = $this->createMock(TrustedHosts::class);
-        $trustedHosts->method('contains')->willReturn($trustedHost);
 
         if ($credentialsUtil === null) {
             $credentialsUtil = static::createStub(CredentialsUtilInterface::class);
@@ -393,9 +242,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             $storage,
             $probe ?? $this->createMock(ReachabilityProbe::class),
             $urlBuilder ?? $this->createMock(CallbackUrlBuilder::class),
-            $trustedHosts,
             $credentialsUtil,
-            $settingsValidation ?? $this->createMock(SettingsValidationServiceInterface::class),
         );
     }
 

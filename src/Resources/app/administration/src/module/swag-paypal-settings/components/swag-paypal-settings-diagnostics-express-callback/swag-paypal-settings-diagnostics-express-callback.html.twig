@@ -91,7 +91,7 @@
                     class="swag-paypal-settings-diagnostics-express-callback__finding"
                     :status="findingStatus(finding)"
                     :title="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.title`)"
-                    :subtitle="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.summary`, { host: finding.host ?? '' })"
+                    :subtitle="$t(`swag-paypal-settings.diagnostics.expressCallback.findings.${finding.type}.summary`)"
                 >
                     <template
                         v-if="finding.type === 'untrusted_proxy'"

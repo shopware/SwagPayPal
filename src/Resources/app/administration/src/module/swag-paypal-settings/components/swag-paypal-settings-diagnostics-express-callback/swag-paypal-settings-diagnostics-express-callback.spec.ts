@@ -178,8 +178,8 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
             expressCallback: () => Promise.resolve(createResult({
                 lastCallback: { at: '2026-11-12T10:00:00+00:00', origin: 'https://shop.example' },
                 findings: [
-                    { type: 'untrusted_proxy', severity: 'warning', host: null },
-                    { type: 'sandbox', severity: 'notice', host: null },
+                    { type: 'untrusted_proxy', severity: 'warning' },
+                    { type: 'sandbox', severity: 'notice' },
                 ],
             })),
         });
@@ -221,9 +221,8 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         const wrapper = await createWrapper({
             expressCallback: () => Promise.resolve(createResult({
                 findings: [
-                    { type: 'untrusted_proxy', severity: 'warning', host: null },
-                    { type: 'sandbox', severity: 'notice', host: null },
-                    { type: 'store_api_url_unknown', severity: 'unknown', host: null },
+                    { type: 'untrusted_proxy', severity: 'warning' },
+                    { type: 'sandbox', severity: 'notice' },
                 ],
             })),
         });
@@ -233,28 +232,7 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
         expect(findings.map((finding) => itemVariant(finding.classes()))).toEqual([
             'swag-paypal-settings-diagnostics-item--warning',
             'swag-paypal-settings-diagnostics-item--info',
-            'swag-paypal-settings-diagnostics-item--not-observed',
         ]);
-    });
-
-    it('should name the host of a Store API URL that isn\'t the shop\'s', async () => {
-        Shopware.Store.get('swagPayPalSettings').salesChannel = SALES_CHANNEL_ID;
-
-        const translate = jest.fn((key: string) => key);
-        const wrapper = await createWrapper({
-            translate,
-            expressCallback: () => Promise.resolve(createResult({
-                findings: [{ type: 'store_api_host_unknown', severity: 'unknown', host: 'evil.example' }],
-            })),
-        });
-        await flushPromises();
-
-        expect(itemVariant(wrapper.find(`${BLOCK}__finding`).classes())).toBe('swag-paypal-settings-diagnostics-item--not-observed');
-        expect(wrapper.find(`${BLOCK}__finding`).element.tagName).toBe('DIV');
-        expect(translate).toHaveBeenCalledWith(
-            'swag-paypal-settings.diagnostics.expressCallback.findings.store_api_host_unknown.summary',
-            { host: 'evil.example' },
-        );
     });
 
     it('should split the card into its sections', async () => {
@@ -300,8 +278,8 @@ describe('swag-paypal-settings-diagnostics-express-callback', () => {
             expressCallback: () => Promise.resolve(createResult({
                 lastCallback: { at: '2026-11-12T10:00:00+00:00', origin: 'https://shop.example' },
                 findings: [
-                    { type: 'untrusted_proxy', severity: 'warning', host: null },
-                    { type: 'sandbox', severity: 'notice', host: null },
+                    { type: 'untrusted_proxy', severity: 'warning' },
+                    { type: 'sandbox', severity: 'notice' },
                 ],
             })),
         });

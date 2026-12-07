@@ -23,8 +23,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[Package('checkout')]
 class ExpressCallbackRecordingSubscriber implements EventSubscriberInterface
 {
-    private const CREATE_ORDER_ROUTE = 'store-api.paypal.express.create_order';
-
     private const CALLBACK_ROUTES = [
         ShippingCallbackUrlGenerator::STOREFRONT_ROUTE,
         ShippingCallbackUrlGenerator::STORE_API_ROUTE,
@@ -54,21 +52,14 @@ class ExpressCallbackRecordingSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $salesChannelId = $salesChannelContext->getSalesChannelId();
         $response = $event->getResponse();
-
-        if ($route === self::CREATE_ORDER_ROUTE && $response->isSuccessful()) {
-            $this->callbackStorage->recordStoreApiUrl($salesChannelId, $request->getSchemeAndHttpHost() . $request->getBaseUrl());
-
-            return;
-        }
 
         // 400 is the answer to an invalid payload, which PayPal never sends
         if (\in_array($route, self::CALLBACK_ROUTES, true)
             && !$request->headers->has(ReachabilityProbe::HEADER)
             && $response->getStatusCode() !== Response::HTTP_BAD_REQUEST
         ) {
-            $this->callbackStorage->recordCallback($salesChannelId, $request->getSchemeAndHttpHost());
+            $this->callbackStorage->recordCallback($salesChannelContext->getSalesChannelId(), $request->getSchemeAndHttpHost());
         }
     }
 }
