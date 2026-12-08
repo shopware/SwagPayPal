@@ -26,6 +26,7 @@ use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -63,6 +64,8 @@ class WebhookControllerTest extends TestCase
             $this->createPayPalLogger(),
             new WebhookServiceMock(SystemConfigServiceMock::createWithoutCredentials()),
             $systemConfigRepo,
+            SystemConfigServiceMock::createWithoutCredentials(),
+            $this->createMock(WebhookSystemConfigHelper::class),
         );
     }
 

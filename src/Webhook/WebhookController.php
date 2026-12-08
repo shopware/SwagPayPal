@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
@@ -25,6 +26,7 @@ use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -43,6 +45,8 @@ class WebhookController extends AbstractController
         private readonly LoggerInterface $logger,
         private readonly WebhookServiceInterface $webhookService,
         private readonly EntityRepository $systemConfigRepository,
+        private readonly SystemConfigService $systemConfigService,
+        private readonly WebhookSystemConfigHelper $webhookSystemConfigHelper,
     ) {
     }
 
@@ -95,7 +99,11 @@ class WebhookController extends AbstractController
     #[Route(path: '/api/_action/paypal/webhook/register/{salesChannelId}', name: 'api.action.paypal.webhook.register', methods: ['POST'], defaults: ['_acl' => ['swag_paypal.editor']])]
     public function registerWebhook(string $salesChannelId): JsonResponse
     {
-        $result = $this->webhookService->registerWebhook($salesChannelId !== 'null' ? $salesChannelId : null);
+        $salesChannelId = $salesChannelId !== 'null' ? $salesChannelId : null;
+        $result = $this->webhookService->registerWebhook($salesChannelId);
+
+        // errors are logged, the result describes the webhook of the configured environment
+        $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
 
         return new JsonResponse(['result' => $result]);
     }
@@ -144,7 +152,8 @@ class WebhookController extends AbstractController
     public function executeWebhook(Request $request, Context $context): Response
     {
         $token = $request->query->getAlnum(WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME);
-        if (!$this->validateShopwareToken($token, $context)) {
+        $environment = $this->getWebhookEnvironment($token, $context);
+        if ($environment === null) {
             if ($id = $request->request->get('id')) {
                 // unauthenticated input, `Log::context()` cuts it
                 $this->logger->warning('Rejected a PayPal webhook event with a token that doesn\'t match this shop', Log::context(
@@ -158,6 +167,7 @@ class WebhookController extends AbstractController
         }
 
         $webhook = $this->createWebhookFromPostData($request);
+        $context->addExtension(WebhookEnvironment::EXTENSION_NAME, $environment);
 
         try {
             $this->tryToExecuteWebhook($context, $webhook);
@@ -243,10 +253,13 @@ class WebhookController extends AbstractController
         }
     }
 
-    private function validateShopwareToken(string $token, Context $context): bool
+    /**
+     * The token of the webhook an event was sent to tells the PayPal environment it comes from, null if it is invalid
+     */
+    private function getWebhookEnvironment(string $token, Context $context): ?WebhookEnvironment
     {
         if ($token === '') {
-            return false;
+            return null;
         }
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('configurationValue', $token));
@@ -255,10 +268,18 @@ class WebhookController extends AbstractController
 
         foreach ($systemConfigCollection as $systemConfigEntity) {
             if ($systemConfigEntity->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN) {
-                return true;
+                // the webhook of the environment the sales channel is set to
+                return new WebhookEnvironment(
+                    $this->systemConfigService->getBool(Settings::SANDBOX, $systemConfigEntity->getSalesChannelId()),
+                    false,
+                );
+            }
+
+            if ($systemConfigEntity->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX) {
+                return new WebhookEnvironment(true, true);
             }
         }
 
-        return false;
+        return null;
     }
 }

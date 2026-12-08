@@ -30,6 +30,7 @@ use Swag\PayPal\Webhook\Handler\VaultPaymentTokenCreated;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenDeleted;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\SandboxWebhookService;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
@@ -47,6 +48,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('monolog.logger.paypal'),
             service(WebhookService::class),
             service('system_config.repository'),
+            service(SystemConfigService::class),
+            service(WebhookSystemConfigHelper::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -58,6 +61,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service('router'),
             service('monolog.logger.paypal'),
+        ]);
+
+    $services->set(SandboxWebhookService::class)
+        ->args([
+            service(WebhookResource::class),
+            service(WebhookRegistry::class),
+            service(SystemConfigService::class),
+            service('router'),
+            service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ]);
 
     // handler registry
@@ -83,6 +96,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PUIInstructionsFetchService::class),
             service(TransactionDataService::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ])
         ->tag('swag.paypal.webhook.handler');
 
@@ -99,6 +113,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderTransactionStateHandler::class),
             service(PaymentStatusUtilV2::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ])
         ->tag('swag.paypal.webhook.handler');
 
@@ -108,6 +123,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderTransactionStateHandler::class),
             service(PaymentStatusUtilV2::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ])
         ->tag('swag.paypal.webhook.handler');
 
@@ -159,6 +175,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookService::class),
             service(SystemConfigService::class),
             service(SettingsValidationService::class),
+            service(SandboxWebhookService::class),
         ]);
 
     $services->set(WebhookSubscriber::class)

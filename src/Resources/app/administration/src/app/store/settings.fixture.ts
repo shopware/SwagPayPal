@@ -58,6 +58,8 @@ const All = {
 
     'SwagPayPal.settings.webhookId': '',
     'SwagPayPal.settings.webhookExecuteToken': '',
+    'SwagPayPal.settings.webhookIdSandbox': '',
+    'SwagPayPal.settings.webhookExecuteTokenSandbox': '',
     'SwagPayPal.settings.brandName': '',
     'SwagPayPal.settings.orderNumberPrefix': '',
     'SwagPayPal.settings.orderNumberSuffix': '',
