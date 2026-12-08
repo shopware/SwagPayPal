@@ -65,7 +65,8 @@
     },
     "credentialsSandbox": {
       "title": "Sandbox API credentials",
-      "test": "Test"
+      "test": "Test",
+      "testOrders": "Test orders are paid with your PayPal sandbox account. PayPal isn't shown in test sessions until its client ID and client secret are set."
     },
     "behavior": {
       "title": "Behaviour"

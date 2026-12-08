@@ -1,6 +1,7 @@
 import template from './swag-paypal-onboarding-button.html.twig';
 import './swag-paypal-onboarding-button.scss';
 import type * as PayPal from 'SwagPayPal/types';
+import { supportsTestOrders } from 'SwagPayPal/app/util/test-orders';
 
 /**
  * @private - The component has a stable public API (props), but expect that implementation details may change.
@@ -293,8 +294,9 @@ export default Shopware.Component.wrapComponentConfig({
             this.settingsStore.set(`SwagPayPal.settings.clientSecret${this.suffix}`, clientSecret);
             this.settingsStore.set(`SwagPayPal.settings.merchantPayerId${this.suffix}`, merchantPayerId);
 
-            // First time onboarding
-            if (!this.merchantInformationStore.canPPCP) {
+            // First time onboarding. A sandbox account for the test orders of a live sales channel keeps it live
+            const testOrderAccount = this.isSandbox && supportsTestOrders() && !!this.settingsStore.get('SwagPayPal.settings.clientSecret');
+            if (!this.merchantInformationStore.canPPCP && !testOrderAccount) {
                 this.settingsStore.set('SwagPayPal.settings.sandbox', this.isSandbox);
             }
 

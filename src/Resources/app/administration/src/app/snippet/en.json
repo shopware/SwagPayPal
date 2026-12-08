@@ -100,7 +100,7 @@
       "clientIdSandbox": "The REST API client ID is used while testing to authenticate this plugin with the PayPal API.",
       "clientSecretSandbox": "The REST API client secret is used while testing to authenticate this plugin with the PayPal API.",
       "merchantPayerIdSandbox": "The PayPal Merchant ID assigned to your PayPal sandbox account (see Business Information in PayPal account settings).",
-      "sandbox": "Enable, if you want to test the PayPal integration.",
+      "sandbox": "Processes all PayPal payments in the sandbox, so no real money comes in. Use it for staging or development shops.",
       "submitCart": "If this option is active, cart data will be submitted to PayPal at checkout.",
       "brandName": "This text will be displayed as the brand name on the PayPal payment page.",
       "sendOrderNumber": "If this option is active, the order number will be submitted to PayPal as invoice ID at checkout.",
