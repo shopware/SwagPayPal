@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
+use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -29,6 +30,7 @@ use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Presentation;
 use Swag\PayPal\Pos\Api\Product\Variant;
+use Swag\PayPal\Pos\Api\Product\Variant\Option;
 use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions;
 use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition\Property;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
@@ -229,6 +231,7 @@ class CompleteProductTest extends TestCase
         $productRepository->addMockEntity($variantA);
         $variantB = $salesChannelProductRepository->createMockEntity($category, $currency, 'productB_variantB', ConstantsForTesting::VARIANT_B_ID, ConstantsForTesting::PRODUCT_B_ID);
         $productRepository->addMockEntity($variantB);
+        $this->assignVariantOptions($productB, $variantA, $variantB);
         $productB->setChildCount(2);
         $productC = $salesChannelProductRepository->createMockEntity($category, $currency, 'productC', ConstantsForTesting::PRODUCT_C_ID, null, $mediaB);
         $productRepository->addMockEntity($productC);
@@ -240,6 +243,7 @@ class CompleteProductTest extends TestCase
         $productRepository->addMockEntity($variantC);
         $variantD = $salesChannelProductRepository->createMockEntity($category, $currency, 'productE_variantD', ConstantsForTesting::VARIANT_D_ID, ConstantsForTesting::PRODUCT_E_ID, $mediaA);
         $productRepository->addMockEntity($variantD);
+        $this->assignVariantOptions($productE, $variantC, $variantD);
         $productE->setChildCount(2);
         static::assertCount(9, $productRepository->getCollection());
 
@@ -366,8 +370,8 @@ class CompleteProductTest extends TestCase
                 'definitions' => [[
                     'name' => '',
                     'properties' => [
-                        (new Property())->assign(['value' => '']),
-                        (new Property())->assign(['value' => '']),
+                        (new Property())->assign(['value' => 'option0']),
+                        (new Property())->assign(['value' => 'option1']),
                     ],
                 ]],
             ]);
@@ -390,6 +394,12 @@ class CompleteProductTest extends TestCase
                     'currencyId' => 'EUR',
                 ],
             ]);
+            foreach ($variantEntity->getOptions() ?? [] as $shopwareOption) {
+                $option = new Option();
+                $option->setName((string) ($shopwareOption->getGroup()?->getTranslation('name') ?? $shopwareOption->getGroup()?->getName() ?? ''));
+                $option->setValue((string) ($shopwareOption->getTranslation('name') ?? $shopwareOption->getName() ?? ''));
+                $variant->addOption($option);
+            }
             if ($variantEntity->getCover() !== null) {
                 $variant->setPresentation($presentation);
             }
@@ -397,5 +407,18 @@ class CompleteProductTest extends TestCase
         }
 
         return $product;
+    }
+
+    private function assignVariantOptions(SalesChannelProductEntity $parent, SalesChannelProductEntity ...$variants): void
+    {
+        $settings = \array_values($parent->getConfiguratorSettings()?->getElements() ?? []);
+        foreach (\array_values($variants) as $index => $variant) {
+            $option = ($settings[$index] ?? null)?->getOption();
+            if ($option === null) {
+                continue;
+            }
+            $option->setName('option' . $index);
+            $variant->setOptions(new PropertyGroupOptionCollection([$option]));
+        }
     }
 }

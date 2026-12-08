@@ -36,6 +36,9 @@ class Definition extends PosStruct
         $this->properties = \array_merge($this->properties, $properties);
     }
 
+    /**
+     * @return Property[]
+     */
     public function getProperties(): array
     {
         return $this->properties;

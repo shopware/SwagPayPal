@@ -19,11 +19,17 @@ class VariantOptionDefinitions extends PosStruct
      */
     protected array $definitions = [];
 
+    /**
+     * @return Definition[]
+     */
     public function getDefinitions(): array
     {
         return $this->definitions;
     }
 
+    /**
+     * @param Definition[] $definitions
+     */
     public function setDefinitions(array $definitions): void
     {
         $this->definitions = $definitions;
