@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Util\Availability\AvailabilityService;
@@ -47,6 +48,7 @@ class FilteredPaymentMethodRoute extends AbstractPaymentMethodRoute
         private readonly AvailabilityService $availabilityService,
         private readonly EntityRepository $orderRepository,
         private readonly MethodEligibilityStateService $methodEligibilityStateService,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -63,8 +65,11 @@ class FilteredPaymentMethodRoute extends AbstractPaymentMethodRoute
             return $response;
         }
 
+        $order = $this->checkOrder($request, $context->getContext());
+
         try {
-            $this->settingsValidationService->validate($context->getSalesChannelId());
+            // without sandbox credentials, PayPal is hidden for a test order and in a test session
+            $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException) {
             return $this->removeAllPaymentMethods($response);
         }
@@ -85,8 +90,6 @@ class FilteredPaymentMethodRoute extends AbstractPaymentMethodRoute
         if ($ineligiblePaymentMethods !== []) {
             $response = $this->removePaymentMethods($response, $ineligiblePaymentMethods);
         }
-
-        $order = $this->checkOrder($request, $context->getContext());
 
         return $this->removePaymentMethods(
             $response,
