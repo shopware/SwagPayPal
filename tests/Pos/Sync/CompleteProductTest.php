@@ -368,7 +368,7 @@ class CompleteProductTest extends TestCase
             $product->setVariantOptionDefinitions(new VariantOptionDefinitions());
             $product->getVariantOptionDefinitions()?->assign([
                 'definitions' => [[
-                    'name' => '',
+                    'name' => 'group',
                     'properties' => [
                         (new Property())->assign(['value' => 'option0']),
                         (new Property())->assign(['value' => 'option1']),
@@ -417,6 +417,7 @@ class CompleteProductTest extends TestCase
             if ($option === null) {
                 continue;
             }
+            $option->getGroup()?->setName('group');
             $option->setName('option' . $index);
             $variant->setOptions(new PropertyGroupOptionCollection([$option]));
         }
