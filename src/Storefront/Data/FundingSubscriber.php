@@ -15,6 +15,7 @@ use Shopware\Storefront\Page\Checkout\Register\CheckoutRegisterPageLoadedEvent;
 use Shopware\Storefront\Page\GenericPageLoadedEvent;
 use Shopware\Storefront\Pagelet\Footer\FooterPageletLoadedEvent;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\Service\FundingEligibilityDataService;
@@ -34,6 +35,7 @@ class FundingSubscriber implements EventSubscriberInterface
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly FundingEligibilityDataService $fundingEligibilityDataService,
         private readonly PaymentMethodUtil $paymentMethodUtil,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -53,22 +55,28 @@ class FundingSubscriber implements EventSubscriberInterface
      */
     public function addFundingAvailabilityDataToFooter(FooterPageletLoadedEvent $event): void
     {
-        $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
-        if ($data === null) {
-            return;
-        }
+        // cacheable output uses the configured environment, see TestModeScope::runForPage()
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
+            if ($data === null) {
+                return;
+            }
 
-        $event->getPagelet()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
+            $event->getPagelet()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
+        });
     }
 
     public function addFundingAvailabilityDataToPage(GenericPageLoadedEvent $event): void
     {
-        $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
-        if ($data === null) {
-            return;
-        }
+        // cacheable output uses the configured environment, see TestModeScope::runForPage()
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
+            if ($data === null) {
+                return;
+            }
 
-        $event->getPage()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
+            $event->getPage()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
+        });
     }
 
     public function removeFundingAvailabilityDataFromPage(CheckoutConfirmPageLoadedEvent|CheckoutRegisterPageLoadedEvent|AccountEditOrderPageLoadedEvent $event): void

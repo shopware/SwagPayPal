@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\PUI\PUIPaymentInstructionData;
 use Swag\PayPal\Checkout\PUI\PUISubscriber;
 use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -72,6 +73,7 @@ class PUISubscriberTest extends TestCase
             $this->settingsValidationService,
             $this->puiFraudNetDataService,
             $this->puiPaymentInstructionDataService,
+            new TestModeScope(),
         );
     }
 
@@ -97,6 +99,7 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->method('buildCheckoutData')->willReturn($fraudNetData);
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -111,6 +114,7 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -125,6 +129,7 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
