@@ -13,6 +13,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactory;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
@@ -142,15 +143,16 @@ class MerchantIntegrationsServiceTest extends TestCase
             });
 
         $apiContextFactory = new ApiContextFactory(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->systemConfigService,
-            new CredentialsUtil($this->systemConfigService)
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
+            new TestModeScope(),
         );
 
         return new MerchantIntegrationsService(
             new MerchantIntegrationsResource(self::customerGateway(), $apiContextFactory),
             new TokenResource(self::tokenGateway(), $apiContextFactory),
-            new CredentialsUtil($this->systemConfigService),
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             $dataRegistry,
             new SdkV6EligibilityService(self::tokenGateway(), $apiContextFactory, new NullLogger()),
             $logger,

@@ -14,6 +14,7 @@ use Shopware\PayPalSDK\Gateway\PaymentGateway;
 use Shopware\PayPalSDK\Gateway\PaymentV1Gateway;
 use Shopware\PayPalSDK\Gateway\TokenGateway;
 use Shopware\PayPalSDK\Gateway\WebhookGateway;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactory;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\RestApi\Client\Client;
@@ -47,6 +48,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service(SystemConfigService::class),
             service(CredentialsUtil::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(RequestServiceInterface::class, RequestService::class);

@@ -26,6 +26,7 @@ use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Pagelet\Footer\FooterPagelet;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -64,7 +65,7 @@ class BannerDataServiceTest extends TestCase
         $this->bannerDataService = new BannerDataService(
             $this->localeCodeProvider,
             $this->systemConfigService,
-            new CredentialsUtil($this->systemConfigService),
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             $this->createMock(RouterInterface::class),
             $this->paymentMethodUtil,
             $this->languageRepository

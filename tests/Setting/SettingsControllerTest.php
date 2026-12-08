@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SystemConfig\Validation\SystemConfigValidator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
@@ -111,7 +112,7 @@ class SettingsControllerTest extends TestCase
             new MerchantIntegrationsService(
                 new MerchantIntegrationsResource(self::customerGateway(), new ApiContextFactoryMock()),
                 new TokenResource(self::tokenGateway(), new ApiContextFactoryMock()),
-                new CredentialsUtil($systemConfigService),
+                new CredentialsUtil($systemConfigService, new TestModeScope()),
                 $this->getContainer()->get(PaymentMethodDataRegistry::class),
                 $sdkV6EligibilityService,
                 new NullLogger(),

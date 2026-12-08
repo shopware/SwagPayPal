@@ -1,0 +1,106 @@
+<?php declare(strict_types=1);
+/*
+ * (c) shopware AG <info@shopware.com>
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Swag\PayPal\Checkout\TestMode;
+
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Framework\Log\Package;
+use Symfony\Contracts\Service\ResetInterface;
+
+/**
+ * Carries whether the current PayPal work belongs to a test order or a test session, so that every PayPal call made
+ * within uses the sandbox (see {@see \Swag\PayPal\Setting\Service\CredentialsUtil::isSandbox()}).
+ *
+ * Before an order exists, the test-mode state of the sales channel context decides. Once it exists, only the order
+ * decides, never the session it is handled in. On core versions without test orders, nothing is a test and the
+ * configured environment applies as before.
+ *
+ * Outside a scope, the configured environment applies, so cacheable output never depends on a test session.
+ */
+#[Package('checkout')]
+class TestModeScope implements ResetInterface
+{
+    /**
+     * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
+     */
+    public const ORDER_PROPERTY = 'isTest';
+
+    /**
+     * @var list<bool>
+     */
+    private array $scopes = [];
+
+    public static function isTestOrder(OrderEntity $order): bool
+    {
+        // the property exists from the core version on that introduced test orders
+        return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
+    }
+
+    /**
+     * Runs the callback for work on an existing order: a test order runs in the sandbox.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForOrder(OrderEntity $order, \Closure $callback): mixed
+    {
+        return $this->run(self::isTestOrder($order), $callback);
+    }
+
+    /**
+     * Runs the callback for the order of a transaction. Without the order loaded, the environment stays as it is.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForTransaction(OrderTransactionEntity $transaction, \Closure $callback): mixed
+    {
+        $order = $transaction->getOrder();
+
+        return $order !== null ? $this->runForOrder($order, $callback) : $callback();
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function run(bool $testMode, \Closure $callback): mixed
+    {
+        $this->scopes[] = $testMode;
+
+        try {
+            return $callback();
+        } finally {
+            \array_pop($this->scopes);
+        }
+    }
+
+    /**
+     * Whether the code runs for a test order or in a test session. The innermost scope decides.
+     */
+    public function isActive(): bool
+    {
+        $last = \array_key_last($this->scopes);
+
+        return $last !== null && $this->scopes[$last];
+    }
+
+    public function reset(): void
+    {
+        $this->scopes = [];
+    }
+}

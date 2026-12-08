@@ -10,6 +10,7 @@ namespace Swag\PayPal\Setting\Service;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
@@ -27,17 +28,24 @@ class SettingsValidationService implements SettingsValidationServiceInterface
     public function __construct(
         SystemConfigService $systemConfigService,
         LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
         $this->systemConfigService = $systemConfigService;
         $this->logger = $logger;
     }
 
     /**
+     * Test orders and test sessions need complete sandbox credentials, whatever the sandbox setting says
+     *
      * @throws PayPalSettingsInvalidException
      */
     public function validate(?string $salesChannelId = null): void
     {
+        $testMode = $this->testModeScope->isActive();
+
         $settings = $this->fetchSettings($salesChannelId);
+        // they are paid in the sandbox, so they need what a sales channel set to sandbox needs
+        $settings[Settings::SANDBOX] = $settings[Settings::SANDBOX] || $testMode;
 
         $missingSetting = $this->checkForMissingSetting($settings);
 
@@ -48,8 +56,9 @@ class SettingsValidationService implements SettingsValidationServiceInterface
         $exception = new PayPalSettingsInvalidException($missingSetting);
 
         $this->logger->debug('PayPal settings are incomplete: {missingSetting} is missing', Log::context(
-            missingSetting: $missingSetting,
             salesChannelId: $salesChannelId,
+            missingSetting: $missingSetting,
+            testMode: $testMode,
             exception: $exception,
         ));
 

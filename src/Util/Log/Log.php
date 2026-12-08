@@ -106,6 +106,7 @@ final class Log
     // Settings
     public const CHANGED_KEYS = 'changedKeys';
     public const SANDBOX = 'sandbox';
+    public const TEST_MODE = 'testMode';
     public const MISSING_SETTING = 'missingSetting';
     public const LOCALE_CODE = 'localeCode';
     public const FALLBACK_LOCALE_CODE = 'fallbackLocaleCode';
@@ -203,6 +204,7 @@ final class Log
         // Settings
         ?string $changedKeys = null,
         ?bool $sandbox = null,
+        ?bool $testMode = null,
         ?string $missingSetting = null,
         ?string $localeCode = null,
         ?string $fallbackLocaleCode = null,
