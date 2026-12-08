@@ -10,6 +10,7 @@ namespace Swag\PayPal\Checkout\TestMode;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -26,6 +27,12 @@ use Symfony\Contracts\Service\ResetInterface;
 class TestModeScope implements ResetInterface
 {
     /**
+     * The state core adds to the sales channel context of a test session and of a context assembled for a test order.
+     * The value of `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have.
+     */
+    public const CONTEXT_STATE = 'test-mode';
+
+    /**
      * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
      */
     public const ORDER_PROPERTY = 'isTest';
@@ -35,10 +42,34 @@ class TestModeScope implements ResetInterface
      */
     private array $scopes = [];
 
+    public function isTestContext(SalesChannelContext $context): bool
+    {
+        return $context->hasState(self::CONTEXT_STATE);
+    }
+
     public static function isTestOrder(OrderEntity $order): bool
     {
         // the property exists from the core version on that introduced test orders
         return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
+    }
+
+    /**
+     * Runs the callback for work before an order exists: a test session runs in the sandbox.
+     * Within another scope, e.g. a route called for the page of an existing order, that scope keeps deciding.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForContext(SalesChannelContext $context, \Closure $callback): mixed
+    {
+        if ($this->scopes !== []) {
+            return $callback();
+        }
+
+        return $this->run($this->isTestContext($context), $callback);
     }
 
     /**
@@ -53,6 +84,21 @@ class TestModeScope implements ResetInterface
     public function runForOrder(OrderEntity $order, \Closure $callback): mixed
     {
         return $this->run(self::isTestOrder($order), $callback);
+    }
+
+    /**
+     * Runs the callback for the page of an existing order, which follows the order like its payment, or for work before
+     * an order exists, which follows a test session
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForOrderOrContext(?OrderEntity $order, SalesChannelContext $context, \Closure $callback): mixed
+    {
+        return $order !== null ? $this->runForOrder($order, $callback) : $this->runForContext($context, $callback);
     }
 
     /**

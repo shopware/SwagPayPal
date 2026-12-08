@@ -16,12 +16,14 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\ApplicationContext;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\OrderUpdateCallbackConfig;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\DigitalGoodsCategoryRemover;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -51,6 +53,7 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
         private readonly SystemConfigService $systemConfigService,
         private readonly RouterInterface $router,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -85,47 +88,50 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
     public function createPayPalOrder(Request $request, SalesChannelContext $salesChannelContext): TokenResponse
     {
         try {
-            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
+            // a test session pays in the sandbox
+            $orderResponse = $this->testModeScope->runForContext($salesChannelContext, function () use ($request, $salesChannelContext): Order {
+                $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
 
-            $this->cartPriceService->validateProcessable($cart, $salesChannelContext);
+                $this->cartPriceService->validateProcessable($cart, $salesChannelContext);
 
-            $order = $this->paypalOrderBuilder->getOrderFromCart($cart, $salesChannelContext, new RequestDataBag($request->request->all()));
-            DigitalGoodsCategoryRemover::remove($order);
-            $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
+                $order = $this->paypalOrderBuilder->getOrderFromCart($cart, $salesChannelContext, new RequestDataBag($request->request->all()));
+                DigitalGoodsCategoryRemover::remove($order);
+                $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
 
-            if ($experienceContext !== null) {
-                $experienceContext->setShippingPreference(ApplicationContext::SHIPPING_PREFERENCE_GET_FROM_FILE);
-                $experienceContext->setUserAction(ApplicationContext::USER_ACTION_CONTINUE);
+                if ($experienceContext !== null) {
+                    $experienceContext->setShippingPreference(ApplicationContext::SHIPPING_PREFERENCE_GET_FROM_FILE);
+                    $experienceContext->setUserAction(ApplicationContext::USER_ACTION_CONTINUE);
 
-                // Configure shipping callback for dynamic price recalculation
-                if (!$this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelContext->getSalesChannelId()) && $this->systemConfigService->getBool(Settings::ECS_SHIPPING_CALLBACK_ENABLED, $salesChannelContext->getSalesChannelId())) {
-                    $isStorefront = \in_array(
-                        StorefrontRouteScope::ID,
-                        $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []),
-                        true,
-                    );
+                    // Configure shipping callback for dynamic price recalculation
+                    if (!$this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelContext->getSalesChannelId()) && $this->systemConfigService->getBool(Settings::ECS_SHIPPING_CALLBACK_ENABLED, $salesChannelContext->getSalesChannelId())) {
+                        $isStorefront = \in_array(
+                            StorefrontRouteScope::ID,
+                            $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []),
+                            true,
+                        );
 
-                    $callbackConfig = new OrderUpdateCallbackConfig();
-                    $callbackUrl = $this->router->generate(
-                        $isStorefront ? 'frontend.paypal.express.shipping_callback' : 'store-api.paypal.express.shipping_callback',
-                        ['salesChannelId' => $salesChannelContext->getSalesChannelId(), 'token' => $salesChannelContext->getToken()],
-                        UrlGeneratorInterface::ABSOLUTE_URL,
-                    );
-                    $callbackConfig->setCallbackUrl($callbackUrl);
-                    $callbackConfig->setCallbackEvents([OrderUpdateCallbackConfig::CALLBACK_EVENT_SHIPPING_OPTIONS]);
-                    $experienceContext->setOrderUpdateCallbackConfig($callbackConfig);
+                        $callbackConfig = new OrderUpdateCallbackConfig();
+                        $callbackUrl = $this->router->generate(
+                            $isStorefront ? 'frontend.paypal.express.shipping_callback' : 'store-api.paypal.express.shipping_callback',
+                            ['salesChannelId' => $salesChannelContext->getSalesChannelId(), 'token' => $salesChannelContext->getToken()],
+                            UrlGeneratorInterface::ABSOLUTE_URL,
+                        );
+                        $callbackConfig->setCallbackUrl($callbackUrl);
+                        $callbackConfig->setCallbackEvents([OrderUpdateCallbackConfig::CALLBACK_EVENT_SHIPPING_OPTIONS]);
+                        $experienceContext->setOrderUpdateCallbackConfig($callbackConfig);
 
-                    $this->logger->debug('Requested shipping callbacks from PayPal', Log::context(callbackHost: \parse_url($callbackUrl, \PHP_URL_HOST) ?: null));
-                } else {
-                    $this->logger->debug('Did not request shipping callbacks, because they are disabled in the settings');
+                        $this->logger->debug('Requested shipping callbacks from PayPal', Log::context(callbackHost: \parse_url($callbackUrl, \PHP_URL_HOST) ?: null));
+                    } else {
+                        $this->logger->debug('Did not request shipping callbacks, because they are disabled in the settings');
+                    }
                 }
-            }
 
-            $orderResponse = $this->orderResource->create(
-                $order,
-                $salesChannelContext->getSalesChannel()->getId(),
-                PartnerAttributionId::PAYPAL_EXPRESS_CHECKOUT
-            );
+                return $this->orderResource->create(
+                    $order,
+                    $salesChannelContext->getSalesChannel()->getId(),
+                    PartnerAttributionId::PAYPAL_EXPRESS_CHECKOUT
+                );
+            });
 
             return new TokenResponse($orderResponse->getId());
         } catch (\Throwable $e) {

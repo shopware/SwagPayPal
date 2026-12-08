@@ -32,6 +32,7 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -95,6 +96,7 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             $this->createTaxedCartService($cart, $salesChannelContext, $newSalesChannelContext),
             $cartPriceService,
             new NullLogger(),
+            new TestModeScope(),
         );
 
         $response = $route->prepareCheckout($salesChannelContext, new Request([], [

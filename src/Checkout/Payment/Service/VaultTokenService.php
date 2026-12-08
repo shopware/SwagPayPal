@@ -232,7 +232,7 @@ class VaultTokenService
             return true;
         }
 
-        // a test order saves no payment methods for the customer, see saveToken()
+        // a test session saves no payment methods for the customer, see saveToken()
         if ($bag && $bag->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT) && !$this->testModeScope->isActive()) {
             return true;
         }
