@@ -292,9 +292,11 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                 $this->createMock(EntityRepository::class),
                 $this->createMock(EntityRepository::class),
                 null,
+                new TestModeScope(),
             ),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createMock(AbstractOrderBuilder::class),
         );
 

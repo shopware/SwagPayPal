@@ -232,6 +232,7 @@ class PUIHandlerTest extends TestCase
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
             $this->createPayPalLogger(),
+            new TestModeScope(),
             $this->getContainer()->get(PUIOrderBuilder::class),
             $this->getContainer()->get(PUICustomerDataService::class),
         );
