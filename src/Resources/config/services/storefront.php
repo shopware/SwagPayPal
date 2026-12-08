@@ -23,12 +23,14 @@ use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Storefront\Controller\ApplePayController;
 use Swag\PayPal\Storefront\Controller\PayPalController;
+use Swag\PayPal\Storefront\Controller\ScriptConfigController;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
 use Swag\PayPal\Storefront\Data\FundingSubscriber;
 use Swag\PayPal\Storefront\Data\Service\AbstractCheckoutDataService;
@@ -88,6 +90,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentMethodUtil::class),
         ])
         ->tag('kernel.event_subscriber');
+
+    $services->set(ScriptConfigController::class)
+        ->public()
+        ->args([
+            service(TestModeScope::class),
+            service(CustomerOrderLoader::class),
+            service(SettingsValidationService::class),
+            service(CredentialsUtil::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
 
     $services->set(ReturnTokenService::class)
         ->args([

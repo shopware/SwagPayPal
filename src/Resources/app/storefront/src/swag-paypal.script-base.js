@@ -1,4 +1,5 @@
 import { loadScript } from '@paypal/paypal-js';
+import { TestSessionHelper } from './helper/test-session.helper';
 
 const Plugin = window.PluginBaseClass;
 
@@ -48,6 +49,13 @@ export default class SwagPayPalScriptBase extends Plugin {
          * @type string
          */
         partnerAttributionId: '',
+
+        /**
+         * This option holds the url to fetch the values that depend on the PayPal environment in a test session
+         *
+         * @type string|null
+         */
+        scriptConfigUrl: null,
 
         /**
          * This options specifies the currency of the PayPal button
@@ -200,6 +208,10 @@ export default class SwagPayPalScriptBase extends Plugin {
     }
 
     async createScript(callback) {
+        if (!await this._applyScriptConfig()) {
+            return;
+        }
+
         SwagPayPalScriptBase.scriptPromises[this.scriptOptionsHash] ??= this._loadScript();
 
         const wrapper = async () => {
@@ -247,6 +259,29 @@ export default class SwagPayPalScriptBase extends Plugin {
 
         this._visibilityObserver = observer;
         observer.observe(this.el);
+    }
+
+    /**
+     * Applies the values of a test session, as cacheable pages carry those of the configured environment.
+     * Resolves to false if PayPal is not available in the test session.
+     *
+     * @private
+     */
+    async _applyScriptConfig() {
+        const config = await TestSessionHelper.loadScriptConfig(this.options.scriptConfigUrl);
+        if (config === null) {
+            return true;
+        }
+
+        if (!config.available) {
+            return false;
+        }
+
+        this.options.clientId = config.clientId;
+        this.options.merchantPayerId = config.merchantPayerId;
+        this.options.partnerAttributionId = config.partnerAttributionId;
+
+        return true;
     }
 
     async _loadScript() {
