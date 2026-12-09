@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 
 /**
@@ -26,6 +27,15 @@ class TestModeScopeTest extends TestCase
     protected function setUp(): void
     {
         $this->scope = new TestModeScope();
+    }
+
+    public function testIsTestContext(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        static::assertFalse($this->scope->isTestContext($context));
+
+        $context->addState('test-mode');
+        static::assertTrue($this->scope->isTestContext($context));
     }
 
     public function testIsTestOrder(): void
@@ -84,10 +94,54 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->isActive());
     }
 
-    public function testRunForOrder(): void
+    public function testRunForContext(): void
     {
+        $context = Generator::generateSalesChannelContext();
+        static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->isActive()));
+
+        $context->addState('test-mode');
+        static::assertTrue($this->scope->runForContext($context, fn () => $this->scope->isActive()));
+    }
+
+    public function testRunForContextKeepsAnOuterScope(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->addState('test-mode');
+
+        // e.g. the vault token route called for the page of a live order in a test session
+        static::assertFalse($this->scope->runForOrder(
+            TestOrderFactory::createOrder(false),
+            fn () => $this->scope->runForContext($context, fn () => $this->scope->isActive()),
+        ));
+        static::assertTrue($this->scope->runForOrder(
+            TestOrderFactory::createOrder(),
+            fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), fn () => $this->scope->isActive()),
+        ));
+    }
+
+    public function testRunForOrderIgnoresTheSession(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->addState('test-mode');
+
+        $active = $this->scope->runForContext($context, fn () => $this->scope->runForOrder(
+            TestOrderFactory::createOrder(false),
+            fn () => $this->scope->isActive(),
+        ));
+
+        static::assertFalse($active);
         static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));
-        static::assertFalse($this->scope->runForOrder(TestOrderFactory::createOrder(false), fn () => $this->scope->isActive()));
+    }
+
+    public function testRunForOrderOrContext(): void
+    {
+        $testSession = Generator::generateSalesChannelContext();
+        $testSession->addState(TestModeScope::CONTEXT_STATE);
+
+        // an existing order decides, else the session
+        static::assertFalse($this->scope->runForOrderOrContext(TestOrderFactory::createOrder(false), $testSession, $this->scope->isActive(...)));
+        static::assertTrue($this->scope->runForOrderOrContext(null, $testSession, $this->scope->isActive(...)));
+        static::assertTrue($this->scope->runForOrderOrContext(TestOrderFactory::createOrder(), Generator::generateSalesChannelContext(), $this->scope->isActive(...)));
     }
 
     public function testRunForTransaction(): void

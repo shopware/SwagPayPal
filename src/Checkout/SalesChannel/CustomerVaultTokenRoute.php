@@ -15,9 +15,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Exception\MissingCustomerVaultTokenException;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -34,6 +37,9 @@ class CustomerVaultTokenRoute
          * @deprecated tag:v11.0.0 - reason:remove-interface - Interface TokenResourceInterface will be replaced by TokenResource
          */
         private TokenResourceInterface $tokenResource,
+        private readonly TestModeScope $testModeScope,
+        private readonly CustomerOrderLoader $customerOrderLoader,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -42,6 +48,13 @@ class CustomerVaultTokenRoute
         operationId: 'getPayPalCustomerVaultToken',
         description: 'Tries to get the customer vault token',
         tags: ['Store API', 'PayPal'],
+        parameters: [new OA\Parameter(
+            name: 'orderId',
+            description: 'Identifier of an order of the customer to pay again, whose environment the token follows',
+            in: 'query',
+            required: false,
+            schema: new OA\Schema(type: 'string', pattern: '^[0-9a-f]{32}$')
+        )],
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'The customer vault token',
@@ -90,19 +103,29 @@ class CustomerVaultTokenRoute
             throw CustomerException::customerNotLoggedIn();
         }
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
-        $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
+        $getVaultToken = function () use ($context, $customer): TokenResponse {
+            $criteria = new Criteria();
+            $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
+            $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
 
-        /** @var VaultTokenEntity|null $vault */
-        $vault = $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
+            // test mode never uses the live saved payment methods of the customer
+            /** @var VaultTokenEntity|null $vault */
+            $vault = $this->testModeScope->isActive() ? null : $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
 
-        $token = $this->tokenResource->getUserIdToken($context->getSalesChannelId(), $vault?->getTokenCustomer())->getIdToken();
+            $token = $this->tokenResource->getUserIdToken($context->getSalesChannelId(), $vault?->getTokenCustomer())->getIdToken();
 
-        if ($token === null) {
-            throw new MissingCustomerVaultTokenException($customer->getId());
-        }
+            if ($token === null) {
+                throw new MissingCustomerVaultTokenException($customer->getId());
+            }
 
-        return new TokenResponse($token);
+            return new TokenResponse($token);
+        };
+
+        // paying a placed order again (its ID in the query) follows that order. Otherwise the scope a caller already
+        // opened decides, else a test session.
+        $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
+        $order = $this->customerOrderLoader->load($orderId, $context);
+
+        return $this->testModeScope->runForOrderOrContext($order, $context, $getVaultToken);
     }
 }

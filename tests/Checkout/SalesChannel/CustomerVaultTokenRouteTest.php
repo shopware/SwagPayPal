@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Checkout\SalesChannel;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerException;
+use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -18,9 +19,14 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V1\Token;
 use Swag\PayPal\Checkout\Exception\MissingCustomerVaultTokenException;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -40,12 +46,21 @@ class CustomerVaultTokenRouteTest extends TestCase
 
     private CustomerVaultTokenRoute $route;
 
+    /**
+     * @var StaticEntityRepository<OrderCollection>
+     */
+    private StaticEntityRepository $orderRepository;
+
+    private RequestStack $requestStack;
+
     protected function setUp(): void
     {
         $this->repository = new StaticEntityRepository([]);
         $this->tokenResource = $this->createMock(TokenResource::class);
+        $this->orderRepository = new StaticEntityRepository([]);
 
-        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource);
+        $this->requestStack = new RequestStack();
+        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource, new TestModeScope(), new CustomerOrderLoader($this->orderRepository), $this->requestStack);
     }
 
     public function testGetVaultTokenWithoutCustomer(): void
@@ -93,6 +108,50 @@ class CustomerVaultTokenRouteTest extends TestCase
             $token->getIdToken(),
             $response->getToken()
         );
+    }
+
+    public function testTestSessionNeverUsesTheSavedPaymentMethod(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->getCustomer()?->setGuest(false);
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $token = new Token();
+        $token->assign(['idToken' => 'sandbox-token', 'expiresIn' => 45000]);
+
+        // no search for the saved token, which is a live one
+        $this->tokenResource->expects($this->once())
+            ->method('getUserIdToken')
+            ->with($salesChannelContext->getSalesChannelId(), null)
+            ->willReturn($token);
+
+        static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
+    }
+
+    public function testLiveOrderPaidAgainInATestSessionUsesTheSavedPaymentMethod(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->getCustomer()?->setGuest(false);
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $order = TestOrderFactory::createOrder(false);
+        $order->setId(Uuid::randomHex());
+        $this->orderRepository->addSearch(new OrderCollection([$order]));
+        $this->repository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
+
+        $token = new Token();
+        $token->assign(['idToken' => 'live-token', 'expiresIn' => 45000]);
+
+        // the order decides, not the session
+        $this->tokenResource->expects($this->once())
+            ->method('getUserIdToken')
+            ->with($salesChannelContext->getSalesChannelId(), 'token-customer-id')
+            ->willReturn($token);
+
+        $this->requestStack->push(new Request(['orderId' => $order->getId()]));
+        $response = $this->route->getVaultToken($salesChannelContext);
+
+        static::assertSame('live-token', $response->getToken());
     }
 
     public function testVaultTokenIsNull(): void
