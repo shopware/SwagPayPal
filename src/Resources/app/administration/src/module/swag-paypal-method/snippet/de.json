@@ -10,7 +10,7 @@
       "label": "Sandbox",
       "onlySandboxTooltip": "Du bist bisher nur mit einem PayPal-Sandbox-Konto verbunden.",
       "onlyLiveTooltip": "Du bist bisher nur mit einem PayPal-Live-Konto verbunden.",
-      "helpText": "Aktiviere diese Option, um die Integration zu testen."
+      "helpText": "Wickelt alle PayPal-Zahlungen in der Sandbox ab, sodass kein echtes Geld eingeht. Nutze dies für Staging- oder Entwicklungsshops."
     },
     "switch": {
       "label": "Aktiv",

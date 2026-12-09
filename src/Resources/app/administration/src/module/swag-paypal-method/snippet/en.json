@@ -10,7 +10,7 @@
       "label": "Sandbox",
       "onlySandboxTooltip": "You are only connected a sandbox PayPal account so far.",
       "onlyLiveTooltip": "You are only connected a live PayPal account so far.",
-      "helpText": "Enable, if you want to test the PayPal integration."
+      "helpText": "Processes all PayPal payments in the sandbox, so no real money comes in. Use it for staging or development shops."
     },
     "switch": {
       "label": "Active",
