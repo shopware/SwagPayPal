@@ -63,6 +63,7 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
             static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             new NullLogger(),
+            new TestModeScope(),
             $this->createOrderBuilder($systemConfig),
         );
         $context = Context::createDefaultContext();

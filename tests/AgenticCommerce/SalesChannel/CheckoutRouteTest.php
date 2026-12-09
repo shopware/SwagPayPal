@@ -25,7 +25,9 @@ use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CheckoutRoute;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -43,7 +45,8 @@ class CheckoutRouteTest extends TestCase
             $this->createMock(CartService::class),
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::invalidCartId());
@@ -67,7 +70,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::cartNotFound($token));
@@ -102,7 +106,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $this->createMock(OrderResource::class),
             $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            $this->createMock(PayPalCartTransformer::class),
+            new TestModeScope(),
         );
 
         $this->expectExceptionObject(AgentException::orderSystemError());
@@ -178,7 +183,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $orderResource,
             $paymentHandler,
-            $transformer
+            $transformer,
+            new TestModeScope(),
         );
 
         $response = $route->checkout($token, $request, $context);
@@ -188,6 +194,60 @@ class CheckoutRouteTest extends TestCase
 
         static::assertNotNull($cart->getPaymentMethod());
         static::assertSame('PAYPAL-ORDER-ID', $cart->getPaymentMethod()->getToken());
+    }
+
+    public function testCheckoutOfATestOrderFetchesThePayPalOrderInTestMode(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $request = new Request(content: \json_encode(['payment_method' => ['token' => 'PAYPAL-ORDER-ID']], \JSON_THROW_ON_ERROR));
+
+        $cartService = $this->createMock(CartService::class);
+        $cartService->method('getCart')->willReturn(Generator::createCart());
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId('primary-order-transaction-id');
+
+        $order = TestOrderFactory::createOrder();
+        $order->setTransactions(new OrderTransactionCollection([$transaction]));
+
+        // @deprecated tag:v11.0.0 - remove if condition with min-version of 6.7.1.0, keep content
+        // @phpstan-ignore function.alreadyNarrowedType
+        if (\method_exists($order, 'setPrimaryOrderTransactionId')) {
+            $order->setPrimaryOrderTransactionId($transaction->getId());
+        }
+
+        $orderRoute = $this->createMock(AbstractCartOrderRoute::class);
+        $orderRoute->method('order')->willReturn(new CartOrderRouteResponse($order));
+
+        $testModeScope = new TestModeScope();
+        $payPalOrder = new Order();
+        $payPalOrder->setId('PAYPAL-ORDER-ID');
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
+                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test order must be fetched from the sandbox');
+
+                return $payPalOrder;
+            });
+
+        $transformer = $this->createMock(PayPalCartTransformer::class);
+        $transformer->method('convertToPayPalCart')->willReturn(new PayPalCart());
+
+        $route = new CheckoutRoute(
+            $orderRoute,
+            $cartService,
+            $orderResource,
+            $this->createMock(PayPalPaymentHandler::class),
+            $transformer,
+            $testModeScope,
+        );
+
+        $route->checkout('CART-TOKEN', $request, $context);
+
+        static::assertFalse($testModeScope->isActive());
     }
 
     public function testCheckoutWithRedirect(): void
@@ -260,7 +320,8 @@ class CheckoutRouteTest extends TestCase
             $cartService,
             $orderResource,
             $paymentHandler,
-            $transformer
+            $transformer,
+            new TestModeScope(),
         );
 
         $response = $route->checkout($token, $request, $context);

@@ -20,7 +20,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
@@ -44,6 +46,7 @@ class TransactionStatusSyncMessageHandler
         private readonly OrderResource $orderResource,
         private readonly TransactionDataService $transactionDataService,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -60,6 +63,7 @@ class TransactionStatusSyncMessageHandler
             // Check if transaction is still unconfirmed at time of execution
             $criteria = (new Criteria([$message->getTransactionId()]))
                 ->addAssociation('stateMachineState')
+                ->addAssociation('order')
                 ->addFilter(new MultiFilter(
                     MultiFilter::CONNECTION_OR,
                     [
@@ -87,7 +91,7 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
-            $order = $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId());
+            $order = $this->fetchPayPalOrder($transaction, $message->getPayPalOrderId(), $message->getSalesChannelId());
 
             // Set the resource ID for the transaction
             $this->transactionDataService->setResourceId($order, $message->getTransactionId(), $context);
@@ -139,5 +143,13 @@ class TransactionStatusSyncMessageHandler
                 Log::context(...$logContext, code: LogCode::STATUS_SYNC_REQUEST_FAILED, exception: $e),
             );
         }
+    }
+
+    /**
+     * A test order is synced from the sandbox
+     */
+    private function fetchPayPalOrder(OrderTransactionEntity $transaction, string $paypalOrderId, string $salesChannelId): Order
+    {
+        return $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
     }
 }
