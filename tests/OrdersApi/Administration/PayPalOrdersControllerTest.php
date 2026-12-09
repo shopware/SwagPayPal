@@ -22,6 +22,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Authorization;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
@@ -389,7 +390,11 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         }
     }
 
-    public function testRefundCaptureOfATestOrderRunsInTestMode(): void
+    /**
+     * @param list<string> $expectedCalls
+     */
+    #[DataProvider('provideActionsOfATestOrder')]
+    public function testActionOfATestOrderRunsInTestMode(string $action, array $expectedCalls): void
     {
         $order = TestOrderFactory::createOrder();
         $order->setId('orderId');
@@ -399,31 +404,69 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $transaction->setOrder($order);
 
         $testModeScope = new TestModeScope();
-        $captureResource = $this->createMock(CaptureResource::class);
-        $captureResource
-            ->expects($this->once())
-            ->method('refund')
-            ->willReturnCallback(static function () use ($testModeScope): Refund {
-                static::assertTrue($testModeScope->isActive(), 'A test order must be refunded in the sandbox');
+        $calls = [];
+        $inSandbox = static function (string $call, ?object $response = null) use ($testModeScope, &$calls): \Closure {
+            return static function () use ($testModeScope, &$calls, $call, $response): ?object {
+                static::assertTrue($testModeScope->isActive(), $call . ' of a test order must use the sandbox');
+                $calls[] = $call;
 
-                return (new Refund())->assign(['id' => 'refundId', 'status' => ConstantsV2::ORDER_REFUND_PENDING]);
-            });
+                return $response;
+            };
+        };
+
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('get')->willReturnCallback($inSandbox('OrderResource::get', new Order()));
+        $authorizationResource = static::createStub(AuthorizationResource::class);
+        $authorizationResource->method('get')->willReturnCallback($inSandbox('AuthorizationResource::get', new Authorization()));
+        $authorizationResource->method('capture')->willReturnCallback($inSandbox('AuthorizationResource::capture', (new Capture())->assign(CaptureAuthorization::get())));
+        $authorizationResource->method('void')->willReturnCallback($inSandbox('AuthorizationResource::void'));
+        $captureResource = static::createStub(CaptureResource::class);
+        $captureResource->method('get')->willReturnCallback($inSandbox('CaptureResource::get', new Capture()));
+        $captureResource->method('refund')->willReturnCallback($inSandbox('CaptureResource::refund', (new Refund())->assign(RefundCapture::get())));
+        $refundResource = static::createStub(RefundResource::class);
+        $refundResource->method('get')->willReturnCallback($inSandbox('RefundResource::get', new Refund()));
 
         $controller = new PayPalOrdersController(
-            $this->createMock(OrderResource::class),
-            $this->createMock(AuthorizationResource::class),
+            $orderResource,
+            $authorizationResource,
             $captureResource,
-            $this->createMock(RefundResource::class),
+            $refundResource,
             new StaticEntityRepository([new OrderTransactionCollection([$transaction])]),
-            $this->createMock(PaymentStatusUtilV2::class),
+            static::createStub(PaymentStatusUtilV2::class),
             new CaptureRefundCreator(new PriceFormatter()),
             $this->createPayPalLogger(),
             $testModeScope,
         );
 
-        $controller->refundCapture('orderTransactionId', 'captureId', 'paypalOrderId', Context::createDefaultContext(), $this->createCaptureRefundRequest());
+        $context = Context::createDefaultContext();
+        $response = match ($action) {
+            'orderDetails' => $controller->orderDetails('orderTransactionId', 'paypalOrderId', $context),
+            'authorizationDetails' => $controller->authorizationDetails('orderTransactionId', 'authorizationId', $context),
+            'captureDetails' => $controller->captureDetails('orderTransactionId', 'captureId', $context),
+            'refundDetails' => $controller->refundDetails('orderTransactionId', 'refundId', $context),
+            'refundCapture' => $controller->refundCapture('orderTransactionId', 'captureId', 'paypalOrderId', $context, $this->createCaptureRefundRequest()),
+            'captureAuthorization' => $controller->captureAuthorization('orderTransactionId', 'authorizationId', $context, $this->createCaptureRefundRequest()),
+            'voidAuthorization' => $controller->voidAuthorization('orderTransactionId', 'authorizationId', $context, new Request()),
+            default => static::fail('Unknown action ' . $action),
+        };
 
+        static::assertTrue($response->isSuccessful());
+        static::assertSame($expectedCalls, $calls);
         static::assertFalse($testModeScope->isActive());
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function provideActionsOfATestOrder(): iterable
+    {
+        yield 'order details' => ['orderDetails', ['OrderResource::get']];
+        yield 'authorization details' => ['authorizationDetails', ['AuthorizationResource::get']];
+        yield 'capture details' => ['captureDetails', ['CaptureResource::get']];
+        yield 'refund details' => ['refundDetails', ['RefundResource::get']];
+        yield 'refund' => ['refundCapture', ['CaptureResource::refund', 'OrderResource::get']];
+        yield 'capture' => ['captureAuthorization', ['AuthorizationResource::capture']];
+        yield 'void' => ['voidAuthorization', ['AuthorizationResource::void']];
     }
 
     private function createController(?PaymentStatusUtilV2 $paymentStatusUtil = null): PayPalOrdersController
