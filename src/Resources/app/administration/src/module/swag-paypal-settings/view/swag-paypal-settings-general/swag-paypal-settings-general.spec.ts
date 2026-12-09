@@ -201,6 +201,20 @@ describe('swag-paypal-settings-general', () => {
             expect(wrapper.find(`${notice} swag-paypal-onboarding-button-stub`).attributes('mode')).toBe('sandbox');
         });
 
+        it('should wait for the settings before showing the notice', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.$reset();
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(false);
+
+            store.setConfig(null, SettingsFixture.WithCredentials);
+            await wrapper.vm.$nextTick();
+
+            expect(wrapper.find(notice).exists()).toBe(true);
+        });
+
         it('should not need the sandbox merchant id', async () => {
             setOrderProperties({ isTest: { type: 'boolean' } });
             store.setConfig(null, {
