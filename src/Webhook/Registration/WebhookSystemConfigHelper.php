@@ -253,7 +253,8 @@ class WebhookSystemConfigHelper
             return false;
         }
 
-        // a sales channel set to sandbox pays all its orders with the sandbox account, whose events reach its own webhook once that is registered for the sandbox account
+        // a sales channel set to sandbox pays every order with the sandbox account, whose events reach its own webhook
+        // once that is registered for the sandbox account; a local development environment registers no webhooks
         if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)
             || $this->systemConfigService->getBool(Settings::SANDBOX, $salesChannelId)) {
             return false;
