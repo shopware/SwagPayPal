@@ -45,6 +45,7 @@ use Shopware\Storefront\Pagelet\Footer\FooterPageletLoadedEvent;
 use Swag\CmsExtensions\Storefront\Pagelet\Quickview\QuickviewPageletLoadedEvent;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Installment\Banner\InstallmentBannerSubscriber;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
@@ -370,12 +371,12 @@ class InstallmentBannerSubscriberTest extends TestCase
         ]);
 
         return new InstallmentBannerSubscriber(
-            new SettingsValidationService($settings, new NullLogger()),
+            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $this->paymentMethodUtil,
             new BannerDataService(
                 $this->localeCodeProvider,
                 $settings,
-                new CredentialsUtil($settings),
+                new CredentialsUtil($settings, new TestModeScope()),
                 $this->createMock(RouterInterface::class),
                 $this->paymentMethodUtil,
                 $this->languageRepository

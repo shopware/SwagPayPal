@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -63,6 +64,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             new SettingsValidationService(
                 $this->systemConfigService,
                 new NullLogger(),
+                new TestModeScope(),
             ),
         );
     }
@@ -148,7 +150,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->createPayPalLogger(),
             $this->webhookService,
             $this->systemConfigService,
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
         );
         $helper->checkWebhookAfter([null]);
 
