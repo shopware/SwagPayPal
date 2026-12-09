@@ -11,14 +11,12 @@ use OpenApi\Attributes as OA;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Controller\StorefrontController;
-use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\Service\AbstractScriptDataService;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -34,7 +32,6 @@ class ScriptConfigController extends StorefrontController
 {
     public function __construct(
         private readonly TestModeScope $testModeScope,
-        private readonly CustomerOrderLoader $customerOrderLoader,
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly CredentialsUtilInterface $credentialsUtil,
     ) {
@@ -45,13 +42,6 @@ class ScriptConfigController extends StorefrontController
         operationId: 'paypalScriptConfig',
         description: 'The values of the PayPal scripts that depend on the PayPal environment, for test sessions on cacheable pages',
         tags: ['Store API', 'PayPal'],
-        parameters: [new OA\Parameter(
-            name: 'orderId',
-            description: 'Identifier of an order of the customer to pay, whose environment the values follow',
-            in: 'query',
-            required: false,
-            schema: new OA\Schema(type: 'string', pattern: '^[0-9a-f]{32}$')
-        )],
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'The values, or only `available: false` if PayPal cannot be used, e.g. in a test session without a sandbox account',
@@ -65,12 +55,11 @@ class ScriptConfigController extends StorefrontController
         )]
     )]
     #[Route(path: '/paypal/script-config', name: 'frontend.paypal.script_config', methods: ['GET'], defaults: ['XmlHttpRequest' => true])]
-    public function scriptConfig(Request $request, SalesChannelContext $salesChannelContext): JsonResponse
+    public function scriptConfig(SalesChannelContext $salesChannelContext): JsonResponse
     {
         $getConfig = fn (): array => $this->getConfig($salesChannelContext->getSalesChannelId());
-        $order = $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $salesChannelContext);
 
-        return new JsonResponse($this->testModeScope->runForOrderOrContext($order, $salesChannelContext, $getConfig));
+        return new JsonResponse($this->testModeScope->runForContext($salesChannelContext, $getConfig));
     }
 
     /**

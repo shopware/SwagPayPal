@@ -10,24 +10,17 @@ namespace Swag\PayPal\Test\Storefront\Controller;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Core\Test\TestDefaults;
-use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Controller\ScriptConfigController;
-use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -75,39 +68,24 @@ class ScriptConfigControllerTest extends TestCase
         static::assertSame('production', $config['environment'] ?? null);
     }
 
-    public function testLiveOrderPaidAgainInATestSessionGetsTheConfiguredAccount(): void
-    {
-        $order = TestOrderFactory::createOrder(false);
-        $order->setId(Uuid::randomHex());
-
-        // the order decides, not the session
-        $config = $this->getConfig([...self::LIVE_ACCOUNT, ...self::SANDBOX_ACCOUNT], testSession: true, orders: new OrderCollection([$order]), orderId: $order->getId());
-
-        static::assertSame('live-client-id', $config['clientId'] ?? null);
-    }
-
     /**
      * @param array<string, mixed> $settings
      *
      * @return array<string, mixed>
      */
-    private function getConfig(array $settings, bool $testSession, ?OrderCollection $orders = null, ?string $orderId = null): array
+    private function getConfig(array $settings, bool $testSession): array
     {
         $testModeScope = new TestModeScope();
         // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
         $systemConfigService = new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => $settings]);
-        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository($orders !== null ? [$orders] : []);
 
         $controller = new ScriptConfigController(
             $testModeScope,
-            new CustomerOrderLoader($orderRepository),
             new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope),
             new CredentialsUtil($systemConfigService, $testModeScope),
         );
 
-        $request = new Request($orderId !== null ? ['orderId' => $orderId] : []);
-        $content = $controller->scriptConfig($request, $this->createContext($testSession))->getContent();
+        $content = $controller->scriptConfig($this->createContext($testSession))->getContent();
         static::assertIsString($content);
 
         $config = \json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
@@ -118,10 +96,7 @@ class ScriptConfigControllerTest extends TestCase
 
     private function createContext(bool $testSession): SalesChannelContext
     {
-        $customer = new CustomerEntity();
-        $customer->setId('customer-id');
-
-        $context = Generator::generateSalesChannelContext(customer: $customer);
+        $context = Generator::generateSalesChannelContext();
         if ($testSession) {
             $context->addState(TestModeScope::CONTEXT_STATE);
         }
