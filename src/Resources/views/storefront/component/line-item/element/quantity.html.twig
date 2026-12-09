@@ -1,0 +1,11 @@
+{% sw_extends '@Storefront/storefront/component/line-item/element/quantity.html.twig' %}
+
+{% block component_line_item_quantity_redirect %}
+    {{ parent() }}
+
+    {% block component_line_item_quantity_redirect_paypal_express_parameter %}
+        {% if app.request.query.has(constant('Swag\\PayPal\\Checkout\\Payment\\PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID')) %}
+            <input type="hidden" name="redirectParameters[{{ constant('Swag\\PayPal\\Checkout\\Payment\\PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID') }}]" value="1">
+        {% endif %}
+    {% endblock %}
+{% endblock %}
