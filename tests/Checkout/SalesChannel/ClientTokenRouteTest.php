@@ -97,6 +97,19 @@ class ClientTokenRouteTest extends TestCase
         static::assertTrue($this->testModeOfToken);
     }
 
+    public function testOrderIdOfAVisitorWithoutCustomerIsIgnored(): void
+    {
+        // no search: only an order of the logged-in customer decides
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([]);
+        $context = $this->createContext(testSession: true);
+        $context->assign(['customer' => null]);
+
+        $this->createRoute($orderRepository)->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $context);
+
+        static::assertTrue($this->testModeOfToken);
+    }
+
     /**
      * @param StaticEntityRepository<OrderCollection> $orderRepository
      */
