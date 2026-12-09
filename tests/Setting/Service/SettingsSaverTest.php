@@ -116,6 +116,12 @@ class SettingsSaverTest extends TestCase
             });
 
         $this->systemConfigService
+            ->method('getString')
+            ->willReturnCallback(static function (string $key, ?string $salesChannelId) use ($oldSettings): string {
+                return (string) ($oldSettings[$salesChannelId ?? ''][$key] ?? '');
+            });
+
+        $this->systemConfigService
             ->expects($this->once())
             ->method('setMultiple')
             ->with($newSettings, $salesChannelId);

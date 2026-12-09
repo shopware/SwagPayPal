@@ -32,6 +32,16 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(TestModeHintSubscriber::class)]
 class TestModeHintSubscriberTest extends TestCase
 {
+    public function testGetSubscribedEvents(): void
+    {
+        $events = TestModeHintSubscriber::getSubscribedEvents();
+
+        static::assertCount(3, $events);
+        static::assertSame('addHintToConfirmPage', $events[CheckoutConfirmPageLoadedEvent::class]);
+        static::assertSame('addHintToConfirmPage', $events['subscription.' . CheckoutConfirmPageLoadedEvent::class]);
+        static::assertSame('addHintToEditOrderPage', $events[AccountEditOrderPageLoadedEvent::class]);
+    }
+
     public function testTestSessionWithoutSandboxAccountShowsTheHint(): void
     {
         $page = new CheckoutConfirmPage();
