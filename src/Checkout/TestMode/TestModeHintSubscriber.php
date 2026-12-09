@@ -41,6 +41,7 @@ class TestModeHintSubscriber implements EventSubscriberInterface
     {
         return [
             CheckoutConfirmPageLoadedEvent::class => 'addHintToConfirmPage',
+            'subscription.' . CheckoutConfirmPageLoadedEvent::class => 'addHintToConfirmPage',
             AccountEditOrderPageLoadedEvent::class => 'addHintToEditOrderPage',
         ];
     }

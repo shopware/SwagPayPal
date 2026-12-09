@@ -13,6 +13,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
@@ -77,10 +78,15 @@ class SPBCheckoutDataServiceTest extends TestCase
             ->with(PayPalMethodData::class)
             ->willReturn(new PayPalMethodData($container));
 
+        $router = $this->createMock(RouterInterface::class);
+        $router
+            ->method('generate')
+            ->willReturnCallback(static fn (string $name, array $parameters = []): string => $parameters === [] ? $name : $name . '?' . \http_build_query($parameters));
+
         $this->checkoutDataService = new SPBCheckoutDataService(
             $this->paymentMethodDataRegistry,
             $this->createMock(LocaleCodeProvider::class),
-            $this->createMock(RouterInterface::class),
+            $router,
             $this->systemConfigService,
             $this->createMock(CredentialsUtilInterface::class),
             $this->customerVaultTokenRoute,
@@ -123,6 +129,22 @@ class SPBCheckoutDataServiceTest extends TestCase
         );
 
         static::assertTrue($data?->getAppSwitchEnabled());
+    }
+
+    public function testClientTokenUrlFollowsAnExistingOrder(): void
+    {
+        $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, $this->createCart(Uuid::randomHex()));
+        static::assertSame('frontend.paypal.client_token', $data?->getClientTokenUrl());
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setAmountTotal(100.0);
+        $order->setCurrency($this->createCurrency());
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
+        static::assertSame('frontend.paypal.client_token?orderId=' . $order->getId(), $data?->getClientTokenUrl());
     }
 
     public static function providerTestSetUserIdToken(): \Generator
