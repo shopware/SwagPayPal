@@ -133,9 +133,9 @@ class SettingsSaver implements SettingsSaverInterface
 
         // Inherit potentially missing credentials
         if ($salesChannelId) {
-            $credentials[Settings::CLIENT_ID] ??= $this->systemConfigService->get(Settings::CLIENT_ID);
-            $credentials[Settings::CLIENT_SECRET] ??= $this->systemConfigService->get(Settings::CLIENT_SECRET);
-            $credentials[Settings::MERCHANT_PAYER_ID] ??= $this->systemConfigService->get(Settings::MERCHANT_PAYER_ID);
+            $credentials[Settings::CLIENT_ID] ??= $this->systemConfigService->getString(Settings::CLIENT_ID);
+            $credentials[Settings::CLIENT_SECRET] ??= $this->systemConfigService->getString(Settings::CLIENT_SECRET);
+            $credentials[Settings::MERCHANT_PAYER_ID] ??= $this->systemConfigService->getString(Settings::MERCHANT_PAYER_ID);
         }
 
         return $this->testCredentials(
@@ -156,9 +156,9 @@ class SettingsSaver implements SettingsSaverInterface
 
         // Inherit potentially missing credentials
         if ($salesChannelId) {
-            $credentials[Settings::CLIENT_ID_SANDBOX] ??= $this->systemConfigService->get(Settings::CLIENT_ID_SANDBOX);
-            $credentials[Settings::CLIENT_SECRET_SANDBOX] ??= $this->systemConfigService->get(Settings::CLIENT_SECRET_SANDBOX);
-            $credentials[Settings::MERCHANT_PAYER_ID_SANDBOX] ??= $this->systemConfigService->get(Settings::MERCHANT_PAYER_ID_SANDBOX);
+            $credentials[Settings::CLIENT_ID_SANDBOX] ??= $this->systemConfigService->getString(Settings::CLIENT_ID_SANDBOX);
+            $credentials[Settings::CLIENT_SECRET_SANDBOX] ??= $this->systemConfigService->getString(Settings::CLIENT_SECRET_SANDBOX);
+            $credentials[Settings::MERCHANT_PAYER_ID_SANDBOX] ??= $this->systemConfigService->getString(Settings::MERCHANT_PAYER_ID_SANDBOX);
         }
 
         return $this->testCredentials(

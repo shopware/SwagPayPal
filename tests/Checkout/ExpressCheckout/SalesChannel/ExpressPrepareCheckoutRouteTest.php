@@ -24,6 +24,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
@@ -128,8 +129,36 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $this->assertNoState(self::TEST_PAYMENT_ID_WITH_STATE_NOT_FOUND);
     }
 
-    private function createRoute(?CartService $cartService = null): ExpressPrepareCheckoutRoute
+    public function testPrepareLooksUpThePayPalOrderOfATestSessionInTestMode(): void
     {
+        $salesChannelContext = $this->createSalesChannelContextWithCart();
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $testModeScope = new TestModeScope();
+        $payPalOrders = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function (string $orderId, string $salesChannelId) use ($testModeScope, $payPalOrders): Order {
+                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test session must be looked up in the sandbox');
+
+                return $payPalOrders->get($orderId, $salesChannelId);
+            });
+
+        $response = $this->createRoute(orderResource: $orderResource, testModeScope: $testModeScope)->prepareCheckout($salesChannelContext, new Request([], [
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
+        ]));
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertFalse($testModeScope->isActive());
+    }
+
+    private function createRoute(
+        ?CartService $cartService = null,
+        ?OrderResource $orderResource = null,
+        ?TestModeScope $testModeScope = null,
+    ): ExpressPrepareCheckoutRoute {
         $settings = $this->createSystemConfigServiceMock([
             Settings::CLIENT_ID => 'testClientId',
             Settings::CLIENT_SECRET => 'testClientSecret',
@@ -155,11 +184,11 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
                 new NullLogger()
             ),
             $this->getContainer()->get(SalesChannelContextFactory::class),
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResource ?? new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
             new NullLogger(),
-            new TestModeScope(),
+            $testModeScope ?? new TestModeScope(),
         );
     }
 
