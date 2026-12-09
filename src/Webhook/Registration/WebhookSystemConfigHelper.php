@@ -10,6 +10,7 @@ namespace Swag\PayPal\Webhook\Registration;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
@@ -50,6 +51,7 @@ class WebhookSystemConfigHelper
         SystemConfigService $systemConfigService,
         SettingsValidationServiceInterface $settingsValidationService,
         private readonly SandboxWebhookService $sandboxWebhookService,
+        private readonly TestModeScope $testModeScope,
     ) {
         $this->logger = $logger;
         $this->webhookService = $webhookService;
@@ -247,7 +249,11 @@ class WebhookSystemConfigHelper
      */
     private function needsSandboxWebhook(?string $salesChannelId): bool
     {
-        // the webhook of a sales channel set to sandbox already belongs to the sandbox account
+        if (!$this->testModeScope->supportsTestOrders()) {
+            return false;
+        }
+
+        // a sales channel set to sandbox pays all its orders with the sandbox account, whose events reach its own webhook once that is registered for the sandbox account
         if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)
             || $this->systemConfigService->getBool(Settings::SANDBOX, $salesChannelId)) {
             return false;

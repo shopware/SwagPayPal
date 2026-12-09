@@ -11,6 +11,7 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
@@ -56,12 +57,19 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private MockObject&SandboxWebhookService $sandboxWebhookService;
 
+    private Stub&TestModeScope $testModeScope;
+
+    private bool $supportsTestOrders = true;
+
     private StaticSystemConfigService $systemConfigService;
 
     private WebhookSystemConfigHelper $helper;
 
     protected function setUp(): void
     {
+        $this->testModeScope = static::createStub(TestModeScope::class);
+        $this->testModeScope->method('supportsTestOrders')->willReturnCallback(fn (): bool => $this->supportsTestOrders);
+
         $this->helper = new WebhookSystemConfigHelper(
             new NullLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
@@ -72,6 +80,7 @@ class WebhookSystemConfigHelperTest extends TestCase
                 new TestModeScope(),
             ),
             $this->sandboxWebhookService = $this->createMock(SandboxWebhookService::class),
+            $this->testModeScope,
         );
     }
 
@@ -176,6 +185,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->systemConfigService,
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->sandboxWebhookService,
+            $this->testModeScope,
         );
         $helper->checkWebhookAfter([null]);
 
@@ -209,8 +219,10 @@ class WebhookSystemConfigHelperTest extends TestCase
      * @param array<string, array<string, mixed>> $config
      */
     #[DataProvider('providerCheckSandboxWebhook')]
-    public function testCheckSandboxWebhook(?string $expected, array $config): void
+    public function testCheckSandboxWebhook(?string $expected, array $config, bool $supportsTestOrders = true): void
     {
+        $this->supportsTestOrders = $supportsTestOrders;
+
         foreach ($config as $salesChannelId => $values) {
             $this->systemConfigService->setMultiple($values, $salesChannelId === 'null' ? null : $salesChannelId);
         }
@@ -265,6 +277,19 @@ class WebhookSystemConfigHelperTest extends TestCase
                 self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, Settings::SANDBOX => true, Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id'],
             ],
         ];
+
+        yield 'core without test orders' => [
+            null,
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...$sandboxAccount]],
+            false,
+        ];
+
+        // e.g. registered before core was downgraded
+        yield 'core without test orders, with a sandbox webhook' => [
+            'deregister',
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...$sandboxAccount, Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id']],
+            false,
+        ];
     }
 
     public function testCheckSandboxWebhookOfAllSalesChannels(): void
@@ -287,6 +312,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->systemConfigService,
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->sandboxWebhookService,
+            $this->testModeScope,
         );
 
         // the webhook of the configured environment is registered anyway
