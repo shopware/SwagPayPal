@@ -139,12 +139,6 @@ parameters:
 			path: src/Storefront/Data/CheckoutDataSubscriber.php
 
 		-
-			message: '#^Mixed variable in a `\$criteria\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
-			identifier: typePerfect.noMixedMethodCaller
-			count: 1
-			path: tests/Checkout/PUI/SalesChannel/PUIPaymentInstructionsRouteTest.php
-
-		-
 			message: '#^Mixed variable in a `\$struct\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
