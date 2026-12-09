@@ -176,6 +176,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service(SettingsValidationService::class),
             service(SandboxWebhookService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(WebhookSubscriber::class)
