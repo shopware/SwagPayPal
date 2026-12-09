@@ -81,6 +81,8 @@ class VaultPaymentTokenCreated extends AbstractWebhookHandler
             return;
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         // the vault token of a test order is a sandbox token, kept away from the customer's live ones
         $this->testModeScope->runForOrder($order, function () use ($orderTransaction, $order, $orderId, $resource, $customerId, $context): void {
             $struct = $this->paymentTransactionStructFactory->build($orderTransaction->getId(), $context);

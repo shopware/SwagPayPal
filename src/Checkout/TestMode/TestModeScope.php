@@ -61,6 +61,14 @@ class TestModeScope implements ResetInterface
     }
 
     /**
+     * Whether this core version has test orders
+     */
+    public function supportsTestOrders(): bool
+    {
+        return (new OrderEntity())->has(self::ORDER_PROPERTY);
+    }
+
+    /**
      * Runs the callback for work before an order exists: a test session runs in the sandbox.
      * Within another scope, e.g. a route called for the page of an existing order, that scope keeps deciding.
      *

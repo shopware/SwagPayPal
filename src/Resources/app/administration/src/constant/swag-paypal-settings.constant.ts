@@ -166,6 +166,8 @@ export const SYSTEM_CONFIGS = [
 
     'SwagPayPal.settings.webhookId',
     'SwagPayPal.settings.webhookExecuteToken',
+    'SwagPayPal.settings.webhookIdSandbox',
+    'SwagPayPal.settings.webhookExecuteTokenSandbox',
 
     'SwagPayPal.settings.isLocalEnvironment',
     'SwagPayPal.settings.sdkV6Enabled',

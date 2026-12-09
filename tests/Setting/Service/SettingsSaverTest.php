@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsSaver;
@@ -369,6 +370,31 @@ class SettingsSaverTest extends TestCase
             'sandboxChanged' => true,
             'sandboxValid' => false,
         ];
+    }
+
+    public function testEnvironmentSwitchChecksTheSandboxWebhook(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::SANDBOX ? true : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with(TestDefaults::SALES_CHANNEL)
+            ->willReturn([new \RuntimeException('PayPal is unreachable')]);
+
+        $information = $this->settingsSaver->save([Settings::SANDBOX => false], TestDefaults::SALES_CHANNEL);
+
+        static::assertSame(['PayPal is unreachable'], $information->getWebhookErrors());
+    }
+
+    public function testOtherChangesLeaveTheSandboxWebhook(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::SANDBOX ? false : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkSandboxWebhook');
+
+        $this->settingsSaver->save([Settings::SANDBOX => false, Settings::BRAND_NAME => 'Shop'], TestDefaults::SALES_CHANNEL);
     }
 
     public function testWebhookErrors(): void

@@ -53,6 +53,11 @@ class TestModeScopeTest extends TestCase
         static::assertFalse(TestModeScope::isTestOrder(new OrderEntity()));
     }
 
+    public function testSupportsTestOrders(): void
+    {
+        static::assertSame(\property_exists(OrderEntity::class, 'isTest'), $this->scope->supportsTestOrders());
+    }
+
     public function testIsInactiveOutsideAScope(): void
     {
         static::assertFalse($this->scope->isActive());
