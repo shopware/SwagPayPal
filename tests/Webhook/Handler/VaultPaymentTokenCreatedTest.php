@@ -29,6 +29,7 @@ use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenCreated;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
@@ -114,6 +115,61 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         static::assertSame('2s74054860464102r', $card->getAttributes()?->getVault()?->getId());
         static::assertSame('PCIUEjnlWD', $card->getAttributes()->getVault()->getCustomer()?->getId());
+    }
+
+    public function testInvokeForATestOrderRunsInTestMode(): void
+    {
+        $testModeScope = new TestModeScope();
+
+        $order = TestOrderFactory::createOrder();
+        $orderCustomer = new OrderCustomerEntity();
+        $orderCustomer->setCustomerId('customerId');
+        $order->setOrderCustomer($orderCustomer);
+        $order->setSalesChannelId('salesChannelId');
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId('orderTransactionId');
+        $orderTransaction->setOrder($order);
+
+        $payPalOrder = new Order();
+        $payPalOrder->assign(['payment_source' => ['card' => new Card()]]);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
+                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test order must be fetched from the sandbox');
+
+                return $payPalOrder;
+            });
+        $vaultTokenService = $this->createMock(VaultTokenService::class);
+        $vaultTokenService
+            ->expects($this->once())
+            ->method('saveToken')
+            ->willReturnCallback(static function () use ($testModeScope): void {
+                // keeps the sandbox token away from the customer's saved payment methods
+                static::assertTrue($testModeScope->isActive());
+            });
+        $paymentTransactionStructFactory = $this->createMock(PaymentTransactionStructFactory::class);
+        $paymentTransactionStructFactory->method('build')->willReturn(new PaymentTransactionStruct($orderTransaction->getId()));
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
+        $orderTransactionRepo = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
+
+        $webhook = new Event();
+        $webhook->assign($this->getResourceFixture());
+
+        $handler = new VaultPaymentTokenCreated(
+            $orderTransactionRepo,
+            $this->createMock(OrderTransactionStateHandler::class),
+            $vaultTokenService,
+            $paymentTransactionStructFactory,
+            $orderResource,
+            $testModeScope,
+        );
+
+        $handler->invoke($webhook, Context::createDefaultContext());
+
+        static::assertFalse($testModeScope->isActive());
     }
 
     public function testInvokeWithoutPayPalOrderId(): void
