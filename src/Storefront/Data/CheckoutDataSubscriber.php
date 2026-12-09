@@ -14,6 +14,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Shopware\Storefront\Page\PageLoadedEvent;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Controller\PayPalController;
@@ -35,6 +36,7 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly RequestStack $requestStack,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly TestModeScope $testModeScope,
         private ?iterable $apmCheckoutMethods = null,
     ) {
         if ($this->apmCheckoutMethods !== null) {
@@ -55,42 +57,48 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
-        if ($this->apmCheckoutMethods === null) {
-            return;
-        }
-
-        foreach ($this->apmCheckoutMethods as $checkoutMethod) {
-            if (!$this->checkSettings($event->getSalesChannelContext(), $checkoutMethod->getHandler())) {
-                continue;
-            }
-
-            $vaultData = $event->getPage()->getExtensionOfType(VaultSubscriber::VAULT_EXTENSION, VaultData::class);
-            if ($vaultData?->getIdentifier() && $checkoutMethod instanceof ACDCMethodData) {
+        // an existing order decides itself, a test order is paid in the sandbox
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), function () use ($event): void {
+            if ($this->apmCheckoutMethods === null) {
                 return;
             }
 
-            $this->addExtension($checkoutMethod, $event, null, $event->getPage()->getOrder());
-        }
+            foreach ($this->apmCheckoutMethods as $checkoutMethod) {
+                if (!$this->checkSettings($event->getSalesChannelContext(), $checkoutMethod->getHandler())) {
+                    continue;
+                }
+
+                $vaultData = $event->getPage()->getExtensionOfType(VaultSubscriber::VAULT_EXTENSION, VaultData::class);
+                if ($vaultData?->getIdentifier() && $checkoutMethod instanceof ACDCMethodData) {
+                    return;
+                }
+
+                $this->addExtension($checkoutMethod, $event, null, $event->getPage()->getOrder());
+            }
+        });
     }
 
     public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
     {
-        if ($this->apmCheckoutMethods === null || $event->getPage()->getCart()->getErrors()->blockOrder()) {
-            return;
-        }
-
-        foreach ($this->apmCheckoutMethods as $checkoutMethod) {
-            if (!$this->checkSettings($event->getSalesChannelContext(), $checkoutMethod->getHandler())) {
-                continue;
-            }
-
-            $vaultData = $event->getPage()->getExtensionOfType(VaultSubscriber::VAULT_EXTENSION, VaultData::class);
-            if ($vaultData?->getIdentifier() && $checkoutMethod instanceof ACDCMethodData) {
+        // a test session pays in the sandbox
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            if ($this->apmCheckoutMethods === null || $event->getPage()->getCart()->getErrors()->blockOrder()) {
                 return;
             }
 
-            $this->addExtension($checkoutMethod, $event, $event->getPage()->getCart());
-        }
+            foreach ($this->apmCheckoutMethods as $checkoutMethod) {
+                if (!$this->checkSettings($event->getSalesChannelContext(), $checkoutMethod->getHandler())) {
+                    continue;
+                }
+
+                $vaultData = $event->getPage()->getExtensionOfType(VaultSubscriber::VAULT_EXTENSION, VaultData::class);
+                if ($vaultData?->getIdentifier() && $checkoutMethod instanceof ACDCMethodData) {
+                    return;
+                }
+
+                $this->addExtension($checkoutMethod, $event, $event->getPage()->getCart());
+            }
+        });
     }
 
     /**

@@ -15,6 +15,7 @@ use Shopware\Storefront\Page\Checkout\Finish\CheckoutFinishPageLoadedEvent;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -38,6 +39,7 @@ class PUISubscriber implements EventSubscriberInterface
         SettingsValidationServiceInterface $settingsValidationService,
         PUIFraudNetDataService $puiFraudNetDataService,
         PUIPaymentInstructionDataService $puiPaymentInstructionDataService,
+        private readonly TestModeScope $testModeScope,
     ) {
         $this->settingsValidationService = $settingsValidationService;
         $this->puiFraudNetDataService = $puiFraudNetDataService;
@@ -55,59 +57,68 @@ class PUISubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext())) {
-            return;
-        }
+        // an existing order decides itself, a test order is paid in the sandbox
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), function () use ($event): void {
+            if (!$this->checkSettings($event->getSalesChannelContext())) {
+                return;
+            }
 
-        $buttonData = $this->puiFraudNetDataService->buildCheckoutData($event->getSalesChannelContext());
+            $buttonData = $this->puiFraudNetDataService->buildCheckoutData($event->getSalesChannelContext());
 
-        $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $buttonData);
+            $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $buttonData);
+        });
     }
 
     public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext())) {
-            return;
-        }
+        // a test session pays in the sandbox
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
+            if (!$this->checkSettings($event->getSalesChannelContext())) {
+                return;
+            }
 
-        if ($event->getPage()->getCart()->getErrors()->blockOrder()) {
-            return;
-        }
+            if ($event->getPage()->getCart()->getErrors()->blockOrder()) {
+                return;
+            }
 
-        $puiFraudNetData = $this->puiFraudNetDataService->buildCheckoutData($event->getSalesChannelContext());
-        $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $puiFraudNetData);
+            $puiFraudNetData = $this->puiFraudNetDataService->buildCheckoutData($event->getSalesChannelContext());
+            $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $puiFraudNetData);
+        });
     }
 
     public function onCheckoutFinishLoaded(CheckoutFinishPageLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext(), false)) {
-            return;
-        }
+        // the instructions of a test order come from the sandbox
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), function () use ($event): void {
+            if (!$this->checkSettings($event->getSalesChannelContext(), false)) {
+                return;
+            }
 
-        $transactions = $event->getPage()->getOrder()->getTransactions();
-        if (!$transactions || !($transaction = $transactions->last())) {
-            return;
-        }
+            $transactions = $event->getPage()->getOrder()->getTransactions();
+            if (!$transactions || !($transaction = $transactions->last())) {
+                return;
+            }
 
-        $puiPaymentInstructionData = $this->puiPaymentInstructionDataService->buildFinishData($transaction, $event->getSalesChannelContext());
-        if (!$puiPaymentInstructionData) {
-            return;
-        }
+            $puiPaymentInstructionData = $this->puiPaymentInstructionDataService->buildFinishData($transaction, $event->getSalesChannelContext());
+            if (!$puiPaymentInstructionData) {
+                return;
+            }
 
-        $event->getPage()->addExtension(self::PAYPAL_PUI_PAYMENT_INSTRUCTIONS_PAGE_EXTENSION_ID, $puiPaymentInstructionData);
+            $event->getPage()->addExtension(self::PAYPAL_PUI_PAYMENT_INSTRUCTIONS_PAGE_EXTENSION_ID, $puiPaymentInstructionData);
 
-        if ($puiPaymentInstructionData->getPaymentInstructions() !== null) {
-            return;
-        }
+            if ($puiPaymentInstructionData->getPaymentInstructions() !== null) {
+                return;
+            }
 
-        // @deprecated tag:v11.0.0 - remove early return with min-version of 6.7.2.0
-        // @phpstan-ignore-next-line method may or may not exist depending on Shopware version
-        if (!method_exists($event->getPage(), 'setLogoutCustomer')) {
-            return;
-        }
+            // @deprecated tag:v11.0.0 - remove early return with min-version of 6.7.2.0
+            // @phpstan-ignore-next-line method may or may not exist depending on Shopware version
+            if (!method_exists($event->getPage(), 'setLogoutCustomer')) {
+                return;
+            }
 
-        // polling still needs the session, defer the logout to the reload
-        $event->getPage()->setLogoutCustomer(false);
+            // polling still needs the session, defer the logout to the reload
+            $event->getPage()->setLogoutCustomer(false);
+        });
     }
 
     private function checkSettings(SalesChannelContext $salesChannelContext, bool $checkPaymentMethod = true): bool

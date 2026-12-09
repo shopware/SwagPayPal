@@ -585,6 +585,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $this->createMock(SalesChannelRepository::class)
             ),
             $this->createMock(EntityRepository::class),
+            new TestModeScope(),
         );
     }
 
