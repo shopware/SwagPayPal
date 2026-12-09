@@ -258,12 +258,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
 
             $this->settingsValidationService->validate($order->getSalesChannelId());
             $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
-            $response = $this->orderResource->create(
+            $response = $this->orderExecuteService->createOrder(
+                $orderTransaction,
                 $paypalOrder,
                 $order->getSalesChannelId(),
                 PartnerAttributionId::PAYPAL_PPCP,
-                false,
-                $transaction->getOrderTransactionId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: ''),
             );
             $paypalOrderId = $response->getId();
 
@@ -514,12 +513,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
     ): Order {
         $paypalOrder = $this->orderBuilder->getOrder($transaction, $orderTransaction, $order, $context, $request);
 
-        return $this->orderResource->create(
+        return $this->orderExecuteService->createOrder(
+            $orderTransaction,
             $paypalOrder,
             $order->getSalesChannelId(),
             $this->resolvePartnerAttributionId($request),
-            false,
-            $transaction->getOrderTransactionId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: ''),
             $this->getMetaDataId($request),
         );
     }

@@ -11,6 +11,7 @@ use Monolog\Level;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
@@ -32,6 +33,7 @@ use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingBirthdayException;
 use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
+use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -224,7 +226,12 @@ class PUIHandlerTest extends TestCase
         $handler = new PUIHandler(
             new SettingsValidationService($systemConfig, new NullLogger()),
             $this->getContainer()->get(StateMachineRegistry::class),
-            $this->getContainer()->get(OrderExecuteService::class),
+            new OrderExecuteService(
+                $orderResource,
+                $this->getContainer()->get(OrderTransactionStateHandler::class),
+                new OrderNumberPatchBuilder(),
+                new NullLogger(),
+            ),
             $this->getContainer()->get(OrderPatchService::class),
             $this->getContainer()->get(TransactionDataService::class),
             $orderResource,
