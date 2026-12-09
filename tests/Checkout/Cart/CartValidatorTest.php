@@ -24,6 +24,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Checkout\Cart\Validation\CartValidator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PaymentMethodTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -165,6 +166,33 @@ class CartValidatorTest extends TestCase
         $this->validator->validate($cart, $errors, $context);
 
         static::assertCount(1, $errors->getElements());
+    }
+
+    public function testValidateBlocksPayPalInATestSessionWithoutSandboxCredentials(): void
+    {
+        $cart = Generator::createCart();
+        $context = $this->getSalesChannelContext();
+        $context->addState(TestModeScope::CONTEXT_STATE);
+        $errors = new ErrorCollection();
+
+        $this->validator->validate($cart, $errors, $context);
+
+        static::assertCount(1, $errors->getElements());
+    }
+
+    public function testValidateAllowsPayPalInATestSessionWithSandboxCredentials(): void
+    {
+        $cart = Generator::createCart();
+        $context = $this->getSalesChannelContext();
+        $context->addState(TestModeScope::CONTEXT_STATE);
+        $errors = new ErrorCollection();
+
+        $this->systemConfig->set(Settings::CLIENT_ID_SANDBOX, 'sandboxClientId');
+        $this->systemConfig->set(Settings::CLIENT_SECRET_SANDBOX, 'sandboxClientSecret');
+
+        $this->validator->validate($cart, $errors, $context);
+
+        static::assertCount(0, $errors->getElements());
     }
 
     public function testValidateWithExcludedProduct(): void
