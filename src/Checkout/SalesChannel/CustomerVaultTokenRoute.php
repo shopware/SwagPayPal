@@ -121,8 +121,8 @@ class CustomerVaultTokenRoute
             return new TokenResponse($token);
         };
 
-        // paying a placed order again follows that order. When the checkout data of a storefront page asks, the scope of
-        // that page decides.
+        // paying a placed order again (its ID in the query) follows that order. Otherwise the scope a caller already
+        // opened decides, else a test session.
         $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
         $order = $this->customerOrderLoader->load($orderId, $context);
 
