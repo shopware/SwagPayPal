@@ -1,5 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
-- Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden
+- Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
 
 # 10.10.0
 - Behebt ein Problem, bei dem das Fenster des PayPal Express Checkouts auf Produktdetail-, Listing- und Suchergebnisseiten leer blieb, wenn "Offcanvas-Warenkorb nach dem Hinzufügen eines Produkts öffnen" deaktiviert war (shopware/SwagPayPal#858)

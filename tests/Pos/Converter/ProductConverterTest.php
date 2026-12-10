@@ -145,6 +145,112 @@ class ProductConverterTest extends TestCase
         static::assertNull($product);
     }
 
+    public function testConvertWithVariantMissingOptionOfUsedGroup(): void
+    {
+        $product = $this->convertVariantFamily(
+            ['Size' => ['S', 'L'], 'Color' => ['Red', 'Blue']],
+            [['Size' => 'S', 'Color' => 'Red'], ['Size' => 'L']],
+        );
+
+        static::assertNull($product);
+    }
+
+    public function testConvertWithDuplicateOptionValuesInGroup(): void
+    {
+        $product = $this->convertVariantFamily(
+            ['Color' => ['Red', 'Red', 'Blue']],
+            [['Color' => 'Red'], ['Color' => 'Blue']],
+        );
+
+        static::assertNotNull($product);
+        static::assertSame(['Color' => ['Red', 'Blue']], $this->getDefinitionValues($product));
+    }
+
+    public function testConvertWithTwoGroupsSharingSameName(): void
+    {
+        $group1 = new PropertyGroupEntity();
+        $group1->setId(Uuid::randomHex());
+        $group1->setName('Size');
+        $group2 = new PropertyGroupEntity();
+        $group2->setId(Uuid::randomHex());
+        $group2->setName('Size');
+
+        $g1S = $this->createOptionForGroup($group1, 'S');
+        $g1L = $this->createOptionForGroup($group1, 'L');
+        $g2One = $this->createOptionForGroup($group2, '1');
+        $g2Two = $this->createOptionForGroup($group2, '2');
+
+        $settings = new ProductConfiguratorSettingCollection();
+        foreach ([$g1S, $g1L, $g2One, $g2Two] as $option) {
+            $setting = new ProductConfiguratorSettingEntity();
+            $setting->setId(Uuid::randomHex());
+            $setting->setOption($option);
+            $settings->add($setting);
+        }
+
+        $parent = $this->createProductEntity();
+        $parent->setConfiguratorSettings($settings);
+        $products = new ProductCollection([$parent]);
+
+        foreach ([[$g1S, $g2One], [$g1S, $g2Two], [$g1L, $g2One], [$g1L, $g2Two]] as $pair) {
+            $variant = $this->createProductEntity();
+            $variant->setParentId($parent->getId());
+            $variant->setOptions(new PropertyGroupOptionCollection($pair));
+            $products->add($variant);
+        }
+
+        $converted = $this->createProductConverter()->convertShopwareProducts(
+            $products,
+            $this->getCurrency(),
+            $this->createMock(ProductContext::class)
+        );
+        $product = $converted->first()?->getProduct();
+
+        static::assertNotNull($product);
+        static::assertCount(4, $product->getVariants());
+    }
+
+    public function testConvertWithVariantHavingTwoOptionsFromSameGroup(): void
+    {
+        $sizeGroup = new PropertyGroupEntity();
+        $sizeGroup->setId(Uuid::randomHex());
+        $sizeGroup->setName('Size');
+        $colorGroup = new PropertyGroupEntity();
+        $colorGroup->setId(Uuid::randomHex());
+        $colorGroup->setName('Color');
+
+        $sizeS = $this->createOptionForGroup($sizeGroup, 'S');
+        $sizeL = $this->createOptionForGroup($sizeGroup, 'L');
+        $colorRed = $this->createOptionForGroup($colorGroup, 'Red');
+
+        $settings = new ProductConfiguratorSettingCollection();
+        foreach ([$sizeS, $sizeL, $colorRed] as $option) {
+            $setting = new ProductConfiguratorSettingEntity();
+            $setting->setId(Uuid::randomHex());
+            $setting->setOption($option);
+            $settings->add($setting);
+        }
+
+        $parent = $this->createProductEntity();
+        $parent->setConfiguratorSettings($settings);
+
+        $variant1 = $this->createProductEntity();
+        $variant1->setParentId($parent->getId());
+        $variant1->setOptions(new PropertyGroupOptionCollection([$sizeS, $colorRed]));
+
+        $variant2 = $this->createProductEntity();
+        $variant2->setParentId($parent->getId());
+        $variant2->setOptions(new PropertyGroupOptionCollection([$sizeS, $sizeL]));
+
+        $converted = $this->createProductConverter()->convertShopwareProducts(
+            new ProductCollection([$parent, $variant1, $variant2]),
+            $this->getCurrency(),
+            $this->createMock(ProductContext::class)
+        );
+
+        static::assertNull($converted->first());
+    }
+
     public function testConvertWithInvalidNumberOfVariantOptionDefinitions(): void
     {
         $productEntityParent = $this->createProductEntity(1);
@@ -260,6 +366,11 @@ class ProductConverterTest extends TestCase
         $group->setId(Uuid::randomHex());
         $group->setName($groupName);
 
+        return $this->createOptionForGroup($group, $value);
+    }
+
+    private function createOptionForGroup(PropertyGroupEntity $group, string $value): PropertyGroupOptionEntity
+    {
         $option = new PropertyGroupOptionEntity();
         $option->setId(Uuid::randomHex());
         $option->setName($value);

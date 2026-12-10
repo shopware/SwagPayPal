@@ -13,8 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Swag\PayPal\Pos\Api\Exception\PosConversionException;
 use Swag\PayPal\Pos\Api\Product;
-use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition;
-use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition\Property;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
@@ -116,7 +114,7 @@ class ProductConverter
         }
 
         if ($this->hasInvalidVariants($product)) {
-            throw new PosConversionException('product', 'Count of variants does not match configurator options');
+            throw new PosConversionException('product', 'Variant options do not match the configurator options or are not unique');
         }
 
         $product->setMetadata($this->metadataGenerator->generate());
@@ -141,12 +139,21 @@ class ProductConverter
         $remainingDefinitions = [];
         foreach ($definitions->getDefinitions() as $definition) {
             $used = $usedValues[$definition->getName()] ?? [];
-            $definition->setProperties(\array_values(\array_filter(
-                $definition->getProperties(),
-                static fn (Property $property) => isset($used[$property->getValue()]),
-            )));
+            $seenValues = [];
+            $properties = [];
+            foreach ($definition->getProperties() as $property) {
+                $value = $property->getValue();
+                if (!isset($used[$value]) || isset($seenValues[$value])) {
+                    continue;
+                }
 
-            if ($definition->getProperties() !== []) {
+                $seenValues[$value] = true;
+                $properties[] = $property;
+            }
+
+            $definition->setProperties($properties);
+
+            if ($properties !== []) {
                 $remainingDefinitions[] = $definition;
             }
         }
@@ -160,12 +167,12 @@ class ProductConverter
             return false;
         }
 
-        /** @var Definition[] $definitions */
-        $definitions = $product->getVariantOptionDefinitions()?->getDefinitions() ?? [];
+        $definitions = \array_values($product->getVariantOptionDefinitions()?->getDefinitions() ?? []);
         $knownValues = [];
-        foreach ($definitions as $definition) {
+        foreach ($definitions as $index => $definition) {
+            $knownValues[$index] = [];
             foreach ($definition->getProperties() as $property) {
-                $knownValues[$definition->getName()][$property->getValue()] = true;
+                $knownValues[$index][$property->getValue()] = true;
             }
         }
 
@@ -178,11 +185,23 @@ class ProductConverter
 
             $combination = [];
             foreach ($options as $option) {
-                if (!isset($knownValues[$option->getName()][$option->getValue()])) {
+                $matchedIndex = null;
+                foreach ($definitions as $index => $definition) {
+                    if (isset($combination[$index])) {
+                        continue;
+                    }
+
+                    if ($definition->getName() === $option->getName() && isset($knownValues[$index][$option->getValue()])) {
+                        $matchedIndex = $index;
+                        break;
+                    }
+                }
+
+                if ($matchedIndex === null) {
                     return true;
                 }
 
-                $combination[$option->getName()] = $option->getValue();
+                $combination[$matchedIndex] = $option->getValue();
             }
 
             \ksort($combination);
