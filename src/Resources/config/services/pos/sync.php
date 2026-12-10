@@ -27,6 +27,7 @@ use Swag\PayPal\Pos\Sync\Product\DeletedUpdater;
 use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
 use Swag\PayPal\Pos\Sync\Product\UnsyncedChecker;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -109,17 +110,23 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('swag_paypal_pos_sales_channel_media.repository'),
         ]);
 
+    $services->set(VariantInventoryCleaner::class)
+        ->args([
+            service('swag_paypal_pos_sales_channel_inventory.repository'),
+        ]);
+
     $services->set(NewUpdater::class)
         ->args([
             service(ProductResource::class),
             service('Swag\PayPal\Pos\Run\Logger'),
+            service(VariantInventoryCleaner::class),
         ]);
 
     $services->set(OutdatedUpdater::class)
         ->args([
             service(ProductResource::class),
             service('Swag\PayPal\Pos\Run\Logger'),
-            service('swag_paypal_pos_sales_channel_inventory.repository'),
+            service(VariantInventoryCleaner::class),
         ]);
 
     $services->set(DeletedUpdater::class)

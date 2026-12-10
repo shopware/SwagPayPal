@@ -22,13 +22,14 @@ use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class NewUpdaterTestProductSync extends AbstractTestProductSync
+class NewUpdaterTest extends AbstractTestProductSync
 {
     private ProductContextMock $productContext;
 
@@ -43,6 +44,11 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
      * @var MockObject&LoggerInterface
      */
     private LoggerInterface $logger;
+
+    /**
+     * @var MockObject&VariantInventoryCleaner
+     */
+    private VariantInventoryCleaner $inventoryCleaner;
 
     protected function setUp(): void
     {
@@ -64,18 +70,20 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
 
         $this->productResource = $this->createMock(ProductResource::class);
         $this->logger = $this->createMock(LoggerInterface::class);
+        $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
     public function testNewProduct(): void
     {
-        $updater = new NewUpdater($this->productResource, $this->logger);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
-        $this->productResource->expects(static::once())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('info');
+        $this->productResource->expects($this->once())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('info');
 
+        $this->inventoryCleaner->expects($this->once())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(1, $this->productContext->getProductChanges());
@@ -84,7 +92,7 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
 
     public function testNewProductButExistsAtPos(): void
     {
-        $updater = new NewUpdater($this->productResource, $this->logger);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
         $error = new PosApiError();
@@ -96,11 +104,12 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->productResource->expects(static::once())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('notice');
+        $this->productResource->expects($this->once())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('notice');
 
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(1, $this->productContext->getProductChanges());
@@ -110,7 +119,7 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
 
     public function testNewProductCreationError(): void
     {
-        $updater = new NewUpdater($this->productResource, $this->logger);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
         $error = new PosApiError();
@@ -121,7 +130,8 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->logger->expects(static::once())->method('error');
+        $this->logger->expects($this->once())->method('error');
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
     }
 
@@ -136,12 +146,12 @@ class NewUpdaterTestProductSync extends AbstractTestProductSync
     #[DataProvider('dataProviderUnwantedStatus')]
     public function testAnyOtherProduct(int $unwantedStatus): void
     {
-        $updater = new NewUpdater($this->productResource, $this->logger);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus($unwantedStatus);
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
 
         $updater->update($this->productGroupingCollection, $this->productContext);
 

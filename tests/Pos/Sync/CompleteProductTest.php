@@ -59,6 +59,7 @@ use Swag\PayPal\Pos\Sync\Product\DeletedUpdater;
 use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
 use Swag\PayPal\Pos\Sync\Product\UnsyncedChecker;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
 use Swag\PayPal\SwagPayPal;
@@ -139,12 +140,13 @@ class CompleteProductTest extends TestCase
             ),
             new NewUpdater(
                 $productResource,
-                new NullLogger()
+                new NullLogger(),
+                new VariantInventoryCleaner(new PosInventoryRepoMock())
             ),
             new OutdatedUpdater(
                 $productResource,
                 new NullLogger(),
-                new PosInventoryRepoMock()
+                new VariantInventoryCleaner(new PosInventoryRepoMock())
             ),
             new DeletedUpdater(
                 $productResource,

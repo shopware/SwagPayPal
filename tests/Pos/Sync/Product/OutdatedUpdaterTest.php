@@ -12,22 +12,17 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\Pos\Api\Error\PosApiError;
 use Swag\PayPal\Pos\Api\Exception\PosApiException;
 use Swag\PayPal\Pos\Api\Product;
-use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
 
 /**
@@ -36,8 +31,6 @@ use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
 #[Package('checkout')]
 class OutdatedUpdaterTest extends AbstractTestProductSync
 {
-    use DatabaseTransactionBehaviour;
-
     private ProductContextMock $productContext;
 
     private ProductGroupingCollection $productGroupingCollection;
@@ -53,9 +46,9 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     private LoggerInterface $logger;
 
     /**
-     * @var EntityRepository<PosSalesChannelInventoryCollection>
+     * @var MockObject&VariantInventoryCleaner
      */
-    private EntityRepository $inventoryRepository;
+    private VariantInventoryCleaner $inventoryCleaner;
 
     protected function setUp(): void
     {
@@ -77,12 +70,12 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
         $this->productResource = $this->createMock(ProductResource::class);
         $this->logger = $this->createMock(LoggerInterface::class);
-        $this->inventoryRepository = static::getContainer()->get('swag_paypal_pos_sales_channel_inventory.repository');
+        $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
     public function testOutdatedProduct(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryRepository);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $this->productResource->expects($this->never())->method('createProduct');
@@ -90,6 +83,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('info');
 
+        $this->inventoryCleaner->expects($this->once())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(1, $this->productContext->getProductChanges());
@@ -98,7 +92,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
     public function testOutdatedProductButNotExistsAtPos(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryRepository);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $error = new PosApiError();
@@ -115,6 +109,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('notice');
 
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(0, $this->productContext->getProductChanges());
@@ -123,7 +118,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
     public function testOutdatedProductUpdateError(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryRepository);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $error = new PosApiError();
@@ -135,54 +130,8 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         );
 
         $this->logger->expects($this->once())->method('error');
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
-    }
-
-    public function testOutdatedProductRemovesInventoryOfVariantsLeftOut(): void
-    {
-        $context = Context::createDefaultContext();
-        $parentId = Uuid::randomHex();
-        $sentId = Uuid::randomHex();
-        $leftOutId = Uuid::randomHex();
-        static::getContainer()->get('product.repository')->create([[
-            'id' => $parentId,
-            'productNumber' => Uuid::randomHex(),
-            'stock' => 10,
-            'name' => 'Parent',
-            'tax' => ['name' => 'test', 'taxRate' => 19],
-            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 10, 'linked' => false]],
-            'children' => [
-                ['id' => $sentId, 'productNumber' => Uuid::randomHex(), 'stock' => 10],
-                ['id' => $leftOutId, 'productNumber' => Uuid::randomHex(), 'stock' => 10],
-            ],
-        ]], $context);
-
-        $salesChannelId = $this->productContext->getSalesChannel()->getId();
-        $this->inventoryRepository->create(\array_map(static fn (string $productId) => [
-            'salesChannelId' => $salesChannelId,
-            'productId' => $productId,
-            'productVersionId' => Defaults::LIVE_VERSION,
-            'stock' => 10,
-        ], [$parentId, $sentId, $leftOutId]), $context);
-
-        $sentVariant = new SalesChannelProductEntity();
-        $sentVariant->setId($sentId);
-        $sentVariant->setVersionId(Defaults::LIVE_VERSION);
-        $sentVariant->setParentId($parentId);
-        $productGroupingCollection = new ProductGroupingCollection();
-        $productGroupingCollection->addProducts(new ProductCollection([$sentVariant]));
-        $productGroupingCollection->first()?->setProduct(new Product());
-
-        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryRepository);
-        $updater->update($productGroupingCollection, $this->productContext);
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('salesChannelId', $salesChannelId));
-        $remaining = $this->inventoryRepository->search($criteria, $context)->getEntities()->map(
-            static fn ($inventory) => $inventory->getProductId()
-        );
-        static::assertEqualsCanonicalizing([$parentId, $sentId], \array_values($remaining));
     }
 
     public static function dataProviderUnwantedStatus(): array
@@ -196,7 +145,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     #[DataProvider('dataProviderUnwantedStatus')]
     public function testAnyOtherProduct(int $unwantedStatus): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryRepository);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus($unwantedStatus);
 
         $this->productResource->expects($this->never())->method('createProduct');
