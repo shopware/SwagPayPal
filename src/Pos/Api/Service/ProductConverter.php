@@ -13,6 +13,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Swag\PayPal\Pos\Api\Exception\PosConversionException;
 use Swag\PayPal\Pos\Api\Product;
+use Swag\PayPal\Pos\Api\Product\Variant\Option;
+use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
@@ -183,25 +185,9 @@ class ProductConverter
                 return true;
             }
 
-            $combination = [];
-            foreach ($options as $option) {
-                $matchedIndex = null;
-                foreach ($definitions as $index => $definition) {
-                    if (isset($combination[$index])) {
-                        continue;
-                    }
-
-                    if ($definition->getName() === $option->getName() && isset($knownValues[$index][$option->getValue()])) {
-                        $matchedIndex = $index;
-                        break;
-                    }
-                }
-
-                if ($matchedIndex === null) {
-                    return true;
-                }
-
-                $combination[$matchedIndex] = $option->getValue();
+            $combination = $this->matchOptionsToDefinitions($options, $definitions, $knownValues);
+            if ($combination === null) {
+                return true;
             }
 
             \ksort($combination);
@@ -214,5 +200,36 @@ class ProductConverter
         }
 
         return false;
+    }
+
+    /**
+     * @param Option[] $options
+     * @param Definition[] $definitions
+     * @param array<int, array<string, true>> $knownValues
+     * @param array<int, string> $combination
+     *
+     * @return array<int, string>|null
+     */
+    private function matchOptionsToDefinitions(array $options, array $definitions, array $knownValues, array $combination = []): ?array
+    {
+        $option = \array_shift($options);
+        if ($option === null) {
+            return $combination;
+        }
+
+        foreach ($definitions as $index => $definition) {
+            if (isset($combination[$index])
+                || $definition->getName() !== $option->getName()
+                || !isset($knownValues[$index][$option->getValue()])) {
+                continue;
+            }
+
+            $match = $this->matchOptionsToDefinitions($options, $definitions, $knownValues, $combination + [$index => $option->getValue()]);
+            if ($match !== null) {
+                return $match;
+            }
+        }
+
+        return null;
     }
 }

@@ -177,11 +177,11 @@ class ProductConverterTest extends TestCase
 
         $g1S = $this->createOptionForGroup($group1, 'S');
         $g1L = $this->createOptionForGroup($group1, 'L');
-        $g2One = $this->createOptionForGroup($group2, '1');
-        $g2Two = $this->createOptionForGroup($group2, '2');
+        $g2S = $this->createOptionForGroup($group2, 'S');
+        $g2M = $this->createOptionForGroup($group2, 'M');
 
         $settings = new ProductConfiguratorSettingCollection();
-        foreach ([$g1S, $g1L, $g2One, $g2Two] as $option) {
+        foreach ([$g1S, $g1L, $g2S, $g2M] as $option) {
             $setting = new ProductConfiguratorSettingEntity();
             $setting->setId(Uuid::randomHex());
             $setting->setOption($option);
@@ -192,7 +192,7 @@ class ProductConverterTest extends TestCase
         $parent->setConfiguratorSettings($settings);
         $products = new ProductCollection([$parent]);
 
-        foreach ([[$g1S, $g2One], [$g1S, $g2Two], [$g1L, $g2One], [$g1L, $g2Two]] as $pair) {
+        foreach ([[$g2S, $g1S], [$g2M, $g1S], [$g2S, $g1L], [$g2M, $g1L]] as $pair) {
             $variant = $this->createProductEntity();
             $variant->setParentId($parent->getId());
             $variant->setOptions(new PropertyGroupOptionCollection($pair));
