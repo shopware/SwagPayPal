@@ -109,14 +109,14 @@ class ProductConverter
             }
 
             $this->removeUnusedOptionValues($product);
+
+            if ($this->hasInvalidVariants($product)) {
+                throw new PosConversionException('product', 'Variant options do not match the configurator options or are not unique');
+            }
         }
 
         if (\count($product->getVariants()) === 0) {
             $product->addVariant($this->variantConverter->convert($shopwareProduct, $currency, $productContext));
-        }
-
-        if ($this->hasInvalidVariants($product)) {
-            throw new PosConversionException('product', 'Variant options do not match the configurator options or are not unique');
         }
 
         $product->setMetadata($this->metadataGenerator->generate());
@@ -165,10 +165,6 @@ class ProductConverter
 
     private function hasInvalidVariants(Product $product): bool
     {
-        if (\count($product->getVariants()) < 2) {
-            return false;
-        }
-
         $definitions = \array_values($product->getVariantOptionDefinitions()?->getDefinitions() ?? []);
         $knownValues = [];
         foreach ($definitions as $index => $definition) {
