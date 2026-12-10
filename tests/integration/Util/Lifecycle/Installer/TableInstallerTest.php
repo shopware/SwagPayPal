@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Util\Lifecycle\Installer;
+namespace Swag\PayPal\Test\Integration\Util\Lifecycle\Installer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;

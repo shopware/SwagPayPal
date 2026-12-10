@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Util\Log;
+namespace Swag\PayPal\Test\Unit\Util\Log;
 
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use PHPUnit\Framework\Attributes\CoversClass;

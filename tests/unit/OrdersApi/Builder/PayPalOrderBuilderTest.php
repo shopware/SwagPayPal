@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
@@ -20,7 +20,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

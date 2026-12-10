@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Tests\AgenticCommerce\Validation;
+namespace Swag\PayPal\Test\Unit\AgenticCommerce\Validation;
 
 use Lcobucci\JWT\Token;
 use Lcobucci\JWT\Validation\ConstraintViolation;

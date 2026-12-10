@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder;
+namespace Swag\PayPal\Test\Integration\OrdersApi\Builder;
 
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;

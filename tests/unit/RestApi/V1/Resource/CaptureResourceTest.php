@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\RestApi\V1\Resource;
+namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;

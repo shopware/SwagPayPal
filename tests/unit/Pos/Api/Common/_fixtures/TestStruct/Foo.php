@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Api\Common\_fixtures\TestStruct;
+namespace Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
 
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Common\PosStruct;

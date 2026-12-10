@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Webhook\_fixtures;
+namespace Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures;
 
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Webhook\WebhookEventNames;

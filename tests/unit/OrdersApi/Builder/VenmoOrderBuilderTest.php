@@ -5,14 +5,14 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Venmo;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\VenmoOrderBuilder;
-use Swag\PayPal\Test\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
 
 /**
  * @internal

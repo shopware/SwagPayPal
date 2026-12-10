@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\RestApi\Exception;
+namespace Swag\PayPal\Test\Unit\RestApi\Exception;
 
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use PHPUnit\Framework\Attributes\CoversClass;

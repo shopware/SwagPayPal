@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\AgenticCommerce;
+namespace Swag\PayPal\Test\Unit\AgenticCommerce;
 
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Promise\Promise;

@@ -5,12 +5,12 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Api\Common;
+namespace Swag\PayPal\Test\Unit\Pos\Api\Common;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Pos\Api\Common\_fixtures\TestStruct;
-use Swag\PayPal\Test\RestApi\AssertArraySubsetTrait;
+use Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
+use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 
 /**
  * @internal

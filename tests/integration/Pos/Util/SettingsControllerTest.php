@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Util;
+namespace Swag\PayPal\Test\Integration\Pos\Util;
 
 use Doctrine\DBAL\Connection;
 use Monolog\Logger;

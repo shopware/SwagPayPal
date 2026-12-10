@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Checkout\ExpressCheckout;
+namespace Swag\PayPal\Test\Integration\Checkout\ExpressCheckout;
 
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;

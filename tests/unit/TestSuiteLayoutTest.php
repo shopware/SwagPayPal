@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test;
+namespace Swag\PayPal\Test\Unit;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -28,5 +28,22 @@ class TestSuiteLayoutTest extends TestCase
         $outsideOfSuites = \array_map(static fn ($file) => $file->getRelativePathname(), \iterator_to_array($finder, false));
 
         static::assertSame([], $outsideOfSuites, 'PHPUnit only runs tests in tests/unit and tests/integration');
+    }
+
+    public function testNamespaceMatchesSuiteDirectory(): void
+    {
+        $mismatches = [];
+        foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName('TestBootstrap.php');
+
+            foreach ($finder as $file) {
+                $expected = \rtrim('Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace('/', '\\', $file->getRelativePath()), '\\');
+                if (!\str_contains($file->getContents(), 'namespace ' . $expected . ';')) {
+                    $mismatches[] = $directory . '/' . $file->getRelativePathname();
+                }
+            }
+        }
+
+        static::assertSame([], $mismatches, 'Tests are namespaced Swag\PayPal\Test\Unit\… or Swag\PayPal\Test\Integration\… following their path');
     }
 }

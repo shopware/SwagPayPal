@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Checkout\Order\Shipping\MessageQueue;
+namespace Swag\PayPal\Test\Unit\Checkout\Order\Shipping\MessageQueue;
 
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;

@@ -19,7 +19,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
-use Swag\PayPal\Test\Util\PaymentMethodUtilTest;
+use Swag\PayPal\Test\Integration\Util\PaymentMethodUtilTest;
 
 /**
  * @internal

@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Tests\AgenticCommerce\Routing;
+namespace Swag\PayPal\Test\Unit\AgenticCommerce\SalesChannel;
 
 use PHPUnit\Framework\TestCase;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;

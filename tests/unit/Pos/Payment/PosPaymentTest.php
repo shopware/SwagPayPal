@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Payment;
+namespace Swag\PayPal\Test\Unit\Pos\Payment;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderException;

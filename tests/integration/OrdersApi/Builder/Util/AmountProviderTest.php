@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder\Util;
+namespace Swag\PayPal\Test\Integration\OrdersApi\Builder\Util;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;

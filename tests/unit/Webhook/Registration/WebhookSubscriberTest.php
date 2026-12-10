@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Webhook\Registration;
+namespace Swag\PayPal\Test\Unit\Webhook\Registration;
 
 use Monolog\Level;
 use PHPUnit\Framework\MockObject\MockObject;

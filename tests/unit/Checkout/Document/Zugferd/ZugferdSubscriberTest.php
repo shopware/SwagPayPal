@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Checkout\Document\Zugferd;
+namespace Swag\PayPal\Test\Unit\Checkout\Document\Zugferd;
 
 use horstoeko\zugferd\ZugferdDocumentBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;

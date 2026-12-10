@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionCollection;
@@ -24,7 +24,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

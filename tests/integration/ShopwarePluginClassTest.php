@@ -5,6 +5,8 @@
  * file that was distributed with this source code.
  */
 
+namespace Swag\PayPal\Test\Integration;
+
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;

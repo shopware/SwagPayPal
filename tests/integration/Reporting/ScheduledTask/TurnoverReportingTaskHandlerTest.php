@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Reporting\ScheduledTask;
+namespace Swag\PayPal\Test\Integration\Reporting\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Client;

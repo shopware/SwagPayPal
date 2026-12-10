@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Util;
+namespace Swag\PayPal\Test\Integration\Pos\Webhook;
 
 use Doctrine\DBAL\Connection;
 use Monolog\Logger;
@@ -30,6 +30,7 @@ use Swag\PayPal\Pos\Webhook\Handler\InventoryChangedHandler;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
+use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\Client\PosClientFactoryMock;
@@ -39,7 +40,6 @@ use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
-use Swag\PayPal\Test\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\RouterInterface;

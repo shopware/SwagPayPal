@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Webhook;
+namespace Swag\PayPal\Test\Integration\Pos\Webhook;
 
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
@@ -26,14 +26,14 @@ use Swag\PayPal\Pos\Webhook\Exception\WebhookNotRegisteredException;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
+use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
+use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\TestMessageFixture;
 use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookRegisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUnregisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
-use Swag\PayPal\Test\Pos\Webhook\_fixtures\InventoryChangeFixture;
-use Swag\PayPal\Test\Pos\Webhook\_fixtures\TestMessageFixture;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;

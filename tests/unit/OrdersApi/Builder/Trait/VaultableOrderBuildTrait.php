@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Builder\Trait;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait;
 
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -19,7 +19,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
-use Swag\PayPal\Test\OrdersApi\Builder\AbstractOrderBuilderTestCase;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\AbstractOrderBuilderTestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

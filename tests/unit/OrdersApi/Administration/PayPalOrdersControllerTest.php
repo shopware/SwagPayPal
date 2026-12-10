@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\OrdersApi\Administration;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Administration;
 
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;

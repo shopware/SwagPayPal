@@ -100,11 +100,9 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Swag\\PayPal\\Test\\": [
-                "tests/unit/",
-                "tests/integration/",
-                "tests/"
-            ]
+            "Swag\\PayPal\\Test\\Integration\\": "tests/integration/",
+            "Swag\\PayPal\\Test\\Unit\\": "tests/unit/",
+            "Swag\\PayPal\\Test\\": "tests/"
         }
     },
     "repositories": {

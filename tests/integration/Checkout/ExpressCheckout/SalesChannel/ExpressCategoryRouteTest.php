@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Checkout\ExpressCheckout\SalesChannel;
+namespace Swag\PayPal\Test\Integration\Checkout\ExpressCheckout\SalesChannel;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\SalesChannel\CategoryRoute;

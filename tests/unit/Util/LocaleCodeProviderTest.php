@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Util;
+namespace Swag\PayPal\Test\Unit\Util;
 
 use Monolog\Level;
 use PHPUnit\Framework\TestCase;

@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Webhook;
+namespace Swag\PayPal\Test\Integration\Webhook;
 
 use Monolog\Level;
 use Monolog\LogRecord;
@@ -18,10 +18,11 @@ use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\WebhookServiceMock;
-use Swag\PayPal\Test\Webhook\_fixtures\WebhookDataFixture;
+use Swag\PayPal\Test\Unit\Webhook\WebhookServiceTest;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;

@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Tests\AgenticCommerce\Util;
+namespace Swag\PayPal\Test\Unit\AgenticCommerce\Util;
 
 use Monolog\Level;
 use Monolog\LogRecord;

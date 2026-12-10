@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Checkout\ExpressCheckout;
+namespace Swag\PayPal\Test\Unit\Checkout\ExpressCheckout;
 
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
