@@ -119,6 +119,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ProductResource::class),
             service('Swag\PayPal\Pos\Run\Logger'),
+            service('swag_paypal_pos_sales_channel_inventory.repository'),
         ]);
 
     $services->set(DeletedUpdater::class)

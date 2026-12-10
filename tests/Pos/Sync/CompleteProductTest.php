@@ -69,6 +69,7 @@ use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\UpdateProductFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Pos\Mock\Repositories\PosInventoryRepoMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\PosMediaRepoMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\PosProductRepoMock;
 use Swag\PayPal\Test\Pos\Mock\Repositories\ProductRepoMock;
@@ -142,7 +143,8 @@ class CompleteProductTest extends TestCase
             ),
             new OutdatedUpdater(
                 $productResource,
-                new NullLogger()
+                new NullLogger(),
+                new PosInventoryRepoMock()
             ),
             new DeletedUpdater(
                 $productResource,
