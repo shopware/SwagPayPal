@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Pos\Converter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -159,10 +160,11 @@ class ProductConverterTest extends TestCase
     {
         $product = $this->convertVariantFamily(
             ['Color' => ['Red', 'Red', 'Blue']],
-            [['Color' => 'Red'], ['Color' => 'Blue']],
+            [['Color' => 'Red'], ['Color' => 'Red'], ['Color' => 'Blue']],
         );
 
         static::assertNotNull($product);
+        static::assertCount(3, $product->getVariants());
         static::assertSame(['Color' => ['Red', 'Blue']], $this->getDefinitionValues($product));
     }
 
@@ -204,13 +206,17 @@ class ProductConverterTest extends TestCase
             $this->getCurrency(),
             $this->createMock(ProductContext::class)
         );
-        $product = $converted->first()?->getProduct();
-
-        static::assertNotNull($product);
-        static::assertCount(4, $product->getVariants());
+        static::assertNull($converted->first());
     }
 
-    public function testConvertWithVariantHavingTwoOptionsFromSameGroup(): void
+    public static function dataProviderWithOtherGroup(): \Generator
+    {
+        yield 'other group without option' => [true];
+        yield 'no other group' => [false];
+    }
+
+    #[DataProvider('dataProviderWithOtherGroup')]
+    public function testConvertWithVariantHavingTwoOptionsFromSameGroup(bool $withOtherGroup): void
     {
         $sizeGroup = new PropertyGroupEntity();
         $sizeGroup->setId(Uuid::randomHex());
@@ -224,7 +230,7 @@ class ProductConverterTest extends TestCase
         $colorRed = $this->createOptionForGroup($colorGroup, 'Red');
 
         $settings = new ProductConfiguratorSettingCollection();
-        foreach ([$sizeS, $sizeL, $colorRed] as $option) {
+        foreach ($withOtherGroup ? [$sizeS, $sizeL, $colorRed] : [$sizeS, $sizeL] as $option) {
             $setting = new ProductConfiguratorSettingEntity();
             $setting->setId(Uuid::randomHex());
             $setting->setOption($option);
@@ -236,7 +242,7 @@ class ProductConverterTest extends TestCase
 
         $variant1 = $this->createProductEntity();
         $variant1->setParentId($parent->getId());
-        $variant1->setOptions(new PropertyGroupOptionCollection([$sizeS, $colorRed]));
+        $variant1->setOptions(new PropertyGroupOptionCollection($withOtherGroup ? [$sizeS, $colorRed] : [$sizeL]));
 
         $variant2 = $this->createProductEntity();
         $variant2->setParentId($parent->getId());

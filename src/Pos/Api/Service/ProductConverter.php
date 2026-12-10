@@ -13,8 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Swag\PayPal\Pos\Api\Exception\PosConversionException;
 use Swag\PayPal\Pos\Api\Product;
-use Swag\PayPal\Pos\Api\Product\Variant\Option;
-use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
@@ -165,67 +163,36 @@ class ProductConverter
 
     private function hasInvalidVariants(Product $product): bool
     {
-        $definitions = \array_values($product->getVariantOptionDefinitions()?->getDefinitions() ?? []);
         $knownValues = [];
-        foreach ($definitions as $index => $definition) {
-            $knownValues[$index] = [];
+        foreach ($product->getVariantOptionDefinitions()?->getDefinitions() ?? [] as $definition) {
+            if (isset($knownValues[$definition->getName()])) {
+                return true;
+            }
+
             foreach ($definition->getProperties() as $property) {
-                $knownValues[$index][$property->getValue()] = true;
+                $knownValues[$definition->getName()][$property->getValue()] = true;
             }
         }
 
-        $combinations = [];
+        if ($knownValues === []) {
+            return true;
+        }
+
         foreach ($product->getVariants() as $variant) {
-            $options = $variant->getOptions() ?? [];
-            if (\count($options) !== \count($definitions)) {
-                return true;
+            $usedNames = [];
+            foreach ($variant->getOptions() ?? [] as $option) {
+                if (isset($usedNames[$option->getName()]) || !isset($knownValues[$option->getName()][$option->getValue()])) {
+                    return true;
+                }
+
+                $usedNames[$option->getName()] = true;
             }
 
-            $combination = $this->matchOptionsToDefinitions($options, $definitions, $knownValues);
-            if ($combination === null) {
+            if (\count($usedNames) !== \count($knownValues)) {
                 return true;
             }
-
-            \ksort($combination);
-            $key = \json_encode($combination, \JSON_THROW_ON_ERROR);
-            if (isset($combinations[$key])) {
-                return true;
-            }
-
-            $combinations[$key] = true;
         }
 
         return false;
-    }
-
-    /**
-     * @param Option[] $options
-     * @param Definition[] $definitions
-     * @param array<int, array<string, true>> $knownValues
-     * @param array<int, string> $combination
-     *
-     * @return array<int, string>|null
-     */
-    private function matchOptionsToDefinitions(array $options, array $definitions, array $knownValues, array $combination = []): ?array
-    {
-        $option = \array_shift($options);
-        if ($option === null) {
-            return $combination;
-        }
-
-        foreach ($definitions as $index => $definition) {
-            if (isset($combination[$index])
-                || $definition->getName() !== $option->getName()
-                || !isset($knownValues[$index][$option->getValue()])) {
-                continue;
-            }
-
-            $match = $this->matchOptionsToDefinitions($options, $definitions, $knownValues, $combination + [$index => $option->getValue()]);
-            if ($match !== null) {
-                return $match;
-            }
-        }
-
-        return null;
     }
 }
