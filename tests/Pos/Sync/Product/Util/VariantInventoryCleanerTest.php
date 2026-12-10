@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
@@ -91,7 +92,7 @@ class VariantInventoryCleanerTest extends TestCase
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('salesChannelId', $salesChannel->getId()));
         $remaining = $inventoryRepository->search($criteria, $context)->getEntities()->map(
-            static fn ($inventory) => $inventory->getProductId()
+            static fn (PosSalesChannelInventoryEntity $inventory) => $inventory->getProductId()
         );
         static::assertEqualsCanonicalizing(
             \array_values(\array_intersect_key($ids, \array_flip($expectedRemaining))),
