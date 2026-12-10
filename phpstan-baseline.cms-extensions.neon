@@ -88,4 +88,4 @@ parameters:
 			message: '#^Class Swag\\CmsExtensions\\Storefront\\Pagelet\\Quickview\\QuickviewPageletLoadedEvent not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Installment/Banner/InstallmentBannerSubscriberTest.php
+			path: tests/unit/Installment/Banner/InstallmentBannerSubscriberTest.php

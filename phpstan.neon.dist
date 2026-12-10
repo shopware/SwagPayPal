@@ -13,8 +13,8 @@ parameters:
     excludePaths:
         - src/Resources
         - tests/acceptance
-        - tests/Checkout/ExpressCheckout/ExpressCheckoutSubscriberTest.php
-        - tests/DeprecatedTagTest.php
+        - tests/integration/Checkout/ExpressCheckout/ExpressCheckoutSubscriberTest.php
+        - tests/unit/DeprecatedTagTest.php
         - tests/DevOps/StaticAnalyze/PHPStan/Rules/data
 
     bootstrapFiles:
@@ -40,7 +40,7 @@ parameters:
 
         - # This service gets registered within Cms Extensions
             message: '#is not registered in the container#'
-            path: tests/Checkout/ExpressCheckout/ExpressCheckoutSubscriberTest.php
+            path: tests/integration/Checkout/ExpressCheckout/ExpressCheckoutSubscriberTest.php
 
         - # Services in tests are all public
             message: '#Service ".*" is private#'
@@ -119,21 +119,21 @@ parameters:
         - # v11.0.0 deprecation - addFundingAvailabilityDataToFooter will be removed
             identifier: method.deprecated
             message: '#Call to deprecated method addFundingAvailabilityDataToFooter\(\) of class Swag\\PayPal\\Storefront\\Data\\FundingSubscriber#'
-            path: tests/Storefront/Data/FundingSubscriberTest.php
+            path: tests/unit/Storefront/Data/FundingSubscriberTest.php
 
         - # Null check for extension before adding
             identifier: argument.type
             message: '#Parameter \#2 \$extension of method Shopware\\Core\\Framework\\Struct\\Struct::addExtension\(\) expects Shopware\\Core\\Framework\\Struct\\Struct, Shopware\\Core\\Framework\\Struct\\Struct\|null given#'
             paths:
-                - tests/Storefront/Data/FundingSubscriberTest.php
+                - tests/unit/Storefront/Data/FundingSubscriberTest.php
 
         - # 6.8 deprecation - Will be removed
             message: '#Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionRecurringDataStruct#'
             paths:
                 - src/Checkout/Payment/Service/VaultTokenService.php
-                - tests/Checkout/Payment/Service/VaultTokenServiceTest.php
-                - tests/Checkout/Method/ACDCHandlerTest.php
-                - tests/Checkout/Method/VenmoHandlerTest.php
+                - tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
+                - tests/unit/Checkout/Method/ACDCHandlerTest.php
+                - tests/integration/Checkout/Method/VenmoHandlerTest.php
 
         - # Only name change
           identifier: method.deprecated
@@ -150,7 +150,7 @@ parameters:
         - # 6.8 deprecation - Use the "defaults" property instead
             identifier: method.deprecated
             message: '#Call to deprecated method getDefaults\(\) of class Symfony\\Component\\Routing\\Attribute\\Route#'
-            path: tests/AgenticCommerce/SalesChannel/DefaultRouteScopeTest.php
+            path: tests/unit/AgenticCommerce/SalesChannel/DefaultRouteScopeTest.php
 
         # swagger-php 6.4 (Shopware trunk matrix) moves the "not set" sentinel from OpenApi\Generator to
         # OpenApi\Undefined and makes OpenApi\Context non-nullable. The v6.7.0.0 matrix still ships the older
@@ -165,12 +165,12 @@ parameters:
         - # swagger-php 6.4 deprecation - Generator::UNDEFINED moved to OpenApi\Undefined::UNDEFINED
             identifier: classConstant.deprecated
             message: '#Fetching deprecated class constant UNDEFINED of class OpenApi\\Generator#'
-            path: tests/OpenAPISchemaTest.php
+            path: tests/unit/OpenAPISchemaTest.php
 
         - # swagger-php 6.4 makes OpenApi\Context non-nullable; the nullsafe operator is still required on 6.7.0.0
             identifier: nullsafe.neverNull
             message: '#Using nullsafe (property access|method call) on non-nullable type OpenApi\\Context#'
-            path: tests/OpenAPISchemaTest.php
+            path: tests/unit/OpenAPISchemaTest.php
 
         - # PHPStan 2.3.7 types (string) float as '-INF'|'INF'|'NAN'|numeric-string; cart prices are always finite
             identifier: argument.type

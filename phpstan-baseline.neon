@@ -142,19 +142,19 @@ parameters:
 			message: '#^Mixed variable in a `\$criteria\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
-			path: tests/Checkout/PUI/SalesChannel/PUIPaymentInstructionsRouteTest.php
+			path: tests/unit/Checkout/PUI/SalesChannel/PUIPaymentInstructionsRouteTest.php
 
 		-
 			message: '#^Mixed variable in a `\$struct\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
-			path: tests/OrdersApi/Builder/APMOrderBuilderTest.php
+			path: tests/integration/OrdersApi/Builder/APMOrderBuilderTest.php
 
 		-
 			message: '#^Mixed variable in a `\$struct\?\-\>getExperienceContext\(\)\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
-			path: tests/OrdersApi/Builder/APMOrderBuilderTest.php
+			path: tests/integration/OrdersApi/Builder/APMOrderBuilderTest.php
 
 		-
 			message: '#^Return type \(Shopware\\Core\\Framework\\DataAbstractionLayer\\Search\\EntitySearchResult\<Shopware\\Core\\Content\\Product\\SalesChannel\\SalesChannelProductCollection\>\) of method Swag\\PayPal\\Test\\Pos\\Mock\\Repositories\\SalesChannelProductRepoMock\:\:search\(\) should be compatible with return type \(Shopware\\Core\\Framework\\DataAbstractionLayer\\Search\\EntitySearchResult\<Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityCollection\>\) of method Shopware\\Core\\System\\SalesChannel\\Entity\\SalesChannelRepository\<Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityCollection\>\:\:search\(\)$#'
@@ -166,13 +166,13 @@ parameters:
 			message: '#^Mixed variable in a `\$entry\[''request''\]\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
-			path: tests/Reporting/ScheduledTask/TurnoverReportingTaskHandlerTest.php
+			path: tests/integration/Reporting/ScheduledTask/TurnoverReportingTaskHandlerTest.php
 
 		-
 			message: '#^Mixed variable in a `\$entry\[''request''\]\-\>getBody\(\)\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
 			identifier: typePerfect.noMixedMethodCaller
 			count: 1
-			path: tests/Reporting/ScheduledTask/TurnoverReportingTaskHandlerTest.php
+			path: tests/integration/Reporting/ScheduledTask/TurnoverReportingTaskHandlerTest.php
 
 		-
 			message: '#^Parameter \$contextService of method Swag\\PayPal\\AgenticCommerce\\.*\:\:__construct\(\) has typehint with internal interface Shopware\\Core\\System\\SalesChannel\\Context\\SalesChannelContextServiceInterface\.$#'

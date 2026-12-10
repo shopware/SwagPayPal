@@ -8,6 +8,10 @@ branding:
   icon: "download"
 
 inputs:
+  install:
+    default: "true"
+    required: false
+    description: "Should we install Shopware and the plugins into the database"
   install-admin:
     default: "false"
     required: false
@@ -127,7 +131,7 @@ runs:
         mysqlVersion: ${{ inputs.mysql-version }}
         shopwareVersion: ${{ inputs.shopware-version }}
         phpVersion: ${{ inputs.php-version }}
-        install: true
+        install: ${{ inputs.install }}
         install-admin: ${{ inputs.install-admin }}
         install-storefront: ${{ inputs.install-storefront }}
         env: ${{ inputs.env }}
