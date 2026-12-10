@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Resource;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Authentication\OAuthCredentials;
@@ -21,6 +22,7 @@ use Symfony\Component\Clock\NativeClock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(TokenResource::class)]
 class TokenResourceTest extends TestCase
 {
     private const CACHE_ID = 'pos_auth_';

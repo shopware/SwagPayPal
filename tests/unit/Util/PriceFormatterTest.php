@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Util;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -16,6 +17,7 @@ use Swag\PayPal\Util\PriceFormatter;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PriceFormatter::class)]
 class PriceFormatterTest extends TestCase
 {
     protected PriceFormatter $priceFormatter;

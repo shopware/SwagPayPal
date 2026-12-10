@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\ExpressCheckout;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
@@ -15,6 +16,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ExpressCheckoutButtonData::class)]
 class ExpressCheckoutButtonDataTest extends TestCase
 {
     public function testExpressCheckoutButtonDataStruct(): void

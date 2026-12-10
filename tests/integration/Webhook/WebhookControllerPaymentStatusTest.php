@@ -8,7 +8,6 @@
 namespace Swag\PayPal\Test\Integration\Webhook;
 
 use Monolog\Level;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
@@ -44,7 +43,6 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(PaymentStatusChangeSubscriber::class)]
 class WebhookControllerPaymentStatusTest extends TestCase
 {
     use DatabaseTransactionBehaviour;

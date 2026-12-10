@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Converter;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -20,6 +21,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\PriceConverter;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PriceConverter::class)]
 class PriceConverterTest extends TestCase
 {
     public static function dataProviderPriceConversion(): array

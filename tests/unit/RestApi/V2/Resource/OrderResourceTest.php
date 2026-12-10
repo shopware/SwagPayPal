@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\RestApi\V2\Resource;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
@@ -32,6 +33,7 @@ use Swag\PayPal\Util\Log\LogCode;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(OrderResource::class)]
 class OrderResourceTest extends TestCase
 {
     use GatewayTestBehaviour;

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Run\Administration;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -22,6 +23,7 @@ use Swag\PayPal\Pos\Run\Administration\SyncResetter;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(SyncResetter::class)]
 class SyncResetterTest extends TestCase
 {
     public function testResetSync(): void

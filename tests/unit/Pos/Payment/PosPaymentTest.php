@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Payment;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PosPayment::class)]
 class PosPaymentTest extends TestCase
 {
     public function testPaymentMethodNotUsable(): void

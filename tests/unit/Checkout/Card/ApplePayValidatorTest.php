@@ -7,8 +7,10 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\Card;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Card\ApplePayValidator;
 use Swag\PayPal\Checkout\Exception\MissingPayloadException;
@@ -17,6 +19,8 @@ use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 /**
  * @internal
  */
+#[Package('checkout')]
+#[CoversClass(ApplePayValidator::class)]
 class ApplePayValidatorTest extends AbstractCardValidatorTestCase
 {
     protected function setUp(): void

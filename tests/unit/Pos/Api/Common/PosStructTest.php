@@ -7,8 +7,10 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Api\Common;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Pos\Api\Common\PosStruct;
 use Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
 use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 
@@ -16,6 +18,7 @@ use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PosStruct::class)]
 class PosStructTest extends TestCase
 {
     use AssertArraySubsetTrait;

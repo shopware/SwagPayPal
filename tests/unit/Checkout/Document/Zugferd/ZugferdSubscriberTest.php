@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Checkout\Document\Zugferd;
 
 use horstoeko\zugferd\ZugferdDocumentBuilder;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Document\DocumentConfiguration;
@@ -28,6 +29,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ZugferdSubscriber::class)]
 class ZugferdSubscriberTest extends TestCase
 {
     #[DataProvider('dataProviderTransaction')]

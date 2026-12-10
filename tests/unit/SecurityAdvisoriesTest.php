@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\SecurityAdvisories;
@@ -15,6 +16,7 @@ use Swag\PayPal\SecurityAdvisories;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(SecurityAdvisories::class)]
 class SecurityAdvisoriesTest extends TestCase
 {
     public function testIsFixed(): void

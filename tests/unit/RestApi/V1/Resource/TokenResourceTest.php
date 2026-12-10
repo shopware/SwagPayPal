@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
@@ -18,6 +19,7 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(TokenResource::class)]
 class TokenResourceTest extends TestCase
 {
     use GatewayTestBehaviour;

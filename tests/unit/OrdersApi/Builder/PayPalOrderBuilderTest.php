@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
@@ -27,6 +28,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PayPalOrderBuilder::class)]
 class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
 {
     use VaultableOrderBuildTrait;

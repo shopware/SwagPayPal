@@ -63,6 +63,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @internal
  */
 #[Package('checkout'), CoversClass(InstallmentBannerSubscriber::class)]
+#[CoversClass(InstallmentBannerSubscriber::class)]
 class InstallmentBannerSubscriberTest extends TestCase
 {
     private const CART_TOTAL_PRICE = 123.45;

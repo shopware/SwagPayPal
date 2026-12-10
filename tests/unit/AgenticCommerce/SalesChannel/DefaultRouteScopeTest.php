@@ -7,7 +7,9 @@
 
 namespace Swag\PayPal\Test\Unit\AgenticCommerce\SalesChannel;
 
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CheckoutRoute;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
@@ -18,6 +20,8 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * @internal
  */
+#[Package('checkout')]
+#[CoversNothing]
 class DefaultRouteScopeTest extends TestCase
 {
     /**

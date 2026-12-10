@@ -1,3 +1,11 @@
 parameters:
     featureToggles:
         rawMessageInBaseline: false
+
+    shopware:
+        allowedUnitTestClassNamespaces:
+            - 'Swag\PayPal\Test\Unit\'
+            - 'Swag\PayPal\Test\DevOps\'
+            - 'Swag\PayPal\Test\Integration\Migration\'
+        kernelInUnitTestsEnabledNamespaces:
+            - 'Swag\PayPal\Test\Unit\'

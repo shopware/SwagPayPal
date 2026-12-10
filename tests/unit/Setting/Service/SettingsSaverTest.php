@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Setting\Service;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,7 @@ use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(SettingsSaver::class)]
 class SettingsSaverTest extends TestCase
 {
     use PayPalLogTrait;

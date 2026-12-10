@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Run;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -39,6 +40,7 @@ use Symfony\Component\Console\Output\NullOutput;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(AbstractPosCommand::class)]
 class PosCommandTest extends TestCase
 {
     private const INVALID_CHANNEL_ID = 'notASalesChannelId';

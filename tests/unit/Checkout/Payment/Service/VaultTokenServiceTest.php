@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\Payment\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Commercial\Subscription\Checkout\Cart\Recurring\SubscriptionRecurringDataStruct;
@@ -48,6 +49,7 @@ use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(VaultTokenService::class)]
 class VaultTokenServiceTest extends TestCase
 {
     public function testGetAvailableTokenFromSubscription(): void

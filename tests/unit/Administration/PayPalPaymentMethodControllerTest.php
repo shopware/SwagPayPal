@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Administration;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
@@ -27,6 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PayPalPaymentMethodController::class)]
 class PayPalPaymentMethodControllerTest extends TestCase
 {
     private SalesChannelRepoMock $salesChannelRepo;

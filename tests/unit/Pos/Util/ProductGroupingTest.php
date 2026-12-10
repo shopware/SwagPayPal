@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Util;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -19,6 +20,7 @@ use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ProductGrouping::class)]
 class ProductGroupingTest extends TestCase
 {
     public function testAddProduct(): void

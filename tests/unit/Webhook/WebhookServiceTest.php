@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Webhook;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
@@ -34,6 +35,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(WebhookService::class)]
 class WebhookServiceTest extends TestCase
 {
     use PayPalLogTrait;

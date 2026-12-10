@@ -19,6 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  */
 #[Package('checkout'), CoversClass(P24MethodData::class)]
+#[CoversClass(P24MethodData::class)]
 class P24MethodDataTest extends TestCase
 {
     private P24MethodData $p24MethodData;

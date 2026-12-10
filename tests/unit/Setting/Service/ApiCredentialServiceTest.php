@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Setting\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
@@ -19,6 +20,7 @@ use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ApiCredentialService::class)]
 class ApiCredentialServiceTest extends TestCase
 {
     use GatewayTestBehaviour;

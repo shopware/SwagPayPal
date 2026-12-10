@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Run;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\InvalidSalesChannelIdException;
@@ -36,6 +37,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PosSyncController::class)]
 class PosSyncControllerTest extends TestCase
 {
     private const INVALID_CHANNEL_ID = 'notASalesChannelId';

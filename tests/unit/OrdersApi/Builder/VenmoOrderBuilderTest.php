@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Venmo;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
@@ -18,6 +19,7 @@ use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(VenmoOrderBuilder::class)]
 class VenmoOrderBuilderTest extends AbstractOrderBuilderTestCase
 {
     use VaultableOrderBuildTrait;

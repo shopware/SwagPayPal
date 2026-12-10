@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\PUI\SalesChannel;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -25,6 +26,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PUIPaymentInstructionsRoute::class)]
 class PUIPaymentInstructionsRouteTest extends TestCase
 {
     private EntityRepository&MockObject $orderTransactionRepository;

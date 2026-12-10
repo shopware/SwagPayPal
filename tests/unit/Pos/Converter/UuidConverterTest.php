@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Converter;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -17,6 +18,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(UuidConverter::class)]
 class UuidConverterTest extends TestCase
 {
     public static function dataProviderUuidConversionToV1(): array

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Util;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -24,6 +25,7 @@ use Symfony\Component\Clock\NativeClock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(LogCleaner::class)]
 class LogCleanerTest extends TestCase
 {
     public function testLogCleanup(): void

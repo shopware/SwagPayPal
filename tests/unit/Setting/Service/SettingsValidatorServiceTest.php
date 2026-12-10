@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Setting\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
@@ -20,6 +21,7 @@ use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(SettingsValidationService::class)]
 class SettingsValidatorServiceTest extends TestCase
 {
     public function testValidateWithValidLiveSettings(): void

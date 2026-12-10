@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\Order\Shipping;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +36,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ShippingSubscriber::class)]
 class ShippingSubscriberTest extends TestCase
 {
     private const TEST_CODE = 'test_code';

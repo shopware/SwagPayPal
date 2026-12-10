@@ -5,6 +5,7 @@
          bootstrap="tests/TestBootstrap.php"
          defaultTestSuite="unit,integration"
          executionOrder="random"
+         failOnRisky="true"
          cacheDirectory=".phpunit.cache">
 
     <php>

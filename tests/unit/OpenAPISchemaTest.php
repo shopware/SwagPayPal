@@ -14,6 +14,7 @@ use Monolog\LogRecord;
 use OpenApi\Annotations\OpenApi;
 use OpenApi\Annotations\Operation;
 use OpenApi\Generator;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CheckoutRoute;
@@ -29,6 +30,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * @internal
  */
 #[Package('checkout')]
+#[CoversNothing]
 class OpenAPISchemaTest extends TestCase
 {
     public const IGNORED_ROUTES_WITHOUT_SCHEMA = [

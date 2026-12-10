@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Webhook\Exception;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(WebhookAlreadyExistsException::class)]
 class WebhookAlreadyExistsExceptionTest extends TestCase
 {
     public function testGetStatusCode(): void

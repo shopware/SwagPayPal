@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\Card;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -19,6 +20,7 @@ use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ACDCValidator::class)]
 class ACDCValidatorTest extends AbstractCardValidatorTestCase
 {
     protected function setUp(): void

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Converter;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -18,6 +19,7 @@ use Swag\PayPal\Pos\Exception\InvalidMediaTypeException;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(MediaConverter::class)]
 class MediaConverterTest extends TestCase
 {
     private const MEDIA_URL = 'https://via.placeholder.com/500x500';

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Dispute\Administration;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\InvalidSalesChannelIdException;
 use Shopware\Core\Framework\Log\Package;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(DisputeController::class)]
 class DisputeControllerTest extends TestCase
 {
     use GatewayTestBehaviour;

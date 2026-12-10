@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Storefront\Data;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
@@ -50,6 +51,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(FundingSubscriber::class)]
 class FundingSubscriberTest extends TestCase
 {
     private const TEST_CLIENT_ID = 'testClientId';

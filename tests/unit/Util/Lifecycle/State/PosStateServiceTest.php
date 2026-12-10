@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Util\Lifecycle\State;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
@@ -23,6 +24,7 @@ use Swag\PayPal\Util\Lifecycle\State\PosStateService;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PosStateService::class)]
 class PosStateServiceTest extends TestCase
 {
     private EntityRepository&MockObject $salesChannelRepository;

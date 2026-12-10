@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Storefront\Data\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -25,6 +26,7 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(VaultDataService::class)]
 class VaultDataServiceTest extends TestCase
 {
     public function testBuildDataWithNonVaultablePaymentMethod(): void

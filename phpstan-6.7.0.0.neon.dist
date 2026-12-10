@@ -26,6 +26,9 @@ parameters:
         illegalConstructorMethodCall: false
 
     ignoreErrors:
+        - # Shopware 6.7.0.0 only treats its own test namespaces as unit tests
+            identifier: shopware.unexpectedTestCovers
+
         - message: '#.* method_exists\(\) with Shopware\\Core\\Checkout\\Order\\OrderEntity .*#'
           identifier: function.impossibleType
           paths:

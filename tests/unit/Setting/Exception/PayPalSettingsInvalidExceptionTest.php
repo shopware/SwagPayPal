@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Setting\Exception;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PayPalSettingsInvalidException::class)]
 class PayPalSettingsInvalidExceptionTest extends TestCase
 {
     public function testGetStatusCode(): void

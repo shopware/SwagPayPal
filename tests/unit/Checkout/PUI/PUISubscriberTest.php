@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Checkout\PUI;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -39,6 +40,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PUISubscriber::class)]
 class PUISubscriberTest extends TestCase
 {
     private PUISubscriber $subscriber;

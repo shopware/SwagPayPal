@@ -21,6 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  */
 #[Package('checkout'), CoversClass(ACDCMethodData::class)]
+#[CoversClass(ACDCMethodData::class)]
 class ACDCMethodDataTest extends TestCase
 {
     private ACDCMethodData $acdcMethodData;

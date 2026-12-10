@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Storefront\Data\Service;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
@@ -36,6 +37,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ApplePayCheckoutDataService::class)]
 class ApplePayCheckoutDataServiceTest extends TestCase
 {
     use CartTrait;

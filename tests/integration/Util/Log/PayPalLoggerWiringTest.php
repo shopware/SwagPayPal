@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Integration\Util\Log;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\LogRecord;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -26,7 +25,6 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
-#[CoversNothing]
 class PayPalLoggerWiringTest extends TestCase
 {
     use KernelTestBehaviour;

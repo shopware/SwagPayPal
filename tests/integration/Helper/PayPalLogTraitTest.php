@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Integration\Helper;
 use Monolog\Level;
 use Monolog\Logger;
 use PHPUnit\Framework\AssertionFailedError;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -22,7 +21,6 @@ use Swag\PayPal\Util\Log\LogCode;
  * @internal
  */
 #[Package('checkout')]
-#[CoversNothing]
 class PayPalLogTraitTest extends TestCase
 {
     use KernelTestBehaviour;

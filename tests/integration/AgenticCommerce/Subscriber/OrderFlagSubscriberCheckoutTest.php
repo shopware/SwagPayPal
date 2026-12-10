@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Test\Integration\AgenticCommerce\Subscriber;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -17,7 +16,6 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
-use Swag\PayPal\AgenticCommerce\Subscriber\OrderFlagSubscriber;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\FullCheckoutTrait;
 
@@ -25,7 +23,6 @@ use Swag\PayPal\Test\Helper\FullCheckoutTrait;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(OrderFlagSubscriber::class)]
 class OrderFlagSubscriberCheckoutTest extends TestCase
 {
     use FullCheckoutTrait;

@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Setting\Service;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -38,6 +39,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(MerchantIntegrationsService::class)]
 class MerchantIntegrationsServiceTest extends TestCase
 {
     use GatewayTestBehaviour;

@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Webhook\Registration;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -44,6 +45,7 @@ use Symfony\Component\Routing\RouterInterface;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(WebhookSubscriber::class)]
 class WebhookSubscriberTest extends TestCase
 {
     use GatewayTestBehaviour;

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Reporting\Subscriber;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -40,6 +41,7 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(OrderTransactionSubscriber::class)]
 class OrderTransactionSubscriberTest extends TestCase
 {
     private PaymentMethodDataRegistry&MockObject $methodDataRegistry;

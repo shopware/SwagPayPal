@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Test\Integration\Util\Lifecycle\Installer;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -20,7 +19,6 @@ use Swag\PayPal\Util\Lifecycle\Installer\TableInstaller;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(TableInstaller::class)]
 class TableInstallerTest extends TestCase
 {
     private const TABLES = [

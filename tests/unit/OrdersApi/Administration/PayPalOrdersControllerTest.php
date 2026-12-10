@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\OrdersApi\Administration;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -52,6 +53,7 @@ use Symfony\Component\HttpFoundation\Response;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PayPalOrdersController::class)]
 class PayPalOrdersControllerTest extends TestCase
 {
     use GatewayTestBehaviour;

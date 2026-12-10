@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Util;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -20,6 +21,7 @@ use Swag\PayPal\Util\Log\Log;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(LocaleCodeProvider::class)]
 class LocaleCodeProviderTest extends TestCase
 {
     use PayPalLogTrait;

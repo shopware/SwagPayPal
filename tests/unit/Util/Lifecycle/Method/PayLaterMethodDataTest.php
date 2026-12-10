@@ -23,6 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  */
 #[Package('checkout'), CoversClass(PayLaterMethodData::class)]
+#[CoversClass(PayLaterMethodData::class)]
 class PayLaterMethodDataTest extends TestCase
 {
     private PayLaterMethodData $payLaterMethodData;

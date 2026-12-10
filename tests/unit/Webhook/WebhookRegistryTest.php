@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Webhook;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
@@ -18,6 +19,7 @@ use Swag\PayPal\Webhook\WebhookRegistry;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(WebhookRegistry::class)]
 class WebhookRegistryTest extends TestCase
 {
     public function testGetWebhookHandler(): void

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Storefront;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(RequestSubscriber::class)]
 class RequestSubscriberTest extends TestCase
 {
     public function testGetSubscribedEvents(): void

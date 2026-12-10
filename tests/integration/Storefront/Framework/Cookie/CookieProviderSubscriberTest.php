@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Test\Integration\Storefront\Framework\Cookie;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
@@ -27,7 +26,6 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(CookieProviderSubscriber::class)]
 class CookieProviderSubscriberTest extends TestCase
 {
     use IntegrationTestBehaviour;

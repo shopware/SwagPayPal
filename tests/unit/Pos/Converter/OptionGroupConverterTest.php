@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Converter;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionCollection;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionEntity;
@@ -23,6 +24,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(OptionGroupConverter::class)]
 class OptionGroupConverterTest extends TestCase
 {
     public function testConvert(): void

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
@@ -20,6 +21,7 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(DisputeResource::class)]
 class DisputeResourceTest extends TestCase
 {
     use GatewayTestBehaviour;

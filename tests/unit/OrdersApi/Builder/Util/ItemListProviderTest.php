@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder\Util;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -36,6 +37,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ItemListProvider::class)]
 class ItemListProviderTest extends TestCase
 {
     public function testNestedLineItems(): void

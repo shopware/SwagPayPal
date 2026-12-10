@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Util\Lifecycle;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -19,6 +20,7 @@ use Swag\PayPal\Util\Lifecycle\State\PosStateService;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(ActivateDeactivate::class)]
 class ActivateDeactivateTest extends TestCase
 {
     public function testActivateActivatesPaymentMethodsAndAddsSalesChannelTypes(): void

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\Webhook\Handler;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -35,6 +36,7 @@ use Swag\PayPal\Webhook\WebhookEventTypes;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(VaultPaymentTokenCreated::class)]
 class VaultPaymentTokenCreatedTest extends TestCase
 {
     public function testGetEventType(): void

@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\PaymentsApi\Administration;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderCollection;
@@ -35,6 +36,7 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(PayPalPaymentController::class)]
 class PayPalPaymentControllerTest extends TestCase
 {
     use GatewayTestBehaviour;

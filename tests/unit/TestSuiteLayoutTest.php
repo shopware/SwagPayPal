@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit;
 
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Finder\Finder;
@@ -15,6 +16,7 @@ use Symfony\Component\Finder\Finder;
  * @internal
  */
 #[Package('checkout')]
+#[CoversNothing]
 class TestSuiteLayoutTest extends TestCase
 {
     public function testEveryTestBelongsToATestSuite(): void

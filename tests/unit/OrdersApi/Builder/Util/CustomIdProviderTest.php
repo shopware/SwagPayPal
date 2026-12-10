@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder\Util;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Commercial\SwagCommercial;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -26,6 +27,7 @@ use Swag\PayPal\SwagPayPal;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(CustomIdProvider::class)]
 class CustomIdProviderTest extends TestCase
 {
     public function testCustomId(): void
