@@ -20,7 +20,8 @@ $kernel = require $pluginRootPath . '/tests/PHPStanBootstrap.php';
 $plugins = $kernel->getPluginLoader()->getPluginInstances();
 
 $shopwareVersion = $kernel->getContainer()->getParameter('kernel.shopware_version');
-$shopwareVersion = $shopwareVersion === Kernel::SHOPWARE_FALLBACK_VERSION ? 'trunk' : $shopwareVersion;
+// A trunk checkout installed by Composer reports its branch alias, e.g. "6.7.9999999.9999999-dev", not the fallback
+$shopwareVersion = $shopwareVersion === Kernel::SHOPWARE_FALLBACK_VERSION || \str_contains($shopwareVersion, '9999999') ? 'trunk' : $shopwareVersion;
 echo \sprintf('Identified shopware version "%s"' . \PHP_EOL, $shopwareVersion);
 
 $versionedConfig = \sprintf('%s/phpstan-%s.neon.dist', $pluginRootPath, $shopwareVersion);
