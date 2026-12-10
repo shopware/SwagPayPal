@@ -14,6 +14,7 @@ use Swag\PayPal\Pos\Api\Exception\PosApiException;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Util\Log\Log;
 
 #[Package('checkout')]
@@ -23,15 +24,19 @@ class OutdatedUpdater
 
     private LoggerInterface $logger;
 
+    private VariantInventoryCleaner $inventoryCleaner;
+
     /**
      * @internal
      */
     public function __construct(
         ProductResource $productResource,
         LoggerInterface $logger,
+        VariantInventoryCleaner $inventoryCleaner,
     ) {
         $this->productResource = $productResource;
         $this->logger = $logger;
+        $this->inventoryCleaner = $inventoryCleaner;
     }
 
     public function update(ProductGroupingCollection $productGroupings, ProductContext $productContext): void
@@ -46,6 +51,7 @@ class OutdatedUpdater
                 try {
                     $this->productResource->updateProduct($productContext->getPosSalesChannel(), $product);
                     $productContext->changeProduct($shopwareProduct, $product);
+                    $this->inventoryCleaner->removeVariantsLeftOut($productGrouping, $productContext);
                     $this->logger->info('Product updated', ['product' => $shopwareProduct]);
                 } catch (PosApiException $e) {
                     if ($e->getApiError()->getErrorType() === PosApiError::ERROR_TYPE_ENTITY_NOT_FOUND) {

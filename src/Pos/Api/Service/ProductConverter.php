@@ -13,7 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Swag\PayPal\Pos\Api\Exception\PosConversionException;
 use Swag\PayPal\Pos\Api\Product;
-use Swag\PayPal\Pos\Api\Product\VariantOptionDefinitions\Definition;
 use Swag\PayPal\Pos\Api\Service\Converter\CategoryConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
@@ -106,14 +105,16 @@ class ProductConverter
             } else {
                 $product->setVariantOptionDefinitions($this->optionGroupConverter->convertFromVariants(...$product->getVariants()));
             }
+
+            $this->removeUnusedOptionValues($product);
+
+            if ($this->hasInvalidVariants($product)) {
+                throw new PosConversionException('product', 'Variant options do not match the configurator options or are not unique');
+            }
         }
 
         if (\count($product->getVariants()) === 0) {
             $product->addVariant($this->variantConverter->convert($shopwareProduct, $currency, $productContext));
-        }
-
-        if ($this->hasInvalidVariants($product)) {
-            throw new PosConversionException('product', 'Count of variants does not match configurator options');
         }
 
         $product->setMetadata($this->metadataGenerator->generate());
@@ -121,15 +122,77 @@ class ProductConverter
         return $product;
     }
 
-    private function hasInvalidVariants(Product $product): bool
+    private function removeUnusedOptionValues(Product $product): void
     {
-        $validVariantCount = 1;
-        /** @var Definition[] $definitions */
-        $definitions = $product->getVariantOptionDefinitions()?->getDefinitions() ?? [];
-        foreach ($definitions as $definition) {
-            $validVariantCount *= \count($definition->getProperties());
+        $definitions = $product->getVariantOptionDefinitions();
+        if ($definitions === null) {
+            return;
         }
 
-        return $validVariantCount !== \count($product->getVariants());
+        $usedValues = [];
+        foreach ($product->getVariants() as $variant) {
+            foreach ($variant->getOptions() ?? [] as $option) {
+                $usedValues[$option->getName()][$option->getValue()] = true;
+            }
+        }
+
+        $remainingDefinitions = [];
+        foreach ($definitions->getDefinitions() as $definition) {
+            $used = $usedValues[$definition->getName()] ?? [];
+            $seenValues = [];
+            $properties = [];
+            foreach ($definition->getProperties() as $property) {
+                $value = $property->getValue();
+                if (!isset($used[$value]) || isset($seenValues[$value])) {
+                    continue;
+                }
+
+                $seenValues[$value] = true;
+                $properties[] = $property;
+            }
+
+            $definition->setProperties($properties);
+
+            if ($properties !== []) {
+                $remainingDefinitions[] = $definition;
+            }
+        }
+
+        $definitions->setDefinitions($remainingDefinitions);
+    }
+
+    private function hasInvalidVariants(Product $product): bool
+    {
+        $knownValues = [];
+        foreach ($product->getVariantOptionDefinitions()?->getDefinitions() ?? [] as $definition) {
+            if (isset($knownValues[$definition->getName()])) {
+                return true;
+            }
+
+            foreach ($definition->getProperties() as $property) {
+                $knownValues[$definition->getName()][$property->getValue()] = true;
+            }
+        }
+
+        if ($knownValues === []) {
+            return true;
+        }
+
+        foreach ($product->getVariants() as $variant) {
+            $usedNames = [];
+            foreach ($variant->getOptions() ?? [] as $option) {
+                if (isset($usedNames[$option->getName()]) || !isset($knownValues[$option->getName()][$option->getValue()])) {
+                    return true;
+                }
+
+                $usedNames[$option->getName()] = true;
+            }
+
+            if (\count($usedNames) !== \count($knownValues)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
