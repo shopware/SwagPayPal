@@ -32,6 +32,7 @@ class LogCodeTest extends TestCase
             'STOREFRONT_BUYER_CANCELLED' => BrowserErrorCode::USER_CANCELLED,
             'STOREFRONT_PAYMENT_DECLINED' => BrowserErrorCode::DECLINED,
             'STOREFRONT_SCRIPT_FAILED' => BrowserErrorCode::SCRIPT,
+            'STOREFRONT_SCRIPT_NOT_LOADED' => BrowserErrorCode::SCRIPT_NOT_LOADED,
         ];
 
         $constants = (new \ReflectionClass(LogCode::class))->getConstants();
