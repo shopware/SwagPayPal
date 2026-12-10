@@ -1,0 +1,32 @@
+name: downstream
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rufus:
+    name: Rufus
+    # Rufus runs this code with its own credentials, so only branches of this repository may start it.
+    # Forks and Dependabot get no OIDC token anyway; their changes are checked in the merge queue.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ${{ github.event.repository.private && format('runs-on={0}/runner=sw-amd64', github.run_id) || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: runs-on/action@dfae4d98c5537a0dc7bbb7e6b9211f30ba240f6d # v2.4.0
+      - name: Run the PayPal tests of Rufus
+        uses: shopware/github-actions/downstream@main
+        with:
+          repo: shopware/Rufus
+          workflow: paypal-downstream.yml
+          # SaaS ships Rufus trunk, so Rufus has to handle the change before it merges here
+          ref: trunk
+          identity: paypal-upstream
+          timeout: 45m
+          poll_interval: 1m
