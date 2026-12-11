@@ -22,7 +22,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @internal
  */
 #[Package('checkout'), CoversClass(PUIMethodData::class)]
-#[CoversClass(PUIMethodData::class)]
 class PUIMethodDataTest extends TestCase
 {
     /**
