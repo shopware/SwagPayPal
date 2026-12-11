@@ -32,7 +32,8 @@ use Swag\PayPal\Util\Availability\AvailabilityContextBuilder;
 /**
  * @internal
  */
-#[Package('checkout'), CoversClass(AvailabilityContextBuilder::class)]
+#[Package('checkout')]
+#[CoversClass(AvailabilityContextBuilder::class)]
 class AvailabilityContextBuilderTest extends TestCase
 {
     public function testBuildFromCart(): void

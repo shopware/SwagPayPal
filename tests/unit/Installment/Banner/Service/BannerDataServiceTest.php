@@ -38,7 +38,8 @@ use Symfony\Component\Routing\RouterInterface;
 /**
  * @internal
  */
-#[Package('checkout'), CoversClass(BannerDataService::class)]
+#[Package('checkout')]
+#[CoversClass(BannerDataService::class)]
 class BannerDataServiceTest extends TestCase
 {
     private MockObject&LocaleCodeProvider $localeCodeProvider;
