@@ -24,7 +24,7 @@ use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
  * @internal
  */
 #[Package('checkout')]
-class DeletedUpdaterTestProductSync extends AbstractTestProductSync
+class DeletedUpdaterTest extends AbstractTestProductSync
 {
     private ProductContextMock $productContext;
 
@@ -66,10 +66,10 @@ class DeletedUpdaterTestProductSync extends AbstractTestProductSync
             new UuidConverter()
         );
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::once())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('info');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->once())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('info');
 
         $updater->update([], $this->productContext);
 
@@ -85,10 +85,10 @@ class DeletedUpdaterTestProductSync extends AbstractTestProductSync
             new UuidConverter()
         );
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
-        $this->logger->expects(static::never())->method('info');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
+        $this->logger->expects($this->never())->method('info');
 
         $updater->update([$this->posProductEntity->getProductId()], $this->productContext);
 
@@ -112,7 +112,7 @@ class DeletedUpdaterTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->logger->expects(static::once())->method('error');
+        $this->logger->expects($this->once())->method('error');
         $updater->update([], $this->productContext);
     }
 }

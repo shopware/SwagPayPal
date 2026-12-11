@@ -26,7 +26,7 @@ use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
  * @internal
  */
 #[Package('checkout')]
-class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
+class UnsyncedCheckerTest extends AbstractTestProductSync
 {
     private ProductContextMock $productContext;
 
@@ -72,8 +72,8 @@ class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
 
         $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
 
-        $this->productResource->expects(static::once())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('info');
+        $this->productResource->expects($this->once())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('info');
         $updater->checkForUnsynced([], $this->productContext);
     }
 
@@ -83,7 +83,7 @@ class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
 
         $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
 
-        $this->productResource->expects(static::never())->method('deleteProducts');
+        $this->productResource->expects($this->never())->method('deleteProducts');
         $updater->checkForUnsynced([$this->posProductEntity->getProductId()], $this->productContext);
     }
 
@@ -94,7 +94,7 @@ class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
 
         $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
 
-        $this->productResource->expects(static::never())->method('deleteProducts');
+        $this->productResource->expects($this->never())->method('deleteProducts');
         $updater->checkForUnsynced([], $this->productContext);
     }
 
@@ -105,7 +105,7 @@ class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
 
         $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
 
-        $this->productResource->expects(static::never())->method('deleteProducts');
+        $this->productResource->expects($this->never())->method('deleteProducts');
         $updater->checkForUnsynced([], $this->productContext);
     }
 
@@ -123,7 +123,7 @@ class UnsyncedCheckerTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->logger->expects(static::once())->method('warning');
+        $this->logger->expects($this->once())->method('warning');
         $updater->checkForUnsynced([], $this->productContext);
     }
 }

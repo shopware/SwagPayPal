@@ -48,4 +48,21 @@ class TestSuiteLayoutTest extends TestCase
 
         static::assertSame([], $mismatches, 'Tests are namespaced Swag\PayPal\Test\Unit\… or Swag\PayPal\Test\Integration\… following their path');
     }
+
+    public function testEveryTestCaseFileEndsInTest(): void
+    {
+        $misnamed = [];
+        foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName(['*Test.php', 'TestBootstrap.php']);
+
+            foreach ($finder as $file) {
+                $class = 'Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
+                if (\class_exists($class) && \is_subclass_of($class, TestCase::class) && !(new \ReflectionClass($class))->isAbstract()) {
+                    $misnamed[] = $directory . '/' . $file->getRelativePathname();
+                }
+            }
+        }
+
+        static::assertSame([], $misnamed, 'PHPUnit only runs test cases in files ending in Test.php');
+    }
 }
