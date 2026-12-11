@@ -5,15 +5,15 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Webhook;
+namespace Swag\PayPal\Test\Unit\Webhook;
 
 use Monolog\Level;
 use Monolog\LogRecord;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
@@ -22,7 +22,6 @@ use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\WebhookServiceMock;
-use Swag\PayPal\Test\Unit\Webhook\WebhookServiceTest;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
@@ -38,10 +37,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(WebhookController::class)]
 class WebhookControllerTest extends TestCase
 {
-    use IntegrationTestBehaviour;
-
     use PayPalLogTrait;
 
     public const THROW_PAYPAL_API_EXCEPTION = 'executeWebhookThrowsPayPalApiException';

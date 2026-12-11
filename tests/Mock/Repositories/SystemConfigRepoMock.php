@@ -18,7 +18,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigEntity;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Integration\Webhook\WebhookControllerTest;
+use Swag\PayPal\Test\Unit\Webhook\WebhookControllerTest;
 use Swag\PayPal\Test\Unit\Webhook\WebhookServiceTest;
 
 /**

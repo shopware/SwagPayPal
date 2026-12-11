@@ -5,15 +5,15 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Run;
+namespace Swag\PayPal\Test\Unit\Pos\Run;
 
 use Doctrine\DBAL\Connection;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunEntity;
@@ -37,10 +37,11 @@ use Symfony\Component\Clock\NativeClock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(CleanUpLogTaskHandler::class)]
+#[CoversClass(CompleteSyncTaskHandler::class)]
+#[CoversClass(InventorySyncTaskHandler::class)]
 class ScheduledTaskTest extends TestCase
 {
-    use IntegrationTestBehaviour;
-
     public function testCompleteSync(): void
     {
         $salesChannelRepoMock = new SalesChannelRepoMock();

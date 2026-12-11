@@ -41,7 +41,7 @@ parameters:
         - identifier: symplify.noDynamicName
           paths:
             - src/Pos/Api/Common/PosStruct.php
-            - tests/integration/OrdersApi/Builder/APMOrderBuilderTest.php
+            - tests/unit/OrdersApi/Builder/APMOrderBuilderTest.php
             - tests/unit/Pos/Run/PosSyncControllerTest.php
             - tests/integration/Storefront/Controller/ApplePayControllerTest.php
             - tests/integration/Storefront/Data/CheckoutSubscriberTest.php

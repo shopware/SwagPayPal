@@ -5,8 +5,9 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\OrdersApi\Builder;
+namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -14,7 +15,6 @@ use Shopware\Core\Checkout\Customer\Exception\AddressNotFoundException;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\AbstractAPMPaymentSource;
@@ -46,7 +46,6 @@ use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\SalesChannelContextTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
@@ -59,11 +58,10 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(AbstractAPMOrderBuilder::class)]
 class APMOrderBuilderTest extends TestCase
 {
-    use IntegrationTestBehaviour;
     use PaymentTransactionTrait;
-    use SalesChannelContextTrait;
     use ServicesTrait;
 
     private const TEST_FIRST_NAME = 'FirstName';
