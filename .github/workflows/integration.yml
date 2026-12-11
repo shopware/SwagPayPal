@@ -158,7 +158,7 @@ jobs:
 
       - name: Run PHPUnit
         working-directory: custom/plugins/SwagPayPal
-        run: composer phpunit -- --testsuite integration --coverage-cobertura cobertura.xml --coverage-text --only-summary-for-coverage-text
+        run: composer phpunit:integration -- --coverage-cobertura cobertura.xml --coverage-text --only-summary-for-coverage-text
 
   acceptance:
     needs: test-install-zip
