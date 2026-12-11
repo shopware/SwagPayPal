@@ -28,7 +28,7 @@ use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
  * @internal
  */
 #[Package('checkout')]
-class OutdatedUpdaterTestProductSync extends AbstractTestProductSync
+class OutdatedUpdaterTest extends AbstractTestProductSync
 {
     private ProductContextMock $productContext;
 
@@ -71,10 +71,10 @@ class OutdatedUpdaterTestProductSync extends AbstractTestProductSync
         $updater = new OutdatedUpdater($this->productResource, $this->logger);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::once())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('info');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->once())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('info');
 
         $updater->update($this->productGroupingCollection, $this->productContext);
 
@@ -96,10 +96,10 @@ class OutdatedUpdaterTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::once())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
-        $this->logger->expects(static::once())->method('notice');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->once())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
+        $this->logger->expects($this->once())->method('notice');
 
         $updater->update($this->productGroupingCollection, $this->productContext);
 
@@ -120,7 +120,7 @@ class OutdatedUpdaterTestProductSync extends AbstractTestProductSync
             new PosApiException($error)
         );
 
-        $this->logger->expects(static::once())->method('error');
+        $this->logger->expects($this->once())->method('error');
         $updater->update($this->productGroupingCollection, $this->productContext);
     }
 
@@ -138,9 +138,9 @@ class OutdatedUpdaterTestProductSync extends AbstractTestProductSync
         $updater = new OutdatedUpdater($this->productResource, $this->logger);
         $this->productContext->setUpdateStatus($unwantedStatus);
 
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('deleteProducts');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('deleteProducts');
 
         $updater->update($this->productGroupingCollection, $this->productContext);
 
