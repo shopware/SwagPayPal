@@ -34,7 +34,7 @@ use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
  * @internal
  */
 #[Package('checkout')]
-class ProductSyncerTestProductSync extends AbstractTestProductSync
+class ProductSyncerTest extends AbstractTestProductSync
 {
     private MockObject $productContextFactory;
 
@@ -98,11 +98,11 @@ class ProductSyncerTestProductSync extends AbstractTestProductSync
 
         $product = $this->getProduct();
 
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productContextFactory->expects(static::exactly(2))->method('commit');
-        $this->newUpdater->expects(static::once())->method('update');
-        $this->outdatedUpdater->expects(static::once())->method('update');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productContextFactory->expects($this->exactly(2))->method('commit');
+        $this->newUpdater->expects($this->once())->method('update');
+        $this->outdatedUpdater->expects($this->once())->method('update');
 
         $this->pruductSyncer->sync(new ProductCollection([$product]), $this->salesChannel, $context);
 
@@ -116,11 +116,11 @@ class ProductSyncerTestProductSync extends AbstractTestProductSync
 
         $product = $this->getProduct();
 
-        $this->productResource->expects(static::never())->method('updateProduct');
-        $this->productResource->expects(static::never())->method('createProduct');
-        $this->productContextFactory->expects(static::once())->method('commit');
-        $this->deletedUpdater->expects(static::once())->method('update');
-        $this->unsyncedChecker->expects(static::once())->method('checkForUnsynced');
+        $this->productResource->expects($this->never())->method('updateProduct');
+        $this->productResource->expects($this->never())->method('createProduct');
+        $this->productContextFactory->expects($this->once())->method('commit');
+        $this->deletedUpdater->expects($this->once())->method('update');
+        $this->unsyncedChecker->expects($this->once())->method('checkForUnsynced');
 
         $this->pruductSyncer->cleanUp([$product->getId()], $this->salesChannel, $context);
 

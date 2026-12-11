@@ -28,7 +28,7 @@ use Swag\PayPal\Test\Pos\Mock\Repositories\PosProductRepoMock;
  * @internal
  */
 #[Package('checkout')]
-class ProductContextFactoryTestProductSync extends AbstractTestProductSync
+class ProductContextFactoryTest extends AbstractTestProductSync
 {
     private const IMAGE_MEDIA_ID_EXISTING = 'existingMediaId';
     private const IMAGE_MEDIA_ID_NEW = 'newMediaId';

@@ -28,7 +28,7 @@ use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelProductRepoMock;
  * @internal
  */
 #[Package('checkout')]
-class ProductSelectionTestProductSync extends AbstractTestProductSync
+class ProductSelectionTest extends AbstractTestProductSync
 {
     private SalesChannelProductRepoMock $productRepository;
 
@@ -46,7 +46,7 @@ class ProductSelectionTestProductSync extends AbstractTestProductSync
         $productContextFactory = $this->createMock(ProductContextFactory::class);
         $productContextFactory->method('getContext')->willReturn($productContext);
 
-        $productStreamBuilder = $this->createStub(ProductStreamBuilder::class);
+        $productStreamBuilder = static::createStub(ProductStreamBuilder::class);
         $productStreamBuilder->method('buildFilters')->willReturn(
             [new NotFilter(NotFilter::CONNECTION_AND, [
                 new EqualsFilter('id', null),
