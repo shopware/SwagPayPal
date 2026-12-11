@@ -28,9 +28,10 @@ class WebhookSignatureValidator
     public const HEADER_AUTH_ALGO = 'paypal-auth-algo';
 
     /**
+     * PayPal resends a failed delivery for 3 days with its original transmission time, one day is added as a margin.
      * Deliveries further apart from the current time are rejected, so a captured delivery can't be replayed later on
      */
-    public const MAX_TRANSMISSION_TIME_DRIFT = 300;
+    public const MAX_TRANSMISSION_TIME_DRIFT = 4 * 24 * 60 * 60;
 
     private const DEFAULT_AUTH_ALGO = 'SHA256withRSA';
 

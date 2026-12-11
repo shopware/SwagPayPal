@@ -173,7 +173,7 @@ class WebhookSignatureValidatorTest extends TestCase
 
         $this->expectExceptionObject(WebhookSignatureException::invalidHeader(
             WebhookSignatureValidator::HEADER_TRANSMISSION_TIME,
-            'Deviates more than 300 seconds from the current time',
+            \sprintf('Deviates more than %d seconds from the current time', WebhookSignatureValidator::MAX_TRANSMISSION_TIME_DRIFT),
         ));
 
         $validator->validate($this->createRequest(), [self::WEBHOOK_ID]);
@@ -185,6 +185,7 @@ class WebhookSignatureValidatorTest extends TestCase
     public static function clockWithinDriftProvider(): iterable
     {
         yield 'delivery at the maximum age' => [WebhookSignatureValidator::MAX_TRANSMISSION_TIME_DRIFT];
+        yield 'retry of a failed delivery after 3 days' => [3 * 24 * 60 * 60];
         yield 'delivery at the maximum time in the future' => [-WebhookSignatureValidator::MAX_TRANSMISSION_TIME_DRIFT];
     }
 
