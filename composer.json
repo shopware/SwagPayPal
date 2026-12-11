@@ -77,6 +77,8 @@
             "cd src/Resources/app/storefront && ../../../../../../../src/Storefront/Resources/app/storefront/node_modules/.bin/stylelint --config ../../../../../../../src/Storefront/Resources/app/storefront/stylelint.config.js ./src/scss"
         ],
         "phpunit": "../../../vendor/bin/phpunit",
+        "phpunit:unit": "../../../vendor/bin/phpunit --testsuite unit --bootstrap tests/unit/TestBootstrap.php --fail-on-empty-test-suite",
+        "phpunit:integration": "../../../vendor/bin/phpunit --testsuite integration --fail-on-empty-test-suite",
         "phpunit:devops": "../../../vendor/bin/phpunit --testsuite devops --bootstrap ../../../vendor/autoload.php --fail-on-empty-test-suite",
         "phpstan": [
             "php bin/phpstan-config-generator.php",
@@ -99,6 +101,8 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Swag\\PayPal\\Test\\Integration\\": "tests/integration/",
+            "Swag\\PayPal\\Test\\Unit\\": "tests/unit/",
             "Swag\\PayPal\\Test\\": "tests/"
         }
     },

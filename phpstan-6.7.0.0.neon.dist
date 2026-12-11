@@ -26,11 +26,14 @@ parameters:
         illegalConstructorMethodCall: false
 
     ignoreErrors:
+        - # Shopware 6.7.0.0 only treats its own test namespaces as unit tests
+            identifier: shopware.unexpectedTestCovers
+
         - message: '#.* method_exists\(\) with Shopware\\Core\\Checkout\\Order\\OrderEntity .*#'
           identifier: function.impossibleType
           paths:
-            - tests/Checkout/Document/Zugferd/ZugferdSubscriberTest.php
-            - tests/AgenticCommerce/SalesChannel/CheckoutRouteTest.php
+            - tests/unit/Checkout/Document/Zugferd/ZugferdSubscriberTest.php
+            - tests/unit/AgenticCommerce/SalesChannel/CheckoutRouteTest.php
 
         - identifier: symplify.noDynamicName
           path: tests/Pos/Mock/MessageBusMock.php
@@ -38,50 +41,50 @@ parameters:
         - identifier: symplify.noDynamicName
           paths:
             - src/Pos/Api/Common/PosStruct.php
-            - tests/OrdersApi/Builder/APMOrderBuilderTest.php
-            - tests/Pos/Run/PosSyncControllerTest.php
-            - tests/Storefront/Controller/ApplePayControllerTest.php
-            - tests/Storefront/Data/CheckoutSubscriberTest.php
+            - tests/unit/OrdersApi/Builder/APMOrderBuilderTest.php
+            - tests/unit/Pos/Run/PosSyncControllerTest.php
+            - tests/integration/Storefront/Controller/ApplePayControllerTest.php
+            - tests/integration/Storefront/Data/CheckoutSubscriberTest.php
 
         - message: '#^Class Shopware\\Core\\Checkout\\Payment\\Cart\\Error\\PaymentMethodBlockedError constructor invoked with 3 parameters, 1\-2 required\.$#'
           identifier: arguments.count
           count: 1
-          path: tests/AgenticCommerce/Validation/ValidationIssuesTest.php
+          path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
 
         - message: '#^Class Shopware\\Core\\Checkout\\Shipping\\Cart\\Error\\ShippingMethodBlockedError constructor invoked with 3 parameters, 1 required\.$#'
           identifier: arguments.count
           count: 1
-          path: tests/AgenticCommerce/Validation/ValidationIssuesTest.php
+          path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
 
         - message: '#^Class Shopware\\Storefront\\Checkout\\Cart\\Error\\PaymentMethodChangedError constructor invoked with 5 parameters, 2 required\.$#'
           identifier: arguments.count
           count: 1
-          path: tests/AgenticCommerce/Validation/ValidationIssuesTest.php
+          path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
 
         - message: '#^Class Shopware\\Storefront\\Checkout\\Cart\\Error\\ShippingMethodChangedError constructor invoked with 5 parameters, 2 required\.$#'
           identifier: arguments.count
           count: 1
-          path: tests/AgenticCommerce/Validation/ValidationIssuesTest.php
+          path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
 
         - identifier: arguments.count
           message: '#.*PaymentMethodBlockedError.*#'
           paths:
               - src/Checkout/Cart/Validation/CartValidator.php
-              - tests/Checkout/PUI/PUISubscriberTest.php
-              - tests/Storefront/Data/CheckoutSubscriberTest.php
+              - tests/unit/Checkout/PUI/PUISubscriberTest.php
+              - tests/integration/Storefront/Data/CheckoutSubscriberTest.php
 
         - identifier: argument.type
           message: '#Shopware\\Core\\Framework\\Struct\\Struct::addExtension\(\) expects Shopware\\Core\\Framework\\Struct\\Struct.*PlanIntervalMappingStruct.*given.#'
           paths:
-            - tests/Checkout/Payment/Service/VaultTokenServiceTest.php
-            - tests/Util/Availability/AvailabilityContextBuilderTest.php
+            - tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
+            - tests/unit/Util/Availability/AvailabilityContextBuilderTest.php
 
         - message: '#PHPDoc tag .* but class Shopware\\Core\\Framework\\DataAbstractionLayer\\Search\\(Criteria|IdSearchResult) is not generic.#'
           paths:
             - src/Pos/Run/Administration/SyncResetter.php
             - src/Pos/Sync/ImageSyncer.php
             - tests/Mock/Repositories/AbstractRepoMock.php
-            - tests/Pos/Run/Administration/SyncResetterTest.php
+            - tests/unit/Pos/Run/Administration/SyncResetterTest.php
 
         - message: '#Parameter .* \$ids of method Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityRepository.*::delete\(\)#'
           paths:
@@ -91,9 +94,9 @@ parameters:
         - message: '#Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct#'
           paths:
             - src/Checkout/Payment/Service/VaultTokenService.php
-            - tests/Checkout/Method/ACDCHandlerTest.php
-            - tests/Checkout/Method/VenmoHandlerTest.php
-            - tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+            - tests/unit/Checkout/Method/ACDCHandlerTest.php
+            - tests/integration/Checkout/Method/VenmoHandlerTest.php
+            - tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
         - message: '#(Call to an undefined method.*)?Shopware\\Core\\Framework\\Struct\\Struct::(all|getExtensionOfType)\(\).*(, string given)?#'
           paths:
@@ -103,26 +106,26 @@ parameters:
         - message: '#Shopware\\Core\\Content\\Cookie\\Event\\CookieGroupCollectEvent#'
           paths:
             - src/Storefront/Framework/Cookie/CookieProviderSubscriber.php
-            - tests/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
+            - tests/integration/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
 
         - message: '#Shopware\\Core\\Content\\Cookie\\Struct\\CookieEntry#'
           paths:
             - src/Storefront/Framework/Cookie/CookieProviderSubscriber.php
-            - tests/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
+            - tests/integration/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
 
         - message: '#Shopware\\Core\\Content\\Cookie\\Struct\\CookieGroup#'
-          path: tests/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
+          path: tests/integration/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
 
         - message: '#Shopware\\Core\\Checkout\\Cart\\SalesChannel\\(Abstract)?ShippingCostRoute#'
           paths:
             - src/OrdersApi/Builder/Util/ShippingOptionsProvider.php
-            - tests/OrdersApi/Builder/Util/ShippingOptionsProviderTest.php
+            - tests/unit/OrdersApi/Builder/Util/ShippingOptionsProviderTest.php
 
         - message: '#^Mixed variable in a `\$(required|entries)\-\>\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
           identifier: typePerfect.noMixedMethodCaller
           paths:
             - src/Storefront/Framework/Cookie/CookieProviderSubscriber.php
-            - tests/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
+            - tests/integration/Storefront/Framework/Cookie/CookieProviderSubscriberTest.php
 
         - message: '#^Call to internal static method Shopware\\Core\\Framework\\Context\:\:createDefaultContext\(\) from outside its root namespace Shopware\.$#'
           identifier: staticMethod.internal
