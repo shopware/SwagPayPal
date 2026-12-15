@@ -14,6 +14,15 @@ function unsignedJwt(salesChannelId: string): string {
     })}.${encode('not-a-signature')}`;
 }
 
+function adminCredential(name: 'SHOPWARE_ADMIN_USERNAME' | 'SHOPWARE_ADMIN_PASSWORD'): string {
+    const value = process.env[name];
+    if (!value) {
+        throw new Error(`${name} is required.`);
+    }
+
+    return value;
+}
+
 function merchantKeyFor(sandbox: boolean): string {
     return sandbox
         ? 'SwagPayPal.settings.merchantPayerIdSandbox'
@@ -81,8 +90,8 @@ test('Agentic cart routes reject credentials that are not a PayPal agent', async
             grant_type: 'password',
             client_id: 'administration',
             scope: 'write',
-            username: 'admin',
-            password: 'shopware',
+            username: adminCredential('SHOPWARE_ADMIN_USERNAME'),
+            password: adminCredential('SHOPWARE_ADMIN_PASSWORD'),
         },
     });
     expect(adminLogin.ok(), 'The shop admin login should be available for this check').toBeTruthy();
