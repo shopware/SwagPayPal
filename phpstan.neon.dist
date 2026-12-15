@@ -172,6 +172,11 @@ parameters:
             message: '#Using nullsafe (property access|method call) on non-nullable type OpenApi\\Context#'
             path: tests/OpenAPISchemaTest.php
 
+        - # PHPStan 2.3.7 types (string) float as '-INF'|'INF'|'NAN'|numeric-string; cart prices are always finite
+            identifier: argument.type
+            message: '#Parameter \#1 \$value of method Shopware\\PayPalSDK\\Struct\\AgenticCommerce\\V1\\Money::setValue\(\) expects numeric-string, ''-INF''\|''INF''\|''NAN''\|numeric-string given\.#'
+            path: src/AgenticCommerce/Util/PayPalCartTransformer.php
+
 rules:
     # Shopware core rules
     - Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\Internal\InternalClassRule
