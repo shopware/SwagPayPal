@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Checkout\ExpressCheckout\Service;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\RegisterRoute;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -83,53 +82,17 @@ class ExpressCustomerServiceTest extends TestCase
         static::assertSame(GetOrderCapture::PAYER_PHONE_NUMBER, $address->getPhoneNumber());
     }
 
-    public function testLoginSameAccount(): void
+    public function testLoginSameAccountRegistersNewGuest(): void
     {
         $order = new Order();
         $order->assign(GetOrderCapture::get());
         $firstCustomer = $this->doLogin($order);
-        $secondCustomer = $this->doLogin($order);
-
-        static::assertSame($firstCustomer->getId(), $secondCustomer->getId());
-        static::assertSame($secondCustomer->getDefaultBillingAddressId(), $secondCustomer->getDefaultShippingAddressId());
-
-        $addresses = $secondCustomer->getAddresses();
-        static::assertNotNull($addresses);
-        static::assertCount(1, $addresses);
-    }
-
-    public function testLoginSameAccountWithDifferentAddress(): void
-    {
-        $order = new Order();
-        $order->assign(GetOrderCapture::get());
-        $firstCustomer = $this->doLogin($order);
-
-        $order->getPurchaseUnits()->first()?->getShipping()->getAddress()->setPostalCode('abcde');
-        $secondCustomer = $this->doLogin($order);
-
-        static::assertSame($firstCustomer->getId(), $secondCustomer->getId());
-
-        $addresses = $secondCustomer->getAddresses();
-        static::assertNotNull($addresses);
-        static::assertCount(2, $addresses);
-    }
-
-    public function testLoginDifferentAccountSameEmail(): void
-    {
-        $order = new Order();
-        $order->assign(GetOrderCapture::get());
-        $firstCustomer = $this->doLogin($order);
-
-        $order->getPaymentSource()?->getPaypal()?->setAccountId('aDifferentPayerId');
         $secondCustomer = $this->doLogin($order);
 
         static::assertNotSame($firstCustomer->getId(), $secondCustomer->getId());
+        static::assertTrue($secondCustomer->getGuest());
 
         $addresses = $firstCustomer->getAddresses();
-        static::assertNotNull($addresses);
-        static::assertCount(1, $addresses);
-
-        $addresses = $secondCustomer->getAddresses();
         static::assertNotNull($addresses);
         static::assertCount(1, $addresses);
     }
@@ -200,15 +163,12 @@ class ExpressCustomerServiceTest extends TestCase
         $countryRepo = $this->getContainer()->get('sales_channel.country.repository');
         $countryStateRepo = $this->getContainer()->get('country_state.repository');
         $salutationRepo = $this->getContainer()->get('salutation.repository');
-        $customerRepo = $this->getContainer()->get('customer.repository');
 
         return new ExpressCustomerService(
             $this->getContainer()->get(RegisterRoute::class),
             $countryRepo,
             $countryStateRepo,
             $salutationRepo,
-            $customerRepo,
-            $this->getContainer()->get(AccountService::class),
             $settings,
             new NullLogger()
         );

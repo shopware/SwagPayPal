@@ -18,9 +18,12 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
+use Swag\PayPal\Checkout\CheckoutException;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
+use Swag\PayPal\RestApi\V2\PaymentStatusV2;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +40,7 @@ class ExpressPrepareCheckoutRoute extends AbstractExpressPrepareCheckoutRoute
      */
     public function __construct(
         private readonly ExpressCustomerService $expressCustomerService,
+        private readonly OrderTransactionService $orderTransactionService,
         private readonly AbstractSalesChannelContextFactory $salesChannelContextFactory,
         private readonly OrderResource $orderResource,
         private readonly CartService $cartService,
@@ -81,6 +85,15 @@ class ExpressPrepareCheckoutRoute extends AbstractExpressPrepareCheckoutRoute
             }
 
             $paypalOrder = $this->orderResource->get($paypalOrderId, $salesChannelContext->getSalesChannel()->getId());
+
+            if ($paypalOrder->getStatus() !== PaymentStatusV2::ORDER_APPROVED) {
+                throw CheckoutException::wrongOrderState(PaymentStatusV2::ORDER_APPROVED, $paypalOrder->getStatus());
+            }
+
+            if ($this->orderTransactionService->isReserved($paypalOrder->getId())) {
+                throw CheckoutException::paypalOrderAlreadyUsed();
+            }
+
             $newContextToken = $this->expressCustomerService->loginCustomer($paypalOrder, $salesChannelContext, new RequestDataBag($request->request->all()));
 
             // Since a new customer was logged in, the context changed in the system,

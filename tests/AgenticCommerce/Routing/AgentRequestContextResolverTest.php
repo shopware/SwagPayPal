@@ -93,6 +93,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
     private const JWT_KEY_ID = 'paypal-test-key';
     private const JWT_PUBLIC_N = 'u1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw7onLRnrq0_IzW7yWR7QkrmBL7jTKEn5u-qKhbwKfBstIs-bMY2Zkp18gnTxKLxoS2tFczGkPLPgizskuemMghRniWaoLcyehkd3qqGElvW_VDL5AaWTg0nLVkjRo9z-40RQzuVaE8AkAFmxZzow3x-VJYKdjykkJ0iT9wCS0DRTXu269V264Vf_3jvredZiKRkgwlL9xNAwxXFg0x_XFw005UWVRIkdgcKWTjpBP2dPwVZ4WWC-9aGVd-Gyn1o0CLelf4rEjGoXbAAEgAqeGUxrcIlbjXfbcmw';
     private const JWT_PUBLIC_E = 'AQAB';
+    private const OTHER_JWT_PUBLIC_N = 'vv7Pi1nWWrJj4n5-6gX9B7BQpctaPEg9VdVK1kzc9xBNwZobeWEgEmiUGtkrn8S5R6Q4NmB4hnb8F5jeCX5OkyA49mgzw4wNXUPGTGMY5Eoxt9zu1Heaivkljh4-wN6d01oIFkHT6E7VjEJOG2RA49t7fgQ1phJIUK39B0RAXIG2pYicbujeiiJ12iQipMjY_TVD0KZgUc2Vj2apk7Dv1YBqFG-HlSG5hWu880IzGQE9Pds5qekIawJJyed08otq29hDHlFd28B0fFhdzcu8cN83NxddXBlh77b8-a7gaWC5_Iw45THRpIsiG41uX0r0INEDcnR3qCUkz6m9LOVWkQ';
 
     protected function setUp(): void
     {
@@ -187,7 +188,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
         $entityRepository = $this->createMock(EntityRepository::class);
         $entityRepository
-            ->expects(static::never())
+            ->expects(static::once())
             ->method('search')
             ->willReturn(self::createSearchResult($export));
 
@@ -261,17 +262,90 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         static::assertSame($salesChannelContext, $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT));
     }
 
+    /**
+     * @param non-empty-string|null $keyId
+     */
+    #[DataProvider('nonRotationJwksFailureProvider')]
+    public function testResolveDoesNotRefreshJwksWithoutKeyRotation(?string $keyId, string $publicN): void
+    {
+        $jwks = self::createJwks(publicN: $publicN);
+
+        $salesChannelId = Uuid::randomHex();
+
+        $jwt = self::encodeJWT(['PayPal:MERCHANT_ID'], new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'), ['cart', 'checkout'], $salesChannelId, $keyId);
+
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . $jwt);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [AgentRouteScope::ID]);
+        $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
+
+        $jwksProvider = $this->createMock(AbstractPayPalJwksProvider::class);
+        $jwksProvider
+            ->expects(static::once())
+            ->method('getJwks')
+            ->with(false)
+            ->willReturn($jwks);
+
+        $resolver = new AgentRequestContextResolver(
+            new DataValidator(Validation::createValidator()),
+            $this->createProductExportRepository(self::createProductExport($salesChannelId)),
+            new RouteScopeRegistry([new AgentRouteScope()]),
+            $this->createMock(SalesChannelContextService::class),
+            $jwksProvider,
+            $this->createCredentialsUtil(),
+        );
+
+        $this->expectExceptionObject(AgentException::unauthorized('Invalid JWT token'));
+
+        $resolver->resolve($request);
+    }
+
+    public static function nonRotationJwksFailureProvider(): \Generator
+    {
+        yield 'signature mismatch' => [self::JWT_KEY_ID, self::OTHER_JWT_PUBLIC_N];
+        yield 'missing key ID' => [null, self::JWT_PUBLIC_N];
+    }
+
+    public function testResolveWithUnknownSalesChannelDoesNotFetchJwks(): void
+    {
+        $jwt = self::encodeJWT(['PayPal:MERCHANT_ID'], new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'), ['cart', 'checkout'], Uuid::randomHex());
+
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . $jwt);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [AgentRouteScope::ID]);
+        $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
+
+        $jwksProvider = $this->createMock(AbstractPayPalJwksProvider::class);
+        $jwksProvider
+            ->expects(static::never())
+            ->method('getJwks');
+
+        $resolver = new AgentRequestContextResolver(
+            new DataValidator(Validation::createValidator()),
+            $this->createProductExportRepository(self::createProductExport(Uuid::randomHex())),
+            new RouteScopeRegistry([new AgentRouteScope()]),
+            $this->createMock(SalesChannelContextService::class),
+            $jwksProvider,
+            $this->createCredentialsUtil(),
+        );
+
+        $this->expectExceptionObject(AgentException::unauthorized('Sales channel not found'));
+
+        $resolver->resolve($request);
+    }
+
     public function testResolveWithExpiredToken(): void
     {
         $iat = new \DateTimeImmutable('-2 hours');
         $exp = new \DateTimeImmutable('-1 hour');
+        $salesChannelId = Uuid::randomHex();
 
         $jwt = self::encodeJWT(
             ['PayPal:MERCHANT_ID'],
             $iat,
             $exp,
             ['cart', 'checkout'],
-            Uuid::randomHex(),
+            $salesChannelId,
         );
 
         $request = new Request();
@@ -281,7 +355,14 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $this->expectExceptionObject(AgentException::unauthorized('Invalid JWT token'));
 
-        $resolver = $this->createResolver();
+        $resolver = new AgentRequestContextResolver(
+            new DataValidator(Validation::createValidator()),
+            $this->createProductExportRepository(self::createProductExport($salesChannelId)),
+            new RouteScopeRegistry([new AgentRouteScope()]),
+            $this->createMock(SalesChannelContextService::class),
+            $this->createJwksProvider(),
+            $this->createCredentialsUtil(),
+        );
         $resolver->resolve($request);
     }
 
@@ -364,7 +445,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
         $entityRepository = $this->createMock(EntityRepository::class);
         $entityRepository
-            ->expects(static::never())
+            ->expects(static::once())
             ->method('search')
             ->willReturn(self::createSearchResult($export));
 
@@ -428,7 +509,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $repo = $this->createMock(EntityRepository::class);
         $repo
-            ->expects(static::never())
+            ->expects(static::once())
             ->method('search')
             ->with(static::isInstanceOf(Criteria::class), $expectedContext)
             ->willReturn($productExportResult);
@@ -598,8 +679,9 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
      * @param non-empty-string|non-empty-string[]|null $paypalMerchantId
      * @param list<string>|null $scopes
      * @param non-empty-string|null $salesChannelId
+     * @param non-empty-string|null $keyId
      */
-    private static function encodeJWT(mixed $paypalMerchantId = null, ?\DateTimeImmutable $iat = null, ?\DateTimeImmutable $exp = null, ?array $scopes = null, ?string $salesChannelId = null): string
+    private static function encodeJWT(mixed $paypalMerchantId = null, ?\DateTimeImmutable $iat = null, ?\DateTimeImmutable $exp = null, ?array $scopes = null, ?string $salesChannelId = null, ?string $keyId = self::JWT_KEY_ID): string
     {
         $configuration = Configuration::forAsymmetricSigner(
             new Sha256(),
@@ -608,9 +690,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         );
 
         $builder = $configuration->builder();
-        $builder = $builder
-            ->issuedBy(AgentRequestContextResolver::JWT_EXPECTED_ISSUER)
-            ->withHeader('kid', self::JWT_KEY_ID);
+        $builder = $builder->issuedBy(AgentRequestContextResolver::JWT_EXPECTED_ISSUER);
+
+        if ($keyId !== null) {
+            $builder = $builder->withHeader('kid', $keyId);
+        }
 
         if ($paypalMerchantId !== null) {
             $builder = $builder->withClaim('external_id', $paypalMerchantId);
@@ -723,7 +807,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
     /**
      * @param non-empty-string $keyId
      */
-    private static function createJwks(string $keyId = self::JWT_KEY_ID): JWKCollection
+    private static function createJwks(string $keyId = self::JWT_KEY_ID, string $publicN = self::JWT_PUBLIC_N): JWKCollection
     {
         /** @var array{keys: array<int, JSONWebKey>} $jwks */
         $jwks = [
@@ -733,7 +817,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
                     'kid' => $keyId,
                     'use' => 'sig',
                     'alg' => 'RS256',
-                    'n' => self::JWT_PUBLIC_N,
+                    'n' => $publicN,
                     'e' => self::JWT_PUBLIC_E,
                 ],
             ],

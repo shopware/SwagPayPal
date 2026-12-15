@@ -22,6 +22,7 @@
         <service id="Swag\PayPal\AgenticCommerce\Security\AbstractPayPalJwksProvider" class="Swag\PayPal\AgenticCommerce\Security\PayPalJwksProvider">
             <argument type="service" id="Symfony\Contracts\HttpClient\HttpClientInterface"/>
             <argument type="service" id="cache.app"/>
+            <argument type="service" id="Psr\Clock\ClockInterface"/>
         </service>
 
         <service id="Swag\PayPal\AgenticCommerce\Routing\AgentRequestContextResolver">

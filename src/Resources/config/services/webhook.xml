@@ -9,9 +9,22 @@
             <argument type="service" id="monolog.logger.paypal"/>
             <argument type="service" id="Swag\PayPal\Webhook\WebhookService"/>
             <argument type="service" id="system_config.repository"/>
+            <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
+            <argument type="service" id="Swag\PayPal\Webhook\Validation\WebhookSignatureValidator"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
+        </service>
+
+        <service id="Swag\PayPal\Webhook\Validation\WebhookSignatureValidator">
+            <argument type="service" id="Swag\PayPal\Webhook\Validation\CertificateRetriever"/>
+            <argument type="service" id="Psr\Clock\ClockInterface"/>
+        </service>
+
+        <service id="Swag\PayPal\Webhook\Validation\CertificateRetriever">
+            <argument type="service" id="Symfony\Contracts\HttpClient\HttpClientInterface"/>
+            <argument type="service" id="cache.app"/>
+            <argument type="service" id="Psr\Clock\ClockInterface"/>
         </service>
 
         <service id="Swag\PayPal\Webhook\WebhookService" public="true">
