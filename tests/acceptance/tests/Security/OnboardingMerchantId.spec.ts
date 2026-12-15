@@ -28,7 +28,7 @@ function returnAddress(href: string | null): string {
     return returnTo;
 }
 
-test('The payment overview and PayPal settings ignore a crafted onboarding return, keep the live, sandbox, and sales-channel merchant ids, and still save an ordinary setting', { tag: ['@Settings'] }, async ({
+test('The onboarding return names only the live or sandbox mode, a crafted return does not change the stored merchant ids, and an ordinary setting still saves', { tag: ['@Settings'] }, async ({
     ShopAdmin,
     AdminPaymentListing,
     AdminPayPalSettings,
@@ -74,10 +74,10 @@ test('The payment overview and PayPal settings ignore a crafted onboarding retur
 
         const liveReturn = returnAddress(await AdminPaymentListing.liveOnboardingButton.getAttribute('href'));
         const sandboxReturn = returnAddress(await AdminPaymentListing.sandboxOnboardingButton.getAttribute('href'));
-        expect(liveReturn).not.toContain('ppOnboarding');
+        expect(liveReturn).toContain('ppOnboarding=live');
         expect(liveReturn).not.toContain('merchantIdInPayPal');
         expect(liveReturn.toLowerCase()).not.toContain('nonce');
-        expect(sandboxReturn).not.toContain('ppOnboarding');
+        expect(sandboxReturn).toContain('ppOnboarding=sandbox');
         expect(sandboxReturn).not.toContain('merchantIdInPayPal');
 
         const openCraftedReturn = async (params: Record<string, string>) => {
