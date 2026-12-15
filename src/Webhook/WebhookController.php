@@ -9,17 +9,21 @@ namespace Swag\PayPal\Webhook;
 
 use OpenApi\Attributes as OA;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V1\Api\Webhook;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureException;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,7 +41,9 @@ class WebhookController extends AbstractController
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly WebhookServiceInterface $webhookService,
-        private readonly EntityRepository $systemConfigRepository
+        private readonly EntityRepository $systemConfigRepository,
+        private readonly SystemConfigService $systemConfigService,
+        private readonly WebhookSignatureValidator $signatureValidator,
     ) {
     }
 
@@ -139,7 +145,8 @@ class WebhookController extends AbstractController
     public function executeWebhook(Request $request, Context $context): Response
     {
         $token = $request->query->getAlnum(WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME);
-        if (!$this->validateShopwareToken($token, $context)) {
+        $salesChannelIds = $this->getSalesChannelIdsByToken($token, $context);
+        if ($salesChannelIds === []) {
             if ($id = $request->request->get('id')) {
                 $this->logger->warning(
                     '[PayPal Webhook] Shopware token of webhook "{webhookId}" is invalid. Please check for stale webhooks.',
@@ -148,6 +155,18 @@ class WebhookController extends AbstractController
             }
 
             return new Response('Shopware token is invalid', Response::HTTP_BAD_REQUEST);
+        }
+
+        try {
+            $this->signatureValidator->validate($request, $this->getWebhookIds($salesChannelIds));
+        } catch (WebhookSignatureException $e) {
+            $this->logger->log(
+                $e->getStatusCode() >= Response::HTTP_INTERNAL_SERVER_ERROR ? LogLevel::ERROR : LogLevel::WARNING,
+                '[PayPal Webhook] Signature of webhook "{webhookId}" could not be verified: {reason}',
+                ['webhookId' => $request->request->get('id'), 'reason' => $e->getMessage()],
+            );
+
+            return new Response('Webhook signature could not be verified', $e->getStatusCode());
         }
 
         $webhook = $this->createWebhookFromPostData($request);
@@ -213,22 +232,41 @@ class WebhookController extends AbstractController
         }
     }
 
-    private function validateShopwareToken(string $token, Context $context): bool
+    /**
+     * @return list<string|null> IDs of the sales channels the token is configured for, `null` for the default configuration
+     */
+    private function getSalesChannelIdsByToken(string $token, Context $context): array
     {
         if ($token === '') {
-            return false;
+            return [];
         }
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('configurationValue', $token));
         /** @var SystemConfigCollection $systemConfigCollection */
         $systemConfigCollection = $this->systemConfigRepository->search($criteria, $context)->getEntities();
 
+        $salesChannelIds = [];
         foreach ($systemConfigCollection as $systemConfigEntity) {
             if ($systemConfigEntity->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN) {
-                return true;
+                $salesChannelIds[] = $systemConfigEntity->getSalesChannelId();
             }
         }
 
-        return false;
+        return $salesChannelIds;
+    }
+
+    /**
+     * @param list<string|null> $salesChannelIds
+     *
+     * @return list<string>
+     */
+    private function getWebhookIds(array $salesChannelIds): array
+    {
+        $webhookIds = [];
+        foreach ($salesChannelIds as $salesChannelId) {
+            $webhookIds[] = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+        }
+
+        return \array_values(\array_unique(\array_filter($webhookIds)));
     }
 }

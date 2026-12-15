@@ -15,10 +15,23 @@
             :placeholder="$tc('sw-order-detail.payPalCarrierPlaceholder')"
         />
 
-        <div
-            v-html="payPalCarrierDescription"
-            class="swag-paypal-order-carrier__description"
-        />
+        {% if VUE3 %}
+        <i18n-t tag="div" keypath="sw-order-detail.payPalCarrierDescription" class="swag-paypal-order-carrier__description">
+            <template #orderLink>
+                <a target="_blank" rel="noopener noreferrer" :href="payPalOrderLink">
+                    {{ $tc('sw-order-detail.payPalCarrierDescriptionClickHere') }}
+                </a>
+            </template>
+        </i18n-t>
+        {% else %}
+        <i18n tag="div" path="sw-order-detail.payPalCarrierDescription" class="swag-paypal-order-carrier__description">
+            <template #orderLink>
+                <a target="_blank" rel="noopener noreferrer" :href="payPalOrderLink">
+                    {{ $tc('sw-order-detail.payPalCarrierDescriptionClickHere') }}
+                </a>
+            </template>
+        </i18n>
+        {% endif %}
     </div>
     {% endblock %}
 
