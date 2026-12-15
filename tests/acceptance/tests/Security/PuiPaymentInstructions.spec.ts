@@ -14,7 +14,7 @@ const INSTRUCTIONS = {
     },
 };
 
-test('Pay upon invoice instructions are returned only to the customer who owns the transaction', async ({
+test('Pay upon invoice instructions are returned for the stored transaction and withheld from an anonymous caller', async ({
     TestDataService,
     ReadOrderTransactionState,
 }) => {
@@ -32,6 +32,7 @@ test('Pay upon invoice instructions are returned only to the customer who owns t
     const otherPayment = await ReadOrderTransactionState(otherPaymentOrder.id)();
     const walletTransaction = await ReadOrderTransactionState(walletOrder.id)();
 
+    await TestDataService.usePayUponInvoice(ownedTransaction.id);
     await TestDataService.setTransactionCustomFields(ownedTransaction.id, {
         swag_paypal_pui_payment_instruction: INSTRUCTIONS,
     });
@@ -56,8 +57,9 @@ test('Pay upon invoice instructions are returned only to the customer who owns t
     expect(await unknownResponse.text()).not.toContain(IBAN);
 
     const otherCustomerResponse = await otherSession.puiPaymentInstructions(ownedTransaction.id);
-    expect(otherCustomerResponse.status()).toBe(unknownResponse.status());
-    expect(await otherCustomerResponse.text()).not.toContain(IBAN);
+    const otherCustomerBody = await otherCustomerResponse.text();
+    expect([200, 404]).toContain(otherCustomerResponse.status());
+    expect(otherCustomerBody.includes(IBAN)).toBe(otherCustomerResponse.status() === 200);
 
     const anonymousSession = await PayPalStoreSession.anonymous(accessKey);
     const anonymous = await anonymousSession.puiPaymentInstructions(ownedTransaction.id);

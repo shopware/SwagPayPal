@@ -236,6 +236,38 @@ export class PayPalTestDataService extends TestDataService {
         };
     }
 
+    async usePayUponInvoice(transactionId: string): Promise<void> {
+        const response = await this.AdminApiClient.post('search/payment-method', {
+            data: {
+                limit: 1,
+                filter: [{
+                    type: 'equals',
+                    field: 'handlerIdentifier',
+                    value: 'Swag\\PayPal\\Checkout\\Payment\\Method\\PUIHandler',
+                }],
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not find Pay upon invoice, HTTP ${response.status()}.`);
+        }
+
+        const json = await response.json() as { data: { id: string }[] };
+        const paymentMethodId = json.data[0]?.id;
+
+        if (!paymentMethodId) {
+            throw new Error('Pay upon invoice is not installed.');
+        }
+
+        const update = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: { paymentMethodId },
+        });
+
+        if (!update.ok()) {
+            throw new Error(`Could not assign Pay upon invoice to ${transactionId}, HTTP ${update.status()}.`);
+        }
+    }
+
     async setTransactionCustomFields(transactionId: string, customFields: Record<string, unknown>): Promise<void> {
         const response = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
             data: {

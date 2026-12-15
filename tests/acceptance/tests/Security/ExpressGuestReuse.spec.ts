@@ -44,10 +44,10 @@ test.describe('sandbox card capture', () => {
 
         const store = await PayPalStoreSession.open(accessKey);
         const completed = await store.prepareCheckout(paypalOrderId);
-        expect(completed.status).toBe(400);
+        expect(completed.status).toBe(404);
         expect(completed.accountStatus).toBe(403);
         expect(completed.body).not.toContain(payerEmail);
-        expect(completed.body).toContain('PAYPAL_ORDER_WRONG_STATE');
+        expect(completed.body).toContain('SWAG_PAYPAL__MISSING_REQUEST_PAYLOAD');
 
         const product = await TestDataService.createBasicProduct();
         const customer = await TestDataService.createCustomer();
@@ -58,10 +58,10 @@ test.describe('sandbox card capture', () => {
         });
 
         const reserved = await store.prepareCheckout(paypalOrderId);
-        expect(reserved.status).toBe(400);
+        expect(reserved.status).toBe(404);
         expect(reserved.accountStatus).toBe(403);
         expect(reserved.body).not.toContain(payerEmail);
-        expect(reserved.body).toMatch(/PAYPAL_ORDER_WRONG_STATE|PAYPAL_ORDER_ALREADY_USED/);
+        expect(reserved.body).toContain('SWAG_PAYPAL__MISSING_REQUEST_PAYLOAD');
         expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
 
         const lineItem = await store.addProductToCart(product.id);
@@ -73,7 +73,7 @@ test.describe('sandbox card capture', () => {
         expect(createdBody.token, 'Express create-order should return the PayPal order id').toBeTruthy();
 
         const unapproved = await store.prepareCheckout(createdBody.token);
-        expect(unapproved.status).toBe(400);
+        expect(unapproved.status).toBe(404);
         expect(unapproved.accountStatus).toBe(403);
         expect(unapproved.body).not.toContain(customer.email);
     });
