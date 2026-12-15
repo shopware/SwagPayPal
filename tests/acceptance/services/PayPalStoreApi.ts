@@ -1,179 +1,163 @@
-import { randomBytes } from 'node:crypto';
+import { request } from '@playwright/test';
 import type { APIRequestContext, APIResponse } from '@shopware-ag/acceptance-test-suite';
 
-type SalesChannelRecord = {
-    id: string
-    name?: string
-    accessKey: string
-    typeId?: string
-    languageId: string
-    currencyId?: string
-    paymentMethodId?: string
-    shippingMethodId?: string
-    countryId?: string
-    customerGroupId?: string
-    navigationCategoryId?: string
+type StoreUser = {
+    email: string
+    password: string
 };
 
-export async function readSalesChannel(AdminApiContext: FixtureTypes['AdminApiContext'], salesChannelId: string): Promise<SalesChannelRecord> {
-    const response = await AdminApiContext.get(`sales-channel/${salesChannelId}`);
-    if (!response.ok()) {
-        throw new Error(`Could not read sales channel ${salesChannelId}, HTTP ${response.status()}.`);
+type ExpressPrepareCheckout = {
+    status: number
+    body: string
+    accountStatus: number
+};
+
+/**
+ * Store API session for one sales-channel access key.
+ *
+ * The acceptance suite's StoreApiContext does this for the default channel, and it is not a public export, so a second channel cannot reuse that fixture.
+ * This session follows the same JSON headers, base path, and login body, and keeps the context token Shopware returns.
+ */
+export class PayPalStoreSession {
+    private constructor(
+        private readonly store: APIRequestContext,
+        private token?: string,
+    ) {
     }
 
-    const json = await response.json() as { data?: SalesChannelRecord };
-    const channel = json.data;
-    if (!channel?.accessKey || !channel.languageId) {
-        throw new Error(`Sales channel ${salesChannelId} has no store API access key.`);
+    static async open(accessKey: string): Promise<PayPalStoreSession> {
+        const store = await PayPalStoreSession.createContext(accessKey);
+        const context = await store.get('context');
+        if (!context.ok()) {
+            await store.dispose();
+            throw new Error(`Could not open a store context, HTTP ${context.status()}.`);
+        }
+
+        return new PayPalStoreSession(store, context.headers()['sw-context-token']);
     }
 
-    return {
-        ...channel,
-        accessKey: channel.accessKey,
-        languageId: channel.languageId,
-    };
-}
-
-export async function createStorefrontSalesChannel(
-    TestDataService: FixtureTypes['TestDataService'],
-    source: SalesChannelRecord,
-): Promise<SalesChannelRecord> {
-    const { uuid } = TestDataService.IdProvider.getIdPair();
-    const accessKey = `SWSC${randomBytes(16).toString('hex').slice(0, 26).toUpperCase()}`;
-    const response = await TestDataService.AdminApiClient.post('sales-channel?_response=detail', {
-        data: {
-            id: uuid,
-            name: `PayPal acceptance ${uuid.slice(0, 8)}`,
-            active: true,
-            typeId: source.typeId,
-            accessKey,
-            languageId: source.languageId,
-            currencyId: source.currencyId,
-            paymentMethodId: source.paymentMethodId,
-            shippingMethodId: source.shippingMethodId,
-            countryId: source.countryId,
-            customerGroupId: source.customerGroupId,
-            navigationCategoryId: source.navigationCategoryId,
-            currencies: source.currencyId ? [{ id: source.currencyId }] : undefined,
-            languages: [{ id: source.languageId }],
-            countries: source.countryId ? [{ id: source.countryId }] : undefined,
-            paymentMethods: source.paymentMethodId ? [{ id: source.paymentMethodId }] : undefined,
-            shippingMethods: source.shippingMethodId ? [{ id: source.shippingMethodId }] : undefined,
-        },
-    });
-
-    if (!response.ok()) {
-        throw new Error(`Could not create a second storefront sales channel, HTTP ${response.status()}.`);
+    static async anonymous(accessKey: string): Promise<PayPalStoreSession> {
+        return new PayPalStoreSession(await PayPalStoreSession.createContext(accessKey));
     }
 
-    TestDataService.addCreatedRecord('sales-channel', uuid);
+    static async login(accessKey: string, user: StoreUser): Promise<PayPalStoreSession> {
+        const guest = await PayPalStoreSession.open(accessKey);
 
-    return {
-        ...source,
-        id: uuid,
-        accessKey,
-        name: `PayPal acceptance ${uuid.slice(0, 8)}`,
-    };
-}
+        try {
+            const store = await PayPalStoreSession.createContext(accessKey, guest.token);
+            const response = await store.post('account/login', {
+                data: {
+                    email: user.email,
+                    username: user.email,
+                    password: user.password,
+                },
+            });
+            if (!response.ok()) {
+                const detail = (await response.text()).slice(0, 180);
+                await store.dispose();
+                throw new Error(`Store customer login failed with HTTP ${response.status()}: ${detail}`);
+            }
 
-export function storeHeaders(accessKey: string, contextToken?: string): Record<string, string> {
-    return {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'sw-access-key': accessKey,
-        ...(contextToken ? { 'sw-context-token': contextToken } : {}),
-    };
-}
+            const token = response.headers()['sw-context-token'];
+            if (!token) {
+                await store.dispose();
+                throw new Error('Store customer login did not return a context token.');
+            }
 
-export async function openStoreContext(request: APIRequestContext, accessKey: string): Promise<string> {
-    const response = await request.get('store-api/context', {
-        headers: storeHeaders(accessKey),
-    });
-    if (!response.ok()) {
-        throw new Error(`Could not open a store context, HTTP ${response.status()}.`);
+            return new PayPalStoreSession(store, token);
+        }
+        finally {
+            await guest.store.dispose();
+        }
     }
 
-    const token = response.headers()['sw-context-token'];
-    if (!token) {
-        throw new Error('The store context response did not return a context token.');
+    static async withToken(accessKey: string, contextToken: string | undefined): Promise<PayPalStoreSession> {
+        if (!contextToken) {
+            throw new Error('A store context token is required.');
+        }
+
+        return new PayPalStoreSession(await PayPalStoreSession.createContext(accessKey, contextToken), contextToken);
     }
 
-    return token;
-}
-
-export async function loginStoreCustomer(
-    request: APIRequestContext,
-    accessKey: string,
-    email: string,
-    password: string,
-    contextToken?: string,
-): Promise<string> {
-    const response = await request.post('store-api/account/login', {
-        headers: storeHeaders(accessKey, contextToken),
-        data: {
-            email,
-            username: email,
-            password,
-        },
-    });
-    if (!response.ok()) {
-        const detail = (await response.text()).slice(0, 180);
-        throw new Error(`Store customer login failed with HTTP ${response.status()}: ${detail}`);
+    get contextToken(): string | undefined {
+        return this.token;
     }
 
-    const token = response.headers()['sw-context-token'];
-    if (!token) {
-        throw new Error('Store customer login did not return a context token.');
+    get(path: string): Promise<APIResponse> {
+        return this.store.get(path, this.requestOptions());
     }
 
-    return token;
-}
-
-export async function addProductToStoreCart(
-    request: APIRequestContext,
-    accessKey: string,
-    contextToken: string,
-    productId: string,
-): Promise<string> {
-    const response = await request.post('store-api/checkout/cart/line-item', {
-        headers: storeHeaders(accessKey, contextToken),
-        data: {
+    addProductToCart(productId: string, quantity = 1): Promise<APIResponse> {
+        return this.post('checkout/cart/line-item', {
             items: [
                 {
                     type: 'product',
                     referencedId: productId,
-                    quantity: 1,
+                    quantity,
                 },
             ],
-        },
-    });
-    if (!response.ok()) {
-        throw new Error(`Could not add the product to the cart, HTTP ${response.status()}.`);
+        });
     }
 
-    return response.headers()['sw-context-token'] ?? contextToken;
-}
+    createExpressOrder(): Promise<APIResponse> {
+        return this.post('paypal/express/create-order', {});
+    }
 
-export function postStore(
-    request: APIRequestContext,
-    accessKey: string,
-    contextToken: string | undefined,
-    path: string,
-    data?: unknown,
-): Promise<APIResponse> {
-    return request.post(`store-api/${path}`, {
-        headers: storeHeaders(accessKey, contextToken),
-        data,
-    });
-}
+    puiPaymentInstructions(transactionId: string): Promise<APIResponse> {
+        return this.get(`paypal/pui/payment-instructions/${transactionId}`);
+    }
 
-export function getStore(
-    request: APIRequestContext,
-    accessKey: string,
-    contextToken: string | undefined,
-    path: string,
-): Promise<APIResponse> {
-    return request.get(`store-api/${path}`, {
-        headers: storeHeaders(accessKey, contextToken),
-    });
+    async prepareCheckout(paypalOrderId?: string): Promise<ExpressPrepareCheckout> {
+        const response = await this.post(
+            'paypal/express/prepare-checkout',
+            paypalOrderId === undefined ? {} : { token: paypalOrderId },
+        );
+        const body = await response.text();
+        const account = await this.get('account/customer');
+
+        return {
+            status: response.status(),
+            body,
+            accountStatus: account.status(),
+        };
+    }
+
+    async post(path: string, data?: unknown): Promise<APIResponse> {
+        const response = await this.store.post(path, {
+            ...this.requestOptions(),
+            data,
+        });
+        const nextToken = response.headers()['sw-context-token'];
+        if (nextToken) {
+            this.token = nextToken;
+        }
+
+        return response;
+    }
+
+    private static createContext(accessKey: string, contextToken?: string): Promise<APIRequestContext> {
+        const appUrl = process.env['APP_URL'] ?? 'http://localhost:8000/';
+
+        return request.newContext({
+            baseURL: `${appUrl.replace(/\/+$/, '')}/store-api/`,
+            extraHTTPHeaders: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'sw-access-key': accessKey,
+                ...(contextToken ? { 'sw-context-token': contextToken } : {}),
+            },
+        });
+    }
+
+    private requestOptions(): { headers?: Record<string, string> } {
+        if (!this.token) {
+            return {};
+        }
+
+        return {
+            headers: {
+                'sw-context-token': this.token,
+            },
+        };
+    }
 }
