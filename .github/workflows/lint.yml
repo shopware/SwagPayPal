@@ -164,7 +164,7 @@ jobs:
       - name: Setup SwagPayPal
         uses: ./custom/plugins/SwagPayPal/.github/actions/setup-paypal
         with:
-          php-version: "8.5" # like core's own BC check, the tool needs at least 8.4
+          php-version: "8.5"
 
       # setup-extension re-checks out the plugin without persisted credentials,
       # which breaks fetching from private repositories
