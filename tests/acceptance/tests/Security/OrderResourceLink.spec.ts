@@ -63,7 +63,7 @@ test('The order details screen links a PayPal resource id of at most 64 safe cha
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('target', '_blank');
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('rel', /noopener/);
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('rel', /noreferrer/);
-        await ShopAdmin.expects(AdminOrderDetail.payPalCarrierBlock).toContainText(/not set|nicht festgelegt/);
+        await ShopAdmin.expects(AdminOrderDetail.payPalCarrierInput).toHaveAttribute('placeholder', /not set|nicht festgelegt/);
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toContainText(/change the carrier|Versanddienstleister/i);
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).not.toContainText(example.resourceId);
     }
