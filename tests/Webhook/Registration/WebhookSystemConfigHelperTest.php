@@ -24,7 +24,6 @@ use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookValidationError;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
-use Swag\PayPal\Webhook\SandboxWebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 
 /**
@@ -55,7 +54,7 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private MockObject&WebhookServiceInterface $webhookService;
 
-    private MockObject&SandboxWebhookService $sandboxWebhookService;
+    private MockObject&WebhookServiceInterface $sandboxWebhookService;
 
     private Stub&TestModeScope $testModeScope;
 
@@ -79,7 +78,7 @@ class WebhookSystemConfigHelperTest extends TestCase
                 new NullLogger(),
                 new TestModeScope(),
             ),
-            $this->sandboxWebhookService = $this->createMock(SandboxWebhookService::class),
+            $this->sandboxWebhookService = $this->createMock(WebhookServiceInterface::class),
             $this->testModeScope,
         );
     }

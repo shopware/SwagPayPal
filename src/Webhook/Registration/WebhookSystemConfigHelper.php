@@ -15,7 +15,6 @@ use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
-use Swag\PayPal\Webhook\SandboxWebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 
 #[Package('checkout')]
@@ -50,7 +49,7 @@ class WebhookSystemConfigHelper
         WebhookServiceInterface $webhookService,
         SystemConfigService $systemConfigService,
         SettingsValidationServiceInterface $settingsValidationService,
-        private readonly SandboxWebhookService $sandboxWebhookService,
+        private readonly WebhookServiceInterface $sandboxWebhookService,
         private readonly TestModeScope $testModeScope,
     ) {
         $this->logger = $logger;
