@@ -6,6 +6,7 @@ export class OrderDetail extends AdminPageObjects.OrderDetail {
     public readonly payPalRefundButton: Locator;
     public readonly payPalRefundConfirmButton: Locator;
     public readonly payPalRefundSuccess: Locator;
+    public readonly detailsTab: Locator;
     public readonly payPalCarrierDescription: Locator;
     public readonly payPalCarrierBlock: Locator;
     public readonly payPalCarrierLink: Locator;
@@ -14,6 +15,7 @@ export class OrderDetail extends AdminPageObjects.OrderDetail {
         super(page, instanceMeta);
 
         this.payPalTab = page.getByRole('tab', { name: 'PayPal', exact: true });
+        this.detailsTab = page.getByRole('tab', { name: 'Details' });
         this.payPalCarrierDescription = page.locator('.swag-paypal-order-carrier__description');
         this.payPalCarrierBlock = page.locator('.swag-paypal-order-carrier');
         this.payPalCarrierLink = this.payPalCarrierDescription.getByRole('link', { name: /click here|klicke hier/i });

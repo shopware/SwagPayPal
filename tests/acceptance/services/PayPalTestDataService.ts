@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
     FixtureTypes,
     TestDataService,
@@ -5,6 +6,7 @@ import {
     SyncApiOperation,
     DataServiceOptions,
     APIResponse,
+    SalesChannel,
 } from '@shopware-ag/acceptance-test-suite';
 import { expect } from '@playwright/test';
 import { SystemConfig } from 'SwagPayPal/types';
@@ -190,5 +192,93 @@ export class PayPalTestDataService extends TestDataService {
         expect(deleteOperationsResponse.ok()).toBeTruthy();
 
         return deleteOperationsResponse;
+    }
+
+    async readDefaultStoreAccessKey(): Promise<string> {
+        return (await this.readStorefrontSalesChannel(this.defaultSalesChannel.id)).accessKey;
+    }
+
+    async createStorefrontSalesChannel(): Promise<{ id: string, accessKey: string }> {
+        const source = await this.readStorefrontSalesChannel(this.defaultSalesChannel.id);
+        const { uuid } = this.IdProvider.getIdPair();
+        const accessKey = `SWSC${randomBytes(16).toString('hex').slice(0, 26).toUpperCase()}`;
+        const response = await this.AdminApiClient.post('sales-channel?_response=detail', {
+            data: {
+                id: uuid,
+                name: `PayPal acceptance ${uuid.slice(0, 8)}`,
+                active: true,
+                typeId: source.typeId,
+                accessKey,
+                languageId: source.languageId,
+                currencyId: source.currencyId,
+                paymentMethodId: source.paymentMethodId,
+                shippingMethodId: source.shippingMethodId,
+                countryId: source.countryId,
+                customerGroupId: source.customerGroupId,
+                navigationCategoryId: source.navigationCategoryId,
+                currencies: source.currencyId ? [{ id: source.currencyId }] : undefined,
+                languages: [{ id: source.languageId }],
+                countries: source.countryId ? [{ id: source.countryId }] : undefined,
+                paymentMethods: source.paymentMethodId ? [{ id: source.paymentMethodId }] : undefined,
+                shippingMethods: source.shippingMethodId ? [{ id: source.shippingMethodId }] : undefined,
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not create a second storefront sales channel, HTTP ${response.status()}.`);
+        }
+
+        this.addCreatedRecord('sales-channel', uuid);
+
+        return {
+            id: uuid,
+            accessKey,
+        };
+    }
+
+    async setTransactionCustomFields(transactionId: string, customFields: Record<string, unknown>): Promise<void> {
+        const response = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: {
+                customFields,
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not update order transaction ${transactionId}, HTTP ${response.status()}.`);
+        }
+    }
+
+    async readTransactionCustomField(transactionId: string, field: string): Promise<unknown> {
+        const response = await this.AdminApiClient.post('search/order-transaction', {
+            data: {
+                limit: 1,
+                ids: [transactionId],
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not read order transaction ${transactionId}, HTTP ${response.status()}.`);
+        }
+
+        const json = await response.json() as {
+            data: { customFields?: Record<string, unknown> | null }[]
+        };
+
+        return json.data[0]?.customFields?.[field];
+    }
+
+    private async readStorefrontSalesChannel(salesChannelId: string): Promise<SalesChannel> {
+        const response = await this.AdminApiClient.get(`sales-channel/${salesChannelId}`);
+        if (!response.ok()) {
+            throw new Error(`Could not read sales channel ${salesChannelId}, HTTP ${response.status()}.`);
+        }
+
+        const json = await response.json() as { data?: SalesChannel };
+        const channel = json.data;
+        if (!channel?.accessKey || !channel.languageId) {
+            throw new Error(`Sales channel ${salesChannelId} has no store API access key.`);
+        }
+
+        return channel;
     }
 }

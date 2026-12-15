@@ -1,6 +1,5 @@
 import { test, expect } from '@fixtures/AcceptanceTest';
 import { readPayPalSetting } from '@services/PayPalSystemConfig';
-import { readTransactionCustomField, setTransactionCustomFields } from '@services/PayPalTransaction';
 
 function paypalActivityHost(sandbox: boolean): string {
     return sandbox ? 'sandbox.paypal.com' : 'www.paypal.com';
@@ -9,7 +8,7 @@ const HTML_RESOURCE_ID = '"><img src=x onerror=alert(1)>';
 
 const RESOURCE_FIELD = 'swag_paypal_resource_id';
 
-test('The order screen links only a safe PayPal resource id', { tag: ['@Administration'] }, async ({
+test('The order details screen links a PayPal resource id of at most 64 safe characters to PayPal in a new tab with noopener and noreferrer, and does not render a longer id, an id with spaces, or HTML', { tag: ['@Administration'] }, async ({
     ShopAdmin,
     AdminOrderDetail,
     AdminApiContext,
@@ -37,7 +36,7 @@ test('The order screen links only a safe PayPal resource id', { tag: ['@Administ
     for (const example of examples) {
         const order = await TestDataService.createOrder([{ product, quantity: 1 }], customer);
         const transaction = await ReadOrderTransactionState(order.id)();
-        await setTransactionCustomFields(AdminApiContext, transaction.id, {
+        await TestDataService.setTransactionCustomFields(transaction.id, {
             [RESOURCE_FIELD]: example.resourceId,
         });
         orders.push({ ...example, orderId: order.id, transactionId: transaction.id });
@@ -45,11 +44,11 @@ test('The order screen links only a safe PayPal resource id', { tag: ['@Administ
 
     const plainOrder = await TestDataService.createOrder([{ product, quantity: 1 }], customer);
     const htmlTransactionId = orders.find(order => order.resourceId === HTML_RESOURCE_ID)?.transactionId ?? '';
-    expect(await readTransactionCustomField(AdminApiContext, htmlTransactionId, RESOURCE_FIELD)).toBe(HTML_RESOURCE_ID);
+    expect(await TestDataService.readTransactionCustomField(htmlTransactionId, RESOURCE_FIELD)).toBe(HTML_RESOURCE_ID);
 
     for (const example of orders.filter(order => !order.linked)) {
         await ShopAdmin.goesTo(AdminOrderDetail.url(example.orderId));
-        await AdminOrderDetail.page.getByRole('tab', { name: 'Details' }).click();
+        await AdminOrderDetail.detailsTab.click();
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveCount(0);
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription.locator('img')).toHaveCount(0);
         await ShopAdmin.expects(AdminOrderDetail.page.getByText('onerror')).toHaveCount(0);
@@ -57,7 +56,7 @@ test('The order screen links only a safe PayPal resource id', { tag: ['@Administ
 
     for (const example of orders.filter(order => order.linked)) {
         await ShopAdmin.goesTo(AdminOrderDetail.url(example.orderId));
-        await AdminOrderDetail.page.getByRole('tab', { name: 'Details' }).click();
+        await AdminOrderDetail.detailsTab.click();
         const href = `https://${host}/activity/payment/${example.resourceId}`;
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toBeVisible();
         await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('href', href);
@@ -70,6 +69,6 @@ test('The order screen links only a safe PayPal resource id', { tag: ['@Administ
     }
 
     await ShopAdmin.goesTo(AdminOrderDetail.url(plainOrder.id));
-    await AdminOrderDetail.page.getByRole('tab', { name: 'Details' }).click();
+    await AdminOrderDetail.detailsTab.click();
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toHaveCount(0);
 });
