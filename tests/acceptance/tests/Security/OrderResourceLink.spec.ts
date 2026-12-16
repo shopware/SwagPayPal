@@ -40,5 +40,6 @@ test('The order details screen links a PayPal resource id to PayPal in a new tab
 
     await ShopAdmin.goesTo(AdminOrderDetail.url(plainOrder.id));
     await AdminOrderDetail.detailsTab.click();
+    await ShopAdmin.expects(AdminOrderDetail.customerEmail).toBeVisible();
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toHaveCount(0);
 });

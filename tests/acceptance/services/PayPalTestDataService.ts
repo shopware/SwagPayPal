@@ -6,7 +6,6 @@ import {
     SyncApiOperation,
     DataServiceOptions,
     APIResponse,
-    SalesChannel,
 } from '@shopware-ag/acceptance-test-suite';
 import { expect } from '@playwright/test';
 import { SystemConfig } from 'SwagPayPal/types';
@@ -194,12 +193,23 @@ export class PayPalTestDataService extends TestDataService {
         return deleteOperationsResponse;
     }
 
-    async readDefaultStoreAccessKey(): Promise<string> {
-        return (await this.readStorefrontSalesChannel(this.defaultSalesChannel.id)).accessKey;
+    readDefaultStoreAccessKey(): string {
+        const accessKey = this.defaultSalesChannel.accessKey;
+        if (!accessKey) {
+            throw new Error('The default sales channel has no store API access key.');
+        }
+
+        return accessKey;
     }
 
     async createStorefrontSalesChannel(): Promise<{ id: string, accessKey: string }> {
-        const source = await this.readStorefrontSalesChannel(this.defaultSalesChannel.id);
+        const source = this.defaultSalesChannel;
+        if (!source.typeId || !source.languageId || !source.currencyId || !source.paymentMethodId
+          || !source.shippingMethodId || !source.countryId || !source.customerGroupId
+          || !source.navigationCategoryId
+        ) {
+            throw new Error('The default sales channel is missing the configuration needed to copy a storefront.');
+        }
         const { uuid } = this.IdProvider.getIdPair();
         const accessKey = `SWSC${randomBytes(16).toString('hex').slice(0, 26).toUpperCase()}`;
         const response = await this.AdminApiClient.post('sales-channel?_response=detail', {
@@ -216,11 +226,11 @@ export class PayPalTestDataService extends TestDataService {
                 countryId: source.countryId,
                 customerGroupId: source.customerGroupId,
                 navigationCategoryId: source.navigationCategoryId,
-                currencies: source.currencyId ? [{ id: source.currencyId }] : undefined,
+                currencies: [{ id: source.currencyId }],
                 languages: [{ id: source.languageId }],
-                countries: source.countryId ? [{ id: source.countryId }] : undefined,
-                paymentMethods: source.paymentMethodId ? [{ id: source.paymentMethodId }] : undefined,
-                shippingMethods: source.shippingMethodId ? [{ id: source.shippingMethodId }] : undefined,
+                countries: [{ id: source.countryId }],
+                paymentMethods: [{ id: source.paymentMethodId }],
+                shippingMethods: [{ id: source.shippingMethodId }],
             },
         });
 
@@ -236,35 +246,13 @@ export class PayPalTestDataService extends TestDataService {
         };
     }
 
-    async usePayUponInvoice(transactionId: string): Promise<void> {
-        const response = await this.AdminApiClient.post('search/payment-method', {
-            data: {
-                limit: 1,
-                filter: [{
-                    type: 'equals',
-                    field: 'handlerIdentifier',
-                    value: 'Swag\\PayPal\\Checkout\\Payment\\Method\\PUIHandler',
-                }],
-            },
-        });
-
-        if (!response.ok()) {
-            throw new Error(`Could not find Pay upon invoice, HTTP ${response.status()}.`);
-        }
-
-        const json = await response.json() as { data: { id: string }[] };
-        const paymentMethodId = json.data[0]?.id;
-
-        if (!paymentMethodId) {
-            throw new Error('Pay upon invoice is not installed.');
-        }
-
+    async assignTransactionPaymentMethod(transactionId: string, paymentMethodId: string): Promise<void> {
         const update = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
             data: { paymentMethodId },
         });
 
         if (!update.ok()) {
-            throw new Error(`Could not assign Pay upon invoice to ${transactionId}, HTTP ${update.status()}.`);
+            throw new Error(`Could not assign payment method ${paymentMethodId} to ${transactionId}, HTTP ${update.status()}.`);
         }
     }
 
@@ -297,20 +285,5 @@ export class PayPalTestDataService extends TestDataService {
         };
 
         return json.data[0]?.customFields?.[field];
-    }
-
-    private async readStorefrontSalesChannel(salesChannelId: string): Promise<SalesChannel> {
-        const response = await this.AdminApiClient.get(`sales-channel/${salesChannelId}`);
-        if (!response.ok()) {
-            throw new Error(`Could not read sales channel ${salesChannelId}, HTTP ${response.status()}.`);
-        }
-
-        const json = await response.json() as { data?: SalesChannel };
-        const channel = json.data;
-        if (!channel?.accessKey || !channel.languageId) {
-            throw new Error(`Sales channel ${salesChannelId} has no store API access key.`);
-        }
-
-        return channel;
     }
 }

@@ -11,6 +11,7 @@ export class OrderDetail extends AdminPageObjects.OrderDetail {
     public readonly payPalCarrierBlock: Locator;
     public readonly payPalCarrierInput: Locator;
     public readonly payPalCarrierLink: Locator;
+    public readonly customerEmail: Locator;
 
     constructor(page: Page, instanceMeta: FixtureTypes['InstanceMeta']) {
         super(page, instanceMeta);
@@ -21,6 +22,7 @@ export class OrderDetail extends AdminPageObjects.OrderDetail {
         this.payPalCarrierBlock = page.locator('.swag-paypal-order-carrier');
         this.payPalCarrierInput = this.payPalCarrierBlock.getByLabel(/Default shipping carrier|Standardversanddienstleister/i);
         this.payPalCarrierLink = this.payPalCarrierDescription.getByRole('link', { name: /click here|klicke hier/i });
+        this.customerEmail = page.locator('.sw-order-detail-details__email');
         this.payPalRefundButton = page.getByRole('button', { name: 'Create a new refund' });
         this.payPalRefundConfirmButton = page.getByRole('dialog', { name: 'New refund' }).getByRole('button', { name: 'Execute' });
         this.payPalRefundSuccess = page.getByText('Your refund was successful.');
