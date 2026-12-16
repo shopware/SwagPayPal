@@ -36,6 +36,7 @@ use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
+use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIApproved;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUICompleted;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIPending;
@@ -143,6 +144,19 @@ class PUIInstructionsFetchServiceTest extends TestCase
         try {
             $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (MissingPaymentInstructionsException $e) {
+            $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
+        }
+    }
+
+    public function testFetchPUIInstructionsApprovedNonPUIOrder(): void
+    {
+        // a PayPal order the buyer approved elsewhere and passed with the PUI checkout
+        $transaction = $this->createOrderTransaction(GetOrderCapture::ID);
+
+        try {
+            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            static::fail('Payment instructions of a non PUI order were returned');
+        } catch (MissingPaymentInstructionsException) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
         }
     }
