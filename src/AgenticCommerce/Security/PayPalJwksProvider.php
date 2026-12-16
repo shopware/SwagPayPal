@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\AgenticCommerce\Security;
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\JWT\JWTException;
 use Shopware\Core\Framework\JWT\Struct\JWKCollection;
 use Shopware\Core\Framework\JWT\Struct\JWKStruct;
@@ -27,31 +28,75 @@ final class PayPalJwksProvider extends AbstractPayPalJwksProvider
 {
     private const CACHE_KEY = 'swag_paypal.agentic_commerce.jwks';
     private const CACHE_TTL = 3600;
+    private const MIN_REFRESH_INTERVAL = 300;
     private const JWKS_URL = 'https://www.paypal.ai/.well-known/jwks.json';
 
     public function __construct(
         private readonly HttpClientInterface $httpClient,
         private readonly CacheInterface $cache,
+        private readonly ClockInterface $clock,
     ) {
     }
 
     public function getJwks(bool $refresh = false): JWKCollection
     {
-        if ($refresh) {
-            $this->cache->delete(self::CACHE_KEY);
+        $metadata = [];
+        $jwks = $this->cache->get(self::CACHE_KEY, $this->loadJwks(...), null, $metadata);
+
+        if ($refresh && $jwks instanceof JWKCollection && $this->isRefreshAllowed($metadata ?? [])) {
+            $jwks = $this->cache->get(self::CACHE_KEY, function (ItemInterface $item) use ($jwks): JWKCollection {
+                try {
+                    return $this->loadJwks($item);
+                } catch (JWTException) {
+                    // storing the last known key set again restarts the refresh interval, so a failing endpoint is not requested on every refresh
+                    return $jwks;
+                }
+            }, \INF);
         }
-
-        $jwks = $this->cache->get(self::CACHE_KEY, function (ItemInterface $item): JWKCollection {
-            $item->expiresAfter(self::CACHE_TTL);
-
-            return $this->decodeJwks($this->fetchJwks());
-        });
 
         if (!$jwks instanceof JWKCollection) {
             throw JWTException::invalidJwk('PayPal JWKS cache entry is invalid');
         }
 
         return $jwks;
+    }
+
+    private function loadJwks(ItemInterface $item): JWKCollection
+    {
+        $expiresAt = $this->clock->now()->add(new \DateInterval(\sprintf('PT%dS', self::CACHE_TTL)));
+        $item->expiresAt($expiresAt);
+
+        $jwks = $this->fetchJwks();
+
+        try {
+            $decoded = \json_decode($jwks, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw JWTException::invalidJwk('PayPal JWKS response is invalid JSON', $e);
+        }
+
+        if (!\is_array($decoded) || !isset($decoded['keys']) || !\is_array($decoded['keys'])) {
+            throw JWTException::invalidJwk('PayPal JWKS response does not contain keys');
+        }
+
+        /** @var array{keys: array<int, JSONWebKey>} $decoded */
+        return JWKCollection::fromArray($decoded);
+    }
+
+    /**
+     * @param array<mixed> $metadata
+     */
+    private function isRefreshAllowed(array $metadata): bool
+    {
+        $expiry = $metadata[ItemInterface::METADATA_EXPIRY] ?? null;
+
+        if (!\is_int($expiry) && !\is_float($expiry)) {
+            return false;
+        }
+
+        $fetchedAt = $expiry - self::CACHE_TTL;
+        $now = (float) $this->clock->now()->format('U.u');
+
+        return $now - $fetchedAt >= self::MIN_REFRESH_INTERVAL;
     }
 
     private function fetchJwks(): string
@@ -71,21 +116,5 @@ final class PayPalJwksProvider extends AbstractPayPalJwksProvider
         } catch (ExceptionInterface $e) {
             throw JWTException::invalidJwk('Could not fetch PayPal JWKS', $e instanceof \Exception ? $e : null);
         }
-    }
-
-    private function decodeJwks(string $jwks): JWKCollection
-    {
-        try {
-            $decoded = \json_decode($jwks, true, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
-            throw JWTException::invalidJwk('PayPal JWKS response is invalid JSON', $e);
-        }
-
-        if (!\is_array($decoded) || !isset($decoded['keys']) || !\is_array($decoded['keys'])) {
-            throw JWTException::invalidJwk('PayPal JWKS response does not contain keys');
-        }
-
-        /** @var array{keys: array<int, JSONWebKey>} $decoded */
-        return JWKCollection::fromArray($decoded);
     }
 }

@@ -57,6 +57,7 @@ final class LogCode
 
     // Webhooks
     public const WEBHOOK_TOKEN_INVALID = 'WEBHOOK_TOKEN_INVALID';
+    public const WEBHOOK_SIGNATURE_INVALID = 'WEBHOOK_SIGNATURE_INVALID';
     public const WEBHOOK_EVENT_PROCESSED = 'WEBHOOK_EVENT_PROCESSED';
     public const WEBHOOK_EVENT_UNRELATED = WebhookOrderTransactionInvalidIdException::ERROR_CODE;
     public const WEBHOOK_TRANSACTION_UNKNOWN = 'WEBHOOK_TRANSACTION_UNKNOWN';
