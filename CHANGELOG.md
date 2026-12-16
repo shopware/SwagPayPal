@@ -1,5 +1,7 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
 - Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
+- Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
+- Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
 
 # 10.10.1
 - Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)
