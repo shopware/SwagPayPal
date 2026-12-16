@@ -300,6 +300,7 @@
           "card_fields": "Felder für Kartenzahlung",
           "checkout_buttons": "Zahlungsbuttons im Checkout",
           "express_checkout_button": "Express-Checkout-Button",
+          "express_checkout_parameter": "Express Checkout nach einer Änderung im Checkout",
           "funding_eligibility": "Verfügbarkeitsprüfung der Zahlungsarten",
           "pay_later_banner": "'Später Bezahlen'-Banner",
           "pui_bank_details": "Bankverbindung für Rechnungskauf",
