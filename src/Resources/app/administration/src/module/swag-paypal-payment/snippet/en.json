@@ -150,6 +150,7 @@
         "payPalCarrierLabel": "Default shipping carrier",
         "payPalCarrierPlaceholder": "not set",
         "payPalCarrierHelpText": "You can set and change the default shipping carrier for PayPal in the <a class=\"sw-internal-link sw-internal-link--inline\" href=\"#/sw/settings/shipping/index\">shipping methods<sw-icon name=\"regular-long-arrow-right\" small /></a>. However, this will have no effect on orders that have already been placed.",
-        "payPalCarrierDescription": "If you want to change the carrier for this PayPal order, <a target=\"_blank\" href=\"{orderLink}\">click here</a>"
+        "payPalCarrierDescription": "If you want to change the carrier for this PayPal order, {orderLink}.",
+        "payPalCarrierDescriptionClickHere": "click here"
     }
 }

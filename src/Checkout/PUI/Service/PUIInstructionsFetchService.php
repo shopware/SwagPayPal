@@ -56,6 +56,13 @@ class PUIInstructionsFetchService
         }
 
         $order = $this->orderResource->get($paypalOrderId, $salesChannelId);
+
+        // the checkout may pass any PayPal order, which must not change the state unless it is a PUI one
+        $instructions = $order->getPaymentSource()?->getPayUponInvoice();
+        if (!$instructions) {
+            throw new MissingPaymentInstructionsException($transaction->getId());
+        }
+
         try {
             if ($order->getStatus() === ConstantsV2::ORDER_APPROVED) {
                 $this->orderTransactionStateHandler->authorize($transaction->getId(), $context);
@@ -70,11 +77,6 @@ class PUIInstructionsFetchService
 
         if ($order->getStatus() !== ConstantsV2::ORDER_COMPLETED) {
             throw new PaymentInstructionsNotReadyException($transaction->getId());
-        }
-
-        $instructions = $order->getPaymentSource()?->getPayUponInvoice();
-        if (!$instructions) {
-            throw new MissingPaymentInstructionsException($transaction->getId());
         }
 
         $this->orderTransactionRepository->update([[
