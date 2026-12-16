@@ -1,3 +1,6 @@
+# REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
 - Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
