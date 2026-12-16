@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
@@ -129,6 +130,19 @@ class WebhookControllerPaymentStatusTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
         static::assertCount(1, $this->getPayPalLogRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
+    }
+
+    public function testKeepsPaymentStatusWhenEventBelongsToAnotherTransaction(): void
+    {
+        $context = Context::createDefaultContext();
+        $transactionId = $this->getTransactionId($context, $this->getContainer());
+
+        $response = $this->controller->executeWebhook($this->createRequest(Uuid::randomHex()), $context);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        $this->assertOrderTransactionState(OrderTransactionStates::STATE_OPEN, $transactionId, $context);
+        $this->assertPayPalLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
+        $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
     }
 
     private function createRequest(string $transactionId): Request
