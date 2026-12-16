@@ -92,18 +92,9 @@ class AgentRequestContextResolver implements RequestContextResolverInterface
         $source = $this->resolveContextSource($token);
         $context = new Context($source);
 
-        try {
-            $this->validateJWT($request, $token);
-        } catch (RequiredConstraintsViolated $e) {
-            /** @deprecated tag:v11.0.0 - Remove RequiredConstraintViolated from caught Exceptions, it is a fix for 6.7.0.0 specifically */
-            // this is a workaround for the JWTDecoder which does not catch RequiredConstraintsViolated exceptions in 6.7.0.0
-            throw AgentException::unauthorized('Invalid JWT token', $e);
-        } catch (JWTException $e) {
-            throw AgentException::unauthorized('Invalid JWT token', $e->getPrevious());
-        }
-
         // PayPal echoes the IDs sent on registration, see HoneyWebhookService::createToken():
         // `sub` is the agentic sales channel ID, `external_id` holds the PayPal merchant ID of its storefront
+        // The sales channel is looked up before validating the signature, which may fetch PayPal's JWKS
         $criteria = new Criteria();
         $criteria->addFilter(
             new EqualsFilter('storefrontSalesChannel.active', true),
@@ -115,6 +106,16 @@ class AgentRequestContextResolver implements RequestContextResolverInterface
         $productExport = $this->productExportRepository->search($criteria, $context)->getEntities()->first();
         if (!$productExport) {
             throw AgentException::unauthorized('Sales channel not found');
+        }
+
+        try {
+            $this->validateJWT($request, $token);
+        } catch (RequiredConstraintsViolated $e) {
+            /** @deprecated tag:v11.0.0 - Remove RequiredConstraintViolated from caught Exceptions, it is a fix for 6.7.0.0 specifically */
+            // this is a workaround for the JWTDecoder which does not catch RequiredConstraintsViolated exceptions in 6.7.0.0
+            throw AgentException::unauthorized('Invalid JWT token', $e);
+        } catch (JWTException $e) {
+            throw AgentException::unauthorized('Invalid JWT token', $e->getPrevious());
         }
 
         if ($source->merchantId !== $this->credentialsUtil->getMerchantPayerId($productExport->getStorefrontSalesChannelId())) {
@@ -173,9 +174,8 @@ class AgentRequestContextResolver implements RequestContextResolverInterface
 
     private function shouldRefreshJwks(JWTException $exception): bool
     {
-        return \str_contains($exception->getMessage(), 'Key ID')
-            || \str_contains($exception->getMessage(), 'signature')
-            || \str_contains($exception->getMessage(), 'Invalid JWK');
+        // only an unknown key ID can be caused by a key rotation, refreshing does not fix any other failure
+        return \str_contains($exception->getMessage(), 'Key ID (kid) could not be found');
     }
 
     private function extractJwtFromAuthorizationHeader(string $authorization): string

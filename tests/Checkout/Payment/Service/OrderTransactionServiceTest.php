@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Checkout\Payment\Service;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -73,5 +74,21 @@ class OrderTransactionServiceTest extends TestCase
         $this->expectExceptionObject(CheckoutException::paypalOrderAlreadyUsed());
 
         $this->service->reserve('paypal-order-id', Uuid::randomHex());
+    }
+
+    #[DataProvider('isReservedProvider')]
+    public function testIsReserved(int|false $storedReservation, bool $expected): void
+    {
+        $this->connection
+            ->method('fetchOne')
+            ->willReturn($storedReservation);
+
+        static::assertSame($expected, $this->service->isReserved('paypal-order-id'));
+    }
+
+    public static function isReservedProvider(): \Generator
+    {
+        yield 'paypal order id with a stored transaction is reserved' => [1, true];
+        yield 'paypal order id without a stored transaction is not reserved' => [false, false];
     }
 }

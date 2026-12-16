@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
-use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
@@ -35,6 +35,7 @@ use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
@@ -87,11 +88,13 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $logger = $this->createPayPalLogger();
         $this->subscriber = new PaymentStatusChangeSubscriber($logger, $orderTransactionRepository, $container->get(PaymentMethodDataRegistry::class));
         $this->getContainer()->get('event_dispatcher')->addSubscriber($this->subscriber);
+        // the signature validation is covered by WebhookControllerTest
         $this->controller = new WebhookController(
             $logger,
             $webhookService,
             $systemConfigRepo,
-            new StaticSystemConfigService(),
+            $this->createMock(SystemConfigService::class),
+            $this->createMock(WebhookSignatureValidator::class),
             $this->createMock(WebhookSystemConfigHelper::class),
         );
     }

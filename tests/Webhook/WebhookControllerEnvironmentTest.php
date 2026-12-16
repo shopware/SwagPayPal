@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Webhook;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
@@ -20,7 +21,9 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Test\Webhook\_fixtures\WebhookDataFixture;
+use Swag\PayPal\Test\Webhook\_fixtures\WebhookSignatureFixture;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookService;
@@ -36,12 +39,16 @@ use Symfony\Component\HttpFoundation\Response;
 class WebhookControllerEnvironmentTest extends TestCase
 {
     private const TOKEN = 'token';
+    private const WEBHOOK_ID = 'webhookId';
+    private const SANDBOX_WEBHOOK_ID = 'sandboxWebhookId';
 
     private ?WebhookEnvironment $environment = null;
 
     public function testEventOfTheSandboxWebhookOfALiveSalesChannel(): void
     {
-        $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sales-channel-id', new StaticSystemConfigService());
+        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sales-channel-id', self::SANDBOX_WEBHOOK_ID);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         $environment = $this->environment;
         static::assertNotNull($environment);
@@ -52,9 +59,9 @@ class WebhookControllerEnvironmentTest extends TestCase
 
     public function testEventOfTheWebhookOfASandboxSalesChannel(): void
     {
-        $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, 'sales-channel-id', new StaticSystemConfigService([
-            'sales-channel-id' => [Settings::SANDBOX => true],
-        ]));
+        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, 'sales-channel-id', self::WEBHOOK_ID, sandbox: true);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         $environment = $this->environment;
         static::assertNotNull($environment);
@@ -64,12 +71,32 @@ class WebhookControllerEnvironmentTest extends TestCase
 
     public function testEventOfTheWebhookOfALiveSalesChannel(): void
     {
-        $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, null, new StaticSystemConfigService([Settings::SANDBOX => false]));
+        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, null, self::WEBHOOK_ID);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         $environment = $this->environment;
         static::assertNotNull($environment);
         static::assertFalse($environment->isSandbox());
         static::assertFalse($environment->accepts(TestOrderFactory::createOrder()));
+    }
+
+    #[DataProvider('foreignSignatureProvider')]
+    public function testEventSignedForTheOtherWebhookIsRejected(string $tokenKey, string $webhookId): void
+    {
+        $response = $this->executeWebhook($tokenKey, 'sales-channel-id', $webhookId);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        static::assertNull($this->environment);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function foreignSignatureProvider(): iterable
+    {
+        yield 'sandbox webhook' => [Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, self::WEBHOOK_ID];
+        yield 'live webhook' => [Settings::WEBHOOK_EXECUTE_TOKEN, self::SANDBOX_WEBHOOK_ID];
     }
 
     public function testRegisterWebhookAlsoChecksTheSandboxWebhook(): void
@@ -80,7 +107,14 @@ class WebhookControllerEnvironmentTest extends TestCase
         $webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
         $webhookSystemConfigHelper->expects($this->once())->method('checkSandboxWebhook')->with('sales-channel-id');
 
-        $controller = new WebhookController(new NullLogger(), $webhookService, new StaticEntityRepository([]), new StaticSystemConfigService(), $webhookSystemConfigHelper);
+        $controller = new WebhookController(
+            new NullLogger(),
+            $webhookService,
+            new StaticEntityRepository([]),
+            new StaticSystemConfigService(),
+            $this->createMock(WebhookSignatureValidator::class),
+            $webhookSystemConfigHelper,
+        );
 
         static::assertSame(
             \json_encode(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED]),
@@ -88,8 +122,14 @@ class WebhookControllerEnvironmentTest extends TestCase
         );
     }
 
-    private function executeWebhook(string $tokenKey, ?string $salesChannelId, StaticSystemConfigService $systemConfigService): void
+    private function executeWebhook(string $tokenKey, ?string $salesChannelId, string $signedForWebhookId, bool $sandbox = false): Response
     {
+        $settings = [
+            Settings::SANDBOX => $sandbox,
+            Settings::WEBHOOK_ID => self::WEBHOOK_ID,
+            Settings::WEBHOOK_ID_SANDBOX => self::SANDBOX_WEBHOOK_ID,
+        ];
+
         $systemConfig = new SystemConfigEntity();
         $systemConfig->setId('system-config-id');
         $systemConfig->setConfigurationKey($tokenKey);
@@ -98,7 +138,6 @@ class WebhookControllerEnvironmentTest extends TestCase
 
         $webhookService = $this->createMock(WebhookServiceInterface::class);
         $webhookService
-            ->expects($this->once())
             ->method('executeWebhook')
             ->willReturnCallback(function (Event $webhook, Context $context): void {
                 $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
@@ -110,12 +149,16 @@ class WebhookControllerEnvironmentTest extends TestCase
             new NullLogger(),
             $webhookService,
             new StaticEntityRepository([new SystemConfigCollection([$systemConfig])]),
-            $systemConfigService,
+            new StaticSystemConfigService($salesChannelId === null ? $settings : [$salesChannelId => $settings]),
+            new WebhookSignatureValidator(WebhookSignatureFixture::createCertificateRetriever(), WebhookSignatureFixture::createClock()),
             $this->createMock(WebhookSystemConfigHelper::class),
         );
 
-        $request = new Request([WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME => self::TOKEN], WebhookDataFixture::get());
+        $data = WebhookDataFixture::get();
+        $content = (string) \json_encode($data);
+        $request = new Request([WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME => self::TOKEN], $data, content: $content);
+        $request->headers->add(WebhookSignatureFixture::createHeaders($content, $signedForWebhookId));
 
-        static::assertSame(Response::HTTP_OK, $controller->executeWebhook($request, Context::createDefaultContext())->getStatusCode());
+        return $controller->executeWebhook($request, Context::createDefaultContext());
     }
 }
