@@ -272,6 +272,41 @@ class WebhookSystemConfigHelperTest extends TestCase
         static::assertSame([null, 'sc-moved'], $registered());
     }
 
+    /**
+     * @param array<string, mixed> $rootSettings
+     * @param array<string, mixed> $salesChannelSettings
+     */
+    #[DataProvider('provideInheritedCredentials')]
+    public function testCascadesToAnOwnWebhookWithInheritedCredentials(array $rootSettings, array $salesChannelSettings): void
+    {
+        $this->systemConfigService->setMultiple([...$rootSettings, Settings::WEBHOOK_ID => 'root-id']);
+        $this->systemConfigService->setMultiple($salesChannelSettings, 'sc-inherits');
+        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-inherits'),
+        ])];
+        $registered = $this->collectRegistrations();
+
+        $this->helper->checkWebhookAfter([null]);
+
+        static::assertSame([null, 'sc-inherits'], $registered());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideInheritedCredentials(): iterable
+    {
+        yield 'inherits everything' => [self::VALID_SETTINGS, []];
+
+        $sandboxSettings = [
+            ...self::VALID_SETTINGS,
+            Settings::CLIENT_ID_SANDBOX => 'valid-client-id-sandbox',
+            Settings::CLIENT_SECRET_SANDBOX => 'valid-client-secret-sandbox',
+            Settings::SANDBOX => true,
+        ];
+        yield 'only turns the sandbox off' => [$sandboxSettings, [...$sandboxSettings, Settings::SANDBOX => false]];
+    }
+
     #[DataProvider('provideRootIds')]
     public function testCascadesWhenTheRootIsProcessed(?string $rootId): void
     {

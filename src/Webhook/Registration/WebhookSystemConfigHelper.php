@@ -122,7 +122,12 @@ class WebhookSystemConfigHelper
                 $processesRoot = true;
             }
 
-            $this->registerWithOwnSettings($salesChannelId, $errors);
+            if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
+                // has no own valid configuration
+                continue;
+            }
+
+            $this->registerIfConfigured($salesChannelId, $errors);
         }
 
         if ($processesRoot) {
@@ -148,21 +153,16 @@ class WebhookSystemConfigHelper
     private function registerSalesChannelsWithOwnWebhookSettings(array &$errors): void
     {
         foreach ($this->findSalesChannelsWithOwnWebhookSettings() as $salesChannelId) {
-            $this->registerWithOwnSettings($salesChannelId, $errors);
+            $this->registerIfConfigured($salesChannelId, $errors);
         }
     }
 
     /**
      * @param \Throwable[] $errors
      */
-    private function registerWithOwnSettings(?string $salesChannelId, array &$errors): void
+    private function registerIfConfigured(?string $salesChannelId, array &$errors): void
     {
         if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
-            return;
-        }
-
-        if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
-            // has no own valid configuration
             return;
         }
 
