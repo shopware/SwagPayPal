@@ -1,4 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
 
 # 10.10.1

@@ -80,6 +80,7 @@ parameters:
           paths:
             - src/Pos/Run/Administration/SyncResetter.php
             - src/Pos/Sync/ImageSyncer.php
+            - src/Pos/Sync/Product/Util/VariantInventoryCleaner.php
             - tests/Mock/Repositories/AbstractRepoMock.php
             - tests/Pos/Run/Administration/SyncResetterTest.php
 
@@ -87,6 +88,7 @@ parameters:
           paths:
             - src/Pos/Run/Administration/SyncResetter.php
             - src/Pos/Sync/ImageSyncer.php
+            - src/Pos/Sync/Product/Util/VariantInventoryCleaner.php
 
         - message: '#Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct#'
           paths:
