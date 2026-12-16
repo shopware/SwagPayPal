@@ -6,7 +6,6 @@
  */
 
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
-use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\RegisterRoute;
 use Shopware\Core\Content\Category\SalesChannel\CategoryRoute;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -23,6 +22,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRou
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\ShippingOptionsProvider;
@@ -55,6 +55,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(ExpressCustomerService::class),
+            service(OrderTransactionService::class),
             service(SalesChannelContextFactory::class),
             service(OrderResource::class),
             service(CartService::class),
@@ -69,8 +70,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('sales_channel.country.repository'),
             service('country_state.repository'),
             service('salutation.repository'),
-            service('customer.repository'),
-            service(AccountService::class),
             service(SystemConfigService::class),
             service('monolog.logger.paypal'),
         ]);
