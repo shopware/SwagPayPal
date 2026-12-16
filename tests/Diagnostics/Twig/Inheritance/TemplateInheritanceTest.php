@@ -62,6 +62,7 @@ class TemplateInheritanceTest extends TestCase
             'name' => 'Copy of Storefront',
             'author' => 'Merchant',
             'parentThemeId' => $this->getStorefrontThemeId(),
+            'active' => true,
         ]], $this->context);
         $this->givenStorefrontSalesChannel($copyId);
 
