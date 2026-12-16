@@ -92,11 +92,6 @@ export default Shopware.Component.wrapComponentConfig({
         mode() {
             this.type = this.mode;
         },
-        '$route.query'(query: Record<string, unknown>) {
-            if (Object.hasOwn(query, 'ppOnboarding')) {
-                this.completeOnboarding();
-            }
-        },
     },
 
     computed: {
@@ -117,7 +112,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         returnUrl(): string {
-            return `${window.location.origin}${window.location.pathname}#${this.$route.path}?ppOnboarding=${this.type}`;
+            return `${window.location.origin}${window.location.pathname}#${this.$route.path}`;
         },
 
         requestParams() {
@@ -179,10 +174,6 @@ export default Shopware.Component.wrapComponentConfig({
         onMounted() {
             if (!this.acl.can('swag_paypal.editor')) {
                 return;
-            }
-
-            if (Object.hasOwn(this.$route.query, 'ppOnboarding')) {
-                this.completeOnboarding();
             }
 
             window[this.callbackName] = (authCode, sharedId) => {
@@ -297,25 +288,6 @@ export default Shopware.Component.wrapComponentConfig({
             if (!this.merchantInformationStore.canPPCP) {
                 this.settingsStore.set('SwagPayPal.settings.sandbox', this.isSandbox);
             }
-
-            this.$emit('onboarded');
-        },
-
-        completeOnboarding() {
-            const { ppOnboarding, merchantIdInPayPal } = this.$route.query;
-
-            this.$router.replace({ query: {} });
-
-            if (!merchantIdInPayPal || ppOnboarding !== 'sandbox' && ppOnboarding !== 'live') {
-                return;
-            }
-
-            const suffix = ppOnboarding === 'sandbox' ? 'Sandbox' : '';
-            const merchantPayerId = String(merchantIdInPayPal);
-            this.settingsStore.set(
-                `SwagPayPal.settings.merchantPayerId${suffix}`,
-                merchantPayerId,
-            );
 
             this.$emit('onboarded');
         },
