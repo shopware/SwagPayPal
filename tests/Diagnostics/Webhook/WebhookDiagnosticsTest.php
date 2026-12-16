@@ -457,7 +457,7 @@ class WebhookDiagnosticsTest extends TestCase
 
         // another webhook doesn't hide it, as the last webhook alone would
         $this->clock->sleep(2);
-        $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
+        $this->webhookStorage->recordTest(self::EXECUTE_TOKEN, 'WH-MOCK');
         $this->clock->sleep(2);
         $this->webhookStorage->record(self::EXECUTE_TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-OTHER');
 
@@ -468,7 +468,8 @@ class WebhookDiagnosticsTest extends TestCase
     public function testAnEarlierTestWebhookIsNotThisOne(): void
     {
         // PayPal uses the same event ID for every test webhook
-        $this->webhookStorage->record(self::EXECUTE_TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-MOCK');
+        $this->webhookStorage->expectTest(self::EXECUTE_TOKEN, new TestWebhook('WH-MOCK', $this->clock->now()));
+        $this->webhookStorage->recordTest(self::EXECUTE_TOKEN, 'WH-MOCK');
         $this->client->addResponse($this->createSimulatedEventResponse());
         $this->clock->sleep(10);
         $diagnostics = $this->createDiagnostics($this->createChecker(WebhookRegistrationStatus::Valid));

@@ -188,6 +188,11 @@ class WebhookController extends AbstractController
             return new Response('Shopware token is invalid', Response::HTTP_BAD_REQUEST);
         }
 
+        // PayPal signs simulated events for the ID "WEBHOOK_ID" instead of the registered webhook's, and the test only has to arrive
+        if ($this->webhookStorage->recordTest($token, (string) $request->request->get('id'))) {
+            return new Response();
+        }
+
         try {
             $this->signatureValidator->validate($request, $this->getWebhookIds($salesChannelIds));
         } catch (WebhookSignatureException $e) {

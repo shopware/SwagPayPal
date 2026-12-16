@@ -24,6 +24,7 @@ use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
+use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -398,6 +399,29 @@ class WebhookControllerTest extends TestCase
         static::assertSame('', $lastWebhook?->eventId);
     }
 
+    public function testExecuteWebhookRecordsTheArrivalOfTheTestDespiteItsSignature(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addExtension(self::THROW_GENERAL_EXCEPTION, new ArrayStruct());
+        $this->webhookStorage->expectTest(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN, new TestWebhook('WH-MOCK', new \DateTimeImmutable('2026-11-12 10:00:00 UTC')));
+
+        $response = $this->controller->executeWebhook($this->createSimulatedRequest('WH-MOCK'), $context);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertTrue($this->webhookStorage->hasTestArrived(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
+        static::assertNull($this->webhookStorage->getLast(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
+        static::assertSame([], $this->getPayPalLogRecords());
+    }
+
+    public function testExecuteWebhookRejectsSimulatedEventsOtherThanTheTest(): void
+    {
+        $this->webhookStorage->expectTest(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN, new TestWebhook('WH-MOCK', new \DateTimeImmutable('2026-11-12 10:00:00 UTC')));
+
+        $this->assertSignatureRejected($this->createSimulatedRequest('WH-OTHER'), Level::Warning, 'The webhook signature does not match');
+        static::assertFalse($this->webhookStorage->hasTestArrived(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
+        static::assertNull($this->webhookStorage->getLast(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
+    }
+
     public function testExecuteWebhookWithoutSignature(): void
     {
         $request = $this->createRequestWithWebhookData();
@@ -520,6 +544,14 @@ class WebhookControllerTest extends TestCase
         static::assertSame($outcome, $lastWebhook->outcome);
         static::assertSame(WebhookDataFixture::get()['event_type'], $lastWebhook->eventType);
         static::assertSame(WebhookDataFixture::get()['id'], $lastWebhook->eventId);
+    }
+
+    private function createSimulatedRequest(string $eventId): Request
+    {
+        $request = $this->createRequestWithWebhookData([...WebhookDataFixture::get(), 'id' => $eventId]);
+        $request->headers->add(WebhookSignatureFixture::createHeaders($request->getContent(), 'WEBHOOK_ID'));
+
+        return $request;
     }
 
     /**

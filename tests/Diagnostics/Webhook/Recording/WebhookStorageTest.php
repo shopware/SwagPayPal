@@ -127,24 +127,38 @@ class WebhookStorageTest extends TestCase
         $storage = self::createStorage(new KeyValueStorageMock(), $clock, new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', $clock->now()));
 
-        $storage->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-OTHER');
+        static::assertFalse($storage->recordTest(self::TOKEN, 'WH-OTHER'));
+        static::assertFalse($storage->recordTest('ffffffffffffffffffffffffffffffff', 'WH-TEST'));
         static::assertFalse($storage->hasTestArrived(self::TOKEN));
 
         $clock->sleep(1);
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+        static::assertTrue($storage->recordTest(self::TOKEN, 'WH-TEST'));
         static::assertTrue($storage->hasTestArrived(self::TOKEN));
         static::assertFalse($storage->hasTestArrived('ffffffffffffffffffffffffffffffff'));
-        static::assertSame('WH-OTHER', $storage->getLast(self::TOKEN)?->eventId);
+        static::assertNull($storage->getLast(self::TOKEN));
     }
 
-    public function testATestWebhookWithoutAPendingTestIsTheLastWebhook(): void
+    public function testRecordsNoArrivalWithoutAPendingTest(): void
     {
         $storage = self::createStorage(new KeyValueStorageMock(), new MockClock(self::SENT_AT), new NullLogger());
 
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
-
-        static::assertSame('WH-TEST', $storage->getLast(self::TOKEN)?->eventId);
+        static::assertFalse($storage->recordTest(self::TOKEN, 'WH-TEST'));
+        static::assertFalse($storage->recordTest(self::TOKEN, ''));
         static::assertFalse($storage->hasTestArrived(self::TOKEN));
+    }
+
+    public function testRecordingTheTestNeverBreaksTheWebhook(): void
+    {
+        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage->method('get')->willThrowException(new \RuntimeException('Database is gone'));
+
+        static::assertFalse(self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->recordTest(self::TOKEN, 'WH-TEST'));
+        $this->assertPayPalLogged(
+            LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
+            Level::Warning,
+            [Log::WEBHOOK_EVENT_ID => 'WH-TEST'],
+            'Could not record the arrival of the test webhook, the diagnostics show it as missing',
+        );
     }
 
     public function testAnArrivalBeforeSendingIsNoArrival(): void
@@ -153,7 +167,7 @@ class WebhookStorageTest extends TestCase
         $clock = new MockClock('2026-11-12 10:00:05', 'UTC');
         $storage = self::createStorage($keyValueStorage, $clock, new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+        $storage->recordTest(self::TOKEN, 'WH-TEST');
         static::assertTrue($storage->hasTestArrived(self::TOKEN));
 
         // a new test with the same event ID starts without the arrival of the old one
@@ -161,7 +175,7 @@ class WebhookStorageTest extends TestCase
         static::assertFalse($storage->hasTestArrived(self::TOKEN));
 
         self::createStorage($keyValueStorage, new MockClock('2026-11-12 10:30:00', 'UTC'), new NullLogger())
-            ->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+            ->recordTest(self::TOKEN, 'WH-TEST');
         static::assertFalse($storage->hasTestArrived(self::TOKEN));
     }
 
@@ -171,12 +185,12 @@ class WebhookStorageTest extends TestCase
         $storage = self::createStorage(new KeyValueStorageMock(), $clock, new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', $clock->now()));
         $clock->sleep(5);
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+        $storage->recordTest(self::TOKEN, 'WH-TEST');
 
         $clock->sleep(55);
         $sentAt = $clock->now();
         $clock->sleep(2);
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+        $storage->recordTest(self::TOKEN, 'WH-TEST');
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', $sentAt));
 
         static::assertTrue($storage->hasTestArrived(self::TOKEN));
@@ -187,7 +201,7 @@ class WebhookStorageTest extends TestCase
         $keyValueStorage = new KeyValueStorageMock();
         $storage = self::createStorage($keyValueStorage, new MockClock('2026-11-12 10:00:05', 'UTC'), new NullLogger());
         $storage->expectTest(self::TOKEN, new TestWebhook('WH-TEST', new \DateTimeImmutable(self::SENT_AT)));
-        $storage->record(self::TOKEN, 'CHECKOUT.ORDER.APPROVED', WebhookOutcome::Handled, 'WH-TEST');
+        $storage->recordTest(self::TOKEN, 'WH-TEST');
 
         $encoded = new KeyValueStorageMock();
         foreach (['pending.', 'arrival.'] as $kind) {
