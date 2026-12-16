@@ -11,7 +11,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\RegisterRoute;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -24,13 +23,18 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
+use Swag\PayPal\Checkout\CheckoutException;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\CheckoutRouteTrait;
+use Swag\PayPal\Test\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
@@ -46,6 +50,7 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
     use CheckoutRouteTrait;
     use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
+    use OrderTransactionTrait;
 
     public const TEST_PAYMENT_ID_WITHOUT_STATE = 'testPaymentIdWithoutState';
     public const TEST_PAYMENT_ID_WITH_COUNTRY_WITHOUT_STATES = 'testPaymentIdWithCountryWithoutStates';
@@ -112,6 +117,37 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         static::assertSame(GetOrderCapture::ID, $ecsCartExtension->getPaypalOrderId());
     }
 
+    public function testPrepareRejectsPaypalOrderNotApproved(): void
+    {
+        $salesChannelContext = $this->createSalesChannelContextWithCart();
+
+        $request = new Request([], [
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetCapturedOrderCapture::ID,
+        ]);
+
+        $this->expectExceptionObject(CheckoutException::wrongOrderState(ConstantsV2::ORDER_APPROVED, ConstantsV2::ORDER_COMPLETED));
+
+        $this->createRoute()->prepareCheckout($salesChannelContext, $request);
+    }
+
+    public function testPrepareRejectsAlreadyUsedPaypalOrder(): void
+    {
+        $this->getContainer()->get(OrderTransactionService::class)->reserve(
+            GetOrderCapture::ID,
+            $this->getTransactionId(Context::createDefaultContext(), $this->getContainer()),
+        );
+
+        $salesChannelContext = $this->createSalesChannelContextWithCart();
+
+        $request = new Request([], [
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
+        ]);
+
+        $this->expectExceptionObject(CheckoutException::paypalOrderAlreadyUsed());
+
+        $this->createRoute()->prepareCheckout($salesChannelContext, $request);
+    }
+
     public function testPrepareWithoutStateFromPayPal(): void
     {
         $this->assertNoState(self::TEST_PAYMENT_ID_WITHOUT_STATE);
@@ -140,7 +176,6 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $countryRepo = $this->getContainer()->get('sales_channel.country.repository');
         $countryStateRepo = $this->getContainer()->get('country_state.repository');
         $salutationRepo = $this->getContainer()->get('salutation.repository');
-        $customerRepo = $this->getContainer()->get('customer.repository');
 
         return new ExpressPrepareCheckoutRoute(
             new ExpressCustomerService(
@@ -148,11 +183,10 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
                 $countryRepo,
                 $countryStateRepo,
                 $salutationRepo,
-                $customerRepo,
-                $this->getContainer()->get(AccountService::class),
                 $settings,
                 new NullLogger()
             ),
+            $this->getContainer()->get(OrderTransactionService::class),
             $this->getContainer()->get(SalesChannelContextFactory::class),
             new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
             $cartService,

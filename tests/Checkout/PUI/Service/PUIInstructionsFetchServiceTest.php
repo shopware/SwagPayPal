@@ -27,7 +27,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\TestDefaults;
-use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
@@ -40,6 +39,7 @@ use Swag\PayPal\Test\Checkout\TestMode\TestOrderFactory;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
+use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIApproved;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUICompleted;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIPending;
@@ -89,7 +89,7 @@ class PUIInstructionsFetchServiceTest extends TestCase
             ->willReturnCallback(static function () use ($testModeScope): Order {
                 static::assertTrue($testModeScope->isActive(), 'The instructions of a test order must come from the sandbox');
 
-                return (new Order())->assign(['status' => ConstantsV2::ORDER_CREATED]);
+                return (new Order())->assign(GetOrderPUIPending::get());
             });
 
         $service = new PUIInstructionsFetchService(
@@ -179,6 +179,19 @@ class PUIInstructionsFetchServiceTest extends TestCase
         try {
             $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (MissingPaymentInstructionsException $e) {
+            $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
+        }
+    }
+
+    public function testFetchPUIInstructionsApprovedNonPUIOrder(): void
+    {
+        // a PayPal order the buyer approved elsewhere and passed with the PUI checkout
+        $transaction = $this->createOrderTransaction(GetOrderCapture::ID);
+
+        try {
+            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            static::fail('Payment instructions of a non PUI order were returned');
+        } catch (MissingPaymentInstructionsException) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
         }
     }
