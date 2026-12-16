@@ -163,6 +163,8 @@ jobs:
 
       - name: Setup SwagPayPal
         uses: ./custom/plugins/SwagPayPal/.github/actions/setup-paypal
+        with:
+          php-version: "8.5"
 
       # setup-extension re-checks out the plugin without persisted credentials,
       # which breaks fetching from private repositories
