@@ -58,6 +58,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('order_transaction.repository'),
             service(PUIInstructionsFetchService::class),
+            service(PaymentMethodDataRegistry::class),
         ]);
 
     $services->set(PUIPaymentInstructionDataService::class)

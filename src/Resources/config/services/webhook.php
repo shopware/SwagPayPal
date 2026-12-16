@@ -5,6 +5,7 @@
  * file that was distributed with this source code.
  */
 
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStructFactory;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -31,10 +32,13 @@ use Swag\PayPal\Webhook\Handler\VaultPaymentTokenDeleted;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\SandboxWebhookService;
+use Swag\PayPal\Webhook\Validation\CertificateRetriever;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
@@ -49,9 +53,23 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookService::class),
             service('system_config.repository'),
             service(SystemConfigService::class),
+            service(WebhookSignatureValidator::class),
             service(WebhookSystemConfigHelper::class),
         ])
         ->call('setContainer', [service('service_container')]);
+
+    $services->set(WebhookSignatureValidator::class)
+        ->args([
+            service(CertificateRetriever::class),
+            service(ClockInterface::class),
+        ]);
+
+    $services->set(CertificateRetriever::class)
+        ->args([
+            service(HttpClientInterface::class),
+            service('cache.app'),
+            service(ClockInterface::class),
+        ]);
 
     $services->set(WebhookService::class)
         ->public()
