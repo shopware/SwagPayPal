@@ -1,5 +1,6 @@
 import template from './sw-order-detail-details.html.twig';
 import './sw-order-detail-details.scss';
+import { PAYPAL_RESOURCE_ID_PATTERN } from '../../../../constant/swag-paypal.constant';
 
 const { Component } = Shopware;
 
@@ -22,7 +23,9 @@ Component.override('sw-order-detail-details', {
         },
 
         payPalResourceId() {
-            return this.transaction?.customFields?.swag_paypal_resource_id;
+            const resourceId = this.transaction?.customFields?.swag_paypal_resource_id;
+
+            return typeof resourceId === 'string' && PAYPAL_RESOURCE_ID_PATTERN.test(resourceId) ? resourceId : null;
         },
 
         payPalCarrier() {
@@ -33,10 +36,6 @@ Component.override('sw-order-detail-details', {
             const prefix = this.isPayPalSandbox ? 'sandbox' : 'www';
 
             return `https://${prefix}.paypal.com/activity/payment/${this.payPalResourceId}`;
-        },
-
-        payPalCarrierDescription() {
-            return this.$t('sw-order-detail.payPalCarrierDescription', { orderLink: this.payPalOrderLink }, 1);
         },
     },
 
