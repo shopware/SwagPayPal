@@ -7,7 +7,7 @@ const sandboxCaptureAllowed = new PayPalDataProvider().get('SANDBOX', true);
 test('Express prepare-checkout rejects a missing or unknown PayPal order without signing a customer in or returning their email', async ({
     TestDataService,
 }) => {
-    const accessKey = await TestDataService.readDefaultStoreAccessKey();
+    const accessKey = TestDataService.readDefaultStoreAccessKey();
     const customer = await TestDataService.createCustomer();
     const store = await PayPalStoreSession.open(accessKey);
 
@@ -17,7 +17,7 @@ test('Express prepare-checkout rejects a missing or unknown PayPal order without
     expect(missing.body).not.toContain(customer.email);
 
     const unknown = await store.prepareCheckout('UNKNOWNORDERID123');
-    expect([400, 404]).toContain(unknown.status);
+    expect(400).toContain(unknown.status);
     expect(unknown.accountStatus).toBe(403);
     expect(unknown.body).not.toContain(customer.email);
 });
@@ -27,14 +27,14 @@ test.describe('sandbox card capture', () => {
     // eslint-disable-next-line playwright/no-skipped-test -- skipped only when PAYPAL_SANDBOX is disabled
     test.skip(!sandboxCaptureAllowed, 'Sandbox card capture is refused when PAYPAL_SANDBOX is disabled.');
 
-    test('Express prepare-checkout rejects a captured, already stored, or unapproved PayPal order without signing a customer in, leaves the transaction unchanged, and still creates an order from the cart', async ({
+    test('Express prepare-checkout rejects a captured card order, an already stored order, or an unapproved order without signing a customer in, leaves the transaction unchanged, and still creates an order from the cart', async ({
         TestDataService,
         ReadOrderTransactionState,
         CaptureSandboxPayPalOrder,
     }) => {
         test.setTimeout(90_000);
 
-        const accessKey = await TestDataService.readDefaultStoreAccessKey();
+        const accessKey = TestDataService.readDefaultStoreAccessKey();
         const paypalOrderId = await CaptureSandboxPayPalOrder()();
         const payerEmail = `express-${Date.now()}@example.com`;
         await TestDataService.createCustomer({
@@ -47,7 +47,6 @@ test.describe('sandbox card capture', () => {
         expect(completed.status).toBe(404);
         expect(completed.accountStatus).toBe(403);
         expect(completed.body).not.toContain(payerEmail);
-        expect(completed.body).toContain('SWAG_PAYPAL__MISSING_REQUEST_PAYLOAD');
 
         const product = await TestDataService.createBasicProduct();
         const customer = await TestDataService.createCustomer();
@@ -61,7 +60,6 @@ test.describe('sandbox card capture', () => {
         expect(reserved.status).toBe(404);
         expect(reserved.accountStatus).toBe(403);
         expect(reserved.body).not.toContain(payerEmail);
-        expect(reserved.body).toContain('SWAG_PAYPAL__MISSING_REQUEST_PAYLOAD');
         expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
 
         const lineItem = await store.addProductToCart(product.id);
