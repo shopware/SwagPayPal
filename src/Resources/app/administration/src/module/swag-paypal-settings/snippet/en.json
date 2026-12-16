@@ -231,7 +231,7 @@
             "summary": "Payment changes only arrive with the hourly status sync. Register the webhook in the {advancedTab}."
           },
           "registration_invalid": {
-            "title": "Webhook registered for another URL",
+            "title": "Webhook registered for a different URL",
             "summary": "PayPal sends the webhooks elsewhere, for example to a staging system or an old shop URL.",
             "description": "Send a test webhook first, then register the right URL in the {advancedTab}."
           },
