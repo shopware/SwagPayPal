@@ -119,7 +119,7 @@
         "loading": "Loading...",
         "unknown": "Couldn't be checked",
         "missing": "Not registered",
-        "invalid": "Registered for another URL",
+        "invalid": "Registered for a different URL",
         "valid": "Registered",
         "disabled": "Disabled"
       },
