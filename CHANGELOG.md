@@ -1,5 +1,6 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
 - Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
+- Fixes an issue, where PayPal could not be used if the PayPal JS SDK v6 was enabled and a content blocker blocked requests to PayPal. The checkout now redirects to PayPal after placing the order, and the browser reports the blocked SDK only once per page (shopware/shopware#23165)
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
 
 # 10.10.1

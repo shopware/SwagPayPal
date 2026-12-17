@@ -251,9 +251,12 @@ class PayPalController extends StorefrontController
         /** @deprecated tag:v11.0.0 - Will be removed */
         $isCheckout = $request->request->getBoolean('isCheckout');
 
+        // a blocked SDK is not fatal if the plugin worked around it, so there is nothing to tell the customer
+        $isRecovered = $code === BrowserErrorCode::SDK_BLOCKED && !$fatal;
+
         // we are either on the checkout page or in a js plugin implementing payment.
         // In both cases any submission error should be shown to the customer
-        if ($pageType === AbstractScriptData::PAGE_TYPE_CHECKOUT || $step === 'SUBMIT_FLOW' || $isCheckout) {
+        if (!$isRecovered && ($pageType === AbstractScriptData::PAGE_TYPE_CHECKOUT || $step === 'SUBMIT_FLOW' || $isCheckout)) {
             $snippetGeneric = \sprintf('paypal.error.%s', $code);
             $snippetByMethod = \sprintf('paypal.error.%s.%s', $context->getPaymentMethod()->getFormattedHandlerIdentifier(), $code);
 
@@ -307,6 +310,10 @@ class PayPalController extends StorefrontController
             case BrowserErrorCode::SCRIPT:
             case BrowserErrorCode::SCRIPT_NOT_LOADED:
                 $this->logger->warning('The browser reported that the PayPal script failed', Log::context(...$logContext, code: LogCode::STOREFRONT_SCRIPT_FAILED));
+
+                break;
+            case BrowserErrorCode::SDK_BLOCKED:
+                $this->logger->info('The browser reported that it could not reach the PayPal SDK', Log::context(...$logContext));
 
                 break;
             case BrowserErrorCode::BROWSER_UNSUPPORTED:

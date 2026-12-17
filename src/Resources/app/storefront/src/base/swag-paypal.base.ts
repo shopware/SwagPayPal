@@ -1,6 +1,7 @@
 import DependencyHelper from '../helper/dependency.helper';
 import PayPalPluginError from './paypal-plugin.error';
 import { RequestHelper } from '../helper/request.helper';
+import { ElementHelper } from '../helper/element.helper';
 
 const Plugin = window.PluginBaseClass;
 
@@ -82,7 +83,7 @@ export default abstract class SwagPaypalBase extends Plugin {
 
         /**
          * Time in milliseconds to wait for the PayPal SDK instance to be created.
-         * The SDK never settles if some of its requests are blocked, e.g. by a content blocker.
+         * The SDK takes more than 20 seconds to fail if some of its requests are blocked, e.g. by a content blocker.
          */
         sdkInitTimeout: 15_000,
     };
@@ -92,6 +93,12 @@ export default abstract class SwagPaypalBase extends Plugin {
     protected eligibleMethods: Promise<PayPalCoreJS.FindEligibleMethods.EligiblePaymentMethods> | null = null;
 
     protected static clientToken: Promise<string> | null = null;
+
+    /**
+     * Setup errors already sent to {@link SwagPaypalBaseOptions.handleErrorUrl}.
+     * Every plugin of a page fails with the same error if the SDK is blocked, so it is only sent once per page.
+     */
+    private static reportedSetupErrors = new Set<string>();
 
     protected abstract get metadata(): { components: PayPalCoreJS.Components[] };
 
@@ -126,6 +133,8 @@ export default abstract class SwagPaypalBase extends Plugin {
                 pageType: this.options.pageType,
                 partnerAttributionId: this.options.partnerAttributionId,
                 components: this.metadata.components,
+            }).catch((error: unknown) => {
+                throw PayPalPluginError.isSdkBlocked(error) ? PayPalPluginError.sdkBlocked(error) : error;
             }),
             this.options.sdkInitTimeout,
             'PayPal SDK instance creation',
@@ -162,26 +171,60 @@ export default abstract class SwagPaypalBase extends Plugin {
      * @param data - The error. Can be any type, but will be converted to a string
      */
     protected async handleError(error: PayPalPluginError): Promise<void> {
-        console.error(this._pluginName, error);
+        // a blocked SDK the plugin worked around is reported as non-fatal and has no further consequences
+        const recovered = error.code === PayPalPluginError.CODE_SDK_BLOCKED && this.handleSdkBlocked();
+
+        (recovered ? console.warn : console.error)(this._pluginName, error);
 
         if (!this.options.handleErrorUrl) {
             return;
         }
 
-        await RequestHelper.fetch(this.options.handleErrorUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                step: error.step,
-                code: error.code,
-                error: error.message,
-                fatal: error.isFatal,
-                plugin: this._pluginName,
-                pageType: this.options.pageType,
-            }),
-        }).catch(console.error.bind(console, 'Failed to send error to server: '));
+        if (!this.isRepeatedSetupError(error)) {
+            await RequestHelper.fetch(this.options.handleErrorUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    step: error.step,
+                    code: error.code,
+                    error: error.message,
+                    fatal: error.isFatal && !recovered,
+                    plugin: this._pluginName,
+                    pageType: this.options.pageType,
+                }),
+            }).catch(console.error.bind(console, 'Failed to send error to server: '));
+        }
 
-        await this.afterHandleError(error);
+        if (!recovered) {
+            await this.afterHandleError(error);
+        }
+    }
+
+    /**
+     * The page type is part of the key, as the server handles errors of the checkout differently.
+     */
+    private isRepeatedSetupError(error: PayPalPluginError): boolean {
+        if (!error.isFatal) {
+            return false;
+        }
+
+        const key = `${this.options.pageType ?? ''}:${error.message}`;
+        const repeated = SwagPaypalBase.reportedSetupErrors.has(key);
+        SwagPaypalBase.reportedSetupErrors.add(key);
+
+        return repeated;
+    }
+
+    /**
+     * Called if the PayPal SDK is blocked, e.g. by a content blocker of the buyer.
+     * Hides the element, as nothing can be rendered without the SDK.
+     *
+     * @returns false, if the error should be handled like any other error instead
+     */
+    protected handleSdkBlocked(): boolean {
+        ElementHelper.hide(this.el!);
+
+        return true;
     }
 
     /**
@@ -222,7 +265,7 @@ export default abstract class SwagPaypalBase extends Plugin {
 
         const timeoutPromise = new Promise<never>((_, reject) => {
             timeoutId = setTimeout(() => {
-                reject(new Error(`${name} timed out after ${timeout}ms. Requests to PayPal may be blocked, e.g. by a content blocker.`));
+                reject(PayPalPluginError.sdkBlocked(`${name} timed out after ${timeout}ms. Requests to PayPal may be blocked, e.g. by a content blocker.`));
             }, timeout);
         });
 

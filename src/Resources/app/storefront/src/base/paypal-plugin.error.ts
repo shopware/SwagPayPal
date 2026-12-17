@@ -17,6 +17,13 @@ export default class PayPalPluginError extends Error {
     public static CODE_NOT_ELIGIBLE = 'SWAG_PAYPAL__NOT_ELIGIBLE' as const;
     public static CODE_BROWSER_UNSUPPORTED = 'SWAG_PAYPAL__BROWSER_UNSUPPORTED' as const;
     public static CODE_USER_CANCELLED = 'SWAG_PAYPAL__USER_CANCELLED' as const;
+    public static CODE_SDK_BLOCKED = 'SWAG_PAYPAL__SDK_BLOCKED' as const;
+
+    /**
+     * The buyer's browser could not reach the PayPal SDK, e.g. because a content blocker dropped its pixel or script.
+     * Only match errors of the SDK with it, as a failed request to the shop rejects with the same `TypeError`.
+     */
+    private static SDK_BLOCKED_PATTERN = /: pixelReady|Network error loading script|^TypeError: (Failed to fetch|Load failed|NetworkError)/;
 
     protected constructor(code: string, step: string | null, message: string, cause: unknown = undefined) {
         super(message, { cause });
@@ -60,6 +67,18 @@ export default class PayPalPluginError extends Error {
 
     public static browserUnsupported(fundingSource: PayPalCoreJS.FundingSource): PayPalPluginError {
         return this.setupFlow(this.CODE_BROWSER_UNSUPPORTED, `Browser does not support by "${fundingSource}"`);
+    }
+
+    public static isSdkBlocked(error: unknown): boolean {
+        return this.SDK_BLOCKED_PATTERN.test(this.stringifyError(error));
+    }
+
+    /**
+     * The PayPal SDK could not be reached or did not become ready in time,
+     * most likely because a content blocker blocks some of its requests.
+     */
+    public static sdkBlocked(error: unknown = undefined): PayPalPluginError {
+        return this.setupFlow(this.CODE_SDK_BLOCKED, error);
     }
 
     public static async api(name: string, response: Response): Promise<PayPalPluginError> {

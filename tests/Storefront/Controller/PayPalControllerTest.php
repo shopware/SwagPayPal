@@ -227,6 +227,31 @@ class PayPalControllerTest extends TestCase
         $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
     }
 
+    #[DataProvider('dataProviderSdkBlockedFlash')]
+    public function testOnHandleErrorOnlyAddsFlashForFatalBlockedSdk(bool $fatal): void
+    {
+        $request = new Request(request: [
+            'code' => 'SWAG_PAYPAL__SDK_BLOCKED',
+            'pageType' => 'checkout',
+            'step' => 'SETUP_FLOW',
+            'fatal' => $fatal,
+        ]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        $this->controller->method('trans')->willReturnArgument(0);
+        $this->controller
+            ->expects($fatal ? $this->once() : $this->never())
+            ->method('addFlash');
+
+        $this->controller->onHandleError($request, $this->generateSalesChannelContext());
+    }
+
+    public static function dataProviderSdkBlockedFlash(): \Generator
+    {
+        yield 'worked around by the plugin' => [false];
+        yield 'fatal' => [true];
+    }
+
     public function testOnHandleErrorWithNonTranslatableErrorCodeAddsFlash(): void
     {
         $request = new Request(request: [
@@ -312,6 +337,7 @@ class PayPalControllerTest extends TestCase
         $script = 'The browser reported that the PayPal script failed';
         $reported = 'The browser reported a PayPal error';
         $unavailable = 'The browser reported that PayPal is unavailable for this buyer';
+        $blocked = 'The browser reported that it could not reach the PayPal SDK';
 
         foreach ([true, false] as $fatal) {
             $suffix = $fatal ? ' (fatal)' : '';
@@ -324,6 +350,7 @@ class PayPalControllerTest extends TestCase
             yield 'script load failed' . $suffix => ['SWAG_PAYPAL__GENERIC_ERROR', $fatal, Level::Warning, LogCode::STOREFRONT_SCRIPT_FAILED, $script, 'SCRIPT_LOAD'];
             yield 'browser unsupported' . $suffix => ['SWAG_PAYPAL__BROWSER_UNSUPPORTED', $fatal, Level::Debug, null, $unavailable];
             yield 'not eligible' . $suffix => ['SWAG_PAYPAL__NOT_ELIGIBLE', $fatal, Level::Debug, null, $unavailable];
+            yield 'sdk blocked' . $suffix => ['SWAG_PAYPAL__SDK_BLOCKED', $fatal, Level::Info, null, $blocked];
         }
     }
 
