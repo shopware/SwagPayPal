@@ -241,33 +241,18 @@ describe('swag-paypal-settings-webhook', () => {
             expect(wrapper.find(SELECT).exists()).toBe(false);
         });
 
-        it('should show the select for all Sales Channels only', async () => {
-            const store = Shopware.Store.get('swagPayPalSettings');
+        it('should offer the setting of all Sales Channels while a Sales Channel is selected', async () => {
+            Shopware.Store.get('swagPayPalSettings').salesChannel = 'sales-channel-id';
+
             const wrapper = await createWrapperWithAppUrl();
             await flushPromises();
 
-            expect(wrapper.find(SELECT).exists()).toBe(true);
+            expect(wrapper.vm.SwagPayPalWebhookService.status).toHaveBeenCalledTimes(1);
+            expect(wrapper.vm.SwagPayPalWebhookService.status).toHaveBeenCalledWith('sales-channel-id');
 
-            store.salesChannel = 'sales-channel-id';
-            await flushPromises();
-
-            expect(wrapper.find(SELECT).exists()).toBe(false);
-
-            store.salesChannel = null;
-            await flushPromises();
-
-            expect(wrapper.find(SELECT).exists()).toBe(true);
-        });
-
-        it('should keep the sources of a Sales Channel status out of the select', async () => {
-            const wrapper = await createWrapper(() => Promise.resolve({ result: 'valid', urlSources: [] }));
-            await flushPromises();
-
-            wrapper.vm.SwagPayPalWebhookService.status = jest.fn(() => Promise.resolve({ result: 'valid', urlSources: APP_URL_SOURCES as never }));
-            wrapper.vm.fetchWebhookStatus('sales-channel-id');
-            await flushPromises();
-
-            expect(wrapper.vm.urlSources).toEqual([]);
+            const setting = wrapper.findComponent<VueComponent>(SELECT);
+            expect(setting.exists()).toBe(true);
+            expect(setting.vm.$attrs).toHaveProperty('global');
         });
 
         it('should refresh without a source', async () => {
@@ -337,5 +322,19 @@ describe('swag-paypal-settings-webhook', () => {
         await wrapper.vm.$nextTick();
 
         expect(spyFetch).toHaveBeenCalled();
+    });
+
+    it('should forget the status of every Sales Channel on save', async () => {
+        const wrapper = await createWrapper(() => Promise.resolve({ result: 'valid' }));
+        await flushPromises();
+        wrapper.vm.allWebhookStatus['sales-channel-id'] = 'valid';
+        wrapper.vm.failedSalesChannels['failed-sales-channel-id'] = true;
+
+        // @ts-expect-error - property does exist, it got injected
+        wrapper.vm.settingsStoreSavingSettings = 'success';
+        await flushPromises();
+
+        expect(wrapper.vm.allWebhookStatus).toEqual({ null: 'valid' });
+        expect(wrapper.vm.failedSalesChannels).toEqual({});
     });
 });

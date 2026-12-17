@@ -24,6 +24,13 @@ export default Shopware.Component.wrapComponentConfig({
                 return SYSTEM_CONFIGS.includes(value);
             },
         },
+
+        // Shows and changes the value of "All Sales Channels", whichever Sales Channel is selected
+        global: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     computed: {
@@ -32,17 +39,19 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         value() {
-            return this.settingsStore.getActual(this.path);
+            return this.global
+                ? this.settingsStore.getRoot(this.path)
+                : this.settingsStore.getActual(this.path);
         },
 
         inheritedValue() {
-            return this.settingsStore.salesChannel
+            return this.hasParent
                 ? this.settingsStore.getRoot(this.path)
                 : undefined;
         },
 
         hasParent() {
-            return !!this.settingsStore.salesChannel;
+            return !this.global && !!this.settingsStore.salesChannel;
         },
 
         pathDomainless() {
@@ -51,7 +60,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         disabled(): boolean {
             return !this.acl.can('swag_paypal.editor')
-                || this.settingsStore.isLoading
+                || (this.global ? !this.settingsStore.hasConfig(null) : this.settingsStore.isLoading)
                 || !!this.formAttrs.disabled;
         },
 
@@ -69,14 +78,14 @@ export default Shopware.Component.wrapComponentConfig({
 
         helpText() {
             return this.tif(
-                `swag-paypal-setting.helpText.${this.pathDomainless}.${this.settingsStore.getActual(this.path)}`,
+                `swag-paypal-setting.helpText.${this.pathDomainless}.${this.value}`,
                 `swag-paypal-setting.helpText.${this.pathDomainless}`,
             );
         },
 
         hintText() {
             return this.tif(
-                `swag-paypal-setting.hintText.${this.pathDomainless}.${this.settingsStore.getActual(this.path)}`,
+                `swag-paypal-setting.hintText.${this.pathDomainless}.${this.value}`,
                 `swag-paypal-setting.hintText.${this.pathDomainless}`,
             );
         },
@@ -141,7 +150,12 @@ export default Shopware.Component.wrapComponentConfig({
 
         setValue(value: PayPal.SystemConfig[keyof PayPal.SystemConfig]) {
             if (value !== this.value) {
-                this.settingsStore.set(this.path, value);
+                if (this.global) {
+                    this.settingsStore.setRoot(this.path, value);
+                } else {
+                    this.settingsStore.set(this.path, value);
+                }
+
                 this.$emit('update:value', value);
             }
         },

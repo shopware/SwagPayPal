@@ -119,7 +119,9 @@ export default Shopware.Component.wrapComponentConfig({
         settingsStoreSavingSettings: {
             handler(savingSettings) {
                 if (savingSettings === 'success') {
-                    this.forgetWebhookStatus(this.settingsStore.salesChannel);
+                    // the webhook URL moves the webhooks of all Sales Channels
+                    this.allWebhookStatus = {};
+                    this.failedSalesChannels = {};
                     this.fetchWebhookStatus(this.settingsStore.salesChannel);
                 }
             },
@@ -138,12 +140,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.SwagPayPalWebhookService.status(salesChannelId)
                 .then((response) => {
                     this.allWebhookStatus[String(salesChannelId)] = response.result;
-
-                    // the hosts of the installation don't depend on the Sales Channel
-                    if (salesChannelId === null) {
-                        this.urlSources = response.urlSources ?? [];
-                    }
-
+                    this.urlSources = response.urlSources ?? [];
                     this.status = 'none';
                 })
                 .catch((errorResponse: PayPal.ServiceError) => {
