@@ -16,7 +16,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
@@ -32,6 +34,7 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
+use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
@@ -82,10 +85,13 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $logger = $this->createPayPalLogger();
         $this->subscriber = new PaymentStatusChangeSubscriber($logger, $orderTransactionRepository, $container->get(PaymentMethodDataRegistry::class));
         $this->getContainer()->get('event_dispatcher')->addSubscriber($this->subscriber);
+        // the signature validation is covered by WebhookControllerTest
         $this->controller = new WebhookController(
             $logger,
             $webhookService,
             $systemConfigRepo,
+            $this->createMock(SystemConfigService::class),
+            $this->createMock(WebhookSignatureValidator::class),
         );
     }
 
@@ -123,6 +129,19 @@ class WebhookControllerPaymentStatusTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
         static::assertCount(1, $this->getPayPalLogRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
+    }
+
+    public function testKeepsPaymentStatusWhenEventBelongsToAnotherTransaction(): void
+    {
+        $context = Context::createDefaultContext();
+        $transactionId = $this->getTransactionId($context, $this->getContainer());
+
+        $response = $this->controller->executeWebhook($this->createRequest(Uuid::randomHex()), $context);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+        $this->assertOrderTransactionState(OrderTransactionStates::STATE_OPEN, $transactionId, $context);
+        $this->assertPayPalLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
+        $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
     }
 
     private function createRequest(string $transactionId): Request

@@ -22,6 +22,7 @@ use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
 
 /**
@@ -44,6 +45,11 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
      */
     private LoggerInterface $logger;
 
+    /**
+     * @var MockObject&VariantInventoryCleaner
+     */
+    private VariantInventoryCleaner $inventoryCleaner;
+
     protected function setUp(): void
     {
         $context = Context::createDefaultContext();
@@ -64,11 +70,12 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
         $this->productResource = $this->createMock(ProductResource::class);
         $this->logger = $this->createMock(LoggerInterface::class);
+        $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
     public function testOutdatedProduct(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $this->productResource->expects($this->never())->method('createProduct');
@@ -76,6 +83,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('info');
 
+        $this->inventoryCleaner->expects($this->once())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(1, $this->productContext->getProductChanges());
@@ -84,7 +92,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
     public function testOutdatedProductButNotExistsAtPos(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $error = new PosApiError();
@@ -101,6 +109,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('notice');
 
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
         static::assertCount(0, $this->productContext->getProductChanges());
@@ -109,7 +118,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
 
     public function testOutdatedProductUpdateError(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
 
         $error = new PosApiError();
@@ -121,6 +130,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         );
 
         $this->logger->expects($this->once())->method('error');
+        $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
     }
 
@@ -135,7 +145,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     #[DataProvider('dataProviderUnwantedStatus')]
     public function testAnyOtherProduct(int $unwantedStatus): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger);
+        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus($unwantedStatus);
 
         $this->productResource->expects($this->never())->method('createProduct');

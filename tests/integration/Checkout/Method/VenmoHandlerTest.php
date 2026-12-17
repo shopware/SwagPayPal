@@ -67,8 +67,6 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
 
     private SettingsValidationService&MockObject $settingsValidationService;
 
-    private OrderResource&MockObject $orderResource;
-
     private VaultTokenService&MockObject $vaultTokenService;
 
     private VenmoOrderBuilder&MockObject $orderBuilder;
@@ -90,7 +88,7 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             $this->orderExecuteService = $this->createMock(OrderExecuteService::class),
             $this->orderPatchService = $this->createMock(OrderPatchService::class),
             $this->transactionDataService = $this->createMock(TransactionDataService::class),
-            $this->orderResource = $this->createMock(OrderResource::class),
+            static::createStub(OrderResource::class),
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
@@ -168,10 +166,10 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             ->with($paymentTransaction, static::isInstanceOf(OrderTransactionEntity::class), static::isInstanceOf(OrderEntity::class), $context)
             ->willReturn($paypalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
-            ->with($paypalOrder)
+            ->method('createOrder')
+            ->with(static::isInstanceOf(OrderTransactionEntity::class), $paypalOrder)
             ->willReturn($paypalOrder);
 
         $this->orderExecuteService

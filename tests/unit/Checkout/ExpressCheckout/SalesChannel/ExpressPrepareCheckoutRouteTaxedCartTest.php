@@ -27,11 +27,13 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -75,12 +77,23 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             ->with($newToken, $salesChannel->getId())
             ->willReturn($newSalesChannelContext);
 
+        $paypalOrder = new Order();
+        $paypalOrder->setId('paypal-order-id');
+        $paypalOrder->setStatus(ConstantsV2::ORDER_APPROVED);
+
         $orderResource = $this->createMock(OrderResource::class);
         $orderResource
             ->expects($this->once())
             ->method('get')
             ->with('paypal-order-id', $salesChannel->getId())
-            ->willReturn(new Order());
+            ->willReturn($paypalOrder);
+
+        $orderTransactionService = $this->createMock(OrderTransactionService::class);
+        $orderTransactionService
+            ->expects($this->once())
+            ->method('isReserved')
+            ->with('paypal-order-id')
+            ->willReturn(false);
 
         $cartPriceService = $this->createMock(CartPriceService::class);
         $cartPriceService
@@ -90,6 +103,7 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
 
         $route = new ExpressPrepareCheckoutRoute(
             $expressCustomerService,
+            $orderTransactionService,
             $salesChannelContextFactory,
             $orderResource,
             $this->createTaxedCartService($cart, $salesChannelContext, $newSalesChannelContext),

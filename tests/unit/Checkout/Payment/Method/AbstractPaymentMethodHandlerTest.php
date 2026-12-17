@@ -132,7 +132,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             ->method('getTokenForPayment')
             ->with($transaction, $this->orderTransaction, static::anything(), $context, false)
             ->willReturn($vaultToken);
-        $this->orderResource->expects($this->once())->method('create')->willReturn($response);
+        $this->orderExecuteService->expects($this->once())->method('createOrder')->willReturn($response);
         $this->transactionDataService
             ->expects($this->once())
             ->method('setVaultTokenId')

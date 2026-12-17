@@ -13,6 +13,9 @@ use Shopware\Core\Framework\JWT\JWTException;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\AgenticCommerce\Security\PayPalJwksProvider;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -38,6 +41,18 @@ class PayPalJwksProviderTest extends TestCase
         }
         JSON;
 
+    // the filesystem cache stores the expiry in whole seconds and checks it against the real time
+    private const NOW = '2100-01-01 00:00:00';
+
+    private ?string $cacheDirectory = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->cacheDirectory !== null) {
+            (new Filesystem())->remove($this->cacheDirectory);
+        }
+    }
+
     public function testGetJwksFetchesAndCachesResponse(): void
     {
         $requests = 0;
@@ -52,6 +67,7 @@ class PayPalJwksProviderTest extends TestCase
                 return new MockResponse(self::JWKS);
             }),
             new ArrayAdapter(),
+            new MockClock(),
         );
 
         $jwks = $provider->getJwks();
@@ -69,6 +85,7 @@ class PayPalJwksProviderTest extends TestCase
             \str_replace('5874bc103b80920f', 'refreshed-key', self::JWKS),
         ];
 
+        $clock = new MockClock(self::NOW);
         $provider = new PayPalJwksProvider(
             new MockHttpClient(static function () use (&$responses): MockResponse {
                 $response = \array_shift($responses);
@@ -76,14 +93,64 @@ class PayPalJwksProviderTest extends TestCase
 
                 return new MockResponse($response);
             }),
-            new ArrayAdapter(),
+            $this->createCache(),
+            $clock,
         );
 
         $provider->getJwks();
+        $clock->sleep(300);
         $jwks = $provider->getJwks(true);
 
         static::assertSame('refreshed-key', \array_values($jwks->getElements())[0]->kid);
         static::assertSame([], $responses);
+    }
+
+    public function testGetJwksDoesNotRefreshRecentlyFetchedJwks(): void
+    {
+        $requests = 0;
+
+        $clock = new MockClock(self::NOW);
+        $provider = new PayPalJwksProvider(
+            new MockHttpClient(static function () use (&$requests): MockResponse {
+                ++$requests;
+
+                return new MockResponse(\str_replace('5874bc103b80920f', \sprintf('key-%d', $requests), self::JWKS));
+            }),
+            $this->createCache(),
+            $clock,
+        );
+
+        $provider->getJwks(true);
+        $provider->getJwks(true);
+        $clock->sleep(299);
+        $jwks = $provider->getJwks(true);
+
+        static::assertSame(1, $requests);
+        static::assertSame('key-1', \array_values($jwks->getElements())[0]->kid);
+    }
+
+    public function testGetJwksKeepsLastKnownJwksOnFailedRefresh(): void
+    {
+        $requests = 0;
+
+        $clock = new MockClock(self::NOW);
+        $provider = new PayPalJwksProvider(
+            new MockHttpClient(static function () use (&$requests): MockResponse {
+                return ++$requests === 1 ? new MockResponse(self::JWKS) : new MockResponse('', ['http_code' => 500]);
+            }),
+            $this->createCache(),
+            $clock,
+        );
+
+        $provider->getJwks();
+        $clock->sleep(300);
+        $jwks = $provider->getJwks(true);
+        // the failed refresh restarts the refresh interval
+        $throttledJwks = $provider->getJwks(true);
+
+        static::assertSame(2, $requests);
+        static::assertSame('5874bc103b80920f', \array_values($jwks->getElements())[0]->kid);
+        static::assertSame('5874bc103b80920f', \array_values($throttledJwks->getElements())[0]->kid);
     }
 
     public function testGetJwksThrowsOnInvalidJson(): void
@@ -91,6 +158,7 @@ class PayPalJwksProviderTest extends TestCase
         $provider = new PayPalJwksProvider(
             new MockHttpClient(new MockResponse('invalid-json')),
             new ArrayAdapter(),
+            new MockClock(),
         );
 
         $this->expectExceptionObject(JWTException::invalidJwk('PayPal JWKS response is invalid JSON'));
@@ -113,6 +181,7 @@ class PayPalJwksProviderTest extends TestCase
                 return new MockResponse($response);
             }),
             new ArrayAdapter(),
+            new MockClock(),
         );
 
         try {
@@ -133,10 +202,21 @@ class PayPalJwksProviderTest extends TestCase
         $provider = new PayPalJwksProvider(
             new MockHttpClient(new MockResponse('', ['http_code' => 500])),
             new ArrayAdapter(),
+            new MockClock(),
         );
 
         $this->expectExceptionObject(JWTException::invalidJwk('Could not fetch PayPal JWKS. Status code: 500'));
 
         $provider->getJwks();
+    }
+
+    /**
+     * The adapter of `cache.app`, the ArrayAdapter only exposes the expiry since Symfony 7.4
+     */
+    private function createCache(): FilesystemAdapter
+    {
+        $this->cacheDirectory = \sys_get_temp_dir() . '/swag-paypal-jwks-' . \bin2hex(\random_bytes(8));
+
+        return new FilesystemAdapter('', 0, $this->cacheDirectory);
     }
 }

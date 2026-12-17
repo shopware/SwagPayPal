@@ -1,3 +1,16 @@
+# REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Behebt ein Problem, bei dem einige Zahlungen fehlschlugen, wenn PayPal bereits eine Zahlung mit derselben Bestellnummer hatte
+- Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
+- Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+
+# 10.10.1
+- Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
+- Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
+- Behebt ein Problem, bei dem eine manipulierte PayPal-Ressourcen-ID einer Bestelltransaktion HTML in die Bestelldetailseite der Administration einschleusen konnte (GHSA-297q-7w28-fxwf)
+- Behebt ein Problem, bei dem eine manipulierte Administrations-URL fälschlicherweise als Onboarding-URL behandelt werden und die PayPal-Händler-ID ändern konnte (GHSA-9h6w-p6cr-fqx4)
+- Behebt ein Problem, bei dem Anfragen an die Agentic Commerce API die Signaturschlüssel von PayPal wiederholt abrufen konnten, auch wenn kein Agentic-Commerce-Verkaufskanal eingerichtet war (GHSA-v7mf-35jv-xq23)
+- Behebt ein Problem, bei dem die Signatur von PayPal-Webhooks nicht überprüft wurde, sodass Webhooks unter bestimmten Bedingungen auch von anderen als PayPal gesendet werden konnten (GHSA-5vvw-6g7h-mrmq)
+
 # 10.10.0
 - Behebt ein Problem, bei dem das Fenster des PayPal Express Checkouts auf Produktdetail-, Listing- und Suchergebnisseiten leer blieb, wenn "Offcanvas-Warenkorb nach dem Hinzufügen eines Produkts öffnen" deaktiviert war (shopware/SwagPayPal#858)
 - Behebt ein Problem, bei dem eine abgebrochene Zahlung nicht als teilweise bezahlt markiert wurde, wenn danach ein Teilbetrag eingezogen wurde (shopware/SwagPayPal#841)

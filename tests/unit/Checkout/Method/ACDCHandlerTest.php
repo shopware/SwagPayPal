@@ -321,10 +321,10 @@ class ACDCHandlerTest extends TestCase
             ->with($paymentTransaction, $transaction, $order, $context, $request)
             ->willReturn($payPalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
-            ->with($payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP, false)
+            ->method('createOrder')
+            ->with($transaction, $payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)
             ->willReturn($payPalOrder);
 
         $response = $this->handler->pay(
@@ -357,9 +357,9 @@ class ACDCHandlerTest extends TestCase
             ->method('getOrder')
             ->willReturn($payPalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
+            ->method('createOrder')
             ->willReturn($payPalOrder);
 
         $this->acdcValidator
@@ -421,9 +421,9 @@ class ACDCHandlerTest extends TestCase
             ->method('getOrder')
             ->willReturn($payPalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
+            ->method('createOrder')
             ->willReturn($payPalOrder);
 
         $this->acdcValidator
@@ -854,10 +854,10 @@ class ACDCHandlerTest extends TestCase
             ->with($paymentTransaction, $transaction, $order, $context)
             ->willReturn($payPalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
-            ->with($payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP, false)
+            ->method('createOrder')
+            ->with($transaction, $payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)
             ->willReturn($payPalOrder);
 
         $this->orderExecuteService
@@ -916,7 +916,7 @@ class ACDCHandlerTest extends TestCase
 
         $this->vaultTokenService->method('getSubscriptions')->willReturn(new SubscriptionCollection());
         $this->orderBuilder->expects($this->never())->method('getRecurringOrder');
-        $this->orderResource->expects($this->never())->method('create');
+        $this->orderExecuteService->expects($this->never())->method('createOrder');
         $this->transactionDataService->expects($this->never())->method('setOrderId');
         $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
         $this->acdcValidator->expects($this->never())->method('validate');
@@ -974,7 +974,7 @@ class ACDCHandlerTest extends TestCase
 
         $this->vaultTokenService->method('getSubscriptions')->willReturn(new SubscriptionCollection());
         $this->orderBuilder->expects($this->never())->method('getRecurringOrder');
-        $this->orderResource->expects($this->never())->method('create');
+        $this->orderExecuteService->expects($this->never())->method('createOrder');
         $this->orderResource->expects($this->never())->method('get');
         $this->transactionDataService->expects($this->never())->method('setOrderId');
         $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
@@ -1029,9 +1029,9 @@ class ACDCHandlerTest extends TestCase
             ->method('getRecurringOrder')
             ->willReturn($payPalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
+            ->method('createOrder')
             ->willReturn($payPalOrder);
 
         $this->orderExecuteService
