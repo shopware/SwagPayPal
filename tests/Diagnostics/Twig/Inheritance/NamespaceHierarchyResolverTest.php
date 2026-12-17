@@ -165,7 +165,7 @@ class NamespaceHierarchyResolverTest extends TestCase
         $copyOfCopy = $this->theme(parentThemeId: $copy->getId());
 
         $this->createResolver(
-            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            [TestDefaults::SALES_CHANNEL],
             $this->themeRepository([
                 new ThemeCollection([$copyOfCopy]),
                 new ThemeCollection([$copy]),
@@ -186,7 +186,7 @@ class NamespaceHierarchyResolverTest extends TestCase
         $first->setParentThemeId($second->getId());
 
         $this->createResolver(
-            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            [TestDefaults::SALES_CHANNEL],
             $this->themeRepository([
                 new ThemeCollection([$first]),
                 new ThemeCollection([$second]),
@@ -195,7 +195,7 @@ class NamespaceHierarchyResolverTest extends TestCase
         )->resolveForDocuments(TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
     }
 
-    public function testDocumentsOfHeadlessSalesChannelsUseTheStorefrontTheme(): void
+    public function testDocumentsOfSalesChannelsWithoutThemeUseTheStorefrontTheme(): void
     {
         $this->themeInheritanceBuilder->expects($this->once())
             ->method('build')
@@ -203,7 +203,7 @@ class NamespaceHierarchyResolverTest extends TestCase
             ->willReturn(['SwagPayPal' => 0, 'MyTheme' => 0, 'Storefront' => 0]);
 
         $resolver = $this->createResolver(
-            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_API)]),
+            [TestDefaults::SALES_CHANNEL],
             $this->themeRepository([new ThemeCollection()]),
         );
 
@@ -218,7 +218,7 @@ class NamespaceHierarchyResolverTest extends TestCase
             ->willReturn(self::BUNDLES);
 
         $resolver = $this->createResolver(
-            new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT)]),
+            [TestDefaults::SALES_CHANNEL],
             $this->themeRepository([new ThemeCollection([$this->theme(technicalName: 'MyTheme')])]),
         );
 
@@ -228,7 +228,7 @@ class NamespaceHierarchyResolverTest extends TestCase
     public function testDocumentsKeepTheBundleOrderWithoutTheStorefrontBundle(): void
     {
         $resolver = new NamespaceHierarchyResolver(
-            $this->salesChannelRepository(new SalesChannelCollection([$this->salesChannel(Defaults::SALES_CHANNEL_TYPE_API)])),
+            $this->salesChannelRepository([TestDefaults::SALES_CHANNEL]),
             null,
             $this->bundleHierarchyBuilder,
             null,
@@ -239,7 +239,7 @@ class NamespaceHierarchyResolverTest extends TestCase
 
     public function testDocumentsThrowForUnknownSalesChannels(): void
     {
-        $resolver = $this->createResolver(new SalesChannelCollection(), $this->themeRepository([]));
+        $resolver = $this->createResolver([], $this->themeRepository([]));
 
         $this->expectExceptionObject(SalesChannelException::salesChannelNotFound(TestDefaults::SALES_CHANNEL));
 
@@ -247,9 +247,10 @@ class NamespaceHierarchyResolverTest extends TestCase
     }
 
     /**
+     * @param SalesChannelCollection|list<string> $salesChannels IDs for the documents, which only look up whether the Sales Channel exists
      * @param StaticEntityRepository<ThemeCollection> $themeRepository
      */
-    private function createResolver(SalesChannelCollection $salesChannels, StaticEntityRepository $themeRepository): NamespaceHierarchyResolver
+    private function createResolver(SalesChannelCollection|array $salesChannels, StaticEntityRepository $themeRepository): NamespaceHierarchyResolver
     {
         return new NamespaceHierarchyResolver(
             $this->salesChannelRepository($salesChannels),
@@ -260,9 +261,11 @@ class NamespaceHierarchyResolverTest extends TestCase
     }
 
     /**
+     * @param SalesChannelCollection|list<string> ...$searches
+     *
      * @return StaticEntityRepository<SalesChannelCollection>
      */
-    private function salesChannelRepository(SalesChannelCollection ...$searches): StaticEntityRepository
+    private function salesChannelRepository(SalesChannelCollection|array ...$searches): StaticEntityRepository
     {
         /** @var StaticEntityRepository<SalesChannelCollection> $repository */
         $repository = new StaticEntityRepository(\array_values($searches));
