@@ -14,7 +14,7 @@ async function createWrapper() {
                     'sw-card': await wrapTestComponent('sw-card', { sync: true }),
                     'swag-paypal-setting': {
                         name: 'swag-paypal-setting',
-                        props: ['path'],
+                        props: { path: String, global: Boolean },
                         template: '<div class="swag-paypal-setting"></div>',
                     },
                     'swag-paypal-settings-webhook': true,
@@ -79,18 +79,16 @@ describe('swag-paypal-settings-advanced', () => {
         ]);
     });
 
-    it('should change the log level only for all Sales Channels', async () => {
+    it('should change the log level of all Sales Channels while a Sales Channel is selected', async () => {
+        Shopware.Store.get('swagPayPalSettings').salesChannel = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
         const wrapper = await createWrapper();
-        const logLevel = () => wrapper
+        const logLevel = wrapper
             .findAllComponents<typeof SwagPayPalSetting>({ name: 'swag-paypal-setting' })
             .find((el) => el.props().path === 'SwagPayPal.settings.logLevel');
 
-        expect(logLevel()?.vm.$attrs.disabled).toBe(false);
-
-        Shopware.Store.get('swagPayPalSettings').salesChannel = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
-        await flushPromises();
-
-        expect(logLevel()?.vm.$attrs.disabled).toBe(true);
+        expect(logLevel?.props().global).toBe(true);
+        expect(logLevel?.vm.$attrs.disabled).toBeUndefined();
     });
 
     it('should link the logs to the Diagnostics tab', async () => {
