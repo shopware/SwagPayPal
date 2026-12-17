@@ -237,7 +237,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
 
         return new ExpressCallbackDiagnostics(
             $this->createSalesChannelRepository(new SalesChannelCollection([$salesChannel])),
-            new StaticSystemConfigService($settings),
+            new StaticSystemConfigService([$salesChannel->getId() => $settings]),
             $this->createPaymentMethodUtil(),
             $storage,
             $probe ?? $this->createMock(ReachabilityProbe::class),
