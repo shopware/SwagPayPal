@@ -488,12 +488,14 @@ class WebhookDiagnosticsTest extends TestCase
     {
         $diagnostics = $this->createDiagnostics($this->createMock(WebhookRegistrationChecker::class), salesChannelExists: false);
 
-        foreach ([
+        /** @var list<\Closure(): mixed> $calls */
+        $calls = [
             fn () => $diagnostics->check($this->salesChannelId, Context::createDefaultContext()),
             fn () => $diagnostics->testReachability($this->salesChannelId, Context::createDefaultContext()),
             fn () => $diagnostics->sendTestWebhook($this->salesChannelId, WebhookTestTarget::Registered, Context::createDefaultContext()),
             fn () => $diagnostics->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()),
-        ] as $call) {
+        ];
+        foreach ($calls as $call) {
             try {
                 $call();
                 static::fail('Expected an exception');
@@ -563,7 +565,7 @@ class WebhookDiagnosticsTest extends TestCase
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository(\array_fill(0, 10, $salesChannelExists ? [$this->salesChannelId] : []));
 
-        $systemConfigService = new StaticSystemConfigService([...$settings, Settings::WEBHOOK_URL_SOURCE => $source]);
+        $systemConfigService = new StaticSystemConfigService([Settings::WEBHOOK_URL_SOURCE => $source, $this->salesChannelId => $settings]);
 
         return new WebhookDiagnostics(
             $salesChannelRepository,

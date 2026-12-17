@@ -180,7 +180,7 @@ class MissedEventsCheckerTest extends TestCase
     }
 
     /**
-     * @param list<array{string, string, string}> $events id, create time, event type
+     * @param array<array{string, string, string}> $events id, create time, event type
      */
     private function createEventsResponse(array $events): Response
     {
