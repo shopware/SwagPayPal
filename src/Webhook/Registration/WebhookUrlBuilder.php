@@ -55,8 +55,8 @@ class WebhookUrlBuilder
     {
         $sources = [];
         foreach (WebhookUrlSource::cases() as $source) {
-            $url = $this->buildFor('token', $source);
-            $host = $url === null ? null : \parse_url($url, \PHP_URL_HOST);
+            $url = (string) $this->buildFor('token', $source);
+            $host = \parse_url($url, \PHP_URL_HOST);
             if (!\is_string($host)) {
                 continue;
             }

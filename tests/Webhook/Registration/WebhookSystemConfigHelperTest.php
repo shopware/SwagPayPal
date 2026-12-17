@@ -67,10 +67,19 @@ class WebhookSystemConfigHelperTest extends TestCase
      */
     private StaticEntityRepository $systemConfigRepository;
 
+    private SystemConfigCollection $ownWebhooks;
+
+    /**
+     * @var list<?string>
+     */
+    private array $registered = [];
+
     private WebhookSystemConfigHelper $helper;
 
     protected function setUp(): void
     {
+        $this->ownWebhooks = new SystemConfigCollection();
+        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
             new NullLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
@@ -79,7 +88,7 @@ class WebhookSystemConfigHelperTest extends TestCase
                 $this->systemConfigService,
                 new NullLogger(),
             ),
-            $this->systemConfigRepository = new StaticEntityRepository([new SystemConfigCollection()]),
+            $this->systemConfigRepository,
         );
     }
 
@@ -259,17 +268,17 @@ class WebhookSystemConfigHelperTest extends TestCase
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-moved');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
             $this->config('4', Settings::WEBHOOK_ID, 'root-id', 'sc-same-id'),
             $this->config('5', Settings::WEBHOOK_ID, '', 'sc-empty-id'),
-        ])];
+        ]);
 
         $this->webhookService->expects($this->never())->method('deregisterWebhook');
-        $registered = $this->collectRegistrations();
+        $this->recordRegistrations();
 
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
-        static::assertSame([null, 'sc-moved'], $registered());
+        static::assertSame([null, 'sc-moved'], $this->registered);
     }
 
     /**
@@ -281,14 +290,14 @@ class WebhookSystemConfigHelperTest extends TestCase
     {
         $this->systemConfigService->setMultiple([...$rootSettings, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple($salesChannelSettings, 'sc-inherits');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-inherits'),
-        ])];
-        $registered = $this->collectRegistrations();
+        ]);
+        $this->recordRegistrations();
 
         $this->helper->checkWebhookAfter([null]);
 
-        static::assertSame([null, 'sc-inherits'], $registered());
+        static::assertSame([null, 'sc-inherits'], $this->registered);
     }
 
     /**
@@ -296,7 +305,7 @@ class WebhookSystemConfigHelperTest extends TestCase
      */
     public static function provideInheritedCredentials(): iterable
     {
-        yield 'inherits everything' => [self::VALID_SETTINGS, []];
+        yield 'inherits everything' => [self::VALID_SETTINGS, self::VALID_SETTINGS];
 
         $sandboxSettings = [
             ...self::VALID_SETTINGS,
@@ -312,14 +321,14 @@ class WebhookSystemConfigHelperTest extends TestCase
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-moved');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
-        ])];
-        $registered = $this->collectRegistrations();
+        ]);
+        $this->recordRegistrations();
 
         $this->helper->checkWebhookAfter([$rootId]);
 
-        static::assertSame([null, 'sc-moved'], $registered());
+        static::assertSame([null, 'sc-moved'], $this->registered);
     }
 
     /**
@@ -336,51 +345,51 @@ class WebhookSystemConfigHelperTest extends TestCase
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, self::SALES_CHANNEL_ID);
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-moved'),
-        ])];
-        $registered = $this->collectRegistrations();
+        ]);
+        $this->recordRegistrations();
 
         $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
 
-        static::assertSame([self::SALES_CHANNEL_ID], $registered());
+        static::assertSame([self::SALES_CHANNEL_ID], $this->registered);
     }
 
     public function testCascadesWithoutAValidRoot(): void
     {
         $this->systemConfigService->setMultiple([Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::VALID_SETTINGS, 'sc-valid');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-valid'),
-        ])];
-        $registered = $this->collectRegistrations();
+        ]);
+        $this->recordRegistrations();
 
         $this->helper->checkWebhookAfter([null]);
 
-        static::assertSame(['sc-valid'], $registered());
+        static::assertSame(['sc-valid'], $this->registered);
     }
 
     public function testDoesNotRegisterInheritingSalesChannelsInALocalEnvironment(): void
     {
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true], 'sc-local');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-local'),
-        ])];
+        ]);
 
-        $registered = $this->collectRegistrations();
+        $this->recordRegistrations();
 
         $this->helper->checkWebhookAfter([null]);
 
-        static::assertSame([null], $registered());
+        static::assertSame([null], $this->registered);
     }
 
     public function testDoesNotRegisterInheritingSalesChannelsWithoutEffectiveCredentials(): void
     {
         $this->systemConfigService->setMultiple([Settings::WEBHOOK_ID => 'root-id']);
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-no-credentials'),
-        ])];
+        ]);
 
         $this->webhookService->expects($this->never())->method('registerWebhook');
 
@@ -392,10 +401,10 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-1');
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-2');
-        $this->systemConfigRepository->searches = [new SystemConfigCollection([
+        $this->ownWebhooks = new SystemConfigCollection([
             $this->config('1', Settings::WEBHOOK_ID, 'own-id', 'sc-1'),
             $this->config('2', Settings::WEBHOOK_ID, 'own-id-2', 'sc-2'),
-        ])];
+        ]);
 
         $error = new \RuntimeException('register');
         $this->webhookService->method('registerWebhook')->willThrowException($error);
@@ -403,21 +412,13 @@ class WebhookSystemConfigHelperTest extends TestCase
         static::assertSame([$error, $error, $error], $this->helper->checkWebhookAfter([null]));
     }
 
-    /**
-     * @return \Closure(): list<?string>
-     */
-    private function collectRegistrations(): \Closure
+    private function recordRegistrations(): void
     {
-        $registered = [];
-        $this->webhookService->method('registerWebhook')->willReturnCallback(static function (?string $salesChannelId) use (&$registered): string {
-            $registered[] = $salesChannelId;
+        $this->webhookService->method('registerWebhook')->willReturnCallback(function (?string $salesChannelId): string {
+            $this->registered[] = $salesChannelId;
 
             return 'registered';
         });
-
-        return static function () use (&$registered): array {
-            return $registered;
-        };
     }
 
     private function config(string $id, string $key, string $value, string $salesChannelId): SystemConfigEntity

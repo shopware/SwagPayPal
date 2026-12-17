@@ -285,6 +285,8 @@ class WebhookSubscriberTest extends TestCase
         $webhookService->expects($this->never())->method('deregisterWebhook');
         $webhookService->expects($this->never())->method('registerWebhook');
 
+        /** @var StaticEntityRepository<SystemConfigCollection> $systemConfigRepository */
+        $systemConfigRepository = new StaticEntityRepository([new SystemConfigCollection()]);
         $subscriber = new WebhookSubscriber(
             new NullLogger(),
             $this->systemConfigService,
@@ -294,7 +296,7 @@ class WebhookSubscriberTest extends TestCase
                 $webhookService,
                 $this->systemConfigService,
                 new SettingsValidationService($this->systemConfigService, new NullLogger()),
-                new StaticEntityRepository([new SystemConfigCollection()]),
+                $systemConfigRepository,
             ),
             $this->requestStack,
         );
