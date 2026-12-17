@@ -174,8 +174,8 @@ class Update
             $this->updateTo1085($updateContext->getContext());
         }
 
-        if (\version_compare($updateContext->getCurrentPluginVersion(), '10.10.0', '<')) {
-            $this->updateTo10100();
+        if (\version_compare($updateContext->getCurrentPluginVersion(), '10.11.0', '<')) {
+            $this->updateTo10110();
         }
     }
 
@@ -630,7 +630,7 @@ class Update
         $this->agenticCommerceService->addAgenticSalesChannelType($context);
     }
 
-    private function updateTo10100(): void
+    private function updateTo10110(): void
     {
         $this->setSettingToDefaultValue(Settings::WEBHOOK_URL_SOURCE);
     }
