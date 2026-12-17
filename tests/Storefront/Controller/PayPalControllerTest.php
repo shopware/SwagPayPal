@@ -350,7 +350,7 @@ class PayPalControllerTest extends TestCase
             yield 'script load failed' . $suffix => ['SWAG_PAYPAL__GENERIC_ERROR', $fatal, Level::Warning, LogCode::STOREFRONT_SCRIPT_FAILED, $script, 'SCRIPT_LOAD'];
             yield 'browser unsupported' . $suffix => ['SWAG_PAYPAL__BROWSER_UNSUPPORTED', $fatal, Level::Debug, null, $unavailable];
             yield 'not eligible' . $suffix => ['SWAG_PAYPAL__NOT_ELIGIBLE', $fatal, Level::Debug, null, $unavailable];
-            yield 'sdk blocked' . $suffix => ['SWAG_PAYPAL__SDK_BLOCKED', $fatal, Level::Info, null, $blocked];
+            yield 'sdk blocked' . $suffix => ['SWAG_PAYPAL__SDK_BLOCKED', $fatal, Level::Info, LogCode::STOREFRONT_SDK_BLOCKED, $blocked];
         }
     }
 

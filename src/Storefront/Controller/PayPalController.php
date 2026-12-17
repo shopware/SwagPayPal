@@ -313,7 +313,7 @@ class PayPalController extends StorefrontController
 
                 break;
             case BrowserErrorCode::SDK_BLOCKED:
-                $this->logger->info('The browser reported that it could not reach the PayPal SDK', Log::context(...$logContext));
+                $this->logger->info('The browser reported that it could not reach the PayPal SDK', Log::context(...$logContext, code: LogCode::STOREFRONT_SDK_BLOCKED));
 
                 break;
             case BrowserErrorCode::BROWSER_UNSUPPORTED:
