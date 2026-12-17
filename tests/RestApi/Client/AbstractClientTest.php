@@ -192,7 +192,7 @@ class AbstractClientTest extends TestCase
         $logs = $this->logs->getRecords();
         static::assertCount(1, $logs);
         static::assertSame('Requesting the PayPal API failed without a response: {httpMethod} {httpPath}', $logs[0]->message);
-        static::assertSame(Level::Error, $logs[0]->level);
+        static::assertSame(Level::Info, $logs[0]->level);
         static::assertSame(LogCode::API_REQUEST_FAILED, $logs[0]->context['code']);
         static::assertSame('/v2/checkout/orders', $logs[0]->context['httpPath']);
         static::assertSame(RequestException::class, $logs[0]->context['exception']['class']);

@@ -109,7 +109,7 @@ abstract class AbstractClient
         $exceptionResponse = $requestException->getResponse();
 
         if ($exceptionResponse === null) {
-            $this->logger->error('Requesting the PayPal API failed without a response: {httpMethod} {httpPath}', Log::context(
+            $this->logger->info('Requesting the PayPal API failed without a response: {httpMethod} {httpPath}', Log::context(
                 code: LogCode::API_REQUEST_FAILED,
                 httpMethod: \mb_strtoupper($method),
                 httpPath: $this->getPath($uri),
