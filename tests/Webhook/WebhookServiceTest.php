@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Webhook;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
@@ -17,6 +18,7 @@ use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V1\Webhook\WebhookCollection;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
@@ -85,6 +87,7 @@ class WebhookServiceTest extends TestCase
             $this->systemConfig,
             new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
             $urlBuilder,
+            new CredentialsUtil($this->systemConfig),
             $this->createPayPalLogger(),
         );
     }
@@ -290,6 +293,76 @@ class WebhookServiceTest extends TestCase
         static::assertSame(WebhookService::WEBHOOK_UPDATED, $service->registerWebhook(TestDefaults::SALES_CHANNEL));
     }
 
+    public function testRegisterWebhookUpdatesTheRootWebhookForAnInheritingSalesChannel(): void
+    {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'rootId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 'rootToken');
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, 'app_url');
+
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://shop.example/api/_action/paypal/webhook/execute?sw-token=rootToken');
+        $this->webhookResource->expects($this->never())->method('createWebhook');
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('updateWebhook')
+            ->with('https://app.example/api/_action/paypal/webhook/execute?sw-token=rootToken', 'rootId', null);
+
+        static::assertSame(WebhookService::WEBHOOK_UPDATED, $service->registerWebhook(TestDefaults::SALES_CHANNEL));
+        static::assertSame([], $this->systemConfig->getDomain(Settings::SYSTEM_CONFIG_DOMAIN, TestDefaults::SALES_CHANNEL));
+    }
+
+    public function testRegisterWebhookCreatesTheMissingRootWebhookForAnInheritingSalesChannel(): void
+    {
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('createWebhook')
+            ->with(static::anything(), static::anything(), null)
+            ->willReturn(self::WEBHOOK_ID);
+
+        static::assertSame(WebhookService::WEBHOOK_CREATED, $this->webhookService->registerWebhook(TestDefaults::SALES_CHANNEL));
+        static::assertSame(self::WEBHOOK_ID, $this->systemConfig->getString(Settings::WEBHOOK_ID));
+        static::assertSame([], $this->systemConfig->getDomain(Settings::SYSTEM_CONFIG_DOMAIN, TestDefaults::SALES_CHANNEL));
+    }
+
+    /**
+     * @param array<string, bool|string> $rootSettings
+     * @param array<string, bool|string> $salesChannelSettings
+     */
+    #[DataProvider('ownWebhookProvider')]
+    public function testRegisterWebhookCreatesAnOwnWebhookForASalesChannel(array $rootSettings, array $salesChannelSettings): void
+    {
+        $this->systemConfig->set(Settings::WEBHOOK_ID, 'rootId');
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, 'rootToken');
+        foreach ($rootSettings as $key => $value) {
+            $this->systemConfig->set($key, $value);
+        }
+        foreach ($salesChannelSettings as $key => $value) {
+            $this->systemConfig->set($key, $value, TestDefaults::SALES_CHANNEL);
+        }
+
+        $this->webhookResource->expects($this->never())->method('updateWebhook');
+        $this->webhookResource
+            ->expects($this->once())
+            ->method('createWebhook')
+            ->with(static::anything(), static::anything(), TestDefaults::SALES_CHANNEL)
+            ->willReturn(self::WEBHOOK_ID);
+
+        static::assertSame(WebhookService::WEBHOOK_CREATED, $this->webhookService->registerWebhook(TestDefaults::SALES_CHANNEL));
+        static::assertSame('rootId', $this->systemConfig->getString(Settings::WEBHOOK_ID));
+        static::assertSame(self::WEBHOOK_ID, $this->systemConfig->getString(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+        static::assertNotSame('rootToken', $this->systemConfig->getString(Settings::WEBHOOK_EXECUTE_TOKEN, TestDefaults::SALES_CHANNEL));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, bool|string>, array<string, bool|string>}>
+     */
+    public static function ownWebhookProvider(): iterable
+    {
+        yield 'own client ID' => [[], [Settings::CLIENT_ID => 'ownClientId']];
+        yield 'own sandbox mode' => [[Settings::CLIENT_ID_SANDBOX => 'sandboxClientId'], [Settings::SANDBOX => true]];
+        yield 'root in a local environment' => [[Settings::IS_LOCAL_ENVIRONMENT => true], [Settings::IS_LOCAL_ENVIRONMENT => false]];
+    }
+
     public function testRegisterWebhookUpdatesTheUrlForAChangedSource(): void
     {
         [$service] = $this->createServiceWithAppUrl('https://app.example');
@@ -400,22 +473,6 @@ class WebhookServiceTest extends TestCase
         static::assertTrue($updatedTransaction[DummyWebhook::ORDER_TRANSACTION_UPDATE_DATA_KEY]);
     }
 
-    public function testRegisterWebhookWithAlreadyExistingTokenAndIdThrowsException(): void
-    {
-        $this->systemConfig->set(Settings::WEBHOOK_ID, self::THROW_WEBHOOK_ID_INVALID);
-        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, self::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
-
-        $this->webhookResource
-            ->expects($this->once())
-            ->method('createWebhook')
-            ->with(static::anything(), static::anything(), TestDefaults::SALES_CHANNEL)
-            ->willReturn(self::WEBHOOK_ID);
-
-        $result = $this->webhookService->registerWebhook(TestDefaults::SALES_CHANNEL);
-
-        static::assertSame(WebhookService::WEBHOOK_CREATED, $result);
-    }
-
     public function testDeregisterWebhookWithInvalidIdThrowsException(): void
     {
         $this->systemConfig->set(Settings::WEBHOOK_ID, self::THROW_WEBHOOK_ID_INVALID);
@@ -463,6 +520,7 @@ class WebhookServiceTest extends TestCase
                 $this->systemConfig,
                 new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
                 $urlBuilder,
+                new CredentialsUtil($this->systemConfig),
                 $this->createPayPalLogger(),
             ),
             $urlBuilder,

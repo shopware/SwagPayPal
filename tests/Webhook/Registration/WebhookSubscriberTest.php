@@ -25,6 +25,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
@@ -328,6 +329,7 @@ class WebhookSubscriberTest extends TestCase
             $this->systemConfigService,
             new WebhookRegistrationChecker($webhookResource, $this->systemConfigService, $urlBuilder),
             $urlBuilder,
+            new CredentialsUtil($this->systemConfigService),
             new NullLogger(),
         );
 

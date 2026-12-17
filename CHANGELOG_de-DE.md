@@ -3,6 +3,7 @@
 - Behebt ein Problem, bei dem einige Zahlungen fehlschlugen, wenn PayPal bereits eine Zahlung mit derselben Bestellnummer hatte
 - Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
 - Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+- Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
 
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)

@@ -337,4 +337,17 @@ describe('swag-paypal-settings-webhook', () => {
         expect(wrapper.vm.allWebhookStatus).toEqual({ null: 'valid' });
         expect(wrapper.vm.failedSalesChannels).toEqual({});
     });
+
+    it('should forget the status of every Sales Channel on refresh', async () => {
+        const wrapper = await createWrapper(() => Promise.resolve({ result: 'valid' }));
+        await flushPromises();
+        wrapper.vm.allWebhookStatus['sales-channel-id'] = 'invalid';
+        wrapper.vm.failedSalesChannels['failed-sales-channel-id'] = true;
+
+        await wrapper.vm.onRefreshWebhook();
+        await flushPromises();
+
+        expect(wrapper.vm.allWebhookStatus).toEqual({ null: 'valid' });
+        expect(wrapper.vm.failedSalesChannels).toEqual({});
+    });
 });

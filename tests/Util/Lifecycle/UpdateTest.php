@@ -52,6 +52,7 @@ use Swag\PayPal\Pos\Util\PosSalesChannelTrait;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry as PosWebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService as PosWebhookService;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -694,6 +695,7 @@ class UpdateTest extends TestCase
             $systemConfigService,
             new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
             $urlBuilder,
+            new CredentialsUtil($systemConfigService),
             new NullLogger(),
         );
     }

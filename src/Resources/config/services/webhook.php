@@ -15,6 +15,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
@@ -80,6 +81,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service(WebhookRegistrationChecker::class),
             service(WebhookUrlBuilder::class),
+            service(CredentialsUtil::class),
             service('monolog.logger.paypal'),
         ]);
 

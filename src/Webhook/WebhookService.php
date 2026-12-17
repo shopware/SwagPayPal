@@ -15,6 +15,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -55,6 +56,7 @@ class WebhookService implements WebhookServiceInterface
         SystemConfigService $systemConfigService,
         private readonly WebhookRegistrationChecker $registrationChecker,
         private readonly WebhookUrlBuilder $urlBuilder,
+        private readonly CredentialsUtilInterface $credentialsUtil,
         private readonly LoggerInterface $logger,
     ) {
         $this->webhookResource = $webhookResource;
@@ -69,6 +71,10 @@ class WebhookService implements WebhookServiceInterface
 
     public function registerWebhook(?string $salesChannelId): string
     {
+        if ($salesChannelId !== null && $this->usesRootWebhook($salesChannelId)) {
+            return $this->registerWebhook(null);
+        }
+
         $webhookExecuteToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
 
         if ($salesChannelId !== null && $webhookExecuteToken === $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN)) {
@@ -151,6 +157,16 @@ class WebhookService implements WebhookServiceInterface
         $this->systemConfigService->delete(Settings::WEBHOOK_ID, $salesChannelId);
 
         return $deleted ? WebhookService::WEBHOOK_DELETED : WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
+    }
+
+    /**
+     * Webhooks belong to the PayPal app of the client ID: another one for the same app delivers every event twice.
+     */
+    private function usesRootWebhook(string $salesChannelId): bool
+    {
+        return $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId) === $this->systemConfigService->getString(Settings::WEBHOOK_ID)
+            && $this->credentialsUtil->getClientId($salesChannelId) === $this->credentialsUtil->getClientId()
+            && !$this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
     }
 
     private function createWebhook(

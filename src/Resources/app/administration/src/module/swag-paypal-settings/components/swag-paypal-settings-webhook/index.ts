@@ -120,8 +120,7 @@ export default Shopware.Component.wrapComponentConfig({
             handler(savingSettings) {
                 if (savingSettings === 'success') {
                     // the webhook URL moves the webhooks of all Sales Channels
-                    this.allWebhookStatus = {};
-                    this.failedSalesChannels = {};
+                    this.forgetWebhookStatus();
                     this.fetchWebhookStatus(this.settingsStore.salesChannel);
                 }
             },
@@ -156,9 +155,9 @@ export default Shopware.Component.wrapComponentConfig({
                 });
         },
 
-        forgetWebhookStatus(salesChannelId: string | null) {
-            delete this.allWebhookStatus[String(salesChannelId)];
-            delete this.failedSalesChannels[String(salesChannelId)];
+        forgetWebhookStatus() {
+            this.allWebhookStatus = {};
+            this.failedSalesChannels = {};
         },
 
         async onRefreshWebhook() {
@@ -177,7 +176,8 @@ export default Shopware.Component.wrapComponentConfig({
 
             this.status = 'none';
 
-            this.forgetWebhookStatus(this.settingsStore.salesChannel);
+            // Sales Channels share the webhook they inherit
+            this.forgetWebhookStatus();
             this.fetchWebhookStatus(this.settingsStore.salesChannel);
         },
     },
