@@ -19,18 +19,6 @@ class CaptureOrderDeclined
     public const ID = '9XG87361JT53982FF';
     public const CAPTURE_ID = '41U19903S663426FF';
 
-    private static bool $duplicateOrderNumber = false;
-
-    public static function isDuplicateOrderNumber(): bool
-    {
-        return self::$duplicateOrderNumber;
-    }
-
-    public static function setDuplicateOrderNumber(bool $duplicateOrderNumber): void
-    {
-        self::$duplicateOrderNumber = $duplicateOrderNumber;
-    }
-
     public static function get(): array
     {
         return [

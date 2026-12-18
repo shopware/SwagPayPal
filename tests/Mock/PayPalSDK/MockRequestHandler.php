@@ -16,16 +16,10 @@ use Shopware\PayPalSDK\Gateway\PaymentGateway;
 use Shopware\PayPalSDK\Gateway\PaymentV1Gateway;
 use Shopware\PayPalSDK\Gateway\TokenGateway;
 use Shopware\PayPalSDK\Gateway\WebhookGateway;
-use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
-use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Test\Request\TestRequestContext;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Integration\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRouteTest;
-use Swag\PayPal\Test\Integration\Checkout\Method\PUIHandlerTest;
-use Swag\PayPal\Test\Integration\Checkout\Payment\PayPalPaymentHandlerTest;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CaptureAuthorizationResponseFixture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\ClientTokenResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CreateTokenResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDispute;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDisputesList;
@@ -39,28 +33,13 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceMerchantIntegrat
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceOrderResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceSaleResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderDenied;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderAPM;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderDeclined;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderPending;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderAPM;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderPUI;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorizedOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAPM;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCaptureLiabilityShiftNo;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCaptureLiabilityShiftUnknown;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIApproved;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUICompleted;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIPending;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIVoided;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefund;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefundedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
@@ -76,15 +55,6 @@ use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 class MockRequestHandler
 {
     public const GENERAL_CLIENT_EXCEPTION_MESSAGE = 'generalClientExceptionMessage';
-
-    // an approved order whose capture PayPal rejects with 422 PAYER_ACTION_REQUIRED (shopware/SwagPayPal#759)
-    public const PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED = 'paypalOrderIdPayerActionRequired';
-
-    // the rejected capture offers this approval, the confirmed payment source a new one
-    public const PAYER_ACTION_URL = 'https://www.sandbox.paypal.com/checkoutnow?token=' . self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED;
-
-    public const CONFIRMED_PAYER_ACTION_URL = 'https://www.sandbox.paypal.com/checkoutnow?token=' . self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED . '&confirmed=1';
-    public const CLIENT_EXCEPTION_MESSAGE_WITH_RESPONSE = 'clientExceptionWithoutResponse';
 
     public const GET_WEBHOOK_URL = 'testWebhookUrl';
     public const TEST_WEBHOOK_ID = 'testWebhookId';
@@ -190,102 +160,12 @@ class MockRequestHandler
                 return $this->createResponse(SymResponse::HTTP_OK, GetCapturedOrderCapture::get());
             }
 
-            if (\mb_substr($resourceUri, -17) === GetAuthorizedOrderAuthorization::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetAuthorizedOrderAuthorization::get());
-            }
-
             if (\mb_substr($resourceUri, -17) === GetRefundedOrderCapture::ID) {
                 return $this->createResponse(SymResponse::HTTP_OK, GetRefundedOrderCapture::get());
             }
 
-            if (\mb_strpos($resourceUri, PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_INSTRUMENT_DECLINED) !== false) {
-                $orderCapture = GetRefundedOrderCapture::get();
-                $orderCapture['id'] = PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_INSTRUMENT_DECLINED;
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_strpos($resourceUri, self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED) !== false) {
-                // APPROVED without links, so the capture is attempted and then rejected
-                $orderCapture = GetOrderCapture::get();
-                $orderCapture['id'] = self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED;
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderAuthorization::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderAuthorization::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === AuthorizeOrderDenied::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, \array_merge(GetOrderAuthorization::get(), ['id' => AuthorizeOrderDenied::ID]));
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderPUIPending::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderPUIPending::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderPUIApproved::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderPUIApproved::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderPUIVoided::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderPUIVoided::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderPUICompleted::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderPUICompleted::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderAPM::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderAPM::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderCaptureLiabilityShiftNo::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderCaptureLiabilityShiftNo::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === GetOrderCaptureLiabilityShiftUnknown::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, GetOrderCaptureLiabilityShiftUnknown::get());
-            }
-
-            if (\mb_substr($resourceUri, -17) === CaptureOrderPending::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, CaptureOrderPending::get());
-            }
-
-            $orderCapture = GetOrderCapture::get();
             if (\mb_substr($resourceUri, -17) === GetOrderCapture::ID) {
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_substr($resourceUri, -17) === CaptureOrderDeclined::ID) {
-                $orderCapture['id'] = CaptureOrderDeclined::ID;
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_substr($resourceUri, -33) === PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_DUPLICATE_ORDER_NUMBER) {
-                $orderCapture['id'] = PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_DUPLICATE_ORDER_NUMBER;
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_strpos($resourceUri, ExpressPrepareCheckoutRouteTest::TEST_PAYMENT_ID_WITHOUT_STATE) !== false) {
-                $orderCapture['purchase_units'][0]['shipping']['address']['admin_area_1'] = null;
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_strpos($resourceUri, ExpressPrepareCheckoutRouteTest::TEST_PAYMENT_ID_WITH_COUNTRY_WITHOUT_STATES) !== false) {
-                $orderCapture['purchase_units'][0]['shipping']['address']['country_code'] = 'NL';
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
-            }
-
-            if (\mb_strpos($resourceUri, ExpressPrepareCheckoutRouteTest::TEST_PAYMENT_ID_WITH_STATE_NOT_FOUND) !== false) {
-                $orderCapture['purchase_units'][0]['shipping']['address']['admin_area_1'] = 'XY';
-
-                return $this->createResponse(SymResponse::HTTP_OK, $orderCapture);
+                return $this->createResponse(SymResponse::HTTP_OK, GetOrderCapture::get());
             }
         }
 
@@ -349,97 +229,22 @@ class MockRequestHandler
             return $this->createResponse(SymResponse::HTTP_OK, ['id' => self::TEST_WEBHOOK_ID]);
         }
 
-        if (\mb_strpos($resourceUri, 'v1/identity/generate-token') !== false) {
-            return $this->createResponse(SymResponse::HTTP_OK, ClientTokenResponseFixture::get());
-        }
-
         throw new \RuntimeException('No fixture defined for POST ' . $resourceUri);
     }
 
     private function handleApiV2PostRequests(string $resourceUri, TestRequestContext $context): Response
     {
         if (\mb_strpos($resourceUri, OrderGateway::GATEWAY_URL) !== false) {
-            if (\mb_strpos($resourceUri, PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_DUPLICATE_ORDER_NUMBER) !== false
-                && CaptureOrderCapture::isDuplicateOrderNumber()) {
-                CaptureOrderCapture::setDuplicateOrderNumber(false);
-
-                return $this->createClientExceptionDuplicateOrderNumber();
-            }
-
-            if (\mb_strpos($resourceUri, PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_INSTRUMENT_DECLINED) !== false) {
-                return $this->createClientExceptionInstrumentDeclined();
-            }
-
-            if (\mb_substr($resourceUri, -8) === '/capture'
-                && \mb_strpos($resourceUri, self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED) !== false) {
-                return $this->createClientExceptionPayerActionRequired();
-            }
-
-            if (\mb_substr($resourceUri, -23) === '/confirm-payment-source') {
-                return $this->createResponse(SymResponse::HTTP_OK, [
-                    'id' => self::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED,
-                    'status' => ConstantsV2::ORDER_PAYER_ACTION_REQUIRED,
-                    'links' => [
-                        [
-                            'href' => self::CONFIRMED_PAYER_ACTION_URL,
-                            'rel' => 'payer-action',
-                            'method' => 'GET',
-                        ],
-                    ],
-                ]);
-            }
-
-            if (\mb_substr($resourceUri, -8) === '/capture' && \mb_strpos($resourceUri, CaptureOrderAPM::ID)) {
-                return $this->createResponse(SymResponse::HTTP_OK, CaptureOrderAPM::get());
-            }
-
-            if (\mb_substr($resourceUri, -8) === '/capture' && \mb_strpos($resourceUri, CaptureOrderDeclined::ID)) {
-                return $this->createResponse(SymResponse::HTTP_OK, CaptureOrderDeclined::get());
-            }
-
             if (\mb_substr($resourceUri, -8) === '/capture') {
                 return $this->createResponse(SymResponse::HTTP_OK, CaptureOrderCapture::get());
-            }
-
-            if (\mb_substr($resourceUri, -10) === '/authorize' && \mb_strpos($resourceUri, AuthorizeOrderDenied::ID)) {
-                return $this->createResponse(SymResponse::HTTP_OK, AuthorizeOrderDenied::get());
             }
 
             if (\mb_substr($resourceUri, -10) === '/authorize') {
                 return $this->createResponse(SymResponse::HTTP_OK, AuthorizeOrderAuthorization::get());
             }
 
-            if ($order = $context->getRequestBody()) {
-                $order = (new Order())->assign($order);
-
-                if (($paymentSource = $order->getPaymentSource())
-                    && $paymentSource->getPaypal() === null
-                    && $paymentSource->getToken() === null) {
-                    if ($payUponInvoice = $paymentSource->getPayUponInvoice()) {
-                        if ($payUponInvoice->getEmail() === PUIHandlerTest::PAYMENT_SOURCE_DECLINED_BY_PROCESSOR) {
-                            return $this->createClientExceptionPaymentSourceDeclinedByProcessor();
-                        }
-
-                        if ($payUponInvoice->getEmail() === PUIHandlerTest::PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED) {
-                            return $this->createClientExceptionPaymentSourceInfoCannotBeVerified();
-                        }
-
-                        return $this->createResponse(SymResponse::HTTP_OK, CreateOrderPUI::get());
-                    }
-
-                    return $this->createResponse(SymResponse::HTTP_OK, CreateOrderAPM::get((string) \array_key_first($paymentSource->jsonSerialize())));
-                }
-
-                $response = CreateOrderCapture::get();
-
-                if (\mb_stripos((string) $order->getPurchaseUnits()->first()?->getInvoiceId(), ConstantsForTesting::PAYPAL_RESPONSE_HAS_NO_APPROVAL_URL) !== false) {
-                    $links = $response['links'];
-                    unset($links[1]);
-                    $links = \array_values($links);
-                    $response['links'] = $links;
-                }
-
-                return $this->createResponse(SymResponse::HTTP_OK, $response);
+            if ($context->getRequestBody()) {
+                return $this->createResponse(SymResponse::HTTP_OK, CreateOrderCapture::get());
             }
         }
 
@@ -471,10 +276,6 @@ class MockRequestHandler
         }
 
         if (\mb_strpos($resourceUri, self::TEST_WEBHOOK_ID) !== false) {
-            return $this->createClientExceptionWithResponse();
-        }
-
-        if (\mb_strpos($resourceUri, PayPalPaymentHandlerTest::PAYPAL_PATCH_THROWS_EXCEPTION) !== false) {
             return $this->createClientExceptionWithResponse();
         }
 
@@ -510,87 +311,6 @@ class MockRequestHandler
         return $this->createResponse($errorCode, [
             'name' => 'TEST',
             'message' => self::GENERAL_CLIENT_EXCEPTION_MESSAGE,
-        ]);
-    }
-
-    private function createClientExceptionDuplicateOrderNumber(): Response
-    {
-        return $this->createResponse(SymResponse::HTTP_UNPROCESSABLE_ENTITY, [
-            'name' => 'UNPROCESSABLE_ENTITY',
-            'details' => [
-                [
-                    'location' => 'body',
-                    'issue' => 'DUPLICATE_INVOICE_ID',
-                    'description' => 'Duplicate Invoice ID detected. To avoid a potential duplicate transaction your account setting requires that Invoice Id be unique for each transaction.',
-                ],
-            ],
-            'message' => 'The requested action could not be performed, semantically incorrect, or failed business validation.',
-        ]);
-    }
-
-    private function createClientExceptionInstrumentDeclined(): Response
-    {
-        return $this->createResponse(SymResponse::HTTP_UNPROCESSABLE_ENTITY, [
-            'name' => 'UNPROCESSABLE_ENTITY',
-            'details' => [
-                [
-                    'location' => 'body',
-                    'issue' => 'INSTRUMENT_DECLINED',
-                    'description' => 'The instrument presented was either declined by the processor or bank, or it can\'t be used for this payment.',
-                ],
-            ],
-            'message' => 'The requested action could not be completed, was semantically incorrect, or failed business validation.',
-        ]);
-    }
-
-    private function createClientExceptionPayerActionRequired(): Response
-    {
-        return $this->createResponse(SymResponse::HTTP_UNPROCESSABLE_ENTITY, [
-            'name' => 'UNPROCESSABLE_ENTITY',
-            'details' => [
-                [
-                    'issue' => 'PAYER_ACTION_REQUIRED',
-                    'description' => 'Payer needs to perform the following action before proceeding with payment.',
-                ],
-            ],
-            'message' => 'The requested action could not be performed, semantically incorrect, or failed business validation.',
-            'links' => [
-                [
-                    'href' => self::PAYER_ACTION_URL,
-                    'rel' => 'payer-action',
-                    'method' => 'GET',
-                ],
-            ],
-        ]);
-    }
-
-    private function createClientExceptionPaymentSourceInfoCannotBeVerified(): Response
-    {
-        return $this->createResponse(SymResponse::HTTP_UNPROCESSABLE_ENTITY, [
-            'name' => 'UNPROCESSABLE_ENTITY',
-            'details' => [
-                [
-                    'location' => 'body',
-                    'issue' => 'PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED',
-                    'description' => 'The combination of the payment_source name, billing address, shipping name and shipping address could not be verified. Please correct this information and try again by creating a new order.',
-                ],
-            ],
-            'message' => 'The requested action could not be performed, semantically incorrect, or failed business validation.',
-        ]);
-    }
-
-    private function createClientExceptionPaymentSourceDeclinedByProcessor(): Response
-    {
-        return $this->createResponse(SymResponse::HTTP_UNPROCESSABLE_ENTITY, [
-            'name' => 'UNPROCESSABLE_ENTITY',
-            'details' => [
-                [
-                    'location' => 'body',
-                    'issue' => 'PAYMENT_SOURCE_DECLINED_BY_PROCESSOR',
-                    'description' => 'The provided payment source is declined by the processor. Please try again with a different payment source by creating a new order.',
-                ],
-            ],
-            'message' => 'The requested action could not be performed, semantically incorrect, or failed business validation.',
         ]);
     }
 

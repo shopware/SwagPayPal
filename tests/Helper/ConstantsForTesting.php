@@ -28,7 +28,6 @@ final class ConstantsForTesting
     public const ORDER_ID_MISSING_LINE_ITEMS = 'order-id-missing-line-items';
 
     public const PAYPAL_RESOURCE_THROWS_EXCEPTION = 'createRequestThrowsException';
-    public const PAYPAL_RESPONSE_HAS_NO_APPROVAL_URL = 'noApprovalUrl';
 
     public const PAYMENT_TRANSACTION_DOMAIN = 'http://www.test.de/';
 
