@@ -920,6 +920,49 @@ class VaultTokenServiceTest extends TestCase
         static::assertFalse($testModeScope->run(true, static fn () => $vaultTokenService->shouldRequestVaulting(bag: $bag)));
     }
 
+    public function testTestSubscriptionKeepsItsSandboxToken(): void
+    {
+        if (!\class_exists(SubscriptionDefinition::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $testModeScope = new TestModeScope();
+        $subscriptionToken = new VaultTokenEntity();
+        $subscriptionToken->setId(Uuid::randomHex());
+        $subscription = $this->createSubscription();
+        $subscription->setCustomFields(['swagPaypalVaultToken_payment-method-id' => $subscriptionToken->getId()]);
+        $transaction = $this->createOrderTransaction(null);
+        $struct = new PaymentTransactionStruct($transaction->getId(), recurring: $this->createRecurring($subscription));
+        $order = $this->createOrder();
+
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([new VaultTokenCollection([$subscriptionToken]), []], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, $subscriptionRepository, $testModeScope);
+
+        $attributes = new Attributes();
+        $attributes->setVault((new Vault())->assign(['id' => 'sandbox-vault-id', 'customer' => ['id' => 'sandbox-customer-id']]));
+        $paymentSource = new Paypal();
+        $paymentSource->setEmailAddress('test@example.com');
+        $paymentSource->setAttributes($attributes);
+
+        // a test subscription keeps vaulting and paying with its own sandbox token
+        $testModeScope->run(true, static function () use ($vaultTokenService, $struct, $transaction, $order, $subscriptionToken, $paymentSource): void {
+            static::assertSame($subscriptionToken, $vaultTokenService->getTokenForPayment($struct, $transaction, $order, Context::createDefaultContext(), true));
+            static::assertTrue($vaultTokenService->shouldRequestVaulting(paymentTransaction: $struct));
+            $vaultTokenService->saveToken($struct, $transaction, $paymentSource, 'customer-id', Context::createDefaultContext());
+        });
+
+        static::assertSame([
+            'id' => $subscription->getId(),
+            'customFields' => ['swagPaypalVaultToken_payment-method-id' => $vaultTokenRepository->upserts[0][0]['id']],
+        ], $subscriptionRepository->upserts[0][0]);
+        static::assertSame([], $customerRepository->upserts);
+    }
+
     /**
      * @param StaticEntityRepository<SubscriptionCollection> $subscriptionRepository
      */
