@@ -218,7 +218,7 @@ Subscription not found', '/') . '\z/');
     protected function createPaymentHandler(array $settings = [], ?OrderResource $orderResource = null): AbstractPaymentMethodHandler
     {
         $systemConfig = self::createSystemConfigServiceMock($settings);
-        $logger = $this->createPayPalLogger();
+        $logger = $this->payPalLogs->createLogger();
         $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 

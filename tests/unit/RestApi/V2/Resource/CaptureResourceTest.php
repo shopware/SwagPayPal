@@ -17,7 +17,7 @@ use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -26,8 +26,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public function testGet(): void
     {
         $captureId = GetCapture::ID;
@@ -53,6 +51,6 @@ class CaptureResourceTest extends TestCase
 
     private function createResource(): CaptureResource
     {
-        return new CaptureResource(self::paymentGateway(), new ApiContextFactoryMock());
+        return new CaptureResource(MockRequestHandler::createGateways()->paymentGateway(), new ApiContextFactoryMock());
     }
 }

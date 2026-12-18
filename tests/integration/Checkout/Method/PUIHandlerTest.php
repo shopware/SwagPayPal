@@ -42,12 +42,12 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderPUI;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -64,11 +64,17 @@ class PUIHandlerTest extends TestCase
     use FullCheckoutTrait;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
-    use PayPalLogTrait;
     use ServicesTrait;
     use StateMachineStateTrait;
 
+    private PayPalLogRecorder $payPalLogs;
+
     private Session $session;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testPay(): void
     {
@@ -132,7 +138,7 @@ class PUIHandlerTest extends TestCase
             static::assertMatchesRegularExpression('/\A' . \preg_quote('The synchronous payment process was interrupted due to the following error:' . \PHP_EOL . 'Missing Fraudnet session id', '/') . '\z/', $e->getMessage());
         }
 
-        $record = $this->assertPayPalLogged(
+        $record = $this->payPalLogs->assertLogged(
             LogCode::CHECKOUT_PAYMENT_FAILED,
             Level::Error,
             [Log::ORDER_TRANSACTION_ID => $order->getTransactions()?->first()?->getId()],
@@ -227,7 +233,7 @@ class PUIHandlerTest extends TestCase
             $orderResource,
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->getContainer()->get(PUIOrderBuilder::class),
             $this->getContainer()->get(PUICustomerDataService::class),
         );

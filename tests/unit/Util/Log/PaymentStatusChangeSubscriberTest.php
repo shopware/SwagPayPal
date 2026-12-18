@@ -22,7 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\Event\StateMachineTransitionEvent;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -35,7 +35,7 @@ use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 #[CoversClass(PaymentStatusChangeSubscriber::class)]
 class PaymentStatusChangeSubscriberTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
 
     /**
      * @var EntityRepository<OrderTransactionCollection>&MockObject
@@ -48,9 +48,10 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->payPalLogs = new PayPalLogRecorder();
         $this->repository = $this->createMock(EntityRepository::class);
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
-        $this->subscriber = new PaymentStatusChangeSubscriber($this->createPayPalLogger(), $this->repository, $this->paymentMethodDataRegistry);
+        $this->subscriber = new PaymentStatusChangeSubscriber($this->payPalLogs->createLogger(), $this->repository, $this->paymentMethodDataRegistry);
     }
 
     public function testSubscribesToTransitions(): void
@@ -74,7 +75,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
 
-        $record = $this->assertPayPalLogged(
+        $record = $this->payPalLogs->assertLogged(
             LogCode::PAYMENT_STATUS_CHANGED,
             Level::Info,
             message: 'Changed the payment status of order {orderNumber} from {fromState} to {toState}',
@@ -100,7 +101,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
 
-        static::assertSame([], $this->getPayPalLogRecords());
+        static::assertSame([], $this->payPalLogs->getRecords());
     }
 
     public function testIgnoresUnknownTransactions(): void
@@ -112,7 +113,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
 
-        static::assertSame([], $this->getPayPalLogRecords());
+        static::assertSame([], $this->payPalLogs->getRecords());
     }
 
     public function testFailingLookupDoesNotFailTheTransition(): void
@@ -122,7 +123,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
 
-        $this->assertPayPalLogged(LogCode::PAYMENT_STATUS_LOOKUP_FAILED, Level::Warning, [
+        $this->payPalLogs->assertLogged(LogCode::PAYMENT_STATUS_LOOKUP_FAILED, Level::Warning, [
             Log::ORDER_TRANSACTION_ID => 'id',
             Log::FROM_STATE => 'open',
             Log::TO_STATE => 'paid',
@@ -135,7 +136,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
         $this->subscriber->onTransition($this->createEvent('order'));
 
-        static::assertSame([], $this->getPayPalLogRecords());
+        static::assertSame([], $this->payPalLogs->getRecords());
     }
 
     private static function createTransaction(PaymentMethodEntity $paymentMethod): OrderTransactionEntity

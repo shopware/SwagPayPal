@@ -16,8 +16,8 @@ use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -30,9 +30,14 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(LastCallback::class)]
 class ExpressCallbackStorageTest extends TestCase
 {
-    use PayPalLogTrait;
-
     private const SALES_CHANNEL_ID = '98432def39fc4624b33213a56b8c944d';
+
+    private PayPalLogRecorder $payPalLogs;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testKeepsTheLastCallbackPerSalesChannel(): void
     {
@@ -81,9 +86,9 @@ class ExpressCallbackStorageTest extends TestCase
         $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
-        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordCallback(self::SALES_CHANNEL_ID, 'https://shop.example');
+        (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->payPalLogs->createLogger()))->recordCallback(self::SALES_CHANNEL_ID, 'https://shop.example');
 
-        $record = $this->assertPayPalLogged(
+        $record = $this->payPalLogs->assertLogged(
             LogCode::DIAGNOSTICS_CALLBACK_RECORDING_FAILED,
             Level::Warning,
             [Log::SALES_CHANNEL_ID => self::SALES_CHANNEL_ID],

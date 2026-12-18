@@ -36,8 +36,8 @@ use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Controller\PayPalController;
 use Swag\PayPal\Storefront\Data\Struct\AbstractScriptData;
 use Swag\PayPal\Storefront\Service\ReturnTokenService;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PriceFormatter;
@@ -55,7 +55,7 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(PayPalController::class)]
 class PayPalControllerTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
 
     private AbstractCreateOrderRoute&MockObject $createOrderRoute;
 
@@ -73,6 +73,7 @@ class PayPalControllerTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->payPalLogs = new PayPalLogRecorder();
         $this->createOrderRoute = $this->createMock(AbstractCreateOrderRoute::class);
         $this->expressCreateOrderRoute = $this->createMock(AbstractExpressCreateOrderRoute::class);
         $this->returnTokenService = $this->createMock(ReturnTokenService::class);
@@ -105,7 +106,7 @@ class PayPalControllerTest extends TestCase
                 new CartPriceService(new PriceFormatter()),
                 $this->clearVaultRoute,
                 $this->createMock(AbstractClientTokenRoute::class),
-                $this->createPayPalLogger(),
+                $this->payPalLogs->createLogger(),
                 $this->returnTokenService,
                 $this->router,
                 $this->systemConfigService,
@@ -202,7 +203,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->onHandleError($request, $this->generateSalesChannelContext());
 
-        $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
+        $this->payPalLogs->assertLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
     }
 
     public function testOnHandleErrorWithTranslatableErrorCodeSkipsFlash(): void
@@ -224,7 +225,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->onHandleError($request, $this->generateSalesChannelContext());
 
-        $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
+        $this->payPalLogs->assertLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
     }
 
     public function testOnHandleErrorWithNonTranslatableErrorCodeAddsFlash(): void
@@ -248,7 +249,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->onHandleError($request, $this->generateSalesChannelContext());
 
-        $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__NON_TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
+        $this->payPalLogs->assertLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__NON_TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
     }
 
     public function testOnHandleErrorWithNonTranslatableErrorCodeSkipsFlash(): void
@@ -270,7 +271,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->onHandleError($request, $this->generateSalesChannelContext());
 
-        $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__NON_TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
+        $this->payPalLogs->assertLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [Log::CLIENT_CODE => 'SWAG_PAYPAL__NON_TRANSLATABLE_ERROR_CODE', Log::FATAL => false]);
     }
 
     #[DataProvider('onHandleErrorDataProvider')]
@@ -296,7 +297,7 @@ class PayPalControllerTest extends TestCase
             $session->get(PayPalController::PAYMENT_METHOD_FATAL_ERROR),
         );
 
-        $this->assertPayPalLogged($logCode, $level, [
+        $this->payPalLogs->assertLogged($logCode, $level, [
             Log::PAGE_TYPE => 'checkout',
             Log::PAYMENT_METHOD => 'swag_paypal_test',
             Log::CLIENT_CODE => $code,
@@ -338,7 +339,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->onHandleError($request, $this->generateSalesChannelContext());
 
-        $this->assertPayPalLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [
+        $this->payPalLogs->assertLogged(LogCode::STOREFRONT_ERROR_REPORTED, Level::Warning, [
             Log::PAGE_TYPE => 'checkout {code} <script>',
             Log::CLIENT_CODE => 'EVIL {pageType} CODE',
             Log::CLIENT_ERROR => \str_repeat('e', 200),
@@ -353,7 +354,7 @@ class PayPalControllerTest extends TestCase
 
         $this->controller->restoreContext($this->generateSalesChannelContext(), new Request(), 'invalid-token');
 
-        $record = $this->assertPayPalLogged(LogCode::STOREFRONT_RETURN_TOKEN_INVALID, Level::Warning);
+        $record = $this->payPalLogs->assertLogged(LogCode::STOREFRONT_RETURN_TOKEN_INVALID, Level::Warning);
         static::assertSame(JWTException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 

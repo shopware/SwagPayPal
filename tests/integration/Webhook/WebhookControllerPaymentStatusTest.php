@@ -29,11 +29,11 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Test\Unit\Webhook\WebhookServiceTest;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Log\Log;
@@ -62,7 +62,8 @@ class WebhookControllerPaymentStatusTest extends TestCase
 
     use KernelTestBehaviour;
     use OrderTransactionTrait;
-    use PayPalLogTrait;
+
+    private PayPalLogRecorder $payPalLogs;
 
     private WebhookController $controller;
 
@@ -70,6 +71,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->payPalLogs = new PayPalLogRecorder();
         $container = $this->getContainer();
         /** @var EntityRepository $orderTransactionRepository */
         $orderTransactionRepository = $container->get('order_transaction.repository');
@@ -95,7 +97,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $executeToken->setConfigurationValue(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
         $systemConfigRepo = new StaticEntityRepository([new SystemConfigCollection([$executeToken])], new SystemConfigDefinition());
 
-        $logger = $this->createPayPalLogger();
+        $logger = $this->payPalLogs->createLogger();
         $this->subscriber = new PaymentStatusChangeSubscriber($logger, $orderTransactionRepository, $container->get(PaymentMethodDataRegistry::class));
         $this->getContainer()->get('event_dispatcher')->addSubscriber($this->subscriber);
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
@@ -127,13 +129,13 @@ class WebhookControllerPaymentStatusTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_PAID, $transactionId, $context);
 
-        $record = $this->assertPayPalLogged(LogCode::PAYMENT_STATUS_CHANGED, Level::Info, [
+        $record = $this->payPalLogs->assertLogged(LogCode::PAYMENT_STATUS_CHANGED, Level::Info, [
             Log::ORDER_TRANSACTION_ID => $transactionId,
             Log::FROM_STATE => OrderTransactionStates::STATE_OPEN,
             Log::TO_STATE => OrderTransactionStates::STATE_PAID,
         ]);
         static::assertArrayHasKey(Log::ORDER_NUMBER, $record->context);
-        static::assertCount(1, $this->getPayPalLogRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
+        static::assertCount(1, $this->payPalLogs->getRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
     }
 
     public function testLogsNoPaymentStatusChangeWhenNothingChanged(): void
@@ -144,8 +146,8 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $response = $this->controller->executeWebhook($this->createRequest($transactionId), $context);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
-        static::assertCount(1, $this->getPayPalLogRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
+        $this->payPalLogs->assertNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
+        static::assertCount(1, $this->payPalLogs->getRecords(LogCode::WEBHOOK_EVENT_PROCESSED));
     }
 
     public function testKeepsPaymentStatusWhenEventBelongsToAnotherTransaction(): void
@@ -157,8 +159,8 @@ class WebhookControllerPaymentStatusTest extends TestCase
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_OPEN, $transactionId, $context);
-        $this->assertPayPalLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
-        $this->assertPayPalNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
+        $this->payPalLogs->assertLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
+        $this->payPalLogs->assertNotLogged(LogCode::PAYMENT_STATUS_CHANGED);
     }
 
     private function createRequest(string $transactionId): Request

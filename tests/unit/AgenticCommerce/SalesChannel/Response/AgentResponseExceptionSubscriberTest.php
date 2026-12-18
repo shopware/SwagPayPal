@@ -26,7 +26,7 @@ use Swag\PayPal\AgenticCommerce\Routing\AgentRouteScope;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 use Swag\PayPal\AgenticCommerce\SalesChannel\Response\AgentResponseExceptionSubscriber;
 use Swag\PayPal\Checkout\CheckoutException;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,7 +41,12 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[CoversClass(AgentResponseExceptionSubscriber::class)]
 class AgentResponseExceptionSubscriberTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testSubscribedEvents(): void
     {
@@ -161,7 +166,7 @@ class AgentResponseExceptionSubscriberTest extends TestCase
         $request->attributes->set(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT, $context);
         $event = self::createEvent($request, CheckoutException::preparedOrderRequired(TestPaymentHandler::class));
 
-        $subscriber = new AgentResponseExceptionSubscriber($this->createPayPalLogger(), new RouteScopeRegistry([new AgentRouteScope()]));
+        $subscriber = new AgentResponseExceptionSubscriber($this->payPalLogs->createLogger(), new RouteScopeRegistry([new AgentRouteScope()]));
         $subscriber->onKernelException($event);
 
         static::assertNotNull($event->getResponse());
@@ -174,7 +179,7 @@ class AgentResponseExceptionSubscriberTest extends TestCase
 
         static::assertInstanceOf(AgentError::class, $error);
         static::assertSame('PREPARED_ORDER_REQUIRED', $error->getName());
-        $this->assertPayPalLogged(
+        $this->payPalLogs->assertLogged(
             LogCode::AGENTIC_REQUEST_REJECTED,
             Level::Notice,
             [Log::HTTP_STATUS => 400],
@@ -195,7 +200,7 @@ class AgentResponseExceptionSubscriberTest extends TestCase
         $request->attributes->set(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT, $context);
         $event = self::createEvent($request, new \Exception('Generic error'));
 
-        $subscriber = new AgentResponseExceptionSubscriber($this->createPayPalLogger(), new RouteScopeRegistry([new AgentRouteScope()]));
+        $subscriber = new AgentResponseExceptionSubscriber($this->payPalLogs->createLogger(), new RouteScopeRegistry([new AgentRouteScope()]));
         $subscriber->onKernelException($event);
 
         static::assertNotNull($event->getResponse());
@@ -208,7 +213,7 @@ class AgentResponseExceptionSubscriberTest extends TestCase
 
         static::assertInstanceOf(AgentError::class, $error);
         static::assertSame('UNKNOWN_ERROR', $error->getName());
-        $record = $this->assertPayPalLogged(
+        $record = $this->payPalLogs->assertLogged(
             LogCode::AGENTIC_REQUEST_FAILED,
             Level::Error,
             [Log::HTTP_STATUS => 500],

@@ -13,10 +13,10 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\PatchCollection;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
@@ -29,8 +29,6 @@ use Swag\PayPal\Webhook\Exception\WebhookValidationError;
 #[CoversClass(WebhookResource::class)]
 class WebhookResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public const THROW_EXCEPTION_WITH_RESPONSE = 'getWebhookUrlShouldThrowExceptionWithResponse';
 
     public const THROW_EXCEPTION_INVALID_ID = 'getWebhookUrlShouldThrowExceptionWithInvalidResourceId';
@@ -42,6 +40,13 @@ class WebhookResourceTest extends TestCase
     public const TEST_URL_ALREADY_EXISTS = 'alreadyExistingTestUrl';
 
     public const TEST_URL_INVALID = 'invalidTestUrl';
+
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = MockRequestHandler::createClient();
+    }
 
     public function testCreateWebhook(): void
     {
@@ -105,7 +110,7 @@ class WebhookResourceTest extends TestCase
     {
         $this->createWebHookResource()->deleteWebhook(MockRequestHandler::TEST_WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
-        $request = self::getClient()->getLast()?->getRequest();
+        $request = $this->client->getLast()?->getRequest();
         static::assertNotNull($request);
         static::assertSame('DELETE', $request->getMethod());
         static::assertStringEndsWith('/webhooks/' . MockRequestHandler::TEST_WEBHOOK_ID, $request->getUri()->getPath());
@@ -122,7 +127,7 @@ class WebhookResourceTest extends TestCase
     {
         $this->createWebHookResource()->updateWebhook(self::TEST_URL, '', TestDefaults::SALES_CHANNEL);
 
-        $body = self::getClient()->getLastWhere(static fn ($context) => $context->getRequest()->getMethod() === 'PATCH')?->getRequestBody();
+        $body = $this->client->getLastWhere(static fn ($context) => $context->getRequest()->getMethod() === 'PATCH')?->getRequestBody();
         static::assertIsArray($body);
         $patches = PatchCollection::createFromAssociative($body);
         static::assertCount(1, $patches);
@@ -158,6 +163,6 @@ class WebhookResourceTest extends TestCase
 
     private function createWebHookResource(): WebhookResource
     {
-        return new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
+        return new WebhookResource(MockRequestHandler::createGateways($this->client)->webhookGateway(), new ApiContextFactoryMock());
     }
 }

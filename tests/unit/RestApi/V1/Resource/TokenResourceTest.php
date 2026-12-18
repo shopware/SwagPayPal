@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CreateTokenResponseFixture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -22,8 +22,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(TokenResource::class)]
 class TokenResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public function testGetToken(): void
     {
         $token = $this->getTokenResource()->getToken('salesChannelId');
@@ -37,6 +35,6 @@ class TokenResourceTest extends TestCase
 
     private function getTokenResource(): TokenResource
     {
-        return new TokenResource(self::tokenGateway(), new ApiContextFactoryMock());
+        return new TokenResource(MockRequestHandler::createGateways()->tokenGateway(), new ApiContextFactoryMock());
     }
 }

@@ -34,13 +34,13 @@ use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\RestApi\V2\Resource\RefundResource;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefund;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
@@ -55,13 +55,18 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(PayPalOrdersController::class)]
 class PayPalOrdersControllerTest extends TestCase
 {
-    use PayPalLogTrait;
-
     private const AMOUNT = 12.34;
     private const INVOICE_NUMBER = 'testInvoiceNumber';
     private const TOO_LONG_INVOICE_NUMBER = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquy';
     private const NOTE_TO_PAYER = 'testNoteToPayer';
     private const TOO_LONG_NOTE_TO_PAYER = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata test';
+
+    private PayPalLogRecorder $payPalLogs;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testOrdersDetail(): void
     {
@@ -161,7 +166,7 @@ class PayPalOrdersControllerTest extends TestCase
             $this->createCaptureRefundRequest(),
         );
 
-        $record = $this->assertPayPalLogged(
+        $record = $this->payPalLogs->assertLogged(
             LogCode::ADMIN_REFUND_CREATED,
             Level::Info,
             [
@@ -238,7 +243,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $captureDetailArray = \json_decode($content, true);
         static::assertSame(CaptureAuthorization::ID, $captureDetailArray['id']);
 
-        $this->assertPayPalLogged(LogCode::ADMIN_AUTHORIZATION_CAPTURED, Level::Info, [
+        $this->payPalLogs->assertLogged(LogCode::ADMIN_AUTHORIZATION_CAPTURED, Level::Info, [
             Log::AUTHORIZATION_ID => 'authorizationId',
             Log::CAPTURE_ID => CaptureAuthorization::ID,
         ]);
@@ -264,12 +269,12 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         );
 
         static::assertSame($status, \json_decode((string) $response->getContent(), true)['status']);
-        $this->assertPayPalLogged(
+        $this->payPalLogs->assertLogged(
             $isApplied ? LogCode::ADMIN_AUTHORIZATION_CAPTURED : LogCode::ADMIN_AUTHORIZATION_CAPTURE_NOT_COMPLETED,
             $isApplied ? Level::Info : Level::Notice,
             [Log::CAPTURE_STATUS => $status],
         );
-        $this->assertPayPalNotLogged($isApplied ? LogCode::ADMIN_AUTHORIZATION_CAPTURE_NOT_COMPLETED : LogCode::ADMIN_AUTHORIZATION_CAPTURED);
+        $this->payPalLogs->assertNotLogged($isApplied ? LogCode::ADMIN_AUTHORIZATION_CAPTURE_NOT_COMPLETED : LogCode::ADMIN_AUTHORIZATION_CAPTURED);
     }
 
     /**
@@ -307,12 +312,12 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         );
 
         static::assertSame($status, \json_decode((string) $response->getContent(), true)['status']);
-        $this->assertPayPalLogged(
+        $this->payPalLogs->assertLogged(
             $isApplied ? LogCode::ADMIN_REFUND_CREATED : LogCode::ADMIN_REFUND_NOT_COMPLETED,
             $isApplied ? Level::Info : Level::Notice,
             [Log::REFUND_STATUS => $status],
         );
-        $this->assertPayPalNotLogged($isApplied ? LogCode::ADMIN_REFUND_NOT_COMPLETED : LogCode::ADMIN_REFUND_CREATED);
+        $this->payPalLogs->assertNotLogged($isApplied ? LogCode::ADMIN_REFUND_NOT_COMPLETED : LogCode::ADMIN_REFUND_CREATED);
     }
 
     /**
@@ -339,7 +344,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         );
 
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-        $this->assertPayPalLogged(LogCode::ADMIN_AUTHORIZATION_VOIDED, Level::Info, [Log::AUTHORIZATION_ID => 'authorizationId']);
+        $this->payPalLogs->assertLogged(LogCode::ADMIN_AUTHORIZATION_VOIDED, Level::Info, [Log::AUTHORIZATION_ID => 'authorizationId']);
     }
 
     public function testRefundCaptureLogsRefundEvenIfThePaymentStatusUpdateFails(): void
@@ -359,7 +364,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
             );
         } finally {
             // PayPal refunded the money, so the log must not claim the refund failed
-            static::assertCount(1, $this->getPayPalLogRecords(LogCode::ADMIN_REFUND_CREATED));
+            static::assertCount(1, $this->payPalLogs->getRecords(LogCode::ADMIN_REFUND_CREATED));
         }
     }
 
@@ -398,7 +403,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
             new StaticEntityRepository([$orderTransactions ?? $this->createOrderTransactions()], new OrderTransactionDefinition()),
             $paymentStatusUtil ?? static::createStub(PaymentStatusUtilV2::class),
             new CaptureRefundCreator(new PriceFormatter()),
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
         );
     }
 

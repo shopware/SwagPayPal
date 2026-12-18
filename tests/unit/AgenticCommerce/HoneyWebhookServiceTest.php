@@ -39,7 +39,7 @@ use Swag\PayPal\AgenticCommerce\Util\FaviconLoader;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Routing\Route;
@@ -53,7 +53,12 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(HoneyWebhookService::class)]
 class HoneyWebhookServiceTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testRegisterWebhook(): void
     {
@@ -125,7 +130,7 @@ class HoneyWebhookServiceTest extends TestCase
             $credentialsUtil,
             $routeMock,
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $faviconMock
         );
 
@@ -134,7 +139,7 @@ class HoneyWebhookServiceTest extends TestCase
         static::assertTrue($result->success);
         static::assertSame('Merchant onboarded successfully', $result->message);
 
-        $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'install']);
+        $this->payPalLogs->assertLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'install']);
     }
 
     public function testDeregisterWebhook(): void
@@ -176,7 +181,7 @@ class HoneyWebhookServiceTest extends TestCase
             $this->createMock(CredentialsUtil::class),
             $this->createMock(RouterInterface::class),
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->createMock(FaviconLoader::class)
         );
 
@@ -185,7 +190,7 @@ class HoneyWebhookServiceTest extends TestCase
         static::assertTrue($result->success);
         static::assertSame('Merchant onboarded successfully', $result->message);
 
-        $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'uninstall']);
+        $this->payPalLogs->assertLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'uninstall']);
     }
 
     public function testReRegister(): void
@@ -247,7 +252,7 @@ class HoneyWebhookServiceTest extends TestCase
             $credentialsUtil,
             $routeMock,
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->createMock(FaviconLoader::class)
         );
 
@@ -257,7 +262,7 @@ class HoneyWebhookServiceTest extends TestCase
         static::assertSame('Merchant onboarded successfully', $result->message);
         static::assertSame(
             ['uninstall', 'install'],
-            \array_column($this->getPayPalLogContexts(LogCode::AGENTIC_WEBHOOK_SENT), Log::ENDPOINT),
+            \array_column($this->payPalLogs->getContexts(LogCode::AGENTIC_WEBHOOK_SENT), Log::ENDPOINT),
         );
     }
 
@@ -310,7 +315,7 @@ class HoneyWebhookServiceTest extends TestCase
             $this->createMock(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->createMock(FaviconLoader::class)
         );
 
@@ -321,8 +326,8 @@ class HoneyWebhookServiceTest extends TestCase
             static::assertSame('JWT signature verification failed', $e->getMessage());
         }
 
-        $this->assertPayPalLogged(LogCode::AGENTIC_OLD_REGISTRATION_NOT_REMOVED, Level::Warning, [Log::ERROR_CODE => 'INVALID_JWT']);
-        $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [Log::ENDPOINT => 'install']);
+        $this->payPalLogs->assertLogged(LogCode::AGENTIC_OLD_REGISTRATION_NOT_REMOVED, Level::Warning, [Log::ERROR_CODE => 'INVALID_JWT']);
+        $this->payPalLogs->assertLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [Log::ENDPOINT => 'install']);
     }
 
     public function testDeregisterNotRegistered(): void
@@ -482,7 +487,7 @@ class HoneyWebhookServiceTest extends TestCase
             $this->createMock(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->createMock(FaviconLoader::class)
         );
 
@@ -493,7 +498,7 @@ class HoneyWebhookServiceTest extends TestCase
             static::assertSame('JWT signature verification failed', $e->getMessage());
         }
 
-        $record = $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [
+        $record = $this->payPalLogs->assertLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [
             Log::ENDPOINT => 'install',
             Log::ERROR_CODE => 'INVALID_JWT',
             Log::RESULT_MESSAGE => 'JWT signature verification failed',
@@ -534,7 +539,7 @@ class HoneyWebhookServiceTest extends TestCase
             $this->createMock(CredentialsUtil::class),
             $this->createMock(RouterInterface::class),
             $configServiceMock,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
             $this->createMock(FaviconLoader::class)
         );
 
@@ -545,7 +550,7 @@ class HoneyWebhookServiceTest extends TestCase
             static::assertSame('JWT signature verification failed', $e->getMessage());
         }
 
-        $record = $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [
+        $record = $this->payPalLogs->assertLogged(LogCode::AGENTIC_WEBHOOK_FAILED, Level::Error, [
             Log::ENDPOINT => 'uninstall',
             Log::ERROR_CODE => 'INVALID_JWT',
             Log::RESULT_MESSAGE => 'JWT signature verification failed',

@@ -21,7 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,7 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ExpressShippingCallbackRoute::class)]
 class ExpressShippingCallbackRouteTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
 
     private MockObject&ExpressShippingCallbackService $service;
 
@@ -41,10 +41,11 @@ class ExpressShippingCallbackRouteTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->payPalLogs = new PayPalLogRecorder();
         $this->service = $this->createMock(ExpressShippingCallbackService::class);
         $this->route = new ExpressShippingCallbackRoute(
             $this->service,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
         );
     }
 
@@ -83,7 +84,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         static::assertSame('paypal-order-id', $responsePayload['id']);
         static::assertSame('default', $responsePayload['purchase_units'][0]['reference_id']);
 
-        static::assertSame([], $this->getPayPalLogRecords());
+        static::assertSame([], $this->payPalLogs->getRecords());
     }
 
     /**
@@ -102,7 +103,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         $response = $this->route->handleCallback($request, $salesChannelContext);
         static::assertEquals(\json_encode(['error' => 'Invalid payload']), $response->getContent());
 
-        $record = $this->assertPayPalLogged(LogCode::EXPRESS_CALLBACK_INVALID, Level::Warning, message: 'Rejected a shipping callback with an invalid payload');
+        $record = $this->payPalLogs->assertLogged(LogCode::EXPRESS_CALLBACK_INVALID, Level::Warning, message: 'Rejected a shipping callback with an invalid payload');
         static::assertArrayNotHasKey('callback', $record->context);
     }
 
@@ -153,7 +154,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         try {
             $this->route->handleCallback($request, $salesChannelContext);
         } finally {
-            $record = $this->assertPayPalLogged(
+            $record = $this->payPalLogs->assertLogged(
                 LogCode::EXPRESS_CALLBACK_FAILED,
                 Level::Error,
                 [Log::PAYPAL_ORDER_ID => 'paypal-order-id'],
@@ -191,7 +192,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         $response = $this->route->handleCallback($request, $salesChannelContext);
         static::assertSame($expection->intoCallbackResponse()->getContent(), $response->getContent());
 
-        $this->assertPayPalLogged(
+        $this->payPalLogs->assertLogged(
             LogCode::EXPRESS_CALLBACK_SHIPPING_UNAVAILABLE,
             Level::Notice,
             [Log::PAYPAL_ORDER_ID => 'paypal-order-id', Log::COUNTRY_CODE => 'DE'],

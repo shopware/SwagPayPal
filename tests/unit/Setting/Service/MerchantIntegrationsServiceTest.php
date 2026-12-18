@@ -23,9 +23,9 @@ use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\MerchantIntegrationsService;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityServiceInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceMerchantIntegrations;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Lifecycle\Method\AbstractMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\ACDCMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
@@ -42,7 +42,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[CoversClass(MerchantIntegrationsService::class)]
 class MerchantIntegrationsServiceTest extends TestCase
 {
-    use PayPalLogTrait;
+    private PayPalLogRecorder $payPalLogs;
+
+    protected function setUp(): void
+    {
+        $this->payPalLogs = new PayPalLogRecorder();
+    }
 
     public function testGetInformation(): void
     {
@@ -87,7 +92,7 @@ class MerchantIntegrationsServiceTest extends TestCase
             $merchantIntegrationsResource,
             $tokenResource,
             $sdkV6EligibilityService,
-            $this->createPayPalLogger(),
+            $this->payPalLogs->createLogger(),
         );
         $information = $merchantIntegrationService->getMerchantInformation(Context::createDefaultContext());
 
@@ -100,7 +105,7 @@ class MerchantIntegrationsServiceTest extends TestCase
         static::assertNull($information->getMerchantIntegrations());
         static::assertNull($information->getSdkV6Eligible());
 
-        $this->assertPayPalLogged(LogCode::SETTINGS_MERCHANT_INTEGRATIONS_UNAVAILABLE, Level::Warning);
+        $this->payPalLogs->assertLogged(LogCode::SETTINGS_MERCHANT_INTEGRATIONS_UNAVAILABLE, Level::Warning);
     }
 
     public function testGetInformationWithoutMerchantId(): void

@@ -67,4 +67,24 @@ class TestSuiteLayoutTest extends TestCase
 
         static::assertSame([], $misnamed, 'PHPUnit only runs test cases in files ending in Test.php');
     }
+
+    public function testUnitTestsComposeNoTraits(): void
+    {
+        $withTraits = [];
+        $finder = (new Finder())->in(__DIR__)->exclude(self::RULE_FIXTURES_WITH_OWN_NAMESPACES)->files()->name('*.php')->notName('TestBootstrap.php');
+
+        foreach ($finder as $file) {
+            $class = 'Swag\PayPal\Test\Unit\\' . \str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
+            if (!\class_exists($class) || !\is_subclass_of($class, TestCase::class)) {
+                continue;
+            }
+
+            $traits = (new \ReflectionClass($class))->getTraitNames();
+            if ($traits !== []) {
+                $withTraits[$file->getRelativePathname()] = $traits;
+            }
+        }
+
+        static::assertSame([], $withTraits, 'Unit tests get fixtures from static fixture classes and doubles from Stub/ folders, not from traits');
+    }
 }
