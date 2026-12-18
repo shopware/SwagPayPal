@@ -67,8 +67,6 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
 
     private SettingsValidationService&MockObject $settingsValidationService;
 
-    private OrderResource&MockObject $orderResource;
-
     private VaultTokenService&MockObject $vaultTokenService;
 
     private VenmoOrderBuilder&MockObject $orderBuilder;
@@ -90,9 +88,10 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             $this->orderExecuteService = $this->createMock(OrderExecuteService::class),
             $this->orderPatchService = $this->createMock(OrderPatchService::class),
             $this->transactionDataService = $this->createMock(TransactionDataService::class),
-            $this->orderResource = $this->createMock(OrderResource::class),
+            static::createStub(OrderResource::class),
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
+            new NullLogger(),
             $this->orderBuilder = $this->createMock(VenmoOrderBuilder::class),
         );
     }
@@ -167,10 +166,10 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             ->with($paymentTransaction, static::isInstanceOf(OrderTransactionEntity::class), static::isInstanceOf(OrderEntity::class), $context)
             ->willReturn($paypalOrder);
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
-            ->with($paypalOrder)
+            ->method('createOrder')
+            ->with(static::isInstanceOf(OrderTransactionEntity::class), $paypalOrder)
             ->willReturn($paypalOrder);
 
         $this->orderExecuteService
@@ -220,11 +219,11 @@ Subscription not found', '/') . '\z/');
     protected function createPaymentHandler(array $settings = []): AbstractPaymentMethodHandler
     {
         $systemConfig = self::createSystemConfigServiceMock($settings);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock());
+        $logger = $this->createPayPalLogger();
+        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), $logger);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
-        $logger = new NullLogger();
 
-        return new VenmoHandler(
+        $handler = new VenmoHandler(
             new SettingsValidationService($systemConfig, new NullLogger()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
@@ -262,8 +261,11 @@ Subscription not found', '/') . '\z/');
                 null,
             ),
             $this->orderTransactionRepo,
+            $logger,
             $this->createMock(VenmoOrderBuilder::class),
         );
+
+        return $handler;
     }
 
     private function createOrderObject(): Order

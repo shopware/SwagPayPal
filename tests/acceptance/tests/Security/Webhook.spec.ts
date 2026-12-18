@@ -58,9 +58,8 @@ test('SEC-04 Webhook with a wrong sw-token is rejected', async ({
     expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
 });
 
-test('SEC-05 A capture event for another custom id does not mark the order paid', async ({
+test('SEC-05 An unsigned capture event with a valid sw-token does not mark the order paid', async ({
     ExecutePayPalWebhook,
-    IdProvider,
     ReadOrderTransactionState,
     ReplaceWebhookToken,
     TestDataService,
@@ -71,11 +70,11 @@ test('SEC-05 A capture event for another custom id does not mark the order paid'
         const { order, transaction } = await openOrder(TestDataService, ReadOrderTransactionState);
         const response = await ExecutePayPalWebhook({
             token: token.value,
-            body: captureCompletedBody(IdProvider.getIdPair().uuid),
+            body: captureCompletedBody(transaction.id),
         })();
 
         expect(response.status).toBe(400);
-        expect(response.body).toContain('An error occurred during execution of webhook');
+        expect(response.body).toContain('Webhook signature could not be verified');
         expect(response.body).not.toContain('Shopware token is invalid');
         expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
     }

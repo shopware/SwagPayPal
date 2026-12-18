@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
@@ -37,6 +38,7 @@ use Swag\PayPal\OrdersApi\Builder\APM\MyBankOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\APM\OxxoOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\APM\P24OrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\APM\TrustlyOrderBuilder;
+use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -141,18 +143,24 @@ class APMHandlerTest extends TestCase
     private function getPaymentHandler(AbstractAPMOrderBuilder $orderBuilder, array $settings): APMHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock());
+        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
         $logger = new NullLogger();
 
         return new APMHandler(
             new SettingsValidationService($systemConfig, $logger),
             $this->getContainer()->get(StateMachineRegistry::class),
-            $this->getContainer()->get(OrderExecuteService::class),
+            new OrderExecuteService(
+                $orderResource,
+                $this->getContainer()->get(OrderTransactionStateHandler::class),
+                new OrderNumberPatchBuilder(),
+                $logger,
+            ),
             $this->getContainer()->get(OrderPatchService::class),
             $this->getContainer()->get(TransactionDataService::class),
             $orderResource,
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
+            $logger,
             $orderBuilder,
         );
     }

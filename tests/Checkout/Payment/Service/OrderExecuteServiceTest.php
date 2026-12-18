@@ -9,11 +9,12 @@ namespace Swag\PayPal\Test\Checkout\Payment\Service;
 
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
@@ -24,15 +25,20 @@ use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\PayPalSDK\Exception\ApiException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
 use Swag\PayPal\Checkout\Payment\Exception\PayerActionRequiredException;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
+use Swag\PayPal\Util\Log\Log;
+use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -42,11 +48,11 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(OrderExecuteService::class)]
 class OrderExecuteServiceTest extends TestCase
 {
+    use PayPalLogTrait;
+
     private OrderResource&MockObject $orderResource;
 
     private OrderTransactionStateHandler&MockObject $transactionStateHandler;
-
-    private LoggerInterface&MockObject $logger;
 
     private OrderExecuteService $orderExecuteService;
 
@@ -54,12 +60,11 @@ class OrderExecuteServiceTest extends TestCase
     {
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->transactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
-        $this->logger = $this->createMock(LoggerInterface::class);
         $this->orderExecuteService = new OrderExecuteService(
             $this->orderResource,
             $this->transactionStateHandler,
             static::createStub(OrderNumberPatchBuilder::class),
-            $this->logger,
+            $this->createPayPalLogger(),
         );
     }
 
@@ -103,6 +108,8 @@ class OrderExecuteServiceTest extends TestCase
         $finalized = $this->orderExecuteService->checkFinalizedStatus($order, Uuid::randomHex(), $transactionId, $context, false);
 
         static::assertTrue($finalized);
+        $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_PENDING, Level::Info, [Log::CAPTURE_STATUS => ConstantsV2::ORDER_CAPTURE_PENDING]);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED);
     }
 
     public function testCheckFinalizedStatusSetsInProgressOnPendingAuthorization(): void
@@ -299,9 +306,9 @@ class OrderExecuteServiceTest extends TestCase
         $this->orderResource->expects($this->never())->method('authorize');
         $this->transactionStateHandler->expects($this->never())->method('paid');
         $this->transactionStateHandler->expects($this->never())->method('authorize');
-        $this->logger->expects($this->once())->method('warning');
 
         static::assertFalse($this->orderExecuteService->isCancellationAllowed('paypal-order-id', 'sales-channel-id'));
+        $this->assertPayPalLogged(LogCode::CHECKOUT_CANCELLATION_UNVERIFIED, Level::Warning, [Log::PAYPAL_ORDER_ID => 'paypal-order-id']);
     }
 
     public static function orderLookupFailureProvider(): \Generator
@@ -412,6 +419,70 @@ class OrderExecuteServiceTest extends TestCase
             static::assertNotInstanceOf(PayerActionRequiredException::class, $e);
             static::assertSame('INSTRUMENT_DECLINED', $e->getIssue());
         }
+    }
+
+    public function testCreateOrderRetriesWithoutDuplicateInvoiceId(): void
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(Uuid::randomHex());
+        $paypalOrder = $this->createOrderWithInvoiceId('10000');
+        $response = (new Order())->assign(CreateOrderCapture::get());
+
+        $firstRequestId = null;
+        $this->orderResource->expects($this->exactly(2))
+            ->method('create')
+            ->willReturnCallback(function (Order $order, string $salesChannelId, string $partnerAttributionId, bool $minimalResponse, string $requestId) use (&$firstRequestId, $response): Order {
+                if ($firstRequestId === null) {
+                    static::assertSame('10000', $order->getPurchaseUnits()->first()?->getInvoiceId());
+                    $firstRequestId = $requestId;
+
+                    throw $this->createPayPalApiException(PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID);
+                }
+
+                static::assertFalse($order->getPurchaseUnits()->first()?->isset('invoiceId'));
+                static::assertNotSame($firstRequestId, $requestId);
+
+                return $response;
+            });
+
+        static::assertSame($response, $this->orderExecuteService->createOrder($orderTransaction, $paypalOrder, Uuid::randomHex(), Uuid::randomHex()));
+
+        $this->assertPayPalLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => $orderTransaction->getId()]);
+    }
+
+    #[DataProvider('createOrderFailureProvider')]
+    public function testCreateOrderDoesNotRetryOtherFailures(?string $invoiceId, string $issue): void
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(Uuid::randomHex());
+        $exception = $this->createPayPalApiException($issue);
+
+        $this->orderResource->expects($this->once())->method('create')->willThrowException($exception);
+
+        try {
+            $this->orderExecuteService->createOrder($orderTransaction, $this->createOrderWithInvoiceId($invoiceId), Uuid::randomHex(), Uuid::randomHex());
+            static::fail('Expected the order creation exception.');
+        } catch (PayPalApiException $e) {
+            static::assertSame($exception, $e);
+        }
+
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE);
+    }
+
+    public static function createOrderFailureProvider(): \Generator
+    {
+        yield 'other issue' => ['10000', ApiException::CODE_INSTRUMENT_DECLINED];
+        yield 'duplicate invoice ID without one sent' => [null, PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID];
+    }
+
+    private function createOrderWithInvoiceId(?string $invoiceId): Order
+    {
+        $purchaseUnit = new PurchaseUnit();
+        $purchaseUnit->setInvoiceId($invoiceId);
+        $order = new Order();
+        $order->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
+
+        return $order;
     }
 
     private function createPayPalApiException(string $issue): PayPalApiException

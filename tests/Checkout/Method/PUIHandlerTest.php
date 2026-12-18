@@ -7,9 +7,11 @@
 
 namespace Swag\PayPal\Test\Checkout\Method;
 
+use Monolog\Level;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
@@ -31,6 +33,7 @@ use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingBirthdayException;
 use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
+use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -38,11 +41,14 @@ use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderPUI;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Util\Log\Log;
+use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -57,6 +63,7 @@ class PUIHandlerTest extends TestCase
     use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
+    use PayPalLogTrait;
     use ServicesTrait;
     use StateMachineStateTrait;
 
@@ -112,17 +119,28 @@ class PUIHandlerTest extends TestCase
         $cart = $this->addToCart($productId, $context);
         $order = $this->placeOrder($cart, $context);
 
-        $this->expectException(PaymentException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The synchronous payment process was interrupted due to the following error:' . \PHP_EOL . 'Missing Fraudnet session id', '/') . '\z/');
-        $this->processPayment(
-            $order,
-            [
-                PUICustomerDataService::PUI_CUSTOMER_DATA_PHONE_NUMBER => '+491234956789',
-                PUICustomerDataService::PUI_CUSTOMER_DATA_BIRTHDAY => ['year' => 1980, 'month' => 1, 'day' => 1],
-            ],
-            $context,
-            $this->getDefaultConfigData()
+        try {
+            $this->processPayment(
+                $order,
+                [
+                    PUICustomerDataService::PUI_CUSTOMER_DATA_PHONE_NUMBER => '+491234956789',
+                    PUICustomerDataService::PUI_CUSTOMER_DATA_BIRTHDAY => ['year' => 1980, 'month' => 1, 'day' => 1],
+                ],
+                $context,
+                $this->getDefaultConfigData()
+            );
+            static::fail('Expected a PaymentException');
+        } catch (PaymentException $e) {
+            static::assertMatchesRegularExpression('/\A' . \preg_quote('The synchronous payment process was interrupted due to the following error:' . \PHP_EOL . 'Missing Fraudnet session id', '/') . '\z/', $e->getMessage());
+        }
+
+        $record = $this->assertPayPalLogged(
+            LogCode::CHECKOUT_PAYMENT_FAILED,
+            Level::Error,
+            [Log::ORDER_TRANSACTION_ID => $order->getTransactions()?->first()?->getId()],
+            'Could not complete the payment of order transaction {orderTransactionId}: {errorCode}, the payment status of the order is now Failed',
         );
+        static::assertSame(PaymentException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 
     public function testPayWithInvalidSettingsException(): void
@@ -190,7 +208,7 @@ class PUIHandlerTest extends TestCase
     private function processPayment(OrderEntity $order, array $requestData, SalesChannelContext $context, array $settings): void
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock());
+        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
 
         $criteria = new Criteria([$order->getId()]);
         $criteria->getAssociation('transactions')->addSorting(new FieldSorting('createdAt'));
@@ -208,12 +226,18 @@ class PUIHandlerTest extends TestCase
         $handler = new PUIHandler(
             new SettingsValidationService($systemConfig, new NullLogger()),
             $this->getContainer()->get(StateMachineRegistry::class),
-            $this->getContainer()->get(OrderExecuteService::class),
+            new OrderExecuteService(
+                $orderResource,
+                $this->getContainer()->get(OrderTransactionStateHandler::class),
+                new OrderNumberPatchBuilder(),
+                new NullLogger(),
+            ),
             $this->getContainer()->get(OrderPatchService::class),
             $this->getContainer()->get(TransactionDataService::class),
             $orderResource,
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
+            $this->createPayPalLogger(),
             $this->getContainer()->get(PUIOrderBuilder::class),
             $this->getContainer()->get(PUICustomerDataService::class),
         );
