@@ -60,8 +60,8 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -100,6 +100,8 @@ class ACDCHandlerTest extends TestCase
      */
     private StaticEntityRepository $orderTransactionRepository;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $this->handler = new ACDCHandler(
@@ -112,7 +114,7 @@ class ACDCHandlerTest extends TestCase
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
-            new TestModeScope(),
+            $this->testModeScope = new TestModeScope(),
             $this->orderBuilder = $this->createMock(ACDCOrderBuilder::class),
             $this->acdcValidator = $this->createMock(CardValidatorInterface::class),
         );
@@ -897,22 +899,7 @@ class ACDCHandlerTest extends TestCase
             static::markTestSkipped('Commercial is not available');
         }
 
-        $testModeScope = new TestModeScope();
-        $handler = new ACDCHandler(
-            $this->settingsValidationService,
-            $this->stateMachineRegistry,
-            $this->orderExecuteService,
-            $this->orderPatchService,
-            $this->transactionDataService,
-            $this->orderResource,
-            $this->vaultTokenService,
-            $this->orderTransactionRepository,
-            new NullLogger(),
-            $testModeScope,
-            $this->orderBuilder,
-            $this->acdcValidator,
-        );
-
+        $testModeScope = $this->testModeScope;
         $order = TestOrderFactory::createOrder();
         $order->setId('orderId');
         $order->setSalesChannelId('salesChannelId');
@@ -934,7 +921,7 @@ class ACDCHandlerTest extends TestCase
                 return $payPalOrder;
             });
 
-        $handler->recurring(new PaymentTransactionStruct('orderTransactionId', null), Context::createDefaultContext());
+        $this->handler->recurring(new PaymentTransactionStruct('orderTransactionId', null), Context::createDefaultContext());
 
         static::assertFalse($testModeScope->isActive());
     }

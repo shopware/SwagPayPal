@@ -8,7 +8,9 @@
 namespace Swag\PayPal\Webhook\Handler;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -84,27 +86,30 @@ class VaultPaymentTokenCreated extends AbstractWebhookHandler
         $this->checkEnvironment($orderTransaction, $context);
 
         // the vault token of a test order is a sandbox token, kept away from the customer's live ones
-        $this->testModeScope->runForOrder($order, function () use ($orderTransaction, $order, $orderId, $resource, $customerId, $context): void {
-            $struct = $this->paymentTransactionStructFactory->build($orderTransaction->getId(), $context);
+        $this->testModeScope->runForOrder($order, fn () => $this->saveVaultToken($orderTransaction, $order, $orderId, $resource, $customerId, $context));
+    }
 
-            $paymentSource = $this->orderResource->get($orderId, $order->getSalesChannelId())->getPaymentSource()?->first(VaultablePaymentSourceInterface::class);
-            if (!$paymentSource instanceof VaultablePaymentSourceInterface) {
-                return;
-            }
+    private function saveVaultToken(OrderTransactionEntity $orderTransaction, OrderEntity $order, string $orderId, PaymentToken $resource, string $customerId, Context $context): void
+    {
+        $struct = $this->paymentTransactionStructFactory->build($orderTransaction->getId(), $context);
 
-            // just to be safe, overwrite the token from the webhook
-            $vault = new Vault();
-            $vault->assign([
-                'id' => $resource->getId(),
-                'customer' => [
-                    'id' => $resource->getCustomer()?->getId(),
-                ],
-            ]);
-            $attributes = $paymentSource->getAttributes() ?? new Attributes();
-            $attributes->setVault($vault);
-            $paymentSource->setAttributes($attributes);
+        $paymentSource = $this->orderResource->get($orderId, $order->getSalesChannelId())->getPaymentSource()?->first(VaultablePaymentSourceInterface::class);
+        if (!$paymentSource instanceof VaultablePaymentSourceInterface) {
+            return;
+        }
 
-            $this->vaultTokenService->saveToken($struct, $orderTransaction, $paymentSource, $customerId, $context);
-        });
+        // just to be safe, overwrite the token from the webhook
+        $vault = new Vault();
+        $vault->assign([
+            'id' => $resource->getId(),
+            'customer' => [
+                'id' => $resource->getCustomer()?->getId(),
+            ],
+        ]);
+        $attributes = $paymentSource->getAttributes() ?? new Attributes();
+        $attributes->setVault($vault);
+        $paymentSource->setAttributes($attributes);
+
+        $this->vaultTokenService->saveToken($struct, $orderTransaction, $paymentSource, $customerId, $context);
     }
 }

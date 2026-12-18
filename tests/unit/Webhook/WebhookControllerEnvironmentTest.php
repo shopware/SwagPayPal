@@ -115,8 +115,8 @@ class WebhookControllerEnvironmentTest extends TestCase
             new StaticEntityRepository([]),
             new StaticSystemConfigService(),
             $this->createMock(WebhookSignatureValidator::class),
-            $this->createStub(WebhookStorage::class),
-            $this->createStub(WebhookUrlBuilder::class),
+            static::createStub(WebhookStorage::class),
+            static::createStub(WebhookUrlBuilder::class),
             $webhookSystemConfigHelper,
         );
 
@@ -155,8 +155,8 @@ class WebhookControllerEnvironmentTest extends TestCase
             new StaticEntityRepository([new SystemConfigCollection([$systemConfig])]),
             new StaticSystemConfigService($salesChannelId === null ? $settings : [$salesChannelId => $settings]),
             new WebhookSignatureValidator(WebhookSignatureFixture::createCertificateRetriever(), WebhookSignatureFixture::createClock()),
-            $this->createStub(WebhookStorage::class),
-            $this->createStub(WebhookUrlBuilder::class),
+            static::createStub(WebhookStorage::class),
+            static::createStub(WebhookUrlBuilder::class),
             $this->createMock(WebhookSystemConfigHelper::class),
         );
 
