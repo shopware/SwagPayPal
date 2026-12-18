@@ -108,7 +108,7 @@ class PayPalController extends StorefrontController
         try {
             $returnToken = $this->returnTokenService->parse($token, $salesChannelContext->getSalesChannelId());
         } catch (JWTException $e) {
-            $this->logger->warning(
+            $this->logger->notice(
                 'Could not restore the buyer\'s session after the return from PayPal, because the return token is invalid or expired',
                 Log::context(code: LogCode::STOREFRONT_RETURN_TOKEN_INVALID, exception: $e),
             );
@@ -294,7 +294,7 @@ class PayPalController extends StorefrontController
 
         $isScriptLoad = $code === BrowserErrorCode::GENERIC && $step === BrowserErrorCode::STEP_SCRIPT_LOAD;
 
-        switch ($isScriptLoad ? BrowserErrorCode::SCRIPT : $code) {
+        switch ($isScriptLoad ? BrowserErrorCode::SCRIPT_NOT_LOADED : $code) {
             case BrowserErrorCode::USER_CANCELLED:
             case BrowserErrorCode::EXPRESS_USER_CANCELLED:
                 $this->logger->notice('The browser reported that the buyer closed the PayPal window', Log::context(...$logContext, code: LogCode::STOREFRONT_BUYER_CANCELLED));
@@ -305,8 +305,13 @@ class PayPalController extends StorefrontController
 
                 break;
             case BrowserErrorCode::SCRIPT:
-            case BrowserErrorCode::SCRIPT_NOT_LOADED:
+                // the script loaded, so the cause is more likely in the shop than with the buyer
                 $this->logger->warning('The browser reported that the PayPal script failed', Log::context(...$logContext, code: LogCode::STOREFRONT_SCRIPT_FAILED));
+
+                break;
+            case BrowserErrorCode::SCRIPT_NOT_LOADED:
+                // a content blocker or the buyer's network
+                $this->logger->notice('The browser reported that the PayPal script couldn\'t be loaded', Log::context(...$logContext, code: LogCode::STOREFRONT_SCRIPT_NOT_LOADED));
 
                 break;
             case BrowserErrorCode::BROWSER_UNSUPPORTED:
@@ -315,7 +320,7 @@ class PayPalController extends StorefrontController
 
                 break;
             default:
-                $this->logger->warning('The browser reported a PayPal error', Log::context(...$logContext, code: LogCode::STOREFRONT_ERROR_REPORTED));
+                $this->logger->notice('The browser reported a PayPal error', Log::context(...$logContext, code: LogCode::STOREFRONT_ERROR_REPORTED));
         }
     }
 
