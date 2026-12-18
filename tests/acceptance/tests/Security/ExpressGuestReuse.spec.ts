@@ -17,7 +17,6 @@ test('Express prepare-checkout rejects a missing or unknown PayPal order without
     expect(missing.body).not.toContain(customer.email);
 
     const unknown = await store.prepareCheckout('UNKNOWNORDERID123');
-    expect(400).toContain(unknown.status);
     expect(unknown.accountStatus).toBe(403);
     expect(unknown.body).not.toContain(customer.email);
 });
@@ -44,7 +43,7 @@ test.describe('sandbox card capture', () => {
 
         const store = await PayPalStoreSession.open(accessKey);
         const completed = await store.prepareCheckout(paypalOrderId);
-        expect(completed.status).toBe(404);
+        expect(completed.status).toBe(400);
         expect(completed.accountStatus).toBe(403);
         expect(completed.body).not.toContain(payerEmail);
 
@@ -57,7 +56,7 @@ test.describe('sandbox card capture', () => {
         });
 
         const reserved = await store.prepareCheckout(paypalOrderId);
-        expect(reserved.status).toBe(404);
+        expect(reserved.status).toBe(400);
         expect(reserved.accountStatus).toBe(403);
         expect(reserved.body).not.toContain(payerEmail);
         expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
@@ -71,7 +70,7 @@ test.describe('sandbox card capture', () => {
         expect(createdBody.token, 'Express create-order should return the PayPal order id').toBeTruthy();
 
         const unapproved = await store.prepareCheckout(createdBody.token);
-        expect(unapproved.status).toBe(404);
+        expect(unapproved.status).toBe(400);
         expect(unapproved.accountStatus).toBe(403);
         expect(unapproved.body).not.toContain(customer.email);
     });

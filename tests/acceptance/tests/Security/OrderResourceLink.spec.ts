@@ -1,4 +1,4 @@
-import { test, expect } from '@fixtures/AcceptanceTest';
+import { test, expect, waitForOrderVersion } from '@fixtures/AcceptanceTest';
 import { readPayPalSetting } from '@services/PayPalSystemConfig';
 
 function paypalActivityHost(sandbox: boolean): string {
@@ -8,6 +8,7 @@ const RESOURCE_FIELD = 'swag_paypal_resource_id';
 
 test('The order details screen links a PayPal resource id to PayPal in a new tab, and an order without one shows no carrier link', { tag: ['@Administration'] }, async ({
     ShopAdmin,
+    AdminPage,
     AdminOrderDetail,
     AdminApiContext,
     TestDataService,
@@ -28,8 +29,10 @@ test('The order details screen links a PayPal resource id to PayPal in a new tab
 
     const plainOrder = await TestDataService.createOrder([{ product, quantity: 1 }], customer);
 
-    await ShopAdmin.goesTo(AdminOrderDetail.url(order.id));
-    await AdminOrderDetail.detailsTab.click();
+    const versionResponse = waitForOrderVersion(AdminPage, order.id);
+    await ShopAdmin.goesTo(AdminOrderDetail.url(order.id, 'details'));
+    expect((await versionResponse).ok()).toBeTruthy();
+
     const href = `https://${host}/activity/payment/${resourceId}`;
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toBeVisible();
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('href', href);
@@ -38,8 +41,8 @@ test('The order details screen links a PayPal resource id to PayPal in a new tab
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toContainText(/change the carrier|Versanddienstleister/i);
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).not.toContainText(resourceId);
 
-    await ShopAdmin.goesTo(AdminOrderDetail.url(plainOrder.id));
-    await AdminOrderDetail.detailsTab.click();
-    await ShopAdmin.expects(AdminOrderDetail.customerEmail).toBeVisible();
+    await ShopAdmin.goesTo(AdminOrderDetail.url(plainOrder.id, 'details'));
+    await ShopAdmin.expects(AdminOrderDetail.shippingAddressCard).toBeVisible();
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toHaveCount(0);
+    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierBlock).toHaveCount(0);
 });

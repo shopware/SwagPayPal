@@ -75,10 +75,12 @@ test('The onboarding return names only the live or sandbox mode, a crafted retur
 
         const liveReturn = returnAddress(await AdminPaymentListing.liveOnboardingButton.getAttribute('href'));
         const sandboxReturn = returnAddress(await AdminPaymentListing.sandboxOnboardingButton.getAttribute('href'));
-        expect(liveReturn).toContain('ppOnboarding=live');
+        expect(liveReturn).toContain('#/sw/settings/payment/overview');
+        expect(liveReturn).not.toContain('ppOnboarding');
         expect(liveReturn).not.toContain('merchantIdInPayPal');
         expect(liveReturn.toLowerCase()).not.toContain('nonce');
-        expect(sandboxReturn).toContain('ppOnboarding=sandbox');
+        expect(sandboxReturn).toContain('#/sw/settings/payment/overview');
+        expect(sandboxReturn).not.toContain('ppOnboarding');
         expect(sandboxReturn).not.toContain('merchantIdInPayPal');
 
         await ShopAdmin.goesTo(AdminPayPalSettings.url());
