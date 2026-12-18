@@ -5,8 +5,9 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Events\ProductStockAlteredEvent;
 use Shopware\Core\Framework\Log\Package;
@@ -24,6 +25,7 @@ use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(StockSubscriber::class)]
 class StockSubscriberTest extends TestCase
 {
     public function testAddInventoryMessage(): void
