@@ -33,8 +33,8 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
