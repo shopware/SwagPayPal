@@ -1,4 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Added a log of the PayPal log entries to the tab "Diagnostics" and the setting "Log level" to the tab "Advanced". The environment variable `PAYPAL_DB_LOGGER=0` turns the log off for shops that collect their logs elsewhere (shopware/SwagPayPal#1003)
 - Added a webhook check to the tab "Diagnostics", which shows the registration and the last webhook, finds events that PayPal sent but that didn't arrive, and sends test webhooks (shopware/SwagPayPal#1002)
 - Added a check of the Express Checkout shipping callback to the tab "Diagnostics", which shows the last callback of PayPal and tests whether its URLs are reachable (shopware/SwagPayPal#1001)
 - Added the tab "Diagnostics" to the PayPal settings, which shows if a theme or another plugin hides the PayPal buttons by overriding their templates (shopware/SwagPayPal#1000)
