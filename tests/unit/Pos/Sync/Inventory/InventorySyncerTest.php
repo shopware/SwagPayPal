@@ -24,6 +24,7 @@ use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
+use Swag\PayPal\Test\Unit\Pos\Sync\Inventory\_fixtures\InventoryFixture;
 
 /**
  * @internal
@@ -32,8 +33,6 @@ use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 #[CoversClass(InventorySyncer::class)]
 class InventorySyncerTest extends TestCase
 {
-    use InventoryTrait;
-
     private InventorySyncer $inventorySyncer;
 
     /**
@@ -76,7 +75,7 @@ class InventorySyncerTest extends TestCase
 
     public function testInventorySyncLocal(): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection([$product]));
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection());
 
@@ -90,7 +89,7 @@ class InventorySyncerTest extends TestCase
 
     public function testInventorySyncRemote(): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection());
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection([$product]));
 
@@ -104,7 +103,7 @@ class InventorySyncerTest extends TestCase
 
     public function testInventorySyncBoth(): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection([$product]));
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection([$product]));
 
@@ -118,7 +117,7 @@ class InventorySyncerTest extends TestCase
 
     public function testInventorySyncNone(): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection());
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection());
 

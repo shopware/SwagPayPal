@@ -25,7 +25,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\_fixtures\OrderFixture;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -35,12 +35,10 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ACDCOrderBuilder::class)]
 class ACDCOrderBuilderTest extends AbstractOrderBuilderTestCase
 {
-    use VaultableOrderBuildTrait;
-
     public function testGetOrderUsesScaWhenRequiredByDefault(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $paypalOrder = $this->getBuilder()->getOrder(
@@ -58,8 +56,8 @@ class ACDCOrderBuilderTest extends AbstractOrderBuilderTestCase
     public function testGetOrderUsesScaAlwaysIfForce3dsEnabled(): void
     {
         $this->systemConfig->set(Settings::ACDC_FORCE_3DS, true);
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $paypalOrder = $this->getBuilder()->getOrder(
@@ -177,9 +175,9 @@ class ACDCOrderBuilderTest extends AbstractOrderBuilderTestCase
 
     private function buildCard(bool $isRecurring = false): Card
     {
-        $orderTransaction = $this->createOrderTransaction();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
-        $order = $this->createOrder();
+        $order = OrderFixture::createOrder();
         $context = Context::createDefaultContext();
 
         $paypalOrder = $isRecurring

@@ -12,7 +12,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Common\PosStruct;
 use Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
-use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 
 /**
  * @internal
@@ -21,8 +20,6 @@ use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 #[CoversClass(PosStruct::class)]
 class PosStructTest extends TestCase
 {
-    use AssertArraySubsetTrait;
-
     public function testAssign(): void
     {
         $data = [
@@ -45,13 +42,20 @@ class PosStructTest extends TestCase
         $testJsonString = \json_encode($testStruct);
         static::assertNotFalse($testJsonString);
 
-        unset($data['foo'][0]['foo_baz']);
-        $data['foo'][0]['fooBaz'] = 'fooBazTest';
-        unset($data['foo'][1]);
-
-        $testArray = \json_decode($testJsonString, true);
-
-        static::assertArraySubset($data, $testArray);
+        static::assertSame([
+            'id' => 'testId',
+            'bar' => [
+                'bar' => 'testBar',
+            ],
+            'foo' => [
+                [
+                    'fooBaz' => 'fooBazTest',
+                    'fooBoo' => 'fooBooTest',
+                ],
+            ],
+            'notExistingClass' => null,
+            'notExistingCollectionClass' => null,
+        ], \json_decode($testJsonString, true));
     }
 
     public function testAssignWithNoGetter(): void

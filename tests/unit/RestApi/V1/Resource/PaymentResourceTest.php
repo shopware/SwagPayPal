@@ -13,8 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV1;
 use Swag\PayPal\RestApi\V1\Resource\PaymentResource;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 
@@ -26,8 +24,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 class PaymentResourceTest extends TestCase
 {
     use GatewayTestBehaviour;
-    use PaymentTransactionTrait;
-    use ServicesTrait;
 
     public const CAPTURED_ORDER_PAYMENT_ID = 'testCapturedOrderPaymentId';
     public const ORDER_PAYMENT_ID = 'testOrderPaymentId';
