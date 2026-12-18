@@ -19,11 +19,13 @@ use Symfony\Component\Finder\Finder;
 #[CoversNothing]
 class TestSuiteLayoutTest extends TestCase
 {
+    private const RULE_FIXTURES_WITH_OWN_NAMESPACES = 'DevOps/StaticAnalyze/PHPStan/Rules/data';
+
     public function testEveryTestBelongsToATestSuite(): void
     {
         $finder = (new Finder())
             ->in(\dirname(__DIR__))
-            ->exclude(['unit', 'integration', 'DevOps', 'acceptance'])
+            ->exclude(['unit', 'integration', 'acceptance'])
             ->files()
             ->name('*Test.php');
 
@@ -36,7 +38,7 @@ class TestSuiteLayoutTest extends TestCase
     {
         $mismatches = [];
         foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
-            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName('TestBootstrap.php');
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->exclude(self::RULE_FIXTURES_WITH_OWN_NAMESPACES)->files()->name('*.php')->notName('TestBootstrap.php');
 
             foreach ($finder as $file) {
                 $expected = \rtrim('Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace('/', '\\', $file->getRelativePath()), '\\');
@@ -53,7 +55,7 @@ class TestSuiteLayoutTest extends TestCase
     {
         $misnamed = [];
         foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
-            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName(['*Test.php', 'TestBootstrap.php']);
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->exclude(self::RULE_FIXTURES_WITH_OWN_NAMESPACES)->files()->name('*.php')->notName(['*Test.php', 'TestBootstrap.php']);
 
             foreach ($finder as $file) {
                 $class = 'Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
