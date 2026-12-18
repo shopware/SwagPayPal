@@ -29,9 +29,14 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\KernelListenerPriorities;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageDefinition;
+use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Event\SwitchBuyBoxVariantEvent;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPage;
@@ -61,7 +66,6 @@ use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\Repositories\LanguageRepoMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -568,7 +572,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
         return new ExpressCheckoutSubscriber(
             new PayPalExpressCheckoutDataService(
                 $this->cartService,
-                new LocaleCodeProvider(new LanguageRepoMock(), new NullLogger()),
+                new LocaleCodeProvider($this->createLanguageRepository(), new NullLogger()),
                 $router,
                 $this->getContainer()->get(PaymentMethodUtil::class),
                 $settings,
@@ -742,5 +746,22 @@ class ExpressCheckoutSubscriberTest extends TestCase
         }
 
         return new CheckoutConfirmPageLoadedEvent($confirmPage, $salesChannelContext, $request);
+    }
+
+    /**
+     * @return StaticEntityRepository<LanguageCollection>
+     */
+    private function createLanguageRepository(): StaticEntityRepository
+    {
+        $language = new LanguageEntity();
+        $language->setId(Defaults::LANGUAGE_SYSTEM);
+        $locale = new LocaleEntity();
+        $locale->setCode('en-GB');
+        $language->setLocale($locale);
+
+        /** @var StaticEntityRepository<LanguageCollection> $languageRepository */
+        $languageRepository = new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition());
+
+        return $languageRepository;
     }
 }

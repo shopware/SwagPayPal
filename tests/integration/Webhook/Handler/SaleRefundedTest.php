@@ -14,7 +14,6 @@ use Shopware\PayPalSDK\Struct\ConstantsV1;
 use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource\Sale;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceSaleResponseFixture;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Webhook\Handler\SaleRefunded;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
@@ -51,8 +50,8 @@ class SaleRefundedTest extends AbstractWebhookHandlerTestCase
 
     public function testInvokeWithoutTransaction(): void
     {
-        $webhook = $this->createWebhookV1(OrderTransactionRepoMock::WEBHOOK_WITHOUT_TRANSACTION);
-        $reason = \sprintf('with the PayPal ID "%s"', OrderTransactionRepoMock::WEBHOOK_WITHOUT_TRANSACTION);
+        $webhook = $this->createWebhookV1(self::WEBHOOK_WITHOUT_TRANSACTION);
+        $reason = \sprintf('with the PayPal ID "%s"', self::WEBHOOK_WITHOUT_TRANSACTION);
         $this->assertInvokeWithoutTransaction(WebhookEventTypes::PAYMENT_SALE_REFUNDED, $webhook, $reason);
     }
 

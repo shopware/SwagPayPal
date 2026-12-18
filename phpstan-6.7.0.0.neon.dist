@@ -84,7 +84,6 @@ parameters:
             - src/Pos/Run/Administration/SyncResetter.php
             - src/Pos/Sync/ImageSyncer.php
             - src/Pos/Sync/Product/Util/VariantInventoryCleaner.php
-            - tests/Mock/Repositories/AbstractRepoMock.php
             - tests/unit/Pos/Run/Administration/SyncResetterTest.php
 
         - message: '#Parameter .* \$ids of method Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityRepository.*::delete\(\)#'

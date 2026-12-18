@@ -15,7 +15,7 @@ parameters:
         - tests/acceptance
         - tests/integration/Checkout/ExpressCheckout/ExpressCheckoutSubscriberTest.php
         - tests/unit/DeprecatedTagTest.php
-        - tests/DevOps/StaticAnalyze/PHPStan/Rules/data
+        - tests/unit/DevOps/StaticAnalyze/PHPStan/Rules/data
 
     bootstrapFiles:
         - tests/PHPStanBootstrap.php

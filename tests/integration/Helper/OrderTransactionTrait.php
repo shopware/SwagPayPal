@@ -35,7 +35,6 @@ use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -47,6 +46,8 @@ trait OrderTransactionTrait
 {
     use BasicTestDataBehaviour;
     use StateMachineStateTrait;
+
+    public const WEBHOOK_PAYMENT_ID = 'webhookIdWithTransaction';
 
     public function getTransactionId(
         Context $context,
@@ -158,7 +159,7 @@ trait OrderTransactionTrait
 
         if ($withCustomField) {
             $orderTransactionData['customFields'] = [
-                SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_TRANSACTION_ID => OrderTransactionRepoMock::WEBHOOK_PAYMENT_ID,
+                SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_TRANSACTION_ID => self::WEBHOOK_PAYMENT_ID,
                 SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetCapturedOrderCapture::ID,
             ];
         }

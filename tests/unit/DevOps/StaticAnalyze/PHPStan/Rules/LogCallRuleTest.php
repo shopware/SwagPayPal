@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\DevOps\StaticAnalyze\PHPStan\Rules;
+namespace Swag\PayPal\Test\Unit\DevOps\StaticAnalyze\PHPStan\Rules;
 
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
