@@ -1,0 +1,199 @@
+<mt-card
+    v-if="acl.can('swag_paypal_log:read')"
+    ref="card"
+    class="swag-paypal-settings-diagnostics-log"
+    position-identifier="swag-paypal-settings-diagnostics-log"
+    :title="$t('swag-paypal-settings.diagnostics.log.title')"
+>
+    <template #subtitle>
+        <span
+            v-if="isDisabledByEnvironment"
+            class="swag-paypal-settings-diagnostics-log__subtitle"
+        >
+            {{ $t('swag-paypal-settings.diagnostics.log.subtitleDisabledByEnvironment') }}
+        </span>
+
+        <i18n-t
+            v-else
+            class="swag-paypal-settings-diagnostics-log__subtitle"
+            keypath="swag-paypal-settings.diagnostics.log.subtitle"
+            tag="span"
+        >
+            <template #level>
+                {{ logLevelLabel }}
+            </template>
+
+            <template #advanced>
+                <mt-link
+                    type="internal"
+                    :to="{ name: 'swag.paypal.settings.index.advanced' }"
+                >
+                    {{ $t('swag-paypal-settings.tabs.advanced') }}
+                </mt-link>
+            </template>
+        </i18n-t>
+    </template>
+
+    <template #grid>
+        <div class="swag-paypal-settings-diagnostics-log__toolbar">
+            <sw-card-filter
+                :key="searchFieldKey"
+                class="swag-paypal-settings-diagnostics-log__search"
+                :initial-search-term="searchTerm"
+                :placeholder="$t('swag-paypal-settings.diagnostics.log.searchPlaceholder')"
+                @sw-card-filter-term-change="onSearch"
+            >
+                <template #filter>
+                    <div class="swag-paypal-settings-diagnostics-log__filters">
+                        <mt-select
+                            class="swag-paypal-settings-diagnostics-log__level-filter"
+                            :model-value="selectedLevels"
+                            :options="levelOptions"
+                            :placeholder="$t('swag-paypal-settings.diagnostics.log.filter.level')"
+                            :value-limit="2"
+                            enable-multi-selection
+                            small
+                            @update:model-value="onLevelsChange"
+                        />
+
+                        <mt-button
+                            class="swag-paypal-settings-diagnostics-log__reload"
+                            :aria-label="$t('swag-paypal-settings.diagnostics.log.reload')"
+                            size="small"
+                            variant="secondary"
+                            square
+                            @click="onReload"
+                        >
+                            <mt-icon
+                                name="solid-undo-s"
+                                size="var(--scale-size-16)"
+                                decorative
+                            />
+                        </mt-button>
+                    </div>
+                </template>
+            </sw-card-filter>
+        </div>
+
+        <mt-banner
+            v-if="loadError !== null"
+            class="swag-paypal-settings-diagnostics-log__error"
+            variant="critical"
+        >
+            <p>
+                {{ $t('swag-paypal-settings.diagnostics.log.errorMessage', { message: loadError }) }}
+            </p>
+
+            <mt-button
+                class="swag-paypal-settings-diagnostics-log__error-reload"
+                size="small"
+                variant="secondary"
+                @click="onReload"
+            >
+                {{ $t('swag-paypal-settings.diagnostics.log.reload') }}
+            </mt-button>
+        </mt-banner>
+
+        <p
+            v-else-if="lines.length === 0 && !isLoading"
+            class="swag-paypal-settings-diagnostics-log__empty"
+        >
+            {{ emptyText }}
+        </p>
+
+        <sw-data-grid
+            v-else
+            class="swag-paypal-settings-diagnostics-log__grid"
+            :data-source="lines"
+            :columns="columns"
+            :is-loading="isLoading"
+            :show-selection="false"
+            :show-actions="false"
+        >
+            <template #column-createdAt="{ item }">
+                {{ formatTime(item.createdAt) }}
+            </template>
+
+            <template #column-level="{ item }">
+                <span
+                    class="swag-paypal-settings-diagnostics-log__level"
+                    :class="`swag-paypal-settings-diagnostics-log__level--${levelTone(item.level)}`"
+                >
+                    {{ levelLabel(item.level) }}
+                </span>
+            </template>
+
+            <template #column-message="{ item }">
+                {# sw-data-grid of 6.7.0 has no row click, so the message opens the details #}
+                <button
+                    type="button"
+                    class="swag-paypal-settings-diagnostics-log__message"
+                    @click="onOpenDetails(item.id)"
+                >
+                    {{ item.message }}
+                </button>
+            </template>
+        </sw-data-grid>
+
+        <sw-pagination
+            v-if="total > 0"
+            :page="page"
+            :limit="limit"
+            :total="total"
+            :steps="[25, 50, 100]"
+            @page-change="onPageChange"
+        />
+    </template>
+</mt-card>
+
+<sw-modal
+    v-if="detailLine"
+    class="swag-paypal-settings-diagnostics-log-detail"
+    :title="$t('swag-paypal-settings.diagnostics.log.detail.title')"
+    variant="large"
+    @modal-close="onCloseDetails"
+>
+    <dl class="swag-paypal-settings-diagnostics-log-detail__facts">
+        <dt>{{ $t('swag-paypal-settings.diagnostics.log.columnTime') }}</dt>
+        <dd class="swag-paypal-settings-diagnostics-log-detail__time">
+            {{ formatTime(detailLine.createdAt) }}
+        </dd>
+
+        <dt>{{ $t('swag-paypal-settings.diagnostics.log.columnLevel') }}</dt>
+        <dd>
+            <span
+                class="swag-paypal-settings-diagnostics-log-detail__level"
+                :class="`swag-paypal-settings-diagnostics-log-detail__level--${levelTone(detailLine.level)}`"
+            >
+                {{ levelLabel(detailLine.level) }}
+            </span>
+        </dd>
+
+        <template v-if="detailLine.code">
+            <dt>{{ $t('swag-paypal-settings.diagnostics.log.columnCode') }}</dt>
+            <dd class="swag-paypal-settings-diagnostics-log-detail__code">
+                <code>{{ detailLine.code }}</code>
+            </dd>
+        </template>
+    </dl>
+
+    <h4>{{ $t('swag-paypal-settings.diagnostics.log.columnMessage') }}</h4>
+    <p class="swag-paypal-settings-diagnostics-log-detail__message">
+        {{ detailLine.message }}
+    </p>
+
+    <h4>{{ $t('swag-paypal-settings.diagnostics.log.detail.context') }}</h4>
+    <pre class="swag-paypal-settings-diagnostics-log-detail__json swag-paypal-settings-diagnostics-log-detail__context"><code>{{ formatJson(detailLine.context) }}</code></pre>
+
+    <h4>{{ $t('swag-paypal-settings.diagnostics.log.detail.extra') }}</h4>
+    <pre class="swag-paypal-settings-diagnostics-log-detail__json swag-paypal-settings-diagnostics-log-detail__extra"><code>{{ formatJson(detailLine.extra) }}</code></pre>
+
+    <template #modal-footer>
+        <mt-button
+            variant="secondary"
+            @click="onCloseDetails"
+        >
+            {{ $t('swag-paypal-settings.diagnostics.log.detail.close') }}
+        </mt-button>
+    </template>
+</sw-modal>

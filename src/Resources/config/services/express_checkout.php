@@ -22,6 +22,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRou
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
@@ -74,6 +75,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('monolog.logger.paypal'),
         ]);
 
+    $services->set(ShippingCallbackUrlGenerator::class)
+        ->args([service('router')]);
+
     $services->set(ExpressCreateOrderRoute::class)
         ->public()
         ->args([
@@ -82,7 +86,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderResource::class),
             service(CartPriceService::class),
             service(SystemConfigService::class),
-            service('router'),
+            service(ShippingCallbackUrlGenerator::class),
             service('monolog.logger.paypal'),
             service(TestModeScope::class),
         ]);

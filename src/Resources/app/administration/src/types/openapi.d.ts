@@ -21,6 +21,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/_action/paypal/diagnostics/express-callback/{salesChannelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Checks whether PayPal can reach the shop with the shipping callback of Express Checkout */
+        get: operations["getPayPalExpressCallbackDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/express-callback/{salesChannelId}/reachability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a test request to the shipping callback URLs of the Sales Channel, like PayPal sends it. It runs from the shop's server, so a pass means the URL answers from there */
+        post: operations["testPayPalExpressCallbackReachability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tells whether the server stores the PayPal log, which the environment variable `PAYPAL_DB_LOGGER` can turn off */
+        get: operations["getPayPalLogDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/twig/{salesChannelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Checks whether templates of themes, extensions and apps keep the checked blocks of PayPal's storefront and document templates from rendering */
+        get: operations["getPayPalTwigDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/webhook/{salesChannelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Checks whether PayPal can reach the shop with webhooks */
+        get: operations["getPayPalWebhookDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/webhook/{salesChannelId}/reachability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a test request to the webhook URL of the shop, like PayPal sends it. It runs from the shop's server, so a pass means the URL answers from there */
+        post: operations["testPayPalWebhookReachability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/_action/paypal/diagnostics/webhook/{salesChannelId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the last test webhook arrived since PayPal was asked to send it. Doesn't call PayPal */
+        get: operations["getPayPalTestWebhookArrival"];
+        put?: never;
+        /** @description Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to the URL the plugin would register (`expected`). Poll `GET` on the same path to see whether it arrived */
+        post: operations["sendPayPalTestWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/paypal/dispute": {
         parameters: {
             query?: never;
@@ -564,6 +684,148 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Something that keeps PayPal from reaching the shop, or makes it unreliable */
+        swag_paypal_diagnostics_express_callback_finding: {
+            /** @enum {string} */
+            type: "untrusted_proxy" | "sandbox";
+            /** @enum {string} */
+            severity: "error" | "warning" | "notice" | "unknown";
+        };
+        swag_paypal_diagnostics_express_callback_result: {
+            /**
+             * @description `inactive` without PayPal or Express Checkout buttons, `local_environment` and `disabled` when the plugin doesn't ask PayPal for callbacks
+             * @enum {string}
+             */
+            status: "inactive" | "local_environment" | "disabled" | "active";
+            lastCallback: components["schemas"]["swag_paypal_diagnostics_express_callback_last_callback"] | (never | null);
+            /** @description Empty unless the status is `active` */
+            findings: components["schemas"]["swag_paypal_diagnostics_express_callback_finding"][];
+        };
+        /** @description The last valid shipping callback PayPal sent to the Sales Channel */
+        swag_paypal_diagnostics_express_callback_last_callback: {
+            /** Format: date-time */
+            at: string;
+            /** @description Scheme and host the callback arrived at */
+            origin: string;
+        };
+        /** @description The answer to a test request sent to a callback URL, like PayPal sends it, combined with the address its host resolves to */
+        swag_paypal_diagnostics_reachability: {
+            /** @description The tested URL, its throw-away token replaced by `<token>` */
+            url: string;
+            /**
+             * @description Null when PayPal can reach the URL
+             * @enum {string|null}
+             */
+            error: "host_unresolved" | "host_local" | "not_https" | "certificate_invalid" | "redirected" | "denied" | "not_found" | "server_error" | "unexpected_answer" | "host_private" | "connection_failed" | null;
+            /**
+             * @description Null when PayPal can reach the URL. `warning` when the shop may still be reachable from PayPal, as servers often can't reach their own public URL or resolve their own domain to a private address
+             * @enum {string|null}
+             */
+            severity: "error" | "warning" | null;
+            /** @description The addresses of the URL's host */
+            addresses: string[];
+            /** @description The status code of an answer that doesn't come from the plugin */
+            statusCode: number | null;
+            /** @description The redirect target */
+            location: string | null;
+            /** @description The HTTP client's message when the request failed, for support */
+            detail: string | null;
+        };
+        swag_paypal_diagnostics_twig_template_override: {
+            /**
+             * @description A template of another extension or theme that keeps checked PayPal blocks from rendering.
+             * @enum {string}
+             */
+            type: "missing_parent" | "conditional_parent" | "conditional_block" | "template_replaced" | "plugin_template_skipped" | "dynamic_extends" | "unreadable";
+            /**
+             * @description `error` when PayPal blocks don't render, `warning` when they only render under some conditions, `unknown` when the check couldn't tell
+             * @enum {string}
+             */
+            severity: "error" | "warning" | "notice" | "unknown";
+            /** @description For example `storefront/page/checkout/confirm/index.html.twig` or `documents/invoice.html.twig` */
+            templatePath: string;
+            /** @description The extension, app or theme the overriding template belongs to */
+            namespace: string;
+            /** @description Relative to the project directory. Null for templates stored in the database, like the ones of apps */
+            file: string | null;
+            line: number;
+            block: string | null;
+            /** @description The checked PayPal blocks that don't render */
+            affected: {
+                block: string;
+                /** @description The feature named by the block's `@diagnostics` marker, for example `express_checkout_button` */
+                feature: string;
+            }[];
+        };
+        swag_paypal_diagnostics_twig_area_result: {
+            /** @description False when nothing renders the area's templates, for example the storefront of a headless Sales Channel */
+            applicable: boolean;
+            overrides: components["schemas"]["swag_paypal_diagnostics_twig_template_override"][];
+        };
+        swag_paypal_diagnostics_twig_result: {
+            storefront: components["schemas"]["swag_paypal_diagnostics_twig_area_result"];
+            documents: components["schemas"]["swag_paypal_diagnostics_twig_area_result"];
+        };
+        /** @description Events PayPal created after the last webhook the shop received */
+        swag_paypal_diagnostics_webhook_missed_events: {
+            /**
+             * @description Events PayPal created after the shop's last webhook. Every webhook of an app gets every event,
+             *     so these didn't arrive, or not yet: PayPal retries for 3 days.
+             */
+            count: number;
+            /** @description Whether PayPal has more events than the counted ones */
+            more: boolean;
+            /** @description When PayPal created the newest event (RFC 3339) */
+            newestAt: string;
+            /** @description For example `PAYMENT.CAPTURE.COMPLETED` */
+            newestEventType: string;
+        };
+        /** @description The last webhook PayPal sent to the shop */
+        swag_paypal_diagnostics_webhook_last_webhook: {
+            /** Format: date-time */
+            at: string;
+            /** @description For example `PAYMENT.CAPTURE.COMPLETED` */
+            eventType: string;
+            /**
+             * @description `handled` when the shop processed the webhook, `unknown_transaction` when it is about a payment the shop doesn't know, `failed` when the shop couldn't process it
+             * @enum {string}
+             */
+            outcome: "handled" | "unknown_transaction" | "failed";
+            /** @description The ID of PayPal's event. Empty when the payload had none */
+            eventId: string;
+        };
+        /** @description A test webhook PayPal was asked to send */
+        swag_paypal_diagnostics_webhook_test: {
+            /** @description The ID of the test event. PayPal uses the same ID for every test of an event type */
+            eventId: string;
+            /**
+             * Format: date-time
+             * @description When the shop asked PayPal to send it, by the shop's clock like the webhooks' arrival times
+             */
+            sentAt: string;
+        };
+        /** @description Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable */
+        swag_paypal_diagnostics_webhook_finding: {
+            /** @enum {string} */
+            type: "registration_missing" | "registration_invalid" | "registration_app_url_missing" | "registration_outdated" | "last_webhook_failed" | "unknown_transaction" | "missed_events";
+            /** @enum {string} */
+            severity: "error" | "warning" | "notice" | "unknown";
+        };
+        swag_paypal_diagnostics_webhook_result: {
+            /**
+             * @description `invalid` when the webhook is registered for another URL, `disabled` when the "Local development environment" is on
+             * @enum {string}
+             */
+            registration: "valid" | "invalid" | "missing" | "disabled";
+            lastWebhook: components["schemas"]["swag_paypal_diagnostics_webhook_last_webhook"] | (never | null);
+            /** @description The URL the webhook is registered for at PayPal, only when the registration is `invalid`. The token is replaced by `<token>` */
+            registeredUrl: string | null;
+            /** @description The URL the webhook should be registered for, only when the registration is `invalid` and the configured source has a URL. The token is replaced by `<token>` */
+            expectedUrl: string | null;
+            missedEvents: components["schemas"]["swag_paypal_diagnostics_webhook_missed_events"] | (never | null);
+            /** @description Empty when the registration is `disabled` */
+            findings: components["schemas"]["swag_paypal_diagnostics_webhook_finding"][];
+        };
         swag_paypal_pos_webhook: {
             organizationUuid: string;
             messageUuid: string;
@@ -1347,6 +1609,18 @@ export interface components {
             state: string;
             merchant_id: string | null;
         };
+        /** @description PayPal requires either the webhook ID or the URL. */
+        paypal_v1_webhook_simulate_event: {
+            webhook_id?: string;
+            url?: string;
+            event_type?: string;
+            resource_version?: string;
+        };
+        paypal_v1_webhook_event_list: {
+            events: components["schemas"]["paypal_v1_webhook_event"][] | null;
+            count: number;
+            links: components["schemas"]["paypal_v1_common_link"][] | null;
+        };
         paypal_v1_webhook_list: {
             webhooks: components["schemas"]["paypal_v1_webhook"][];
         };
@@ -2103,6 +2377,194 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getPayPalExpressCallbackDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the shipping callback */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_express_callback_result"];
+                };
+            };
+        };
+    };
+    testPayPalExpressCallbackReachability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer of each callback URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_reachability"][];
+                };
+            };
+        };
+    };
+    getPayPalLogDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+        };
+    };
+    getPayPalTwigDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates that keep checked PayPal blocks from rendering */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_twig_result"];
+                };
+            };
+        };
+    };
+    getPayPalWebhookDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the webhook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_webhook_result"];
+                };
+            };
+        };
+    };
+    testPayPalWebhookReachability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer of the webhook URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_reachability"][];
+                };
+            };
+        };
+    };
+    getPayPalTestWebhookArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the test webhook arrived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        arrived: boolean;
+                    };
+                };
+            };
+        };
+    };
+    sendPayPalTestWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesChannelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Where PayPal sends the test webhook
+                     * @enum {string}
+                     */
+                    target: "registered" | "expected";
+                };
+            };
+        };
+        responses: {
+            /** @description The test webhook PayPal was asked to send */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["swag_paypal_diagnostics_webhook_test"];
+                };
             };
         };
     };
@@ -2886,7 +3348,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        result?: string;
+                        result: string;
+                        /** @description The sources with their own host the webhook can be registered for, the Administration's first */
+                        urlSources: {
+                            /** @enum {string} */
+                            source: "administration" | "app_url";
+                            host: string;
+                        }[];
                     };
                 };
             };
