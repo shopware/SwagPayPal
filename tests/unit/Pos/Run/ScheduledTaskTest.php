@@ -133,6 +133,9 @@ class ScheduledTaskTest extends TestCase
             $salesChannels->add($salesChannel);
         }
 
-        return new StaticEntityRepository([$salesChannels], new SalesChannelDefinition());
+        /** @var StaticEntityRepository<SalesChannelCollection> $repository */
+        $repository = new StaticEntityRepository([$salesChannels], new SalesChannelDefinition());
+
+        return $repository;
     }
 }
