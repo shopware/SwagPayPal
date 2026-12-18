@@ -8,7 +8,15 @@
 namespace Swag\PayPal\Webhook\Registration;
 
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Api\Context\SystemSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SystemConfig\SystemConfigCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
@@ -42,13 +50,21 @@ class WebhookSystemConfigHelper
     private SettingsValidationServiceInterface $settingsValidationService;
 
     /**
+     * @var EntityRepository<SystemConfigCollection>
+     */
+    private EntityRepository $systemConfigRepository;
+
+    /**
      * @internal
+     *
+     * @param EntityRepository<SystemConfigCollection> $systemConfigRepository
      */
     public function __construct(
         LoggerInterface $logger,
         WebhookServiceInterface $webhookService,
         SystemConfigService $systemConfigService,
         SettingsValidationServiceInterface $settingsValidationService,
+        EntityRepository $systemConfigRepository,
         private readonly WebhookServiceInterface $sandboxWebhookService,
         private readonly TestModeScope $testModeScope,
     ) {
@@ -56,6 +72,7 @@ class WebhookSystemConfigHelper
         $this->webhookService = $webhookService;
         $this->systemConfigService = $systemConfigService;
         $this->settingsValidationService = $settingsValidationService;
+        $this->systemConfigRepository = $systemConfigRepository;
     }
 
     /**
@@ -87,24 +104,13 @@ class WebhookSystemConfigHelper
             }
 
             $isLocalEnvironment = $newSettings[Settings::IS_LOCAL_ENVIRONMENT] ?? $this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId);
-            if (!$isLocalEnvironment && !$this->configHasChangedSettings($newSettings, $oldActualSettings)) {
+            if (!$isLocalEnvironment && !$this->configHasChangedSettings($newSettings, $oldActualSettings, $salesChannelId)) {
                 // No writing of new credentials in this Sales Channel
                 continue;
             }
 
             // since credentials will be changed: try to deregister with old credentials
-            try {
-                $this->webhookService->deregisterWebhook($salesChannelId);
-            } catch (\Throwable $e) {
-                $errors[] = $e;
-                $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
-                $this->logger->warning('Could not remove the PayPal webhook, it stays registered at PayPal', Log::context(
-                    code: LogCode::WEBHOOK_DEREGISTRATION_FAILED,
-                    salesChannelId: $salesChannelId,
-                    webhookId: $webhookId,
-                    exception: $e,
-                ));
-            }
+            $this->deregister($salesChannelId, $errors);
         }
 
         return $errors;
@@ -118,40 +124,26 @@ class WebhookSystemConfigHelper
     public function checkWebhookAfter(array $salesChannelIds): array
     {
         $errors = [];
+        $processesRoot = false;
 
         foreach ($salesChannelIds as $salesChannelId) {
             if (!$salesChannelId || $salesChannelId === 'null') {
                 $salesChannelId = null;
+                $processesRoot = true;
             }
 
             \array_push($errors, ...$this->checkSandboxWebhook($salesChannelId));
 
-            if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
-                continue;
-            }
-
-            $newSettings = $this->fetchSettings($salesChannelId);
-            if (\array_filter($newSettings) === []) {
+            if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
                 // has no own valid configuration
                 continue;
             }
 
-            $newSettings[Settings::SANDBOX] = $this->systemConfigService->get(Settings::SANDBOX, $salesChannelId);
-            if ($this->settingsValidationService->checkForMissingSetting($newSettings) !== null) {
-                // this sales channel has no valid setting
-                continue;
-            }
+            $this->registerIfConfigured($salesChannelId, $errors);
+        }
 
-            try {
-                $this->webhookService->registerWebhook($salesChannelId);
-            } catch (\Throwable $e) {
-                $errors[] = $e;
-                $this->logger->error('Could not register the PayPal webhook, payment status changes only arrive through the status sync', Log::context(
-                    code: LogCode::WEBHOOK_REGISTRATION_FAILED,
-                    salesChannelId: $salesChannelId,
-                    exception: $e,
-                ));
-            }
+        if ($processesRoot) {
+            $this->registerSalesChannelsWithOwnWebhookSettings($errors);
         }
 
         return $errors;
@@ -280,6 +272,92 @@ class WebhookSystemConfigHelper
         return $webhookId !== '' && ($salesChannelId === null || $webhookId !== $this->systemConfigService->getString(Settings::WEBHOOK_ID_SANDBOX));
     }
 
+    /**
+     * Their webhook belongs to the root's credentials or URL source, but they have no own setting that triggers the check.
+     *
+     * @param \Throwable[] $errors
+     */
+    private function registerSalesChannelsWithOwnWebhookSettings(array &$errors): void
+    {
+        foreach ($this->findSalesChannelsWithOwnWebhookSettings() as $salesChannelId) {
+            $this->registerIfConfigured($salesChannelId, $errors);
+        }
+    }
+
+    /**
+     * @param \Throwable[] $errors
+     */
+    private function registerIfConfigured(?string $salesChannelId, array &$errors): void
+    {
+        if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
+            return;
+        }
+
+        if ($this->settingsValidationService->checkForMissingSetting($this->fetchSettings($salesChannelId, true)) !== null) {
+            // this sales channel has no valid setting
+            return;
+        }
+
+        $this->register($salesChannelId, $errors);
+    }
+
+    /**
+     * @param \Throwable[] $errors
+     */
+    private function deregister(?string $salesChannelId, array &$errors): void
+    {
+        try {
+            $this->webhookService->deregisterWebhook($salesChannelId);
+        } catch (\Throwable $e) {
+            $errors[] = $e;
+            $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+            $this->logger->warning('Could not remove the PayPal webhook, it stays registered at PayPal', Log::context(
+                code: LogCode::WEBHOOK_DEREGISTRATION_FAILED,
+                salesChannelId: $salesChannelId,
+                webhookId: $webhookId,
+                exception: $e,
+            ));
+        }
+    }
+
+    /**
+     * @param \Throwable[] $errors
+     */
+    private function register(?string $salesChannelId, array &$errors): void
+    {
+        try {
+            $this->webhookService->registerWebhook($salesChannelId);
+        } catch (\Throwable $e) {
+            $errors[] = $e;
+            $this->logger->error('Could not register the PayPal webhook, payment status changes only arrive through the status sync', Log::context(
+                code: LogCode::WEBHOOK_REGISTRATION_FAILED,
+                salesChannelId: $salesChannelId,
+                exception: $e,
+            ));
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findSalesChannelsWithOwnWebhookSettings(): array
+    {
+        $criteria = (new Criteria())->addFilter(
+            new EqualsFilter('configurationKey', Settings::WEBHOOK_ID),
+            new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
+        );
+
+        $configs = $this->systemConfigRepository->search($criteria, new Context(new SystemSource()))->getEntities();
+
+        $rootWebhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID);
+
+        return \array_values($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
+            $value = $config->getConfigurationValue();
+
+            return \is_string($value) && $value !== '' && $value !== $rootWebhookId ? $config->getSalesChannelId() : null;
+        }));
+    }
+
     private function fetchSettings(?string $salesChannelId, bool $inherit = false): array
     {
         $settings = [];
@@ -296,9 +374,17 @@ class WebhookSystemConfigHelper
         return $settings;
     }
 
-    private function configHasChangedSettings(array $newSettings, array $oldSettings): bool
+    private function configHasChangedSettings(array $newSettings, array $oldSettings, ?string $salesChannelId): bool
     {
-        $changedSettings = \array_diff_assoc($this->filterSettings($newSettings), $oldSettings);
+        $newSettings = $this->filterSettings($newSettings);
+        foreach ($newSettings as $key => $value) {
+            if ($value === null && $salesChannelId !== null) {
+                // inherited
+                $newSettings[$key] = $this->systemConfigService->get($key);
+            }
+        }
+
+        $changedSettings = \array_diff_assoc($newSettings, $oldSettings);
 
         // the webhook belongs to the credentials of the configured environment, e.g. sandbox credentials for test orders of a live sales channel do not affect it
         $sandbox = (bool) ($newSettings[Settings::SANDBOX] ?? $oldSettings[Settings::SANDBOX] ?? false);

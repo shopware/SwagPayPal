@@ -1,5 +1,14 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
 - Fügt Unterstützung für Testbestellungen hinzu, die in der PayPal-Sandbox bezahlt werden, weshalb PayPal in Testsitzungen ausgeblendet wird, bis ein Sandbox-Konto verbunden ist (shopware/shopware#20227, benötigt Shopware 6.7.19.0 oder höher)
+- Fügt dem Tab "Diagnose" ein Log der PayPal-Logeinträge und dem Tab "Fortgeschritten" die Einstellung "Log-Level" hinzu. Die Umgebungsvariable `PAYPAL_DB_LOGGER=0` schaltet das Log für Shops aus, die ihre Logs anderswo sammeln (shopware/SwagPayPal#1003)
+- Fügt dem Tab "Diagnose" eine Webhook-Prüfung hinzu, die die Registrierung und den letzten Webhook anzeigt, von PayPal gesendete, aber nicht angekommene Ereignisse findet und Test-Webhooks sendet (shopware/SwagPayPal#1002)
+- Fügt dem Tab "Diagnose" eine Prüfung des Express-Checkout-Callbacks hinzu, die den letzten Callback von PayPal anzeigt und testet, ob seine URLs erreichbar sind (shopware/SwagPayPal#1001)
+- Fügt den Tab "Diagnose" zu den PayPal-Einstellungen hinzu, der anzeigt, wenn ein Theme oder ein anderes Plugin die PayPal-Buttons durch Überschreiben ihrer Templates ausblendet (shopware/SwagPayPal#1000)
+- Fügt im Tab "Fortgeschritten" die Einstellung "Webhook-URL" hinzu, um den Webhook für die `APP_URL` statt für die URL der Administration zu registrieren (shopware/SwagPayPal#997)
+- Behebt ein Problem, bei dem einige Zahlungen fehlschlugen, wenn PayPal bereits eine Zahlung mit derselben Bestellnummer hatte
+- Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
+- Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+- Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
 
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)

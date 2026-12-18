@@ -3,7 +3,7 @@
     "cardTitle": "PayPal Checkout",
     "settingsLink": "Einstellungen",
     "header": "Mehr Zahlungsmöglichkeiten in einer Lösung von PayPal",
-    "description": "PayPal Checkout ist die neue All-in-One-Lösung, mit der Sie leistungsstarke und flexible Funktionen zur Zahlungsabwicklung auf Marktplätzen und anderen Handelsplattformen anbieten können.",
+    "description": "PayPal Checkout ist die neue All-in-One-Lösung, mit der Du leistungsstarke und flexible Funktionen zur Zahlungsabwicklung auf Marktplätzen und anderen Handelsplattformen anbieten kannst.",
     "banner": "Mit PayPal Checkout Kannst Du Deinen Kunden die Bezahlung per Rechnung, Kreditkarte und viele andere lokale Zahlungsmethoden anbieten. PayPal Checkout unterstützt Dich mit der neuesten Technologie und bringt Dir höchste Flexibilität. Du behältst Deine bisherigen Zahlungsarten und die Gebühren bleiben gleich! Aktiviere PayPal Checkout und deaktiviere PayPal PLUS, um doppelte Zahlungsmethoden in Deinem Shop zu vermeiden.",
     "bannerLink": "Mehr Informationen",
     "sandbox": {
@@ -18,7 +18,7 @@
       "inactive": "Zahlungsart \"{name}\" ist jetzt inaktiv."
     },
     "domainAssociation": {
-      "title": "Bitte vergewissere dich, dass die Domain korrekt eingestellt ist, damit Apple Pay funktioniert. Die Domain-Zuordnungsdatei ist bereits hinterlegt.",
+      "title": "Bitte vergewissere Dich, dass die Domain korrekt eingestellt ist, damit Apple Pay funktioniert. Die Domain-Zuordnungsdatei ist bereits hinterlegt.",
       "link": "Domain-Einstellungen öffnen"
     },
     "paymentMethodText": "Zahlungsmöglichkeiten",
@@ -51,9 +51,9 @@
       "test": "Test Modus"
     },
     "onboardingStatusTooltip": {
-      "ineligible": "PayPal hat uns informiert, dass diese Zahlungsmethode aktuell für Ihren Account nicht freigeschaltet ist.",
-      "limited": "PayPal hat uns informiert, dass Einschränkugen dieser Zahlungsart für Ihren Account bestehen.",
-      "mybank": "Händler, die MyBank nach Februar 2023 aktivieren, benötigen eine manuelle Genehmigung von PayPal. Wenden Sie sich an den PayPal-Support, um weitere Informationen zu erhalten."
+      "ineligible": "PayPal hat uns informiert, dass diese Zahlungsmethode aktuell für Deinen Account nicht freigeschaltet ist.",
+      "limited": "PayPal hat uns informiert, dass Einschränkungen dieser Zahlungsart für Deinen Account bestehen.",
+      "mybank": "Händler, die MyBank nach Februar 2023 aktivieren, benötigen eine manuelle Genehmigung von PayPal. Wende Dich an den PayPal-Support, um weitere Informationen zu erhalten."
     },
     "merchantStatusText": {
       "emailUnconfirmed": "E-Mail unbestätigt",
@@ -62,6 +62,6 @@
       "connected": "Verbunden",
       "notConnected": "Nicht verbunden"
     },
-    "paymentActivateSwitchTooltip": "Gehen Sie zu den <a class=\"swag-paypal-go-to-settings-link\" href=\"#/swag/paypal/index\">Einstellungen der PayPal-Erweiterung →</a> und aktivieren Sie PayPal Commerce Platform, um diese Zahlungsmethode zu aktivieren."
+    "paymentActivateSwitchTooltip": "Geh zu den <a class=\"swag-paypal-go-to-settings-link\" href=\"#/swag/paypal/index\">Einstellungen der PayPal-Erweiterung →</a> und aktiviere PayPal Commerce Platform, um diese Zahlungsmethode zu aktivieren."
   }
 }

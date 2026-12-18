@@ -49,6 +49,28 @@ export const COUNTRY_OVERRIDES = [
 
 export type COUNTRY_OVERRIDE = typeof COUNTRY_OVERRIDES[number];
 
+// Monolog's level values, 0 turns the logs off
+export const LOG_LEVELS = {
+    off: 0,
+    debug: 100,
+    info: 200,
+    notice: 250,
+    warning: 300,
+    error: 400,
+} as const;
+
+// log entries can be written at levels above the highest one the setting offers
+export const LOG_ENTRY_LEVEL_NAMES: Record<number, string> = {
+    ...Object.fromEntries(
+        Object.entries(LOG_LEVELS)
+            .filter(([, level]) => level > LOG_LEVELS.off)
+            .map(([name, level]) => [level, name]),
+    ),
+    500: 'critical',
+};
+
+export type LOG_LEVEL = typeof LOG_LEVELS[keyof typeof LOG_LEVELS];
+
 export const INTENTS = [
     'CAPTURE',
     'AUTHORIZE',
@@ -168,9 +190,11 @@ export const SYSTEM_CONFIGS = [
     'SwagPayPal.settings.webhookExecuteToken',
     'SwagPayPal.settings.webhookIdSandbox',
     'SwagPayPal.settings.webhookExecuteTokenSandbox',
+    'SwagPayPal.settings.webhookUrlSource',
 
     'SwagPayPal.settings.isLocalEnvironment',
     'SwagPayPal.settings.sdkV6Enabled',
+    'SwagPayPal.settings.logLevel',
 ] as const;
 
 export type SYSTEM_CONFIG = typeof SYSTEM_CONFIGS[number];

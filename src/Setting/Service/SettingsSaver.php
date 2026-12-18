@@ -59,11 +59,15 @@ class SettingsSaver implements SettingsSaverInterface
             );
         }
 
-        if ($information->getLiveCredentialsValid() || $information->getSandboxCredentialsValid()) {
+        $changedKeys = $this->getChangedKeys($settings, $salesChannelId);
+        $checkWebhook = $information->getLiveCredentialsValid()
+            || $information->getSandboxCredentialsValid()
+            || ($salesChannelId === null && \in_array(Settings::WEBHOOK_URL_SOURCE, $changedKeys, true));
+
+        $webhookErrors = [];
+        if ($checkWebhook) {
             $webhookErrors = $this->webhookSystemConfigHelper->checkWebhookBefore([($salesChannelId ?? '') => $settings]);
         }
-
-        $changedKeys = $this->getChangedKeys($settings, $salesChannelId);
 
         $this->systemConfigService->setMultiple($settings, $salesChannelId);
 
@@ -78,9 +82,9 @@ class SettingsSaver implements SettingsSaverInterface
             ));
         }
 
-        if ($information->getLiveCredentialsValid() || $information->getSandboxCredentialsValid()) {
+        if ($checkWebhook) {
             $webhookErrors = \array_merge(
-                $webhookErrors ?? [],
+                $webhookErrors,
                 $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
             );
         } elseif (\array_intersect($changedKeys, [Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT]) !== []) {
@@ -88,7 +92,7 @@ class SettingsSaver implements SettingsSaverInterface
             $webhookErrors = $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
         }
 
-        $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors ?? []));
+        $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors));
 
         return $information;
     }
