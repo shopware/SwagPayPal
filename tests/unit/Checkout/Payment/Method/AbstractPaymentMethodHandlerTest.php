@@ -44,8 +44,8 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -130,9 +130,9 @@ class AbstractPaymentMethodHandlerTest extends TestCase
         $response->setId(self::PAYPAL_ORDER_ID);
         $response->setLinks(new LinkCollection([$link]));
 
-        $this->orderResource
+        $this->orderExecuteService
             ->expects($this->once())
-            ->method('create')
+            ->method('createOrder')
             ->willReturnCallback(static function () use ($testModeScope, $response): Order {
                 static::assertTrue($testModeScope->isActive(), 'A test order must be paid in the sandbox');
 
