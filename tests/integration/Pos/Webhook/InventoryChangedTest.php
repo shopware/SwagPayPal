@@ -11,14 +11,26 @@ use Doctrine\DBAL\Connection;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Service\ApiKeyDecoder;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryDefinition;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogDefinition;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Resource\SubscriptionResource;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
@@ -32,13 +44,8 @@ use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
 use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\ProductRepoMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -57,17 +64,19 @@ class InventoryChangedTest extends TestCase
     {
         $context = Context::createDefaultContext();
 
-        $productRepository = new ProductRepoMock();
-        $productA = $productRepository->createMockEntity('testA', 5, 3, ConstantsForTesting::PRODUCT_A_ID);
-        $variantA = $productRepository->createMockEntity('testVariantA', 15, 15, ConstantsForTesting::VARIANT_A_ID);
-        $variantB = $productRepository->createMockEntity('testVariantB', 10, 9, ConstantsForTesting::VARIANT_B_ID);
+        $productA = $this->createProduct('testA', 5, 3, ConstantsForTesting::PRODUCT_A_ID);
+        $variantA = $this->createProduct('testVariantA', 15, 15, ConstantsForTesting::VARIANT_A_ID);
+        $variantB = $this->createProduct('testVariantB', 10, 9, ConstantsForTesting::VARIANT_B_ID);
         $variantA->setParentId(ConstantsForTesting::PRODUCT_F_ID);
         $variantB->setParentId(ConstantsForTesting::PRODUCT_F_ID);
+        $productRepository = new StaticEntityRepository([new ProductCollection([$productA, $variantA, $variantB])], new ProductDefinition());
 
-        $inventoryRepository = new PosInventoryRepoMock();
-        $inventoryA = $inventoryRepository->createMockEntity($productA, TestDefaults::SALES_CHANNEL, 3);
-        $inventoryVariantA = $inventoryRepository->createMockEntity($variantA, TestDefaults::SALES_CHANNEL, 15);
-        $inventoryVariantB = $inventoryRepository->createMockEntity($variantB, TestDefaults::SALES_CHANNEL, 11);
+        $inventories = new PosSalesChannelInventoryCollection([
+            $this->createInventory($productA, 3),
+            $this->createInventory($variantA, 15),
+            $this->createInventory($variantB, 11),
+        ]);
+        $inventoryRepository = new StaticEntityRepository([$inventories, $inventories], new PosSalesChannelInventoryDefinition());
 
         $localCalculator = new LocalWebhookCalculator();
         $inventoryContextFactory = new InventoryContextFactory(
@@ -85,8 +94,8 @@ class InventoryChangedTest extends TestCase
         $inventoryChangedHandler = new InventoryChangedHandler(
             new ApiKeyDecoder(),
             new RunServiceMock(
-                new RunRepoMock(),
-                new RunLogRepoMock(),
+                new StaticEntityRepository([], new PosSalesChannelRunDefinition()),
+                new StaticEntityRepository([], new PosSalesChannelRunLogDefinition()),
                 $this->createMock(Connection::class),
                 new Logger('test'),
                 new NativeClock()
@@ -108,8 +117,7 @@ class InventoryChangedTest extends TestCase
         $salesChannel = $this->getSalesChannel($context);
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([$inventoryChangedHandler]));
-        $salesChannelRepository = new SalesChannelRepoMock();
-        $salesChannelRepository->addMockEntity($salesChannel);
+        $salesChannelRepository = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition());
 
         $router = static::getContainer()->get('router');
         static::assertInstanceOf(RouterInterface::class, $router);
@@ -134,12 +142,16 @@ class InventoryChangedTest extends TestCase
 
         $webhookController->executeWebhook(TestDefaults::SALES_CHANNEL, $request, $context);
 
-        static::assertSame(2, $inventoryA->getStock());
-        static::assertSame(4, $productA->getStock());
-        static::assertSame(13, $inventoryVariantA->getStock());
-        static::assertSame(13, $variantA->getStock());
-        static::assertSame(8, $inventoryVariantB->getStock());
-        static::assertSame(7, $variantB->getStock());
+        static::assertSame([
+            ConstantsForTesting::PRODUCT_A_ID => 4,
+            ConstantsForTesting::VARIANT_A_ID => 13,
+            ConstantsForTesting::VARIANT_B_ID => 7,
+        ], \array_column($productRepository->updates[0], 'stock', 'id'));
+        static::assertSame([
+            ConstantsForTesting::PRODUCT_A_ID => 2,
+            ConstantsForTesting::VARIANT_A_ID => 13,
+            ConstantsForTesting::VARIANT_B_ID => 8,
+        ], \array_column($inventoryRepository->upserts[0], 'stock', 'productId'));
     }
 
     public function testDisabledInventoryStockManagement(): void
@@ -176,8 +188,7 @@ class InventoryChangedTest extends TestCase
         $salesChannel = $this->getSalesChannel($context);
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([$inventoryChangedHandler]));
-        $salesChannelRepository = new SalesChannelRepoMock();
-        $salesChannelRepository->addMockEntity($salesChannel);
+        $salesChannelRepository = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition());
 
         $router = self::getContainer()->get('router');
         static::assertInstanceOf(RouterInterface::class, $router);
@@ -201,5 +212,30 @@ class InventoryChangedTest extends TestCase
         $request->headers->add(['x-izettle-signature' => InventoryChangeFixture::getSignature()]);
 
         $webhookController->executeWebhook(TestDefaults::SALES_CHANNEL, $request, $context);
+    }
+
+    private function createProduct(string $name, int $stock, int $availableStock, string $id): ProductEntity
+    {
+        $product = new ProductEntity();
+        $product->setId($id);
+        $product->setUniqueIdentifier($id);
+        $product->setVersionId(Uuid::randomHex());
+        $product->setName($name);
+        $product->setStock($stock);
+        $product->setAvailableStock($availableStock);
+
+        return $product;
+    }
+
+    private function createInventory(ProductEntity $product, int $stock): PosSalesChannelInventoryEntity
+    {
+        $inventory = new PosSalesChannelInventoryEntity();
+        $inventory->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $inventory->setProductId($product->getId());
+        $inventory->setProductVersionId((string) $product->getVersionId());
+        $inventory->setStock($stock);
+        $inventory->setUniqueIdentifier(TestDefaults::SALES_CHANNEL . '-' . $product->getId());
+
+        return $inventory;
     }
 }

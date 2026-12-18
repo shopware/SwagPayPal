@@ -13,14 +13,16 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Pos\Api\Inventory\Status;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryDefinition;
 use Swag\PayPal\Pos\Sync\Context\InventoryContext;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
 use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
 
 /**
  * @internal
@@ -32,7 +34,10 @@ class InventorySyncerTest extends TestCase
 
     private InventorySyncer $inventorySyncer;
 
-    private MockObject $inventoryRepository;
+    /**
+     * @var StaticEntityRepository<PosSalesChannelInventoryCollection>
+     */
+    private StaticEntityRepository $inventoryRepository;
 
     private MockObject $localUpdater;
 
@@ -46,7 +51,7 @@ class InventorySyncerTest extends TestCase
 
         $salesChannel = $this->getSalesChannel($context);
 
-        $this->inventoryRepository = $this->createPartialMock(PosInventoryRepoMock::class, ['upsert']);
+        $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
         $this->localUpdater = $this->createMock(LocalUpdater::class);
         $this->remoteUpdater = $this->createMock(RemoteUpdater::class);
 
@@ -75,12 +80,12 @@ class InventorySyncerTest extends TestCase
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection([$product]));
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection());
 
-        $this->inventoryRepository->expects($this->once())->method('upsert');
-
         $this->inventorySyncer->sync(
             new ProductCollection([$product]),
             $this->inventoryContext
         );
+
+        static::assertCount(1, $this->inventoryRepository->upserts);
     }
 
     public function testInventorySyncRemote(): void
@@ -89,12 +94,12 @@ class InventorySyncerTest extends TestCase
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection());
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection([$product]));
 
-        $this->inventoryRepository->expects($this->once())->method('upsert');
-
         $this->inventorySyncer->sync(
             new ProductCollection([$product]),
             $this->inventoryContext
         );
+
+        static::assertCount(1, $this->inventoryRepository->upserts);
     }
 
     public function testInventorySyncBoth(): void
@@ -103,12 +108,12 @@ class InventorySyncerTest extends TestCase
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection([$product]));
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection([$product]));
 
-        $this->inventoryRepository->expects($this->exactly(2))->method('upsert');
-
         $this->inventorySyncer->sync(
             new ProductCollection([$product]),
             $this->inventoryContext
         );
+
+        static::assertCount(2, $this->inventoryRepository->upserts);
     }
 
     public function testInventorySyncNone(): void
@@ -117,11 +122,11 @@ class InventorySyncerTest extends TestCase
         $this->localUpdater->method('updateLocal')->willReturn(new ProductCollection());
         $this->remoteUpdater->method('updateRemote')->willReturn(new ProductCollection());
 
-        $this->inventoryRepository->expects($this->never())->method('upsert');
-
         $this->inventorySyncer->sync(
             new ProductCollection([$product]),
             $this->inventoryContext
         );
+
+        static::assertCount(0, $this->inventoryRepository->upserts);
     }
 }

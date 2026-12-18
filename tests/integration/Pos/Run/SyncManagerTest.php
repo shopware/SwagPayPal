@@ -16,7 +16,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunEntity;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
@@ -30,7 +33,6 @@ use Swag\PayPal\Pos\Run\RunService;
 use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -81,8 +83,9 @@ class SyncManagerTest extends TestCase
             ->method('createMessages')
             ->with($this->salesChannel, $this->context, static::isString())
             ->willReturn([new ProductSingleSyncMessage()], []);
-        $salesChannelRepo = new SalesChannelRepoMock();
-        $salesChannelRepo->addMockEntity($this->salesChannel);
+        $salesChannelRepo = new StaticEntityRepository([
+            new SalesChannelCollection([$this->salesChannel]),
+        ], new SalesChannelDefinition());
         $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $salesChannelRepo);
 
         $this->syncManagerHandler = new SyncManagerHandler(

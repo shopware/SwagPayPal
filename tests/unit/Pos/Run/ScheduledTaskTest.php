@@ -15,9 +15,17 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunEntity;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogDefinition;
 use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
 use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
 use Swag\PayPal\Pos\Run\Administration\LogCleaner;
@@ -26,10 +34,9 @@ use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Schedule\CleanUpLogTaskHandler;
 use Swag\PayPal\Pos\Schedule\CompleteSyncTaskHandler;
 use Swag\PayPal\Pos\Schedule\InventorySyncTaskHandler;
+use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
 use Symfony\Component\Clock\NativeClock;
 
@@ -44,21 +51,19 @@ class ScheduledTaskTest extends TestCase
 {
     public function testCompleteSync(): void
     {
-        $salesChannelRepoMock = new SalesChannelRepoMock();
+        $salesChannelRepository = $this->createSalesChannelRepository(2);
         $scheduledTaskRepository = $this->createMock(EntityRepository::class);
 
         $messageBus = new MessageBusMock();
-        $runRepository = new RunRepoMock();
-        $runService = new RunServiceMock($runRepository, new RunLogRepoMock(), $this->createMock(Connection::class), new Logger('test'), new NativeClock());
+        $runRepository = new StaticEntityRepository([], new PosSalesChannelRunDefinition());
+        $runService = new RunServiceMock($runRepository, new StaticEntityRepository([], new PosSalesChannelRunLogDefinition()), $this->createMock(Connection::class), new Logger('test'), new NativeClock());
         $completeTask = new CompleteTask(new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock()), $runService);
 
-        $taskHandler = new CompleteSyncTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepoMock, $completeTask);
-
-        static::assertCount(0, $runRepository->getCollection());
+        $taskHandler = new CompleteSyncTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepository, $completeTask);
 
         $taskHandler->run();
 
-        static::assertCount($salesChannelRepoMock->getCollection()->count(), $runRepository->getCollection());
+        static::assertCount(2, $runRepository->creates);
 
         $envelope = \current($messageBus->getEnvelopes());
         static::assertNotFalse($envelope);
@@ -69,21 +74,19 @@ class ScheduledTaskTest extends TestCase
 
     public function testInventorySync(): void
     {
-        $salesChannelRepoMock = new SalesChannelRepoMock();
+        $salesChannelRepository = $this->createSalesChannelRepository(2);
         $scheduledTaskRepository = $this->createMock(EntityRepository::class);
 
         $messageBus = new MessageBusMock();
-        $runRepository = new RunRepoMock();
-        $runService = new RunServiceMock($runRepository, new RunLogRepoMock(), $this->createMock(Connection::class), new Logger('test'), new NativeClock());
+        $runRepository = new StaticEntityRepository([], new PosSalesChannelRunDefinition());
+        $runService = new RunServiceMock($runRepository, new StaticEntityRepository([], new PosSalesChannelRunLogDefinition()), $this->createMock(Connection::class), new Logger('test'), new NativeClock());
         $inventoryTask = new InventoryTask(new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock()), $runService);
 
-        $taskHandler = new InventorySyncTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepoMock, $inventoryTask);
-
-        static::assertCount(0, $runRepository->getCollection());
+        $taskHandler = new InventorySyncTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepository, $inventoryTask);
 
         $taskHandler->run();
 
-        static::assertCount($salesChannelRepoMock->getCollection()->count(), $runRepository->getCollection());
+        static::assertCount(2, $runRepository->creates);
 
         $envelope = \current($messageBus->getEnvelopes());
         static::assertNotFalse($envelope);
@@ -94,10 +97,9 @@ class ScheduledTaskTest extends TestCase
 
     public function testCleanUpLog(): void
     {
-        $salesChannelRepoMock = new SalesChannelRepoMock();
+        $salesChannelRepository = $this->createSalesChannelRepository(1);
         $scheduledTaskRepository = $this->createMock(EntityRepository::class);
 
-        $runRepository = new RunRepoMock();
         $runA = new PosSalesChannelRunEntity();
         $runA->setId(Uuid::randomHex());
         $runA->setSalesChannelId(TestDefaults::SALES_CHANNEL);
@@ -106,16 +108,31 @@ class ScheduledTaskTest extends TestCase
         $runB->setId(Uuid::randomHex());
         $runB->setSalesChannelId(TestDefaults::SALES_CHANNEL);
         $runB->setLogs(new PosSalesChannelRunLogCollection());
-        $runRepository->addMockEntity($runA);
-        $runRepository->addMockEntity($runB);
+        $runRepository = new StaticEntityRepository([new PosSalesChannelRunCollection([$runA, $runB])], new PosSalesChannelRunDefinition());
         $logCleaner = new LogCleaner($runRepository, new NativeClock());
 
-        $taskHandler = new CleanUpLogTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepoMock, $logCleaner);
-
-        static::assertCount(2, $runRepository->getCollection());
+        $taskHandler = new CleanUpLogTaskHandler($scheduledTaskRepository, new NullLogger(), $salesChannelRepository, $logCleaner);
 
         $taskHandler->run();
 
-        static::assertCount(1, $runRepository->getCollection());
+        static::assertSame([[['id' => $runB->getId()]]], $runRepository->deletes);
+    }
+
+    /**
+     * @return StaticEntityRepository<SalesChannelCollection>
+     */
+    private function createSalesChannelRepository(int $count): StaticEntityRepository
+    {
+        $salesChannels = new SalesChannelCollection();
+        for ($i = 0; $i < $count; ++$i) {
+            $salesChannel = new SalesChannelEntity();
+            $salesChannel->setId(Uuid::randomHex());
+            $salesChannel->setTypeId(SwagPayPal::SALES_CHANNEL_TYPE_POS);
+            $salesChannel->setActive(true);
+            $salesChannel->addExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, (new PosSalesChannelEntity())->assign(['apiKey' => ConstantsForTesting::VALID_API_KEY]));
+            $salesChannels->add($salesChannel);
+        }
+
+        return new StaticEntityRepository([$salesChannels], new SalesChannelDefinition());
     }
 }

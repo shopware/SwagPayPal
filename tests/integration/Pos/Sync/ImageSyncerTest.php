@@ -13,15 +13,18 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Image\BulkImageUpload;
 use Swag\PayPal\Pos\Api\PosRequestUri;
@@ -29,7 +32,8 @@ use Swag\PayPal\Pos\Api\Service\MediaConverter;
 use Swag\PayPal\Pos\Client\PosClient;
 use Swag\PayPal\Pos\Client\PosClientFactory;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
-use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaEntity;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
 use Swag\PayPal\Pos\Exception\MediaDomainNotSetException;
 use Swag\PayPal\Pos\MessageQueue\Handler\Sync\ImageSyncHandler;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
@@ -41,10 +45,7 @@ use Swag\PayPal\Pos\Sync\ImageSyncer;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosMediaRepoMock;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
 use Symfony\Component\Clock\NativeClock;
 
@@ -54,6 +55,7 @@ use Symfony\Component\Clock\NativeClock;
 #[Package('checkout')]
 class ImageSyncerTest extends TestCase
 {
+    use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelTrait;
 
@@ -61,12 +63,9 @@ class ImageSyncerTest extends TestCase
     private const INVALID_MIME_TYPE = 'video/mp4';
     private const LOCAL_FILE_NAME = 'file';
     private const LOCAL_FILE_EXTENSION = 'jpg';
-    private const MEDIA_ID_1 = 'mediaId1';
-    private const MEDIA_ID_2 = 'mediaId2';
-    private const MEDIA_ID_3 = 'mediaId3';
-    private const MEDIA_ID_4 = 'mediaId4';
     private const MEDIA_URL_VALID = 'valid,Url.jpg';
     private const MEDIA_URL_INVALID = 'test/invalidUrl.jpg';
+    private const MEDIA_URL_UNSUPPORTED = 'unsupported.mp4';
     private const MEDIA_URL_EXISTING = 'existingUrl.jpg';
     private const POS_IMAGE_URL = 'https://image.izettle.com/product/BJfd5OBOEemBrw-6zpwgaA-F1EGGBqgEeq0Zcced6LHlQ.jpeg';
     private const POS_IMAGE_URL_EXISTING = 'https://image.izettle.com/product/CJfd5OBOEemBrw-6zpwgaA-F1EGGBqgEeq0Zcced6LHlQ.jpeg';
@@ -83,16 +82,13 @@ class ImageSyncerTest extends TestCase
         $imageResource = $this->createImageResource();
         $logger = $this->createLogger();
 
-        $mediaRepository = new PosMediaRepoMock();
-
-        $mediaA = $this->createMedia(self::MEDIA_ID_1, self::MEDIA_URL_VALID);
-        $mediaRepository->addMockEntity($mediaA);
-        $mediaB = $this->createMedia(self::MEDIA_ID_2, self::MEDIA_URL_INVALID);
-        $mediaRepository->addMockEntity($mediaB);
-        $mediaC = $this->createMedia(self::MEDIA_ID_3, self::MEDIA_URL_VALID, null, false);
-        $mediaRepository->addMockEntity($mediaC);
-        $mediaD = $this->createMedia(self::MEDIA_ID_4, self::DOMAIN_URL . '/' . self::MEDIA_URL_EXISTING, self::POS_IMAGE_LOOKUP_KEY_EXISTING);
-        $mediaRepository->addMockEntity($mediaD);
+        /** @var EntityRepository<PosSalesChannelMediaCollection> $mediaRepository */
+        $mediaRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_media.repository');
+        $ids = new IdsCollection();
+        $this->createMedia($ids->create('mediaA'), self::MEDIA_URL_VALID);
+        $this->createMedia($ids->create('mediaB'), self::MEDIA_URL_INVALID);
+        $this->createMedia($ids->create('mediaC'), self::MEDIA_URL_UNSUPPORTED, null, false);
+        $this->createMedia($ids->create('mediaD'), self::MEDIA_URL_EXISTING, self::POS_IMAGE_LOOKUP_KEY_EXISTING);
 
         $imageSyncer = new ImageSyncer(
             $mediaRepository,
@@ -105,8 +101,8 @@ class ImageSyncerTest extends TestCase
         $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
         $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
         $runService = new RunServiceMock(
-            new RunRepoMock(),
-            new RunLogRepoMock(),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
             $this->createMock(Connection::class),
             new Logger('test'),
             new NativeClock()
@@ -134,14 +130,19 @@ class ImageSyncerTest extends TestCase
         $messageDispatcher->bulkDispatch($messages, $runId);
         $messageBus->execute([$imageSyncHandler]);
 
-        static::assertSame(self::POS_IMAGE_URL, $mediaA->getUrl());
-        static::assertSame(self::POS_IMAGE_LOOKUP_KEY, $mediaA->getLookupKey());
-        static::assertNull($mediaB->getUrl());
-        static::assertNull($mediaB->getLookupKey());
-        static::assertNull($mediaC->getUrl());
-        static::assertNull($mediaC->getLookupKey());
-        static::assertSame(self::POS_IMAGE_URL_EXISTING, $mediaD->getUrl());
-        static::assertSame(self::POS_IMAGE_LOOKUP_KEY_EXISTING, $mediaD->getLookupKey());
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('salesChannelId', TestDefaults::SALES_CHANNEL));
+        $posMedia = [];
+        foreach ($mediaRepository->search($criteria, $context)->getEntities() as $entity) {
+            $posMedia[$entity->getMediaId()] = [$entity->getUrl(), $entity->getLookupKey()];
+        }
+
+        static::assertEquals([
+            $ids->get('mediaA') => [self::POS_IMAGE_URL, self::POS_IMAGE_LOOKUP_KEY],
+            $ids->get('mediaB') => [null, null],
+            $ids->get('mediaC') => [null, null],
+            $ids->get('mediaD') => [self::POS_IMAGE_URL_EXISTING, self::POS_IMAGE_LOOKUP_KEY_EXISTING],
+        ], $posMedia);
     }
 
     public static function dataProviderImageSync(): array
@@ -157,7 +158,7 @@ class ImageSyncerTest extends TestCase
         $context = Context::createDefaultContext();
 
         $imageSyncer = new ImageSyncer(
-            new PosMediaRepoMock(),
+            new StaticEntityRepository([]),
             new MediaConverter(),
             new ImageResource(new PosClientFactoryMock()),
             new NullLogger()
@@ -165,14 +166,14 @@ class ImageSyncerTest extends TestCase
 
         $messageDispatcher = new MessageDispatcher(new MessageBusMock(), $this->createMock(Connection::class), new NativeClock());
         $runService = new RunServiceMock(
-            new RunRepoMock(),
-            new RunLogRepoMock(),
+            new StaticEntityRepository([], new PosSalesChannelRunDefinition()),
+            new StaticEntityRepository([]),
             $this->createMock(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
 
-        $imageSyncManager = new ImageSyncManager($messageDispatcher, new PosMediaRepoMock(), $imageSyncer);
+        $imageSyncManager = new ImageSyncManager($messageDispatcher, new StaticEntityRepository([]), $imageSyncer);
 
         $salesChannel = $this->getSalesChannel($context);
         $posSalesChannel = $salesChannel->getExtensionOfType(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, PosSalesChannelEntity::class);
@@ -221,23 +222,24 @@ class ImageSyncerTest extends TestCase
         $imageSyncer->cleanUp($salesChannelId, $context);
     }
 
-    private function createMedia(string $id, string $url, ?string $lookupKey = null, bool $validMime = true): PosSalesChannelMediaEntity
+    private function createMedia(string $id, string $path, ?string $lookupKey = null, bool $validMime = true): void
     {
-        $posMedia = new PosSalesChannelMediaEntity();
-        $media = new MediaEntity();
-        $media->setId($id);
-        $media->setUrl($url);
-        $media->setPath(\str_replace(self::DOMAIN_URL . '/', '', $url));
-        $media->setFileName(self::LOCAL_FILE_NAME);
-        $media->setFileExtension(self::LOCAL_FILE_EXTENSION);
-        $media->setMimeType($validMime ? 'image/jpeg' : self::INVALID_MIME_TYPE);
-        $posMedia->setMedia($media);
-        $posMedia->setMediaId($media->getId());
-        $posMedia->setSalesChannelId(TestDefaults::SALES_CHANNEL);
-        $posMedia->setUniqueIdentifier(TestDefaults::SALES_CHANNEL . '-' . $id);
-        $posMedia->setLookupKey($lookupKey);
+        $context = Context::createDefaultContext();
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id, $path, $validMime): void {
+            $this->getContainer()->get('media.repository')->create([[
+                'id' => $id,
+                'path' => $path,
+                'fileName' => self::LOCAL_FILE_NAME,
+                'fileExtension' => self::LOCAL_FILE_EXTENSION,
+                'mimeType' => $validMime ? 'image/jpeg' : self::INVALID_MIME_TYPE,
+            ]], $context);
+        });
 
-        return $posMedia;
+        $this->getContainer()->get('swag_paypal_pos_sales_channel_media.repository')->create([[
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'mediaId' => $id,
+            'lookupKey' => $lookupKey,
+        ]], $context);
     }
 
     private function createLogger(): LoggerInterface
@@ -277,23 +279,28 @@ class ImageSyncerTest extends TestCase
     private function createImageResource(): ImageResource
     {
         $client = $this->createMock(PosClient::class);
+        $expectedUpload = (new BulkImageUpload())->assign(['imageUploads' => [
+            [
+                'imageFormat' => 'JPEG',
+                'imageUrl' => self::DOMAIN_URL . '/' . rawurlencode(self::MEDIA_URL_VALID),
+            ],
+            [
+                'imageFormat' => 'JPEG',
+                'imageUrl' => self::DOMAIN_URL . '/' . self::MEDIA_URL_INVALID,
+            ],
+            [
+                'imageFormat' => 'JPEG',
+                'imageUrl' => self::DOMAIN_URL . '/' . self::MEDIA_URL_EXISTING,
+                'imageLookupKey' => self::POS_IMAGE_LOOKUP_KEY_EXISTING,
+            ],
+        ]]);
         $client->expects($this->once())->method('sendPostRequest')->with(
             PosRequestUri::IMAGE_RESOURCE_BULK,
-            (new BulkImageUpload())->assign(['imageUploads' => [
-                [
-                    'imageFormat' => 'JPEG',
-                    'imageUrl' => self::DOMAIN_URL . '/' . rawurlencode(self::MEDIA_URL_VALID),
-                ],
-                [
-                    'imageFormat' => 'JPEG',
-                    'imageUrl' => self::DOMAIN_URL . '/' . self::MEDIA_URL_INVALID,
-                ],
-                [
-                    'imageFormat' => 'JPEG',
-                    'imageUrl' => self::DOMAIN_URL . '/' . self::MEDIA_URL_EXISTING,
-                    'imageLookupKey' => self::POS_IMAGE_LOOKUP_KEY_EXISTING,
-                ],
-            ]])
+            static::callback(static function (BulkImageUpload $upload) use ($expectedUpload): bool {
+                static::assertEqualsCanonicalizing(\array_values($expectedUpload->getImageUploads()), \array_values($upload->getImageUploads()));
+
+                return true;
+            })
         )->willReturn([
             'invalid' => [self::DOMAIN_URL . self::MEDIA_URL_INVALID],
             'uploaded' => [

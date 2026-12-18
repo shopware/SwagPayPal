@@ -9,17 +9,21 @@ namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Inventory\Location;
 use Swag\PayPal\Pos\Api\Inventory\Status;
 use Swag\PayPal\Pos\Api\Inventory\Status\Variant;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryDefinition;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
 
 /**
  * @internal
@@ -31,7 +35,10 @@ class InventoryContextFactoryTest extends TestCase
 
     private InventoryContextFactory $inventoryContextFactory;
 
-    private PosInventoryRepoMock $inventoryRepository;
+    /**
+     * @var StaticEntityRepository<PosSalesChannelInventoryCollection>
+     */
+    private StaticEntityRepository $inventoryRepository;
 
     private MockObject $inventoryResource;
 
@@ -43,7 +50,7 @@ class InventoryContextFactoryTest extends TestCase
 
         $this->salesChannel = $this->getSalesChannel($context);
 
-        $this->inventoryRepository = new PosInventoryRepoMock();
+        $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
 
         $this->inventoryResource = $this->createMock(InventoryResource::class);
         $this->inventoryResource->method('getLocations')->willReturn($this->getPosLocations());
@@ -130,9 +137,11 @@ class InventoryContextFactoryTest extends TestCase
     public function testLocalInventory(): void
     {
         $singleProduct = $this->getSingleProduct();
-        $this->inventoryRepository->createMockEntity($singleProduct, TestDefaults::SALES_CHANNEL, (int) $singleProduct->getAvailableStock());
         $variantProduct = $this->getVariantProduct();
-        $this->inventoryRepository->createMockEntity($variantProduct, TestDefaults::SALES_CHANNEL, (int) $variantProduct->getAvailableStock() + 2);
+        $this->inventoryRepository->addSearch(new PosSalesChannelInventoryCollection([
+            $this->createInventory($singleProduct, (int) $singleProduct->getAvailableStock()),
+            $this->createInventory($variantProduct, (int) $variantProduct->getAvailableStock() + 2),
+        ]));
 
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
         $this->inventoryContextFactory->updateLocal($inventoryContext);
@@ -156,9 +165,23 @@ class InventoryContextFactoryTest extends TestCase
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
         static::assertNull($inventoryContext->getLocalInventory($singleProduct));
 
-        $this->inventoryRepository->createMockEntity($singleProduct, TestDefaults::SALES_CHANNEL, (int) $singleProduct->getAvailableStock());
+        $this->inventoryRepository->addSearch(new PosSalesChannelInventoryCollection([
+            $this->createInventory($singleProduct, (int) $singleProduct->getAvailableStock()),
+        ]));
         $this->inventoryContextFactory->updateLocal($inventoryContext);
         static::assertSame($singleProduct->getAvailableStock(), $inventoryContext->getLocalInventory($singleProduct));
+    }
+
+    private function createInventory(SalesChannelProductEntity $product, int $stock): PosSalesChannelInventoryEntity
+    {
+        $inventory = new PosSalesChannelInventoryEntity();
+        $inventory->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $inventory->setProductId($product->getId());
+        $inventory->setProductVersionId((string) $product->getVersionId());
+        $inventory->setStock($stock);
+        $inventory->setUniqueIdentifier(TestDefaults::SALES_CHANNEL . '-' . $product->getId());
+
+        return $inventory;
     }
 
     private function getPosLocations(): array

@@ -74,7 +74,9 @@ class ChangeBulkInventoryFixture
         $productChange->setVariantChanges([$variantChange]);
         $expected->addProductChange($productChange);
 
-        TestCase::assertEquals($expected, $changes);
+        TestCase::assertInstanceOf(BulkChanges::class, $changes);
+        TestCase::assertSame($expected->getReturnBalanceForLocationUuid(), $changes->getReturnBalanceForLocationUuid());
+        TestCase::assertEqualsCanonicalizing(\array_values($expected->getProductChanges()), \array_values($changes->getProductChanges()));
         self::$called = true;
 
         return [
