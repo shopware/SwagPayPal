@@ -32,6 +32,309 @@
                 }
             }
         },
+        "/_action/paypal/diagnostics/express-callback/{salesChannelId}": {
+            "get": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Checks whether PayPal can reach the shop with the shipping callback of Express Checkout",
+                "operationId": "getPayPalExpressCallbackDiagnostics",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The state of the shipping callback",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/swag_paypal_diagnostics_express_callback_result"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/express-callback/{salesChannelId}/reachability": {
+            "post": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Sends a test request to the shipping callback URLs of the Sales Channel, like PayPal sends it. It runs from the shop's server, so a pass means the URL answers from there",
+                "operationId": "testPayPalExpressCallbackReachability",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer of each callback URL",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/swag_paypal_diagnostics_reachability"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/log": {
+            "get": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Tells whether the server stores the PayPal log, which the environment variable `PAYPAL_DB_LOGGER` can turn off",
+                "operationId": "getPayPalLogDiagnostics",
+                "responses": {
+                    "200": {
+                        "description": "The state of the log",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "enabled"
+                                    ],
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/twig/{salesChannelId}": {
+            "get": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Checks whether templates of themes, extensions and apps keep the checked blocks of PayPal's storefront and document templates from rendering",
+                "operationId": "getPayPalTwigDiagnostics",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The templates that keep checked PayPal blocks from rendering",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/swag_paypal_diagnostics_twig_result"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/webhook/{salesChannelId}": {
+            "get": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Checks whether PayPal can reach the shop with webhooks",
+                "operationId": "getPayPalWebhookDiagnostics",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The state of the webhook",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_result"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/webhook/{salesChannelId}/reachability": {
+            "post": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Sends a test request to the webhook URL of the shop, like PayPal sends it. It runs from the shop's server, so a pass means the URL answers from there",
+                "operationId": "testPayPalWebhookReachability",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer of the webhook URL",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/swag_paypal_diagnostics_reachability"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/_action/paypal/diagnostics/webhook/{salesChannelId}/test": {
+            "get": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Whether the last test webhook arrived since PayPal was asked to send it. Doesn't call PayPal",
+                "operationId": "getPayPalTestWebhookArrival",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Whether the test webhook arrived",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "arrived"
+                                    ],
+                                    "properties": {
+                                        "arrived": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Admin Api",
+                    "PayPal"
+                ],
+                "description": "Makes PayPal send a test webhook to the registered URL of the webhook (`registered`) or to the URL the plugin would register (`expected`). Poll `GET` on the same path to see whether it arrived",
+                "operationId": "sendPayPalTestWebhook",
+                "parameters": [
+                    {
+                        "parameter": "salesChannelId",
+                        "name": "salesChannelId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "target"
+                                ],
+                                "properties": {
+                                    "target": {
+                                        "description": "Where PayPal sends the test webhook",
+                                        "type": "string",
+                                        "enum": [
+                                            "registered",
+                                            "expected"
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The test webhook PayPal was asked to send",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_test"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/paypal/dispute": {
             "get": {
                 "tags": [
@@ -1311,9 +1614,36 @@
                         "content": {
                             "application/json": {
                                 "schema": {
+                                    "required": [
+                                        "result",
+                                        "urlSources"
+                                    ],
                                     "properties": {
                                         "result": {
                                             "type": "string"
+                                        },
+                                        "urlSources": {
+                                            "description": "The sources with their own host the webhook can be registered for, the Administration's first",
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "source",
+                                                    "host"
+                                                ],
+                                                "properties": {
+                                                    "source": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "administration",
+                                                            "app_url"
+                                                        ]
+                                                    },
+                                                    "host": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
                                         }
                                     },
                                     "type": "object"
@@ -1434,6 +1764,450 @@
     },
     "components": {
         "schemas": {
+            "swag_paypal_diagnostics_express_callback_finding": {
+                "description": "Something that keeps PayPal from reaching the shop, or makes it unreliable",
+                "required": [
+                    "type",
+                    "severity"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "untrusted_proxy",
+                            "sandbox"
+                        ]
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": [
+                            "error",
+                            "warning",
+                            "notice",
+                            "unknown"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_express_callback_result": {
+                "required": [
+                    "status",
+                    "lastCallback",
+                    "findings"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "`inactive` without PayPal or Express Checkout buttons, `local_environment` and `disabled` when the plugin doesn't ask PayPal for callbacks",
+                        "type": "string",
+                        "enum": [
+                            "inactive",
+                            "local_environment",
+                            "disabled",
+                            "active"
+                        ]
+                    },
+                    "lastCallback": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/swag_paypal_diagnostics_express_callback_last_callback"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "findings": {
+                        "description": "Empty unless the status is `active`",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/swag_paypal_diagnostics_express_callback_finding"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_express_callback_last_callback": {
+                "description": "The last valid shipping callback PayPal sent to the Sales Channel",
+                "required": [
+                    "at",
+                    "origin"
+                ],
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "origin": {
+                        "description": "Scheme and host the callback arrived at",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_reachability": {
+                "description": "The answer to a test request sent to a callback URL, like PayPal sends it, combined with the address its host resolves to",
+                "required": [
+                    "url",
+                    "error",
+                    "severity",
+                    "addresses",
+                    "statusCode",
+                    "location",
+                    "detail"
+                ],
+                "properties": {
+                    "url": {
+                        "description": "The tested URL, its throw-away token replaced by `<token>`",
+                        "type": "string"
+                    },
+                    "error": {
+                        "description": "Null when PayPal can reach the URL",
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "host_unresolved",
+                            "host_local",
+                            "not_https",
+                            "certificate_invalid",
+                            "redirected",
+                            "denied",
+                            "not_found",
+                            "server_error",
+                            "unexpected_answer",
+                            "host_private",
+                            "connection_failed"
+                        ]
+                    },
+                    "severity": {
+                        "description": "Null when PayPal can reach the URL. `warning` when the shop may still be reachable from PayPal, as servers often can't reach their own public URL or resolve their own domain to a private address",
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "error",
+                            "warning"
+                        ]
+                    },
+                    "addresses": {
+                        "description": "The addresses of the URL's host",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "statusCode": {
+                        "description": "The status code of an answer that doesn't come from the plugin",
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "location": {
+                        "description": "The redirect target",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "detail": {
+                        "description": "The HTTP client's message when the request failed, for support",
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_twig_template_override": {
+                "required": [
+                    "type",
+                    "severity",
+                    "templatePath",
+                    "namespace",
+                    "file",
+                    "line",
+                    "block",
+                    "affected"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "A template of another extension or theme that keeps checked PayPal blocks from rendering.",
+                        "type": "string",
+                        "enum": [
+                            "missing_parent",
+                            "conditional_parent",
+                            "conditional_block",
+                            "template_replaced",
+                            "plugin_template_skipped",
+                            "dynamic_extends",
+                            "unreadable"
+                        ]
+                    },
+                    "severity": {
+                        "description": "`error` when PayPal blocks don't render, `warning` when they only render under some conditions, `unknown` when the check couldn't tell",
+                        "type": "string",
+                        "enum": [
+                            "error",
+                            "warning",
+                            "notice",
+                            "unknown"
+                        ]
+                    },
+                    "templatePath": {
+                        "description": "For example `storefront/page/checkout/confirm/index.html.twig` or `documents/invoice.html.twig`",
+                        "type": "string"
+                    },
+                    "namespace": {
+                        "description": "The extension, app or theme the overriding template belongs to",
+                        "type": "string"
+                    },
+                    "file": {
+                        "description": "Relative to the project directory. Null for templates stored in the database, like the ones of apps",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "line": {
+                        "type": "integer"
+                    },
+                    "block": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "affected": {
+                        "description": "The checked PayPal blocks that don't render",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "block",
+                                "feature"
+                            ],
+                            "properties": {
+                                "block": {
+                                    "type": "string"
+                                },
+                                "feature": {
+                                    "description": "The feature named by the block's `@diagnostics` marker, for example `express_checkout_button`",
+                                    "type": "string"
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_twig_area_result": {
+                "required": [
+                    "applicable",
+                    "overrides"
+                ],
+                "properties": {
+                    "applicable": {
+                        "description": "False when nothing renders the area's templates, for example the storefront of a headless Sales Channel",
+                        "type": "boolean"
+                    },
+                    "overrides": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/swag_paypal_diagnostics_twig_template_override"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_twig_result": {
+                "required": [
+                    "storefront",
+                    "documents"
+                ],
+                "properties": {
+                    "storefront": {
+                        "$ref": "#/components/schemas/swag_paypal_diagnostics_twig_area_result"
+                    },
+                    "documents": {
+                        "$ref": "#/components/schemas/swag_paypal_diagnostics_twig_area_result"
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_webhook_missed_events": {
+                "description": "Events PayPal created after the last webhook the shop received",
+                "required": [
+                    "count",
+                    "more",
+                    "newestAt",
+                    "newestEventType"
+                ],
+                "properties": {
+                    "count": {
+                        "description": "Events PayPal created after the shop's last webhook. Every webhook of an app gets every event,\nso these didn't arrive, or not yet: PayPal retries for 3 days.",
+                        "type": "integer"
+                    },
+                    "more": {
+                        "description": "Whether PayPal has more events than the counted ones",
+                        "type": "boolean"
+                    },
+                    "newestAt": {
+                        "description": "When PayPal created the newest event (RFC 3339)",
+                        "type": "string"
+                    },
+                    "newestEventType": {
+                        "description": "For example `PAYMENT.CAPTURE.COMPLETED`",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_webhook_last_webhook": {
+                "description": "The last webhook PayPal sent to the shop",
+                "required": [
+                    "at",
+                    "eventType",
+                    "outcome",
+                    "eventId"
+                ],
+                "properties": {
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "eventType": {
+                        "description": "For example `PAYMENT.CAPTURE.COMPLETED`",
+                        "type": "string"
+                    },
+                    "outcome": {
+                        "description": "`handled` when the shop processed the webhook, `unknown_transaction` when it is about a payment the shop doesn't know, `failed` when the shop couldn't process it",
+                        "type": "string",
+                        "enum": [
+                            "handled",
+                            "unknown_transaction",
+                            "failed"
+                        ]
+                    },
+                    "eventId": {
+                        "description": "The ID of PayPal's event. Empty when the payload had none",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_webhook_test": {
+                "description": "A test webhook PayPal was asked to send",
+                "required": [
+                    "eventId",
+                    "sentAt"
+                ],
+                "properties": {
+                    "eventId": {
+                        "description": "The ID of the test event. PayPal uses the same ID for every test of an event type",
+                        "type": "string"
+                    },
+                    "sentAt": {
+                        "description": "When the shop asked PayPal to send it, by the shop's clock like the webhooks' arrival times",
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_webhook_finding": {
+                "description": "Something that keeps PayPal from reaching the shop with webhooks, or makes it unreliable",
+                "required": [
+                    "type",
+                    "severity"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "registration_missing",
+                            "registration_invalid",
+                            "registration_app_url_missing",
+                            "registration_outdated",
+                            "last_webhook_failed",
+                            "unknown_transaction",
+                            "missed_events"
+                        ]
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": [
+                            "error",
+                            "warning",
+                            "notice",
+                            "unknown"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "swag_paypal_diagnostics_webhook_result": {
+                "required": [
+                    "registration",
+                    "lastWebhook",
+                    "registeredUrl",
+                    "expectedUrl",
+                    "missedEvents",
+                    "findings"
+                ],
+                "properties": {
+                    "registration": {
+                        "description": "`invalid` when the webhook is registered for another URL, `disabled` when the \"Local development environment\" is on",
+                        "type": "string",
+                        "enum": [
+                            "valid",
+                            "invalid",
+                            "missing",
+                            "disabled"
+                        ]
+                    },
+                    "lastWebhook": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_last_webhook"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "registeredUrl": {
+                        "description": "The URL the webhook is registered for at PayPal, only when the registration is `invalid`. The token is replaced by `<token>`",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "expectedUrl": {
+                        "description": "The URL the webhook should be registered for, only when the registration is `invalid` and the configured source has a URL. The token is replaced by `<token>`",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "missedEvents": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_missed_events"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "findings": {
+                        "description": "Empty when the registration is `disabled`",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/swag_paypal_diagnostics_webhook_finding"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "swag_paypal_pos_webhook": {
                 "required": [
                     "organizationUuid",
@@ -4782,6 +5556,54 @@
                     },
                     "merchant_id": {
                         "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "paypal_v1_webhook_simulate_event": {
+                "description": "PayPal requires either the webhook ID or the URL.",
+                "required": [
+                    "eventType"
+                ],
+                "properties": {
+                    "webhook_id": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "type": "string"
+                    },
+                    "resource_version": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "paypal_v1_webhook_event_list": {
+                "required": [
+                    "events",
+                    "count",
+                    "links"
+                ],
+                "properties": {
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_webhook_event"
+                        },
+                        "nullable": true
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_common_link"
+                        },
                         "nullable": true
                     }
                 },
@@ -8246,12 +9068,12 @@
             "description": "SwagPayPalPaymentMethod"
         },
         {
-            "name": "Admin API",
-            "description": "Admin API"
-        },
-        {
             "name": "PayPal",
             "description": "PayPal"
+        },
+        {
+            "name": "Admin API",
+            "description": "Admin API"
         },
         {
             "name": "SwagPayPalPosWebhook",
