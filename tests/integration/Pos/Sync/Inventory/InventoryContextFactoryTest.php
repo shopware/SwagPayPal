@@ -19,7 +19,7 @@ use Swag\PayPal\Pos\Api\Inventory\Status\Variant;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
-use Swag\PayPal\Test\Pos\Mock\Repositories\PosInventoryRepoMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
 
 /**
  * @internal

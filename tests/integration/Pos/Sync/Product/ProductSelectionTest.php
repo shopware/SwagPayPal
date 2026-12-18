@@ -21,8 +21,8 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogEntity;
 use Swag\PayPal\Pos\Sync\Context\ProductContextFactory;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelProductRepoMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\SalesChannelProductRepoMock;
 
 /**
  * @internal

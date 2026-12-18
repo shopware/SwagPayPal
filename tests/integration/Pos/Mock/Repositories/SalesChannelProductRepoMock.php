@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Mock\Repositories;
+namespace Swag\PayPal\Test\Integration\Pos\Mock\Repositories;
 
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -48,6 +48,7 @@ use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
+use Swag\PayPal\Test\Pos\Mock\Repositories\RepoTrait;
 
 /**
  * @internal

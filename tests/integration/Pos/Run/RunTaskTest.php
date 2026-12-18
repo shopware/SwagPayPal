@@ -23,7 +23,7 @@ use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
-use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
+use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
 use Symfony\Component\Clock\NativeClock;
 

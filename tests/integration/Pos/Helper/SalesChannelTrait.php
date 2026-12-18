@@ -6,7 +6,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Helper;
+namespace Swag\PayPal\Test\Integration\Pos\Helper;
 
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;

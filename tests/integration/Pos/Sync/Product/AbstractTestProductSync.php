@@ -21,7 +21,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tax\TaxEntity;
-use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
+use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 
 /**
  * @internal

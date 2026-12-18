@@ -20,7 +20,7 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductEntity;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Product\UnsyncedChecker;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 
 /**
  * @internal
