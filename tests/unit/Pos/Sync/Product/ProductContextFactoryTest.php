@@ -5,30 +5,35 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Product;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaDefinition;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaEntity;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductDefinition;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductEntity;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Context\ProductContextFactory;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosMediaRepoMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosProductRepoMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class ProductContextFactoryTest extends AbstractTestProductSync
+#[CoversClass(ProductContextFactory::class)]
+class ProductContextFactoryTest extends TestCase
 {
     private const IMAGE_MEDIA_ID_EXISTING = 'existingMediaId';
     private const IMAGE_MEDIA_ID_NEW = 'newMediaId';
@@ -67,7 +72,7 @@ class ProductContextFactoryTest extends AbstractTestProductSync
             $posProductCollection->add($entity);
         }
 
-        $productContext = new ProductContext($this->getSalesChannel($context), $posProductCollection, new PosSalesChannelMediaCollection(), $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), $posProductCollection, new PosSalesChannelMediaCollection(), $context);
 
         $product = new Product();
         $product->setName($newName);
@@ -120,17 +125,19 @@ class ProductContextFactoryTest extends AbstractTestProductSync
     {
         $context = Context::createDefaultContext();
 
-        $posProductRepoMock = new PosProductRepoMock();
-        $posMediaRepoMock = new PosMediaRepoMock();
-        $productContextFactory = new ProductContextFactory($posProductRepoMock, $posMediaRepoMock);
+        $posProductRepository = new StaticEntityRepository([
+            new PosSalesChannelProductCollection(),
+            new PosSalesChannelProductCollection(),
+        ], new PosSalesChannelProductDefinition());
+        $posMediaRepository = new StaticEntityRepository([], new PosSalesChannelMediaDefinition());
+        $productContextFactory = new ProductContextFactory($posProductRepository, $posMediaRepository);
 
-        $productContext = new ProductContext($this->getSalesChannel($context), new PosSalesChannelProductCollection(), new PosSalesChannelMediaCollection(), $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), new PosSalesChannelProductCollection(), new PosSalesChannelMediaCollection(), $context);
 
         $productEntity = $this->createProductEntity();
         $convertedProductOriginal = new Product();
         $convertedProductOriginal->setName('test');
         $convertedProductChanged = new Product();
-        $originalState = clone $posProductRepoMock->createMockEntity($productEntity, $convertedProductOriginal, TestDefaults::SALES_CHANNEL);
         $productContext->changeProduct($productEntity, $convertedProductChanged);
 
         $newMedia = new MediaEntity();
@@ -142,13 +149,20 @@ class ProductContextFactoryTest extends AbstractTestProductSync
 
         $productContextFactory->commit($productContext);
 
-        static::assertCount(1, $posMediaRepoMock->getCollection());
-        static::assertCount(1, $posProductRepoMock->getCollection());
-        static::assertNotEquals($originalState, $posProductRepoMock->getCollection()->first());
+        static::assertCount(1, $posMediaRepository->creates);
+        static::assertCount(1, $posMediaRepository->creates[0]);
+        static::assertCount(1, $posProductRepository->upserts);
+        static::assertSame($convertedProductChanged->generateChecksum(), $posProductRepository->upserts[0][0]['checksum']);
+        static::assertNotSame($convertedProductOriginal->generateChecksum(), $posProductRepository->upserts[0][0]['checksum']);
 
         $productContext->removeProduct($productEntity);
         $productContextFactory->commit($productContext);
-        static::assertCount(0, $posProductRepoMock->getCollection());
+
+        static::assertSame([[[
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'productId' => $productEntity->getId(),
+            'productVersionId' => $productEntity->getVersionId(),
+        ]]], $posProductRepository->deletes);
     }
 
     private function createProductEntity(): SalesChannelProductEntity
@@ -170,7 +184,7 @@ class ProductContextFactoryTest extends AbstractTestProductSync
         $posMedia->setSalesChannelId(TestDefaults::SALES_CHANNEL);
         $posMedia->setUniqueIdentifier(Uuid::randomHex());
         $posMediaCollection = new PosSalesChannelMediaCollection([$posMedia]);
-        $productContext = new ProductContext($this->getSalesChannel($context), new PosSalesChannelProductCollection(), $posMediaCollection, $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), new PosSalesChannelProductCollection(), $posMediaCollection, $context);
 
         return $productContext;
     }

@@ -60,7 +60,6 @@ use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
@@ -68,6 +67,7 @@ use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Swag\PayPal\Util\Lifecycle\Installer\MediaInstaller;
 use Swag\PayPal\Util\Lifecycle\Installer\PaymentMethodInstaller;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -92,7 +92,6 @@ class UpdateTest extends TestCase
     use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use PosSalesChannelTrait;
-    use SalesChannelTrait;
     use ServicesTrait;
 
     private const CLIENT_ID = 'testClientId';
@@ -421,7 +420,7 @@ class UpdateTest extends TestCase
             $this->createPosWebhookService($systemConfigService)
         );
 
-        $salesChannel = $this->getSalesChannel($updateContext->getContext());
+        $salesChannel = PosSalesChannelFactory::create();
         $this->salesChannelRepository->update([[
             'id' => TestDefaults::SALES_CHANNEL,
             'typeId' => SwagPayPal::SALES_CHANNEL_TYPE_POS,

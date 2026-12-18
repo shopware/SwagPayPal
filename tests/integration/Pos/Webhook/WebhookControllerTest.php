@@ -15,8 +15,11 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Resource\SubscriptionResource;
@@ -26,14 +29,14 @@ use Swag\PayPal\Pos\Webhook\Exception\WebhookNotRegisteredException;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\TestMessageFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookRegisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUnregisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -47,13 +50,17 @@ class WebhookControllerTest extends TestCase
 {
     use KernelTestBehaviour;
     use PosSalesChannelTrait;
-    use SalesChannelTrait;
 
     private const INVALID_EVENT_NAME = 'ThisIsNotAnEvent';
 
     private Context $context;
 
     private SalesChannelEntity $salesChannel;
+
+    /**
+     * @var StaticEntityRepository<SalesChannelCollection>
+     */
+    private StaticEntityRepository $salesChannelRepository;
 
     private WebhookController $webhookController;
 
@@ -63,11 +70,10 @@ class WebhookControllerTest extends TestCase
     {
         $this->context = Context::createDefaultContext();
 
-        $this->salesChannel = $this->getSalesChannel($this->context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([]));
-        $salesChannelRepository = new SalesChannelRepoMock();
-        $salesChannelRepository->addMockEntity($this->salesChannel);
+        $this->salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
 
         $router = self::getContainer()->get('router');
         static::assertInstanceOf(RouterInterface::class, $router);
@@ -75,7 +81,7 @@ class WebhookControllerTest extends TestCase
         $webhookService = new WebhookService(
             new SubscriptionResource(new PosClientFactoryMock()),
             $webhookRegistry,
-            $salesChannelRepository,
+            $this->salesChannelRepository,
             self::getContainer()->get(SystemConfigService::class),
             new UuidConverter(),
             $router
@@ -86,12 +92,13 @@ class WebhookControllerTest extends TestCase
         $this->webhookController = new WebhookController(
             new Logger('testlogger', [$this->logger]),
             $webhookService,
-            $salesChannelRepository
+            $this->salesChannelRepository
         );
     }
 
     public function testExecuteInvalidSignature(): void
     {
+        $this->queueSalesChannel();
         $request = new Request([], InventoryChangeFixture::getWebhookFixture());
         $request->headers->add(['x-izettle-signature' => Uuid::randomHex()]);
 
@@ -101,6 +108,7 @@ class WebhookControllerTest extends TestCase
 
     public function testExecuteNoSignature(): void
     {
+        $this->queueSalesChannel();
         $request = new Request([], InventoryChangeFixture::getWebhookFixture());
 
         $this->expectException(UnauthorizedHttpException::class);
@@ -109,6 +117,7 @@ class WebhookControllerTest extends TestCase
 
     public function testExecuteUnknownEventName(): void
     {
+        $this->queueSalesChannel();
         $request = new Request([], InventoryChangeFixture::getWebhookFixture(self::INVALID_EVENT_NAME));
         $request->headers->add(['x-izettle-signature' => InventoryChangeFixture::getSignature()]);
 
@@ -127,6 +136,7 @@ class WebhookControllerTest extends TestCase
 
     public function testExecuteTestMessage(): void
     {
+        $this->queueSalesChannel();
         $request = new Request([], TestMessageFixture::getWebhookFixture());
 
         $response = $this->webhookController->executeWebhook(TestDefaults::SALES_CHANNEL, $request, $this->context);
@@ -135,6 +145,7 @@ class WebhookControllerTest extends TestCase
 
     public function testExecuteInvalidSalesChannel(): void
     {
+        $this->salesChannelRepository->addSearch(new SalesChannelCollection());
         $request = new Request([], InventoryChangeFixture::getWebhookFixture());
         $request->headers->add(['x-izettle-signature' => InventoryChangeFixture::getSignature()]);
 
@@ -145,6 +156,7 @@ class WebhookControllerTest extends TestCase
     public function testExecuteUnregisteredSalesChannel(): void
     {
         $this->getPosSalesChannel($this->salesChannel)->setWebhookSigningKey(null);
+        $this->queueSalesChannel();
 
         $request = new Request([], InventoryChangeFixture::getWebhookFixture());
         $request->headers->add(['x-izettle-signature' => InventoryChangeFixture::getSignature()]);
@@ -156,14 +168,18 @@ class WebhookControllerTest extends TestCase
     public function testRegister(): void
     {
         $this->getPosSalesChannel($this->salesChannel)->setWebhookSigningKey(null);
+        $this->queueSalesChannel();
 
         $this->webhookController->registerWebhook(TestDefaults::SALES_CHANNEL, $this->context);
 
-        static::assertSame(WebhookRegisterFixture::WEBHOOK_SIGNING_KEY, $this->getPosSalesChannel($this->salesChannel)->getWebhookSigningKey());
+        static::assertSame(WebhookRegisterFixture::WEBHOOK_SIGNING_KEY, $this->salesChannelRepository->updates[0][0][SwagPayPal::SALES_CHANNEL_POS_EXTENSION]['webhookSigningKey']);
     }
 
     public function testRegisterExisting(): void
     {
+        $this->queueSalesChannel();
+        $this->queueSalesChannel();
+
         $this->webhookController->registerWebhook(TestDefaults::SALES_CHANNEL, $this->context);
 
         static::assertTrue(WebhookUpdateFixture::$sent);
@@ -171,9 +187,16 @@ class WebhookControllerTest extends TestCase
 
     public function testUnregister(): void
     {
+        $this->queueSalesChannel();
+
         $this->webhookController->unregisterWebhook(TestDefaults::SALES_CHANNEL, $this->context);
 
         static::assertTrue(WebhookUnregisterFixture::$sent);
-        static::assertNull($this->getPosSalesChannel($this->salesChannel)->getWebhookSigningKey());
+        static::assertNull($this->salesChannelRepository->updates[0][0][SwagPayPal::SALES_CHANNEL_POS_EXTENSION]['webhookSigningKey']);
+    }
+
+    private function queueSalesChannel(): void
+    {
+        $this->salesChannelRepository->addSearch(new SalesChannelCollection([$this->salesChannel]));
     }
 }

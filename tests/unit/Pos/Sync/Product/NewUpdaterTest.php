@@ -5,10 +5,12 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Product;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -20,16 +22,18 @@ use Swag\PayPal\Pos\Api\Exception\PosApiException;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
-use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
+use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class OutdatedUpdaterTest extends AbstractTestProductSync
+#[CoversClass(NewUpdater::class)]
+class NewUpdaterTest extends TestCase
 {
     private ProductContextMock $productContext;
 
@@ -53,7 +57,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     protected function setUp(): void
     {
         $context = Context::createDefaultContext();
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $this->productContext = new ProductContextMock($salesChannel, $context);
 
@@ -73,13 +77,13 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
-    public function testOutdatedProduct(): void
+    public function testNewProduct(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
-        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
+        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
-        $this->productResource->expects($this->never())->method('createProduct');
-        $this->productResource->expects($this->once())->method('updateProduct');
+        $this->productResource->expects($this->once())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('info');
 
@@ -90,42 +94,43 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
         static::assertCount(0, $this->productContext->getProductRemovals());
     }
 
-    public function testOutdatedProductButNotExistsAtPos(): void
+    public function testNewProductButExistsAtPos(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
-        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
+        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
         $error = new PosApiError();
         $error->assign([
-            'errorType' => PosApiError::ERROR_TYPE_ENTITY_NOT_FOUND,
-            'developerMessage' => PosApiError::ERROR_TYPE_ENTITY_NOT_FOUND,
+            'errorType' => PosApiError::ERROR_TYPE_ITEM_ALREADY_EXISTS,
+            'developerMessage' => PosApiError::ERROR_TYPE_ITEM_ALREADY_EXISTS,
             'violations' => [], ]);
-        $this->productResource->method('updateProduct')->willThrowException(
+        $this->productResource->method('createProduct')->willThrowException(
             new PosApiException($error)
         );
 
-        $this->productResource->expects($this->never())->method('createProduct');
-        $this->productResource->expects($this->once())->method('updateProduct');
+        $this->productResource->expects($this->once())->method('createProduct');
+        $this->productResource->expects($this->never())->method('updateProduct');
         $this->productResource->expects($this->never())->method('deleteProducts');
         $this->logger->expects($this->once())->method('notice');
 
         $this->inventoryCleaner->expects($this->never())->method('removeVariantsLeftOut');
         $updater->update($this->productGroupingCollection, $this->productContext);
 
-        static::assertCount(0, $this->productContext->getProductChanges());
-        static::assertCount(1, $this->productContext->getProductRemovals());
+        static::assertCount(1, $this->productContext->getProductChanges());
+        static::assertSame('0', $this->productContext->getProductChanges()[0]['checksum']);
+        static::assertCount(0, $this->productContext->getProductRemovals());
     }
 
-    public function testOutdatedProductUpdateError(): void
+    public function testNewProductCreationError(): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
-        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
+        $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);
 
         $error = new PosApiError();
         $error->assign([
             'developerMessage' => 'anyError',
             'violations' => [], ]);
-        $this->productResource->method('updateProduct')->willThrowException(
+        $this->productResource->method('createProduct')->willThrowException(
             new PosApiException($error)
         );
 
@@ -137,7 +142,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     public static function dataProviderUnwantedStatus(): array
     {
         return [
-            [ProductContext::PRODUCT_NEW],
+            [ProductContext::PRODUCT_OUTDATED],
             [ProductContext::PRODUCT_CURRENT],
         ];
     }
@@ -145,7 +150,7 @@ class OutdatedUpdaterTest extends AbstractTestProductSync
     #[DataProvider('dataProviderUnwantedStatus')]
     public function testAnyOtherProduct(int $unwantedStatus): void
     {
-        $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
+        $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus($unwantedStatus);
 
         $this->productResource->expects($this->never())->method('createProduct');

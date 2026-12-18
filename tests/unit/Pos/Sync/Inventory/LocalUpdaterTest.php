@@ -5,8 +5,9 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -21,6 +22,7 @@ use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(LocalUpdater::class)]
 class LocalUpdaterTest extends TestCase
 {
     use UpdaterTrait;

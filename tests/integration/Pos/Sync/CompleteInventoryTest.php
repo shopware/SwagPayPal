@@ -11,12 +11,16 @@ use Doctrine\DBAL\Connection;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -24,6 +28,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
 use Swag\PayPal\Pos\MessageQueue\Handler\Sync\InventorySyncHandler;
 use Swag\PayPal\Pos\MessageQueue\Manager\InventorySyncManager;
 use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
@@ -36,17 +41,12 @@ use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
 use Swag\PayPal\Pos\Sync\ProductSelection;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\ProductRepoMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\SalesChannelProductRepoMock;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -55,15 +55,18 @@ use Symfony\Component\Clock\NativeClock;
 #[Package('checkout')]
 class CompleteInventoryTest extends TestCase
 {
+    use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     public function testInventorySync(): void
     {
+        $context = Context::createDefaultContext();
+        /** @var EntityRepository<PosSalesChannelInventoryCollection> $inventoryRepository */
+        $inventoryRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_inventory.repository');
+        /** @var EntityRepository<ProductCollection> $productRepository */
+        $productRepository = $this->getContainer()->get('product.repository');
+        $salesChannelProductRepository = $this->getContainer()->get('sales_channel.product.repository');
         $inventoryResource = new InventoryResource(new PosClientFactoryMock());
-        $inventoryRepository = new PosInventoryRepoMock();
-        $productRepository = new ProductRepoMock();
-        $salesChannelProductRepository = new SalesChannelProductRepoMock();
 
         $inventoryContextFactory = new InventoryContextFactory(
             $inventoryResource,
@@ -88,8 +91,8 @@ class CompleteInventoryTest extends TestCase
         );
 
         $runService = new RunServiceMock(
-            new RunRepoMock(),
-            new RunLogRepoMock(),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
             $this->createMock(Connection::class),
             new Logger('test'),
             new NativeClock()
@@ -120,9 +123,7 @@ class CompleteInventoryTest extends TestCase
             )
         );
 
-        $context = Context::createDefaultContext();
-
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $productIds = [
             ConstantsForTesting::PRODUCT_A_ID,
@@ -145,72 +146,57 @@ class CompleteInventoryTest extends TestCase
          * E - changed both sides
          * G - disabled tracking online afterwards
          */
-        $productA = $productRepository->createMockEntity('productA', 2, 1, ConstantsForTesting::PRODUCT_A_ID);
-        $productA = SalesChannelProductEntity::createFrom($productA);
-        $productRepository->addMockEntity($productA);
-        $salesChannelProductRepository->addMockEntity($productA);
-        $productB = $productRepository->createMockEntity('productB', 2, 2, ConstantsForTesting::PRODUCT_B_ID);
-        $productB = SalesChannelProductEntity::createFrom($productB);
-        $productRepository->addMockEntity($productB);
-        $salesChannelProductRepository->addMockEntity($productB);
-        $productC = $productRepository->createMockEntity('productC', 3, 1, ConstantsForTesting::PRODUCT_C_ID);
-        $productC = SalesChannelProductEntity::createFrom($productC);
-        $productRepository->addMockEntity($productC);
-        $salesChannelProductRepository->addMockEntity($productC);
-        $productD = $productRepository->createMockEntity('productD', 3, 2, ConstantsForTesting::PRODUCT_D_ID);
-        $productD = SalesChannelProductEntity::createFrom($productD);
-        $productRepository->addMockEntity($productD);
-        $salesChannelProductRepository->addMockEntity($productD);
-        $productE = $productRepository->createMockEntity('productE', 3, 3, ConstantsForTesting::PRODUCT_E_ID);
-        $productE = SalesChannelProductEntity::createFrom($productE);
-        $productRepository->addMockEntity($productE);
-        $salesChannelProductRepository->addMockEntity($productE);
-        $productG = $productRepository->createMockEntity('productG', 3, 3, ConstantsForTesting::PRODUCT_G_ID);
-        $productG = SalesChannelProductEntity::createFrom($productG);
-        $productRepository->addMockEntity($productG);
-        $salesChannelProductRepository->addMockEntity($productG);
+        $this->createProduct(ConstantsForTesting::PRODUCT_A_ID, 'productA', 2, 1);
+        $this->createProduct(ConstantsForTesting::PRODUCT_B_ID, 'productB', 2, 2);
+        $this->createProduct(ConstantsForTesting::PRODUCT_C_ID, 'productC', 3, 1);
+        $this->createProduct(ConstantsForTesting::PRODUCT_D_ID, 'productD', 3, 2);
+        $this->createProduct(ConstantsForTesting::PRODUCT_E_ID, 'productE', 3, 3);
+        $this->createProduct(ConstantsForTesting::PRODUCT_G_ID, 'productG', 3, 3);
 
-        $inventoryRepository->createMockEntity($productA, TestDefaults::SALES_CHANNEL, 1);
-        $inventoryRepository->createMockEntity($productC, TestDefaults::SALES_CHANNEL, 1);
-        $inventoryRepository->createMockEntity($productD, TestDefaults::SALES_CHANNEL, 3);
-        $inventoryRepository->createMockEntity($productE, TestDefaults::SALES_CHANNEL, 4);
-        $inventoryRepository->createMockEntity($productG, TestDefaults::SALES_CHANNEL, 3);
+        $inventoryRepository->create([
+            $this->inventory(ConstantsForTesting::PRODUCT_A_ID, 1),
+            $this->inventory(ConstantsForTesting::PRODUCT_C_ID, 1),
+            $this->inventory(ConstantsForTesting::PRODUCT_D_ID, 3),
+            $this->inventory(ConstantsForTesting::PRODUCT_E_ID, 4),
+            $this->inventory(ConstantsForTesting::PRODUCT_G_ID, 3),
+        ], $context);
 
         $runId = $runService->startRun(TestDefaults::SALES_CHANNEL, 'inventory', [], $context);
         $messages = $inventorySyncManager->createMessages($salesChannel, $context, $runId);
         $messageDispatcher->bulkDispatch($messages, $runId);
         $messageBus->execute([$inventorySyncHandler]);
 
-        // product B added
-        static::assertSame(6, $inventoryRepository->search(new Criteria(), $context)->getTotal());
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('salesChannelId', TestDefaults::SALES_CHANNEL));
+        $inventoryStocks = [];
+        foreach ($inventoryRepository->search($criteria, $context)->getEntities() as $inventory) {
+            $inventoryStocks[$inventory->getProductId()] = $inventory->getStock();
+        }
 
-        // inventories saved correctly
-        $inventory = $inventoryRepository->filterByProduct($productA);
-        static::assertNotNull($inventory);
-        static::assertSame(1, $inventory->getStock());
-        $inventory = $inventoryRepository->filterByProduct($productB);
-        static::assertNotNull($inventory);
-        static::assertSame(2, $inventory->getStock());
-        $inventory = $inventoryRepository->filterByProduct($productC);
-        static::assertNotNull($inventory);
-        static::assertSame(0, $inventory->getStock());
-        $inventory = $inventoryRepository->filterByProduct($productD);
-        static::assertNotNull($inventory);
-        static::assertSame(2, $inventory->getStock());
-        $inventory = $inventoryRepository->filterByProduct($productE);
-        static::assertNotNull($inventory);
-        static::assertSame(2, $inventory->getStock());
-        $inventory = $inventoryRepository->filterByProduct($productG);
-        static::assertNotNull($inventory);
-        static::assertSame(3, $inventory->getStock());
+        // inventories saved correctly, product B added
+        static::assertEquals([
+            ConstantsForTesting::PRODUCT_A_ID => 1,
+            ConstantsForTesting::PRODUCT_B_ID => 2,
+            ConstantsForTesting::PRODUCT_C_ID => 0,
+            ConstantsForTesting::PRODUCT_D_ID => 2,
+            ConstantsForTesting::PRODUCT_E_ID => 2,
+            ConstantsForTesting::PRODUCT_G_ID => 3,
+        ], $inventoryStocks);
+
+        $productStocks = [];
+        foreach ($productRepository->search(new Criteria($productIds), $context)->getEntities() as $product) {
+            $productStocks[$product->getId()] = $product->getStock();
+        }
 
         // stock updated in product
-        static::assertSame(2, $productA->getStock());
-        static::assertSame(2, $productB->getStock());
-        static::assertSame(2, $productC->getStock());
-        static::assertSame(3, $productD->getStock());
-        static::assertSame(2, $productE->getStock());
-        static::assertSame(3, $productG->getStock());
+        static::assertEquals([
+            ConstantsForTesting::PRODUCT_A_ID => 2,
+            ConstantsForTesting::PRODUCT_B_ID => 2,
+            ConstantsForTesting::PRODUCT_C_ID => 2,
+            ConstantsForTesting::PRODUCT_D_ID => 3,
+            ConstantsForTesting::PRODUCT_E_ID => 2,
+            ConstantsForTesting::PRODUCT_G_ID => 3,
+        ], $productStocks);
 
         // inventory updated online
         static::assertTrue(ChangeBulkInventoryFixture::$called);
@@ -238,11 +224,43 @@ class CompleteInventoryTest extends TestCase
         );
 
         $messages = $inventorySyncManager->createMessages(
-            $this->getSalesChannel(Context::createDefaultContext()),
+            PosSalesChannelFactory::create(),
             Context::createDefaultContext(),
             Uuid::randomHex()
         );
 
         static::assertCount(0, $messages);
+    }
+
+    private function createProduct(string $id, string $number, int $stock, int $availableStock): void
+    {
+        $this->getContainer()->get('product.repository')->create([[
+            'id' => $id,
+            'productNumber' => $number,
+            'name' => $number,
+            'stock' => $stock,
+            'tax' => ['name' => 'tax', 'taxRate' => 19],
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10.0, 'net' => 10.0, 'linked' => false]],
+            'visibilities' => [['salesChannelId' => TestDefaults::SALES_CHANNEL, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+        ]], Context::createDefaultContext());
+
+        // availableStock is write-protected, it is stock minus open orders
+        $this->getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `product` SET `available_stock` = :availableStock WHERE `id` = :id',
+            ['availableStock' => $availableStock, 'id' => Uuid::fromHexToBytes($id)],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function inventory(string $productId, int $stock): array
+    {
+        return [
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'productId' => $productId,
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'stock' => $stock,
+        ];
     }
 }

@@ -5,12 +5,10 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 
 /**
  * @internal
@@ -18,9 +16,6 @@ use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 #[Package('checkout')]
 trait InventoryTrait
 {
-    use KernelTestBehaviour;
-    use SalesChannelTrait;
-
     /**
      * @var string[]
      */

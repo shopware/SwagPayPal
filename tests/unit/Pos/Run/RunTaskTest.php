@@ -5,15 +5,15 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Run;
+namespace Swag\PayPal\Test\Unit\Pos\Run;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
 use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
 use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
@@ -23,19 +23,21 @@ use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(AbstractTask::class)]
+#[CoversClass(CompleteTask::class)]
+#[CoversClass(ImageTask::class)]
+#[CoversClass(InventoryTask::class)]
+#[CoversClass(ProductTask::class)]
 class RunTaskTest extends TestCase
 {
-    use KernelTestBehaviour;
-    use SalesChannelTrait;
-
     private MessageBusMock $messageBus;
 
     private MockObject $runService;
@@ -124,7 +126,7 @@ class RunTaskTest extends TestCase
     {
         $context = Context::createDefaultContext();
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $task = $this->tasks[$taskName];
 
