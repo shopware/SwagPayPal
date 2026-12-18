@@ -7,6 +7,7 @@
     {{ parent() }}
 
     {# submitted by the button of the saved payment method, see `component_payment_method_description_paypal_vault`. Forms cannot be nested, and inside the payment method form the button would also be submitted by pressing Enter #}
+    {# @diagnostics vault #}
     {% block component_payment_form_paypal_vault_clear %}
         {# @var \Swag\PayPal\Storefront\Data\Struct\VaultData payPalVaultData #}
         {% set payPalVaultData = page.extensions[constant('Swag\\PayPal\\Storefront\\Data\\VaultSubscriber::VAULT_EXTENSION')] %}
@@ -38,6 +39,7 @@
 {% block component_payment_form_redirect %}
     {{ parent() }}
 
+    {# @diagnostics express_checkout_parameter #}
     {% block component_payment_form_redirect_paypal_express_parameter %}
         {% if app.request.query.has(constant('Swag\\PayPal\\Checkout\\Payment\\PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID')) %}
             <input type="hidden" name="redirectParameters[{{ constant('Swag\\PayPal\\Checkout\\Payment\\PayPalPaymentHandler::PAYPAL_EXPRESS_CHECKOUT_ID') }}]" value="1">

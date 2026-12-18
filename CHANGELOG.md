@@ -1,4 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Added the tab "Diagnostics" to the PayPal settings, which shows if a theme or another plugin hides the PayPal buttons by overriding their templates (shopware/SwagPayPal#1000)
 - Added the setting "Webhook URL" to the tab "Advanced" to register the webhook for the `APP_URL` instead of the URL of the Administration (shopware/SwagPayPal#997)
 - Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
 - Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
