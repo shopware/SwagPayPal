@@ -661,4 +661,36 @@ class SettingsSaverTest extends TestCase
 
         static::assertSame([], $this->getPayPalLogRecords());
     }
+
+    public function testSaveChecksTheWebhookForAChangedUrlSource(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookBefore')->willReturn([]);
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([new \RuntimeException('failed')]);
+
+        $information = $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+
+        static::assertSame(['failed'], $information->getWebhookErrors());
+    }
+
+    public function testSaveDoesNotCheckTheWebhookForAnUnchangedUrlSource(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'app_url' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookBefore');
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+
+        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
+    }
+
+    public function testSaveDoesNotCheckTheWebhookForTheUrlSourceOfASalesChannel(): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
+
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookBefore');
+        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+
+        $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url'], 'sales-channel-id');
+    }
 }

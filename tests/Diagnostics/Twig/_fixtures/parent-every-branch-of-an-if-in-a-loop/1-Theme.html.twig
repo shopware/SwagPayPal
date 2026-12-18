@@ -1,0 +1,5 @@
+{% sw_extends '@Storefront/storefront/page/checkout/confirm/index.html.twig' %}
+
+{% block page_checkout_confirm_form_submit %}
+    {% for i in items %}{% if a %}{{ parent() }}{% else %}{{ parent() }}{% endif %}{% endfor %}
+{% endblock %}
