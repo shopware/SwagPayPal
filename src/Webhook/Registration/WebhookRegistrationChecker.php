@@ -36,8 +36,7 @@ class WebhookRegistrationChecker
         ?string $salesChannelId,
         string $webhookIdKey = Settings::WEBHOOK_ID,
         string $executeTokenKey = Settings::WEBHOOK_EXECUTE_TOKEN,
-    ): WebhookRegistration
-    {
+    ): WebhookRegistration {
         if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
             return new WebhookRegistration(WebhookRegistrationStatus::Disabled);
         }

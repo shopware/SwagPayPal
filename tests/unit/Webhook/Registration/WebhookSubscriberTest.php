@@ -312,7 +312,7 @@ class WebhookSubscriberTest extends TestCase
                 $this->systemConfigService,
                 new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
                 $systemConfigRepository,
-                $this->createStub(WebhookServiceInterface::class),
+                static::createStub(WebhookServiceInterface::class),
                 new TestModeScope(),
             ),
             $this->requestStack,
