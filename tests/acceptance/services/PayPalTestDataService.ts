@@ -206,8 +206,7 @@ export class PayPalTestDataService extends TestDataService {
         const source = this.defaultSalesChannel;
         if (!source.typeId || !source.languageId || !source.currencyId || !source.paymentMethodId
           || !source.shippingMethodId || !source.countryId || !source.customerGroupId
-          || !source.navigationCategoryId
-        ) {
+          || !source.navigationCategoryId) {
             throw new Error('The default sales channel is missing the configuration needed to copy a storefront.');
         }
         const { uuid } = this.IdProvider.getIdPair();
