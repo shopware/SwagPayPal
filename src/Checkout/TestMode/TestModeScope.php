@@ -28,7 +28,7 @@ class TestModeScope implements ResetInterface
     /**
      * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
      */
-    public const ORDER_PROPERTY = 'isTest';
+    private const ORDER_PROPERTY = 'isTest';
 
     /**
      * @var list<bool>
