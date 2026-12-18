@@ -1,6 +1,7 @@
 import 'SwagPayPal/mixin/swag-paypal-notification.mixin';
 import 'SwagPayPal/mixin/swag-paypal-pos-catch-error.mixin';
 import 'SwagPayPal/mixin/swag-paypal-pos-log-label.mixin';
+import 'SwagPayPal/mixin/swag-paypal-diagnostics-check.mixin';
 
 import 'SwagPayPal/mixin/swag-paypal-settings.mixin';
 import 'SwagPayPal/mixin/swag-paypal-merchant-information.mixin';

@@ -21,9 +21,13 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEvents;
 use Shopware\Core\System\SystemConfig\Event\BeforeSystemConfigMultipleChangedEvent;
 use Shopware\Core\System\SystemConfig\Event\SystemConfigMultipleChangedEvent;
+use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -32,8 +36,10 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
@@ -274,6 +280,35 @@ class WebhookSubscriberTest extends TestCase
             ->checkWebhookAfter($event);
     }
 
+    public function testWritingTheUrlSourceDoesNotTouchTheWebhook(): void
+    {
+        $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID);
+
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->never())->method('deregisterWebhook');
+        $webhookService->expects($this->never())->method('registerWebhook');
+
+        /** @var StaticEntityRepository<SystemConfigCollection> $systemConfigRepository */
+        $systemConfigRepository = new StaticEntityRepository([new SystemConfigCollection()]);
+        $subscriber = new WebhookSubscriber(
+            new NullLogger(),
+            $this->systemConfigService,
+            $webhookService,
+            new WebhookSystemConfigHelper(
+                new NullLogger(),
+                $webhookService,
+                $this->systemConfigService,
+                new SettingsValidationService($this->systemConfigService, new NullLogger()),
+                $systemConfigRepository,
+            ),
+            $this->requestStack,
+        );
+
+        $config = [Settings::WEBHOOK_URL_SOURCE => 'administration'];
+        $subscriber->checkWebhookBefore(new BeforeSystemConfigMultipleChangedEvent($config, null));
+        $subscriber->checkWebhookAfter(new SystemConfigMultipleChangedEvent($config, null));
+    }
+
     public function testSubscribedEvents(): void
     {
         static::assertSame([
@@ -288,11 +323,15 @@ class WebhookSubscriberTest extends TestCase
      */
     private function createWebhookSubscriber(array $configuration): WebhookSubscriber
     {
+        $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
+        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $this->systemConfigService, '');
         $webhookService = new WebhookService(
-            new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock()),
+            $webhookResource,
             new WebhookRegistry([]),
             $this->systemConfigService,
-            $this->createMock(RouterInterface::class),
+            new WebhookRegistrationChecker($webhookResource, $this->systemConfigService, $urlBuilder),
+            $urlBuilder,
+            new CredentialsUtil($this->systemConfigService),
             new NullLogger(),
         );
 

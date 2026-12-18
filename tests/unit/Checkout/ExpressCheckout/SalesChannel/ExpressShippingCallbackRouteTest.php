@@ -137,7 +137,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         ];
 
         $callback = (new OrderShippingCallback())->assign($payload);
-        $request = new Request(request: $payload);
+        $request = Request::create('https://shop.example/store-api/paypal/express/shipping-callback/a/b', 'POST', $payload);
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $expection = new \RuntimeException('test');
@@ -177,7 +177,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         ];
 
         $callback = (new OrderShippingCallback())->assign($payload);
-        $request = new Request(request: $payload);
+        $request = Request::create('https://shop.example/store-api/paypal/express/shipping-callback/a/b', 'POST', $payload);
         $salesChannelContext = Generator::generateSalesChannelContext();
 
         $expection = ExpressShippingCallbackException::addressError($callback);

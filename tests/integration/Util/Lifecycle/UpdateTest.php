@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Integration\Util\Lifecycle;
 
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -52,6 +53,7 @@ use Swag\PayPal\Pos\Util\PosSalesChannelTrait;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry as PosWebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService as PosWebhookService;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\ServicesTrait;
@@ -70,10 +72,13 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\State\AgenticCommerceService;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
 use Swag\PayPal\Util\Lifecycle\Update;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -294,6 +299,28 @@ class UpdateTest extends TestCase
         yield 'installment banner logo type' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_LOGO_TYPE, 'alternative'];
         yield 'installment banner text color' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_COLOR, 'blue'];
         yield 'installment banner text size' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_SIZE, 16];
+        yield 'webhook url source' => ['10.10.1', '10.11.0', Settings::WEBHOOK_URL_SOURCE, 'app_url'];
+        yield 'log level' => ['10.10.1', '10.11.0', Settings::LOG_LEVEL, 0];
+    }
+
+    public function testUpdateTo10110SetsTheDefaultWebhookUrlSource(): void
+    {
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $systemConfig->delete(Settings::WEBHOOK_URL_SOURCE);
+
+        $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
+
+        static::assertSame('administration', $systemConfig->get(Settings::WEBHOOK_URL_SOURCE));
+    }
+
+    public function testUpdateTo10110SetsTheDefaultLogLevel(): void
+    {
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $systemConfig->delete(Settings::LOG_LEVEL);
+
+        $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
+
+        static::assertSame(Level::Warning->value, $systemConfig->get(Settings::LOG_LEVEL));
     }
 
     public function testUpdateSkipsNonNumericCurrentPluginVersion(): void
@@ -671,11 +698,16 @@ class UpdateTest extends TestCase
 
     private function createWebhookService(SystemConfigService $systemConfigService): WebhookService
     {
+        $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
+        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfigService, '');
+
         return new WebhookService(
-            new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock()),
+            $webhookResource,
             new WebhookRegistry([new DummyWebhook(new OrderTransactionRepoMock())]),
             $systemConfigService,
-            $this->createMock(RouterInterface::class),
+            new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
+            $urlBuilder,
+            new CredentialsUtil($systemConfigService),
             new NullLogger(),
         );
     }
