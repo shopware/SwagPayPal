@@ -5,6 +5,7 @@ import { RequestHelper } from '../helper/request.helper';
 interface SwagPayPalEligibilityOptions extends SwagPaypalBaseOptions {
     filteredPaymentMethods: string[];
     methodEligibilityUrl: string;
+    sepaActive: boolean;
 }
 
 export default class SwagPayPalEligibility extends SwagPaypalBase {
@@ -21,6 +22,11 @@ export default class SwagPayPalEligibility extends SwagPaypalBase {
          * The url to filter payment methods
          */
         methodEligibilityUrl: '',
+
+        /**
+         * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 has no eligibility check for SEPA
+         */
+        sepaActive: false,
     };
 
     /**
