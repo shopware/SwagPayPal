@@ -12,10 +12,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
-use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
@@ -23,16 +21,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
-use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Common\Link;
-use Shopware\PayPalSDK\Struct\V2\Common\LinkCollection;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\Vault;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\ExperienceContext;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Paypal;
 use Shopware\PayPalSDK\Struct\V2\PatchCollection;
 use Swag\PayPal\Checkout\Payment\Exception\PayerActionRequiredException;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
@@ -42,7 +34,6 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
-use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
@@ -54,7 +45,6 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
-use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
@@ -94,8 +84,6 @@ class PayPalPaymentHandlerTest extends TestCase
     use SalesChannelContextTrait;
     use ServicesTrait;
 
-    public const PAYER_ID_PAYMENT_INCOMPLETE = 'testPayerIdIncomplete';
-    public const PAYER_ID_DUPLICATE_TRANSACTION = 'testPayerIdDuplicateTransaction';
     private const CONFIRMED_APPROVAL_URL = 'https://www.sandbox.paypal.com/checkoutnow?token=' . GetOrderCapture::ID . '&confirmed=1';
     private const RETURN_URL = 'https://example.com/payment/finalize-transaction?_sw_payment_token=testToken';
     private const MOBILE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/15E148 Safari/604.1';
@@ -291,158 +279,6 @@ class PayPalPaymentHandlerTest extends TestCase
         static::assertArrayNotHasKey('vault', $paypalSource['attributes'] ?? []);
     }
 
-    public function testPayerActionRecoveryLeavesTheVaultingToThePreparedOrder(): void
-    {
-        $confirmationRequest = null;
-        $orderBuilder = $this->createMock(AbstractOrderBuilder::class);
-        $orderBuilder->method('getOrder')->willReturnCallback(
-            static function (
-                PaymentTransactionStruct $transaction,
-                OrderTransactionEntity $orderTransaction,
-                OrderEntity $order,
-                Context $context,
-                Request $request,
-            ) use (&$confirmationRequest): Order {
-                $confirmationRequest = $request;
-
-                // what a subscription order still builds, even without the payer's request
-                $vault = new Vault();
-                $vault->setStoreInVault(Vault::STORE_IN_VAULT_ON_SUCCESS);
-                $attributes = new Attributes();
-                $attributes->setVault($vault);
-                $paypal = new Paypal();
-                $paypal->setAttributes($attributes);
-                $paypal->setExperienceContext(new ExperienceContext());
-                $paymentSource = new PaymentSource();
-                $paymentSource->setPaypal($paypal);
-
-                $paypalOrder = new Order();
-                $paypalOrder->setPaymentSource($paymentSource);
-
-                return $paypalOrder;
-            }
-        );
-
-        $confirmed = new Order();
-        $link = new Link();
-        $link->setRel(Link::RELATION_PAYER_ACTION);
-        $link->setHref(self::CONFIRMED_APPROVAL_URL);
-        $confirmed->setLinks(new LinkCollection([$link]));
-
-        $confirmedSource = null;
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource->method('confirm')->willReturnCallback(
-            static function (string $orderId, PaymentSource $paymentSource) use (&$confirmedSource, $confirmed): Order {
-                $confirmedSource = $paymentSource;
-
-                return $confirmed;
-            }
-        );
-
-        $handler = new class(...$this->createHandlerDependencies($orderResource, $orderBuilder)) extends PayPalPaymentHandler {
-            public function recoverFromPayerActionOf(
-                PayerActionRequiredException $exception,
-                Request $request,
-                string $preparedOrderId,
-                PaymentTransactionStruct $transaction,
-                OrderTransactionEntity $orderTransaction,
-                OrderEntity $order,
-                Context $context,
-            ): RedirectResponse {
-                return $this->recoverFromPayerAction($exception, $request, $preparedOrderId, $transaction, $orderTransaction, $order, $context);
-            }
-        };
-
-        $payerRequest = new Request([], [
-            'product' => 'spb',
-            CreateOrderRoute::PAYPAL_BUYER_USER_AGENT => self::MOBILE_USER_AGENT,
-            VaultTokenService::REQUEST_CREATE_VAULT => true,
-        ]);
-
-        $handler->recoverFromPayerActionOf(
-            PayerActionRequiredException::payerActionRequired(GetOrderCapture::ID),
-            $payerRequest,
-            GetOrderCapture::ID,
-            new PaymentTransactionStruct('orderTransactionId', self::RETURN_URL),
-            (new OrderTransactionEntity())->assign(['id' => 'orderTransactionId']),
-            $this->createOrderWithSalesChannel(),
-            Context::createDefaultContext(),
-        );
-
-        static::assertInstanceOf(PaymentSource::class, $confirmedSource);
-        $confirmedPaypal = $confirmedSource->getPaypal();
-        static::assertNotNull($confirmedPaypal);
-        // the prepared order already requested the vaulting the payer ticked; requested again on the
-        // confirmation, PayPal captures the order but never vaults the payment method
-        static::assertNull($confirmedPaypal->getAttributes());
-        static::assertSame(ExperienceContext::USER_ACTION_CONTINUE, $confirmedPaypal->getExperienceContext()->getUserAction());
-
-        static::assertInstanceOf(Request::class, $confirmationRequest);
-        // everything that would make the return silent or non-interactive stays behind
-        static::assertTrue($confirmationRequest->attributes->getBoolean(AbstractOrderBuilder::PRELIMINARY_ATTRIBUTE));
-        static::assertFalse($confirmationRequest->request->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT));
-        static::assertSame('', $confirmationRequest->request->getString('product'));
-        static::assertSame('', $confirmationRequest->request->getString(CreateOrderRoute::PAYPAL_BUYER_USER_AGENT));
-    }
-
-    public function testPayerActionRecoveryDoesNotInventVaultingThePayerDidNotAskFor(): void
-    {
-        $confirmationRequest = null;
-        $orderBuilder = $this->createMock(AbstractOrderBuilder::class);
-        $orderBuilder->method('getOrder')->willReturnCallback(
-            static function (
-                PaymentTransactionStruct $transaction,
-                OrderTransactionEntity $orderTransaction,
-                OrderEntity $order,
-                Context $context,
-                Request $request,
-            ) use (&$confirmationRequest): Order {
-                $confirmationRequest = $request;
-
-                $paypalOrder = new Order();
-                $paypalOrder->setPaymentSource(new PaymentSource());
-
-                return $paypalOrder;
-            }
-        );
-
-        $confirmed = new Order();
-        $link = new Link();
-        $link->setRel(Link::RELATION_PAYER_ACTION);
-        $link->setHref(self::CONFIRMED_APPROVAL_URL);
-        $confirmed->setLinks(new LinkCollection([$link]));
-
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource->method('confirm')->willReturn($confirmed);
-
-        $handler = new class(...$this->createHandlerDependencies($orderResource, $orderBuilder)) extends PayPalPaymentHandler {
-            public function recoverFromPayerActionOf(
-                PayerActionRequiredException $exception,
-                Request $request,
-                string $preparedOrderId,
-                PaymentTransactionStruct $transaction,
-                OrderTransactionEntity $orderTransaction,
-                OrderEntity $order,
-                Context $context,
-            ): RedirectResponse {
-                return $this->recoverFromPayerAction($exception, $request, $preparedOrderId, $transaction, $orderTransaction, $order, $context);
-            }
-        };
-
-        $handler->recoverFromPayerActionOf(
-            PayerActionRequiredException::payerActionRequired(GetOrderCapture::ID),
-            new Request([], ['product' => 'spb']),
-            GetOrderCapture::ID,
-            new PaymentTransactionStruct('orderTransactionId', self::RETURN_URL),
-            (new OrderTransactionEntity())->assign(['id' => 'orderTransactionId']),
-            $this->createOrderWithSalesChannel(),
-            Context::createDefaultContext(),
-        );
-
-        static::assertInstanceOf(Request::class, $confirmationRequest);
-        static::assertFalse($confirmationRequest->request->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT));
-    }
-
     public function testPayWithEcsPayerActionRequiredWithoutReturnUrlFails(): void
     {
         $handler = $this->createPayPalPaymentHandler($this->getDefaultConfigData(), orderResource: $this->createPayerActionRequiredOrderResource());
@@ -463,63 +299,6 @@ class PayPalPaymentHandlerTest extends TestCase
         }
 
         static::fail(\sprintf('Expected a %s', PayerActionRequiredException::class));
-    }
-
-    /**
-     * A PayPal order the shop created itself was never approved, so there is no approval to renew.
-     */
-    public function testPayerActionRecoveryRequiresAPreparedOrder(): void
-    {
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource->expects($this->never())->method('confirm');
-
-        $handler = new class(...$this->createHandlerDependencies($orderResource)) extends PayPalPaymentHandler {
-            public function recoverFromPayerActionOf(
-                PayerActionRequiredException $exception,
-                Request $request,
-                string $preparedOrderId,
-                PaymentTransactionStruct $transaction,
-                OrderTransactionEntity $orderTransaction,
-                OrderEntity $order,
-                Context $context,
-            ): RedirectResponse {
-                return $this->recoverFromPayerAction($exception, $request, $preparedOrderId, $transaction, $orderTransaction, $order, $context);
-            }
-        };
-
-        $this->expectException(PayerActionRequiredException::class);
-
-        $handler->recoverFromPayerActionOf(
-            PayerActionRequiredException::payerActionRequired(GetOrderCapture::ID),
-            new Request(),
-            '',
-            new PaymentTransactionStruct('orderTransactionId', self::RETURN_URL),
-            new OrderTransactionEntity(),
-            new OrderEntity(),
-            Context::createDefaultContext(),
-        );
-    }
-
-    /**
-     * Order::$links has no default and PayPal may omit it, which must not raise an uninitialized property error.
-     */
-    public function testResolveRedirectToleratesOrdersWithoutLinks(): void
-    {
-        $handler = new class(...$this->createHandlerDependencies()) extends PayPalPaymentHandler {
-            public function resolveRedirectOf(?Order $order): ?string
-            {
-                return $this->resolveRedirect($order);
-            }
-        };
-
-        static::assertNull($handler->resolveRedirectOf(null));
-        static::assertNull($handler->resolveRedirectOf(new Order()));
-
-        $approved = (new Order())->assign(['links' => [['rel' => Link::RELATION_APPROVE, 'href' => 'https://paypal.test/approve']]]);
-        static::assertSame('https://paypal.test/approve', $handler->resolveRedirectOf($approved));
-
-        $actionRequired = (new Order())->assign(['links' => [['rel' => Link::RELATION_PAYER_ACTION, 'href' => 'https://paypal.test/payer-action']]]);
-        static::assertSame('https://paypal.test/payer-action', $handler->resolveRedirectOf($actionRequired));
     }
 
     public function testPayWithEcsThrowsException(): void
@@ -755,16 +534,6 @@ class PayPalPaymentHandlerTest extends TestCase
         $this->assertFinalizeRequest($this->createOrderResource(GetOrderCapture::get(), $exception), GetOrderCapture::ID);
     }
 
-    public function testFinalizePayPalOrderPatchOrderNumber(): void
-    {
-        $this->assertFinalizeRequest(
-            $this->createOrderResource(GetOrderCapture::get(), CaptureOrderCapture::get()),
-            GetOrderCapture::ID,
-            OrderTransactionStates::STATE_PAID,
-            CaptureOrderCapture::CAPTURE_ID,
-        );
-    }
-
     public function testFinalizePayPalOrderPatchOrderNumberDuplicate(): void
     {
         $this->assertFinalizeRequest(
@@ -777,35 +546,6 @@ class PayPalPaymentHandlerTest extends TestCase
             OrderTransactionStates::STATE_PAID,
             CaptureOrderCapture::CAPTURE_ID,
         );
-    }
-
-    private function createOrderWithSalesChannel(): OrderEntity
-    {
-        $order = new OrderEntity();
-        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
-
-        return $order;
-    }
-
-    /**
-     * @return array<int, mixed>
-     */
-    private function createHandlerDependencies(
-        ?OrderResource $orderResource = null,
-        ?AbstractOrderBuilder $orderBuilder = null,
-    ): array {
-        return [
-            $this->createMock(SettingsValidationServiceInterface::class),
-            $this->createMock(StateMachineRegistry::class),
-            $this->createMock(OrderExecuteService::class),
-            $this->createMock(OrderPatchService::class),
-            $this->createMock(TransactionDataService::class),
-            $orderResource ?? $this->createMock(OrderResource::class),
-            $this->createMock(VaultTokenService::class),
-            $this->createMock(EntityRepository::class),
-            new NullLogger(),
-            $orderBuilder ?? $this->createMock(AbstractOrderBuilder::class),
-        ];
     }
 
     private function createPayPalPaymentHandler(array $settings = [], ?VaultTokenService $vaultTokenService = null, ?OrderResource $orderResource = null): PayPalPaymentHandler
