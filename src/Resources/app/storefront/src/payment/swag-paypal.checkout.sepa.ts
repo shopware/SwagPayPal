@@ -12,13 +12,6 @@ export default class SwagPaypalCheckoutSepa extends SwagPaypalCheckout<'sepa'> {
     }
 
     /**
-     * Availability is limited to German billing addresses by the payment method's availability rule
-     */
-    protected get sandboxBuyerCountry(): string {
-        return 'DE';
-    }
-
-    /**
      * SEPA has no eligibility check in SDK v6
      */
     protected checkFundingEligiblity(): Promise<void> {
