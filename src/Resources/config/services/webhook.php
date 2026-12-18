@@ -15,6 +15,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
@@ -28,8 +29,10 @@ use Swag\PayPal\Webhook\Handler\SaleDenied;
 use Swag\PayPal\Webhook\Handler\SaleRefunded;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenCreated;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenDeleted;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\CertificateRetriever;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
@@ -38,6 +41,7 @@ use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
@@ -52,6 +56,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('system_config.repository'),
             service(SystemConfigService::class),
             service(WebhookSignatureValidator::class),
+            service(WebhookUrlBuilder::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -74,7 +79,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookResource::class),
             service(WebhookRegistry::class),
             service(SystemConfigService::class),
-            service('router'),
+            service(WebhookRegistrationChecker::class),
+            service(WebhookUrlBuilder::class),
+            service(CredentialsUtil::class),
             service('monolog.logger.paypal'),
         ]);
 
@@ -170,12 +177,28 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('swag.paypal.webhook.handler');
 
     // registration
+    $services->set(WebhookUrlBuilder::class)
+        ->args([
+            service('router'),
+            service('request_stack'),
+            service(SystemConfigService::class),
+            env('APP_URL')->default('')->string(),
+        ]);
+
+    $services->set(WebhookRegistrationChecker::class)
+        ->args([
+            service(WebhookResource::class),
+            service(SystemConfigService::class),
+            service(WebhookUrlBuilder::class),
+        ]);
+
     $services->set(WebhookSystemConfigHelper::class)
         ->args([
             service('monolog.logger.paypal'),
             service(WebhookService::class),
             service(SystemConfigService::class),
             service(SettingsValidationService::class),
+            service('system_config.repository'),
         ]);
 
     $services->set(WebhookSubscriber::class)

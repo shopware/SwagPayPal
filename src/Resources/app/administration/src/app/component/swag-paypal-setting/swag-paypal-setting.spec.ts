@@ -384,4 +384,48 @@ describe('swag-paypal-setting', () => {
 
         expect(inheritSwitch.exists()).toBe(false);
     });
+
+    it('should show and change the value of all Sales Channels while a Sales Channel is selected', async () => {
+        const options = INTENTS.map((intent) => ({ value: intent, label: intent }));
+        store.setConfig(null, { 'SwagPayPal.settings.intent': 'CAPTURE' });
+        store.setConfig('some-sales-channel', { 'SwagPayPal.settings.intent': 'AUTHORIZE' });
+        store.salesChannel = 'some-sales-channel';
+
+        const wrapper = await createWrapper(
+            { path: 'SwagPayPal.settings.intent', options, global: true },
+            {
+                'swag-paypal-setting.label.intent': 'Intent',
+                'swag-paypal-setting.helpText.intent.CAPTURE': 'Help text of the global value',
+            },
+        );
+        const field = wrapper.findComponent<VueComponent>('.sw-single-select');
+
+        expect(wrapper.findComponent('.sw-inheritance-switch').exists()).toBe(false);
+        expect(field.vm.value).toBe('CAPTURE');
+        expect(field.vm.$attrs.disabled).toBe(false);
+        expect(wrapper.vm.helpText).toBe('Help text of the global value');
+
+        wrapper.findComponent<typeof SwagPayPalSetting>('.sw-single-select').vm.$emit('update:value', 'AUTHORIZE');
+        await wrapper.vm.$nextTick();
+
+        expect(field.vm.value).toBe('AUTHORIZE');
+        expect(store.allConfigs).toEqual({
+            null: { 'SwagPayPal.settings.intent': 'AUTHORIZE' },
+            'some-sales-channel': { 'SwagPayPal.settings.intent': 'AUTHORIZE' },
+        });
+        expect(wrapper.emitted('update:value')).toEqual([['AUTHORIZE']]);
+    });
+
+    it('should disable a setting of all Sales Channels only until their settings are loaded', async () => {
+        store.salesChannel = 'loading-sales-channel';
+
+        const wrapper = await createWrapper({ path: 'SwagPayPal.settings.clientId', global: true });
+
+        expect(wrapper.vm.disabled).toBe(true);
+
+        store.setConfig(null, {});
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.vm.disabled).toBe(false);
+    });
 });
