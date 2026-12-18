@@ -43,10 +43,6 @@ class TestModeScopeTest extends TestCase
     {
         static::assertTrue(TestModeScope::isTestOrder(TestOrderFactory::createOrder()));
         static::assertFalse(TestModeScope::isTestOrder(TestOrderFactory::createOrder(false)));
-    }
-
-    public function testOrderWithoutTestFlagIsNoTestOrder(): void
-    {
         // as on core versions before test orders
         static::assertFalse(TestModeScope::isTestOrder(new OrderEntity()));
     }

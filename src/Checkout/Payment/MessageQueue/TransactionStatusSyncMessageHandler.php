@@ -91,7 +91,8 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
-            $order = $this->fetchPayPalOrder($transaction, $message->getPayPalOrderId(), $message->getSalesChannelId());
+            // a test order is synced from the sandbox
+            $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId()));
 
             // Set the resource ID for the transaction
             $this->transactionDataService->setResourceId($order, $message->getTransactionId(), $context);
@@ -143,13 +144,5 @@ class TransactionStatusSyncMessageHandler
                 Log::context(...$logContext, code: LogCode::STATUS_SYNC_REQUEST_FAILED, exception: $e),
             );
         }
-    }
-
-    /**
-     * A test order is synced from the sandbox
-     */
-    private function fetchPayPalOrder(OrderTransactionEntity $transaction, string $paypalOrderId, string $salesChannelId): Order
-    {
-        return $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
     }
 }

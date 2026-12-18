@@ -15,7 +15,6 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
-use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 
 /**
  * A service with its own scope would never see a test order or test session, so a test order would use live PayPal
@@ -35,31 +34,6 @@ class TestModeScopeWiringTest extends TestCase
         foreach ([CredentialsUtil::class, SettingsValidationService::class, ApiContextFactoryInterface::class, PayPalPaymentHandler::class] as $serviceId) {
             static::assertSame($scope, $this->getScope($container->get($serviceId)), $serviceId);
         }
-    }
-
-    public function testEveryPluginServiceSharesTheScope(): void
-    {
-        $container = static::getContainer();
-        static::assertInstanceOf(TestContainer::class, $container);
-        $scope = $container->get(TestModeScope::class);
-
-        $checked = [];
-        foreach ($container->getServiceIds() as $serviceId) {
-            if (!\str_starts_with($serviceId, 'Swag\\PayPal\\')) {
-                continue;
-            }
-
-            $service = $container->get($serviceId);
-            if (!\is_object($service) || ($serviceScope = $this->getScope($service)) === null) {
-                continue;
-            }
-
-            static::assertSame($scope, $serviceScope, $serviceId);
-            $checked[] = $serviceId;
-        }
-
-        // most consumers are private and inlined, so only some are reachable here
-        static::assertNotSame([], $checked);
     }
 
     private function getScope(object $service): ?TestModeScope

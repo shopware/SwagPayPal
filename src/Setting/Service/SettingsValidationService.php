@@ -56,8 +56,8 @@ class SettingsValidationService implements SettingsValidationServiceInterface
         $exception = new PayPalSettingsInvalidException($missingSetting);
 
         $this->logger->debug('PayPal settings are incomplete: {missingSetting} is missing', Log::context(
-            salesChannelId: $salesChannelId,
             missingSetting: $missingSetting,
+            salesChannelId: $salesChannelId,
             testMode: $testMode,
             exception: $exception,
         ));
