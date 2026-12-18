@@ -7,6 +7,9 @@ const STATUS_WEBHOOK_INVALID = 'invalid';
 const STATUS_WEBHOOK_VALID = 'valid';
 const STATUS_WEBHOOK_DISABLED = 'disabled';
 
+type UrlSources = PayPal.Api.Operations<'getWebhookStatus'>['urlSources'];
+type UrlSourceOption = { value: UrlSources[number]['source']; label: string; disabled?: boolean };
+
 export default Shopware.Component.wrapComponentConfig({
     template,
 
@@ -22,10 +25,14 @@ export default Shopware.Component.wrapComponentConfig({
 
     data(): {
         allWebhookStatus: Record<string, string | undefined>;
+        urlSources: UrlSources;
+        failedSalesChannels: Record<string, boolean>;
         status: 'none' | 'fetching' | 'refreshing';
     } {
         return {
             allWebhookStatus: {},
+            urlSources: [],
+            failedSalesChannels: {},
             status: 'none',
         };
     },
@@ -39,8 +46,30 @@ export default Shopware.Component.wrapComponentConfig({
             return this.allWebhookStatus[String(this.settingsStore.salesChannel)];
         },
 
+        urlSourceOptions(): UrlSourceOption[] {
+            const options: UrlSourceOption[] = this.urlSources.map(({ source, host }) => ({
+                value: source,
+                label: this.$t(`swag-paypal-settings.webhook.urlSource.${source}`, { host }),
+            }));
+
+            if (!this.urlSources.some(({ source }) => source === 'app_url')) {
+                options.push({
+                    value: 'app_url',
+                    label: this.$t('swag-paypal-settings.webhook.urlSource.app_url_missing'),
+                    disabled: true,
+                });
+            }
+
+            return options;
+        },
+
         webhookStatusLabel() {
-            return this.$t(`swag-paypal-settings.webhook.status.${this.webhookStatus || 'unknown'}`);
+            if (this.webhookStatus) {
+                return this.$t(`swag-paypal-settings.webhook.status.${this.webhookStatus}`);
+            }
+
+            // unknown while fetching, unchecked once fetching ended without a status
+            return this.$t(`swag-paypal-settings.webhook.status.${this.status === 'fetching' ? 'loading' : 'unknown'}`);
         },
 
         webhookStatusVariant(): 'danger' | 'warning' | 'success' | 'neutral' {
@@ -90,7 +119,8 @@ export default Shopware.Component.wrapComponentConfig({
         settingsStoreSavingSettings: {
             handler(savingSettings) {
                 if (savingSettings === 'success') {
-                    delete this.allWebhookStatus[String(this.settingsStore.salesChannel)];
+                    // the webhook URL moves the webhooks of all Sales Channels
+                    this.forgetWebhookStatus();
                     this.fetchWebhookStatus(this.settingsStore.salesChannel);
                 }
             },
@@ -99,7 +129,8 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         fetchWebhookStatus(salesChannelId: string | null) {
-            if (this.webhookStatus) {
+            // remembered, so selecting the Sales Channel again doesn't fetch and notify again
+            if (this.webhookStatus || this.failedSalesChannels[String(salesChannelId)]) {
                 return;
             }
 
@@ -108,9 +139,13 @@ export default Shopware.Component.wrapComponentConfig({
             this.SwagPayPalWebhookService.status(salesChannelId)
                 .then((response) => {
                     this.allWebhookStatus[String(salesChannelId)] = response.result;
+                    this.urlSources = response.urlSources ?? [];
                     this.status = 'none';
                 })
                 .catch((errorResponse: PayPal.ServiceError) => {
+                    this.failedSalesChannels[String(salesChannelId)] = true;
+                    this.status = 'none';
+
                     this.createNotificationError({
                         title: this.$t('swag-paypal.notifications.webhook.title'),
                         message: this.$t('swag-paypal.notifications.webhook.errorMessage', {
@@ -118,6 +153,11 @@ export default Shopware.Component.wrapComponentConfig({
                         }),
                     });
                 });
+        },
+
+        forgetWebhookStatus() {
+            this.allWebhookStatus = {};
+            this.failedSalesChannels = {};
         },
 
         async onRefreshWebhook() {
@@ -136,7 +176,8 @@ export default Shopware.Component.wrapComponentConfig({
 
             this.status = 'none';
 
-            delete this.allWebhookStatus[String(this.settingsStore.salesChannel)];
+            // Sales Channels share the webhook they inherit
+            this.forgetWebhookStatus();
             this.fetchWebhookStatus(this.settingsStore.salesChannel);
         },
     },

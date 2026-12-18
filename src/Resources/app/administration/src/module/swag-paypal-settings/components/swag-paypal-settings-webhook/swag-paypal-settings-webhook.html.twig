@@ -26,6 +26,15 @@
             {{ $t('swag-paypal-settings.webhook.info') }}
         </span>
 
+        <swag-paypal-setting
+            v-if="urlSources.length > 0"
+            class="swag-paypal-settings-webhook__url-source"
+            path="SwagPayPal.settings.webhookUrlSource"
+            global
+            :label="$t('swag-paypal-settings.webhook.labelUrlSource')"
+            :options="urlSourceOptions"
+        />
+
         <mt-button
             v-tooltip="refreshTooltip"
             class="swag-paypal-settings-webhook__refresh-button"
