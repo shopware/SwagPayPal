@@ -65,7 +65,6 @@ use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateProductFixture;
@@ -73,6 +72,7 @@ use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\UpdateProductFixture;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -83,7 +83,6 @@ class CompleteProductTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     private const MEDIA_UPLOADED_URL = 'https://via.placeholder.com/500x500';
     private const MEDIA_A_ID = 'd7f9cc539a9c463ab95f15884872aad7';
@@ -208,7 +207,7 @@ class CompleteProductTest extends TestCase
         );
 
         $context = Context::createDefaultContext();
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
         $currency = $salesChannel->getCurrency();
         static::assertNotNull($currency);
         $mediaCId = Uuid::randomHex();

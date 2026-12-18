@@ -42,11 +42,11 @@ use Swag\PayPal\Pos\Webhook\Handler\InventoryChangedHandler;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\RouterInterface;
@@ -58,7 +58,6 @@ use Symfony\Component\Routing\RouterInterface;
 class InventoryChangedTest extends TestCase
 {
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     public function testInventoryChanged(): void
     {
@@ -114,7 +113,7 @@ class InventoryChangedTest extends TestCase
             true,
         );
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([$inventoryChangedHandler]));
         $salesChannelRepository = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition());
@@ -185,7 +184,7 @@ class InventoryChangedTest extends TestCase
             false,
         );
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([$inventoryChangedHandler]));
         $salesChannelRepository = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition());

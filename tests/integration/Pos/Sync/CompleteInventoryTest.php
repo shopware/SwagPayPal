@@ -41,12 +41,12 @@ use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
 use Swag\PayPal\Pos\Sync\ProductSelection;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -57,7 +57,6 @@ class CompleteInventoryTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     public function testInventorySync(): void
     {
@@ -124,7 +123,7 @@ class CompleteInventoryTest extends TestCase
             )
         );
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $productIds = [
             ConstantsForTesting::PRODUCT_A_ID,
@@ -225,7 +224,7 @@ class CompleteInventoryTest extends TestCase
         );
 
         $messages = $inventorySyncManager->createMessages(
-            $this->getSalesChannel(Context::createDefaultContext()),
+            PosSalesChannelFactory::create(),
             Context::createDefaultContext(),
             Uuid::randomHex()
         );

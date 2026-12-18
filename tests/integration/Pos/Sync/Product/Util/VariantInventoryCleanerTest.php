@@ -23,8 +23,8 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollecti
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
@@ -33,7 +33,6 @@ use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 class VariantInventoryCleanerTest extends TestCase
 {
     use IntegrationTestBehaviour;
-    use SalesChannelTrait;
 
     public static function dataProviderSentVariants(): \Generator
     {
@@ -63,7 +62,7 @@ class VariantInventoryCleanerTest extends TestCase
             ],
         ]], $context);
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
         /** @var EntityRepository<PosSalesChannelInventoryCollection> $inventoryRepository */
         $inventoryRepository = static::getContainer()->get('swag_paypal_pos_sales_channel_inventory.repository');
         $inventoryRepository->create(\array_map(static fn (string $productId) => [

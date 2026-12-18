@@ -31,8 +31,8 @@ use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
 use Swag\PayPal\Pos\MessageQueue\MessageHydrator;
 use Swag\PayPal\Pos\Run\RunService;
 use Swag\PayPal\Pos\Run\Task\CompleteTask;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -42,7 +42,6 @@ use Symfony\Component\Clock\NativeClock;
 class SyncManagerTest extends TestCase
 {
     use IntegrationTestBehaviour;
-    use SalesChannelTrait;
 
     private Context $context;
 
@@ -66,7 +65,7 @@ class SyncManagerTest extends TestCase
         $this->task = new CompleteTask($messageDispatcher, $this->runService);
 
         $this->context = Context::createDefaultContext();
-        $this->salesChannel = $this->getSalesChannel($this->context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $imageSyncer = $this->createMock(ImageSyncManager::class);
         $imageSyncer

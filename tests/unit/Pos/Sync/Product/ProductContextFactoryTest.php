@@ -5,9 +5,11 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Product;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Context;
@@ -24,12 +26,14 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductDefinition
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductEntity;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Context\ProductContextFactory;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class ProductContextFactoryTest extends AbstractTestProductSync
+#[CoversClass(ProductContextFactory::class)]
+class ProductContextFactoryTest extends TestCase
 {
     private const IMAGE_MEDIA_ID_EXISTING = 'existingMediaId';
     private const IMAGE_MEDIA_ID_NEW = 'newMediaId';
@@ -68,7 +72,7 @@ class ProductContextFactoryTest extends AbstractTestProductSync
             $posProductCollection->add($entity);
         }
 
-        $productContext = new ProductContext($this->getSalesChannel($context), $posProductCollection, new PosSalesChannelMediaCollection(), $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), $posProductCollection, new PosSalesChannelMediaCollection(), $context);
 
         $product = new Product();
         $product->setName($newName);
@@ -128,7 +132,7 @@ class ProductContextFactoryTest extends AbstractTestProductSync
         $posMediaRepository = new StaticEntityRepository([], new PosSalesChannelMediaDefinition());
         $productContextFactory = new ProductContextFactory($posProductRepository, $posMediaRepository);
 
-        $productContext = new ProductContext($this->getSalesChannel($context), new PosSalesChannelProductCollection(), new PosSalesChannelMediaCollection(), $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), new PosSalesChannelProductCollection(), new PosSalesChannelMediaCollection(), $context);
 
         $productEntity = $this->createProductEntity();
         $convertedProductOriginal = new Product();
@@ -180,7 +184,7 @@ class ProductContextFactoryTest extends AbstractTestProductSync
         $posMedia->setSalesChannelId(TestDefaults::SALES_CHANNEL);
         $posMedia->setUniqueIdentifier(Uuid::randomHex());
         $posMediaCollection = new PosSalesChannelMediaCollection([$posMedia]);
-        $productContext = new ProductContext($this->getSalesChannel($context), new PosSalesChannelProductCollection(), $posMediaCollection, $context);
+        $productContext = new ProductContext(PosSalesChannelFactory::create(), new PosSalesChannelProductCollection(), $posMediaCollection, $context);
 
         return $productContext;
     }

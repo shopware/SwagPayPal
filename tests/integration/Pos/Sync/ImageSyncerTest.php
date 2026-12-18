@@ -43,10 +43,10 @@ use Swag\PayPal\Pos\MessageQueue\MessageHydrator;
 use Swag\PayPal\Pos\Resource\ImageResource;
 use Swag\PayPal\Pos\Sync\ImageSyncer;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -57,7 +57,6 @@ class ImageSyncerTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     private const DOMAIN_URL = 'https://some.shopware.domain';
     private const INVALID_MIME_TYPE = 'video/mp4';
@@ -119,7 +118,7 @@ class ImageSyncerTest extends TestCase
 
         $imageSyncManager = new ImageSyncManager($messageDispatcher, $mediaRepository, $imageSyncer);
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
         $posSalesChannel = $salesChannel->getExtensionOfType(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, PosSalesChannelEntity::class);
         static::assertNotNull($posSalesChannel);
         $posSalesChannel->setMediaDomain($mediaDomain);
@@ -175,7 +174,7 @@ class ImageSyncerTest extends TestCase
 
         $imageSyncManager = new ImageSyncManager($messageDispatcher, new StaticEntityRepository([]), $imageSyncer);
 
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
         $posSalesChannel = $salesChannel->getExtensionOfType(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, PosSalesChannelEntity::class);
         static::assertNotNull($posSalesChannel);
         $posSalesChannel->setMediaDomain(null);

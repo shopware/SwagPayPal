@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
 
 use Monolog\Level;
+use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
 use Shopware\Core\Defaults;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -26,14 +28,16 @@ use Swag\PayPal\Pos\Sync\Context\ProductContextFactory;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class ProductSelectionTest extends AbstractTestProductSync
+class ProductSelectionTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private SalesChannelEntity $salesChannel;
 
@@ -43,7 +47,7 @@ class ProductSelectionTest extends AbstractTestProductSync
     {
         $context = Context::createDefaultContext();
 
-        $this->salesChannel = $this->getSalesChannel($context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $productContext = new ProductContextMock($this->salesChannel, $context);
         $productContextFactory = $this->createMock(ProductContextFactory::class);

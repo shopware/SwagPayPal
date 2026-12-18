@@ -5,9 +5,11 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Product;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -19,12 +21,14 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductEntity;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Product\DeletedUpdater;
 use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class DeletedUpdaterTest extends AbstractTestProductSync
+#[CoversClass(DeletedUpdater::class)]
+class DeletedUpdaterTest extends TestCase
 {
     private ProductContextMock $productContext;
 
@@ -43,7 +47,7 @@ class DeletedUpdaterTest extends AbstractTestProductSync
     protected function setUp(): void
     {
         $context = Context::createDefaultContext();
-        $salesChannel = $this->getSalesChannel($context);
+        $salesChannel = PosSalesChannelFactory::create();
 
         $this->posProductEntity = new PosSalesChannelProductEntity();
         $this->posProductEntity->setSalesChannelId($salesChannel->getId());

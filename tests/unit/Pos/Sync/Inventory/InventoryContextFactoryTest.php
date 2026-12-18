@@ -5,12 +5,12 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -24,11 +24,13 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryDefiniti
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
+#[CoversClass(InventoryContextFactory::class)]
 class InventoryContextFactoryTest extends TestCase
 {
     use InventoryTrait;
@@ -46,9 +48,7 @@ class InventoryContextFactoryTest extends TestCase
 
     protected function setUp(): void
     {
-        $context = Context::createDefaultContext();
-
-        $this->salesChannel = $this->getSalesChannel($context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
 

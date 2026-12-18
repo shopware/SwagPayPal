@@ -30,13 +30,13 @@ use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\TestMessageFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookRegisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUnregisterFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -50,7 +50,6 @@ class WebhookControllerTest extends TestCase
 {
     use KernelTestBehaviour;
     use PosSalesChannelTrait;
-    use SalesChannelTrait;
 
     private const INVALID_EVENT_NAME = 'ThisIsNotAnEvent';
 
@@ -71,7 +70,7 @@ class WebhookControllerTest extends TestCase
     {
         $this->context = Context::createDefaultContext();
 
-        $this->salesChannel = $this->getSalesChannel($this->context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $webhookRegistry = new WebhookRegistry(new \ArrayObject([]));
         $this->salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());

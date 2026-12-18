@@ -1,18 +1,17 @@
-<?php
-declare(strict_types=1);
+<?php declare(strict_types=1);
 /*
  * (c) shopware AG <info@shopware.com>
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Helper;
+namespace Swag\PayPal\Test\Unit\Pos\Helper;
 
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
@@ -23,17 +22,23 @@ use Swag\PayPal\Test\Pos\ConstantsForTesting;
  * @internal
  */
 #[Package('checkout')]
-trait SalesChannelTrait
+final class PosSalesChannelFactory
 {
-    protected function getSalesChannel(Context $context): SalesChannelEntity
+    public static function create(): SalesChannelEntity
     {
-        /** @var EntityRepository $salesChannelRepository */
-        $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
-        $salesChannelCriteria = new Criteria([TestDefaults::SALES_CHANNEL]);
-        $salesChannelCriteria->addAssociation('currency');
+        $currency = new CurrencyEntity();
+        $currency->setId(Defaults::CURRENCY);
+        $currency->setIsoCode('EUR');
+        $currency->setFactor(1.0);
+        $currency->setItemRounding(new CashRoundingConfig(2, 0.01, true));
 
-        /** @var SalesChannelEntity $salesChannel */
-        $salesChannel = $salesChannelRepository->search($salesChannelCriteria, $context)->getEntities()->first();
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(TestDefaults::SALES_CHANNEL);
+        $salesChannel->setActive(true);
+        $salesChannel->setTypeId(SwagPayPal::SALES_CHANNEL_TYPE_POS);
+        $salesChannel->setCurrencyId($currency->getId());
+        $salesChannel->setCurrency($currency);
+
         $posSalesChannel = new PosSalesChannelEntity();
         $posSalesChannel->setId(Uuid::randomHex());
         $posSalesChannel->setSalesChannelId($salesChannel->getId());
@@ -43,7 +48,6 @@ trait SalesChannelTrait
         $posSalesChannel->setSyncPrices(true);
         $posSalesChannel->setProductStreamId(null);
         $posSalesChannel->setWebhookSigningKey(ConstantsForTesting::WEBHOOK_SIGNING_KEY);
-        $salesChannel->setTypeId(SwagPayPal::SALES_CHANNEL_TYPE_POS);
         $salesChannel->addExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, $posSalesChannel);
 
         return $salesChannel;

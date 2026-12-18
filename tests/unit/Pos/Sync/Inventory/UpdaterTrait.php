@@ -5,10 +5,9 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Integration\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\TestDefaults;
@@ -18,6 +17,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Sync\Context\InventoryContext;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
@@ -80,7 +80,7 @@ trait UpdaterTrait
             $this->locations['SOLD'],
             $status,
         );
-        $context->setSalesChannel($this->getSalesChannel(Context::createDefaultContext()));
+        $context->setSalesChannel(PosSalesChannelFactory::create());
         $context->addLocalInventory(new PosSalesChannelInventoryCollection([$localInventory]));
 
         return $context;
