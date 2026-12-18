@@ -57,6 +57,8 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     private TransactionStatusSyncMessageHandler $handler;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
@@ -70,21 +72,13 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             $this->orderResource,
             $this->transactionDataService,
             $this->createPayPalLogger(),
-            new TestModeScope(),
+            $this->testModeScope = new TestModeScope(),
         );
     }
 
     public function testInvokeForATestOrderFetchesThePayPalOrderInTestMode(): void
     {
-        $testModeScope = new TestModeScope();
-        $handler = new TransactionStatusSyncMessageHandler(
-            $this->orderTransactionRepository,
-            $this->orderTransactionStateHandler,
-            $this->orderResource,
-            $this->transactionDataService,
-            $this->createPayPalLogger(),
-            $testModeScope,
-        );
+        $testModeScope = $this->testModeScope;
 
         $this->orderTransactionRepository
             ->method('search')
@@ -112,7 +106,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
                 return (new Order())->assign(['intent' => ConstantsV2::INTENT_CAPTURE, 'purchaseUnits' => [['payments' => ['captures' => [['status' => ConstantsV2::ORDER_CAPTURE_COMPLETED]]]]]]);
             });
 
-        $handler(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
+        ($this->handler)(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
 
         static::assertFalse($testModeScope->isActive());
     }
