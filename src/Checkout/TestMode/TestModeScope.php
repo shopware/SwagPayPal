@@ -37,7 +37,7 @@ class TestModeScope implements ResetInterface
     /**
      * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
      */
-    public const ORDER_PROPERTY = 'isTest';
+    private const ORDER_PROPERTY = 'isTest';
 
     /**
      * Routes that enable the HTTP cache only after their page was loaded, e.g. by an app script
