@@ -265,15 +265,15 @@ class CompleteProductTest extends TestCase
         $productE = $products->get(ConstantsForTesting::PRODUCT_E_ID);
         $variantC = $products->get(ConstantsForTesting::VARIANT_C_ID);
         $variantD = $products->get(ConstantsForTesting::VARIANT_D_ID);
-        static::assertNotNull($productA);
-        static::assertNotNull($productB);
-        static::assertNotNull($variantA);
-        static::assertNotNull($variantB);
-        static::assertNotNull($productC);
-        static::assertNotNull($productD);
-        static::assertNotNull($productE);
-        static::assertNotNull($variantC);
-        static::assertNotNull($variantD);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productA);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productB);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantA);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantB);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productC);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productD);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productE);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantC);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantD);
 
         // create current checksum for unchanged product A
         $convertedGroupingA = $productConverter->convertShopwareProducts(
