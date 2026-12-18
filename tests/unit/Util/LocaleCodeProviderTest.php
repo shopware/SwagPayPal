@@ -10,10 +10,15 @@ namespace Swag\PayPal\Test\Unit\Util;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageDefinition;
+use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\System\Locale\LocaleEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\Repositories\LanguageRepoMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\Log\Log;
 
@@ -30,8 +35,14 @@ class LocaleCodeProviderTest extends TestCase
 
     protected function setUp(): void
     {
+        $language = new LanguageEntity();
+        $language->setId(Defaults::LANGUAGE_SYSTEM);
+        $locale = new LocaleEntity();
+        $locale->setCode('en-GB');
+        $language->setLocale($locale);
+
         $this->provider = new LocaleCodeProvider(
-            new LanguageRepoMock(),
+            new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition()),
             $this->createPayPalLogger()
         );
     }
@@ -40,7 +51,7 @@ class LocaleCodeProviderTest extends TestCase
     {
         $iso = $this->provider->getLocaleCodeFromContext(Context::createDefaultContext());
 
-        static::assertSame(LanguageRepoMock::LOCALE_CODE, $iso);
+        static::assertSame('en-GB', $iso);
     }
 
     public function testGetFormattedLocaleCodeWithSupportedLocale(): void
