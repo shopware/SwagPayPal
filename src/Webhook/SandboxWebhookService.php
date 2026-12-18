@@ -12,8 +12,10 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
-use Symfony\Component\Routing\RouterInterface;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 
 /**
  * The webhook of a live sales channel's sandbox account. Test orders are paid in the sandbox, and PayPal sends their
@@ -28,11 +30,13 @@ class SandboxWebhookService extends WebhookService
         WebhookResource $webhookResource,
         WebhookRegistry $webhookRegistry,
         SystemConfigService $systemConfigService,
-        RouterInterface $router,
+        WebhookRegistrationChecker $registrationChecker,
+        WebhookUrlBuilder $urlBuilder,
+        CredentialsUtilInterface $credentialsUtil,
         LoggerInterface $logger,
         private readonly TestModeScope $testModeScope,
     ) {
-        parent::__construct($webhookResource, $webhookRegistry, $systemConfigService, $router, $logger);
+        parent::__construct($webhookResource, $webhookRegistry, $systemConfigService, $registrationChecker, $urlBuilder, $credentialsUtil, $logger);
     }
 
     public function getStatus(?string $salesChannelId): string

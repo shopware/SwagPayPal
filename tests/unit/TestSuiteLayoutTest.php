@@ -1,0 +1,68 @@
+<?php declare(strict_types=1);
+/*
+ * (c) shopware AG <info@shopware.com>
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Swag\PayPal\Test\Unit;
+
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Finder\Finder;
+
+/**
+ * @internal
+ */
+#[Package('checkout')]
+#[CoversNothing]
+class TestSuiteLayoutTest extends TestCase
+{
+    public function testEveryTestBelongsToATestSuite(): void
+    {
+        $finder = (new Finder())
+            ->in(\dirname(__DIR__))
+            ->exclude(['unit', 'integration', 'DevOps', 'acceptance'])
+            ->files()
+            ->name('*Test.php');
+
+        $outsideOfSuites = \array_map(static fn ($file) => $file->getRelativePathname(), \iterator_to_array($finder, false));
+
+        static::assertSame([], $outsideOfSuites, 'PHPUnit only runs tests in tests/unit and tests/integration');
+    }
+
+    public function testNamespaceMatchesSuiteDirectory(): void
+    {
+        $mismatches = [];
+        foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName('TestBootstrap.php');
+
+            foreach ($finder as $file) {
+                $expected = \rtrim('Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace('/', '\\', $file->getRelativePath()), '\\');
+                if (!\str_contains($file->getContents(), 'namespace ' . $expected . ';')) {
+                    $mismatches[] = $directory . '/' . $file->getRelativePathname();
+                }
+            }
+        }
+
+        static::assertSame([], $mismatches, 'Tests are namespaced Swag\PayPal\Test\Unit\… or Swag\PayPal\Test\Integration\… following their path');
+    }
+
+    public function testEveryTestCaseFileEndsInTest(): void
+    {
+        $misnamed = [];
+        foreach (['unit' => 'Unit', 'integration' => 'Integration'] as $directory => $namespace) {
+            $finder = (new Finder())->in(\dirname(__DIR__) . '/' . $directory)->files()->name('*.php')->notName(['*Test.php', 'TestBootstrap.php']);
+
+            foreach ($finder as $file) {
+                $class = 'Swag\PayPal\Test\\' . $namespace . '\\' . \str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
+                if (\class_exists($class) && \is_subclass_of($class, TestCase::class) && !(new \ReflectionClass($class))->isAbstract()) {
+                    $misnamed[] = $directory . '/' . $file->getRelativePathname();
+                }
+            }
+        }
+
+        static::assertSame([], $misnamed, 'PHPUnit only runs test cases in files ending in Test.php');
+    }
+}

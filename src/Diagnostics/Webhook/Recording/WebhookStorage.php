@@ -1,0 +1,154 @@
+<?php declare(strict_types=1);
+/*
+ * (c) shopware AG <info@shopware.com>
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Swag\PayPal\Diagnostics\Webhook\Recording;
+
+use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
+use Swag\PayPal\Diagnostics\Util\StoredValue;
+use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
+use Swag\PayPal\Util\Log\Log;
+use Swag\PayPal\Util\Log\LogCode;
+
+/**
+ * Keyed by the execute token, as Sales Channels without own webhook settings use the inherited one.
+ * The test webhook is kept apart from the last webhook, which any webhook arriving in between replaces.
+ *
+ * @internal
+ */
+#[Package('checkout')]
+class WebhookStorage
+{
+    public const KEY_PREFIX = 'swag_paypal.webhook.';
+
+    public const TEST_KEY_PREFIX = 'swag_paypal.webhook_test.';
+
+    private const PENDING_KEY_PREFIX = self::TEST_KEY_PREFIX . 'pending.';
+
+    private const ARRIVAL_KEY_PREFIX = self::TEST_KEY_PREFIX . 'arrival.';
+
+    public function __construct(
+        private readonly AbstractKeyValueStorage $keyValueStorage,
+        private readonly ClockInterface $clock,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * Never throws, recording must not break the answer to PayPal
+     */
+    public function record(string $executeToken, string $eventType, WebhookOutcome $outcome, string $eventId = ''): void
+    {
+        try {
+            $this->keyValueStorage->set($this->getKey(self::KEY_PREFIX, $executeToken), [
+                'at' => $this->clock->now()->format(\DateTimeInterface::ATOM),
+                'eventType' => $eventType,
+                'outcome' => $outcome->value,
+                'eventId' => $eventId,
+            ]);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Could not record the webhook event {webhookEventType}, the diagnostics don\'t show it', Log::context(
+                code: LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
+                exception: $e,
+                webhookEventId: $eventId,
+                webhookEventType: $eventType,
+            ));
+        }
+    }
+
+    /**
+     * Never throws, recording must not break the answer to PayPal
+     *
+     * @return bool whether the event is the pending test
+     */
+    public function recordTest(string $executeToken, string $eventId): bool
+    {
+        try {
+            if ($this->getPending($executeToken)?->eventId !== $eventId) {
+                return false;
+            }
+
+            $this->keyValueStorage->set($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken), [
+                'eventId' => $eventId,
+                'at' => $this->clock->now()->format(\DateTimeInterface::ATOM),
+            ]);
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Could not record the arrival of the test webhook, the diagnostics show it as missing', Log::context(
+                code: LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
+                exception: $e,
+                webhookEventId: $eventId,
+            ));
+
+            return false;
+        }
+    }
+
+    public function getLast(string $executeToken): ?LastWebhook
+    {
+        $value = $this->read($this->getKey(self::KEY_PREFIX, $executeToken));
+
+        if (!\is_string($value['eventType'] ?? null) || !\is_string($value['outcome'] ?? null) || !\is_string($value['eventId'] ?? null)) {
+            return null;
+        }
+
+        $at = StoredValue::date($value, 'at');
+        $outcome = WebhookOutcome::tryFrom($value['outcome']);
+
+        return $at !== null && $outcome !== null ? new LastWebhook($at, $value['eventType'], $outcome, $value['eventId']) : null;
+    }
+
+    public function expectTest(string $executeToken, TestWebhook $test): void
+    {
+        $this->keyValueStorage->set($this->getKey(self::PENDING_KEY_PREFIX, $executeToken), [
+            'eventId' => $test->eventId,
+            'sentAt' => $test->sentAt->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /**
+     * Test events share one ID, so only an arrival since sending counts.
+     */
+    public function hasTestArrived(string $executeToken): bool
+    {
+        $pending = $this->getPending($executeToken);
+        $arrival = $this->read($this->getKey(self::ARRIVAL_KEY_PREFIX, $executeToken));
+        $arrivedAt = StoredValue::date($arrival, 'at');
+
+        return $pending !== null
+            && ($arrival['eventId'] ?? null) === $pending->eventId
+            && $arrivedAt !== null && $arrivedAt >= $pending->sentAt;
+    }
+
+    private function getPending(string $executeToken): ?TestWebhook
+    {
+        $pending = $this->read($this->getKey(self::PENDING_KEY_PREFIX, $executeToken));
+        $sentAt = StoredValue::date($pending, 'sentAt');
+
+        return \is_string($pending['eventId'] ?? null) && $sentAt !== null ? new TestWebhook($pending['eventId'], $sentAt) : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function read(string $key): array
+    {
+        return StoredValue::decode($this->keyValueStorage->get($key));
+    }
+
+    /**
+     * The token authorizes webhooks, so it isn't stored
+     */
+    private function getKey(string $prefix, string $executeToken): string
+    {
+        return $prefix . Hasher::hash($executeToken);
+    }
+}

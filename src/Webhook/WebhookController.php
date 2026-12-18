@@ -19,6 +19,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
+use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
@@ -28,7 +30,9 @@ use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\Exception\WebhookRejectedException;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureException;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -51,6 +55,8 @@ class WebhookController extends AbstractController
         private readonly EntityRepository $systemConfigRepository,
         private readonly SystemConfigService $systemConfigService,
         private readonly WebhookSignatureValidator $signatureValidator,
+        private readonly WebhookStorage $webhookStorage,
+        private readonly WebhookUrlBuilder $urlBuilder,
         private readonly WebhookSystemConfigHelper $webhookSystemConfigHelper,
     ) {
     }
@@ -68,10 +74,25 @@ class WebhookController extends AbstractController
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'Returns the status of the PayPal webhook',
-            content: new OA\JsonContent(properties: [new OA\Property(
-                property: 'result',
-                type: 'string',
-            )])
+            content: new OA\JsonContent(required: ['result', 'urlSources'], properties: [
+                new OA\Property(
+                    property: 'result',
+                    type: 'string',
+                ),
+                new OA\Property(
+                    property: 'urlSources',
+                    description: 'The sources with their own host the webhook can be registered for, the Administration\'s first',
+                    type: 'array',
+                    items: new OA\Items(
+                        required: ['source', 'host'],
+                        properties: [
+                            new OA\Property(property: 'source', type: 'string', enum: ['administration', 'app_url']),
+                            new OA\Property(property: 'host', type: 'string'),
+                        ],
+                        type: 'object',
+                    ),
+                ),
+            ])
         )]
     )]
     #[Route(path: '/api/_action/paypal/webhook/status/{salesChannelId}', name: 'api.action.paypal.webhook.status', methods: ['GET'], defaults: ['_acl' => ['swag_paypal.viewer']])]
@@ -79,7 +100,10 @@ class WebhookController extends AbstractController
     {
         $status = $this->webhookService->getStatus($salesChannelId !== 'null' ? $salesChannelId : null);
 
-        return new JsonResponse(['result' => $status]);
+        return new JsonResponse([
+            'result' => $status,
+            'urlSources' => $this->urlBuilder->getSources(),
+        ]);
     }
 
     #[OA\Post(
@@ -171,6 +195,11 @@ class WebhookController extends AbstractController
             return new Response('Shopware token is invalid', Response::HTTP_BAD_REQUEST);
         }
 
+        // PayPal signs simulated events for the ID "WEBHOOK_ID" instead of the registered webhook's, and the test only has to arrive
+        if ($this->webhookStorage->recordTest($token, (string) $request->request->get('id'))) {
+            return new Response();
+        }
+
         try {
             $this->signatureValidator->validate($request, $this->getWebhookIds($tokenConfigs));
         } catch (WebhookSignatureException $e) {
@@ -193,10 +222,19 @@ class WebhookController extends AbstractController
 
         try {
             $this->tryToExecuteWebhook($context, $webhook);
-        } catch (BadRequestHttpException $e) {
+        } catch (WebhookRejectedException $e) {
+            $this->webhookStorage->record($token, $this->getEventType($webhook), $e->outcome, $this->getEventId($webhook));
+
             // errors are already logged, no need to throw this exception
             return new Response($e->getMessage(), $e->getStatusCode());
         }
+
+        $this->webhookStorage->record(
+            $token,
+            $this->getEventType($webhook),
+            WebhookOutcome::Handled,
+            $this->getEventId($webhook),
+        );
 
         return new Response();
     }
@@ -221,7 +259,7 @@ class WebhookController extends AbstractController
     }
 
     /**
-     * @throws BadRequestHttpException
+     * @throws WebhookRejectedException
      * @throws PayPalApiException
      */
     protected function tryToExecuteWebhook(Context $context, Event $webhook): void
@@ -248,14 +286,14 @@ class WebhookController extends AbstractController
                 Log::context(...$logContext, code: LogCode::WEBHOOK_TRANSACTION_UNKNOWN, exception: $webhookException),
             );
 
-            throw new BadRequestHttpException('An error occurred during execution of webhook');
+            throw new WebhookRejectedException(WebhookOutcome::UnknownTransaction, $webhookException);
         } catch (WebhookException $webhookException) {
             $this->logger->error(
                 'Could not process PayPal webhook event {webhookEventType}: the event lacks the data the plugin needs',
                 Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_INVALID, exception: $webhookException),
             );
 
-            throw new BadRequestHttpException('An error occurred during execution of webhook');
+            throw new WebhookRejectedException(WebhookOutcome::Failed, $webhookException);
         } catch (\Exception $e) {
             if ($e instanceof PayPalApiException && $e->is(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND)) {
                 $this->logger->warning(
@@ -271,8 +309,19 @@ class WebhookController extends AbstractController
                 Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_FAILED, exception: $e),
             );
 
-            throw new BadRequestHttpException('An error occurred during execution of webhook');
+            throw new WebhookRejectedException(WebhookOutcome::Failed, $e);
         }
+    }
+
+    private function getEventType(Event $webhook): string
+    {
+        // The payload may lack an event type
+        return $webhook->isset('eventType') ? $webhook->getEventType() : '';
+    }
+
+    private function getEventId(Event $webhook): string
+    {
+        return $webhook->isset('id') ? $webhook->getId() : '';
     }
 
     /**
