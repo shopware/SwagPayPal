@@ -56,11 +56,9 @@ class ExpressShippingCallbackService
         $contextSwitched = $this->hasContextChanges($callback, $salesChannelContext);
         if ($contextSwitched) {
             $salesChannelContext = $this->switchSalesChannelContext($callback, $salesChannelContext);
-
-            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, false, true);
-        } else {
-            $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, taxed: true);
         }
+
+        $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, false, true);
 
         $replacement = $this->blockedShippingMethodSwitcher->switch($cart->getErrors(), $salesChannelContext);
         if ($replacement->getId() !== $salesChannelContext->getShippingMethod()->getId()) {

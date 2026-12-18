@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
@@ -24,6 +25,8 @@ use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\PayPalSDK\Exception\ApiException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit;
+use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
 use Swag\PayPal\Checkout\Payment\Exception\PayerActionRequiredException;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
@@ -416,6 +419,70 @@ class OrderExecuteServiceTest extends TestCase
             static::assertNotInstanceOf(PayerActionRequiredException::class, $e);
             static::assertSame('INSTRUMENT_DECLINED', $e->getIssue());
         }
+    }
+
+    public function testCreateOrderRetriesWithoutDuplicateInvoiceId(): void
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(Uuid::randomHex());
+        $paypalOrder = $this->createOrderWithInvoiceId('10000');
+        $response = (new Order())->assign(CreateOrderCapture::get());
+
+        $firstRequestId = null;
+        $this->orderResource->expects($this->exactly(2))
+            ->method('create')
+            ->willReturnCallback(function (Order $order, string $salesChannelId, string $partnerAttributionId, bool $minimalResponse, string $requestId) use (&$firstRequestId, $response): Order {
+                if ($firstRequestId === null) {
+                    static::assertSame('10000', $order->getPurchaseUnits()->first()?->getInvoiceId());
+                    $firstRequestId = $requestId;
+
+                    throw $this->createPayPalApiException(PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID);
+                }
+
+                static::assertFalse($order->getPurchaseUnits()->first()?->isset('invoiceId'));
+                static::assertNotSame($firstRequestId, $requestId);
+
+                return $response;
+            });
+
+        static::assertSame($response, $this->orderExecuteService->createOrder($orderTransaction, $paypalOrder, Uuid::randomHex(), Uuid::randomHex()));
+
+        $this->assertPayPalLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => $orderTransaction->getId()]);
+    }
+
+    #[DataProvider('createOrderFailureProvider')]
+    public function testCreateOrderDoesNotRetryOtherFailures(?string $invoiceId, string $issue): void
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(Uuid::randomHex());
+        $exception = $this->createPayPalApiException($issue);
+
+        $this->orderResource->expects($this->once())->method('create')->willThrowException($exception);
+
+        try {
+            $this->orderExecuteService->createOrder($orderTransaction, $this->createOrderWithInvoiceId($invoiceId), Uuid::randomHex(), Uuid::randomHex());
+            static::fail('Expected the order creation exception.');
+        } catch (PayPalApiException $e) {
+            static::assertSame($exception, $e);
+        }
+
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE);
+    }
+
+    public static function createOrderFailureProvider(): \Generator
+    {
+        yield 'other issue' => ['10000', ApiException::CODE_INSTRUMENT_DECLINED];
+        yield 'duplicate invoice ID without one sent' => [null, PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID];
+    }
+
+    private function createOrderWithInvoiceId(?string $invoiceId): Order
+    {
+        $purchaseUnit = new PurchaseUnit();
+        $purchaseUnit->setInvoiceId($invoiceId);
+        $order = new Order();
+        $order->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
+
+        return $order;
     }
 
     private function createPayPalApiException(string $issue): PayPalApiException
