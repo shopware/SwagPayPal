@@ -15,13 +15,15 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Routing\RouterInterface;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
+use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
+use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 
 #[Package('checkout')]
 class WebhookService implements WebhookServiceInterface
@@ -34,14 +36,12 @@ class WebhookService implements WebhookServiceInterface
     public const PAYPAL_WEBHOOK_TOKEN_NAME = 'sw-token';
     public const PAYPAL_WEBHOOK_TOKEN_LENGTH = 32;
 
-    public const STATUS_WEBHOOK_MISSING = 'missing';
-    public const STATUS_WEBHOOK_INVALID = 'invalid';
-    public const STATUS_WEBHOOK_VALID = 'valid';
-    public const STATUS_WEBHOOK_DISABLED = 'disabled';
+    public const STATUS_WEBHOOK_MISSING = WebhookRegistrationStatus::Missing->value;
+    public const STATUS_WEBHOOK_INVALID = WebhookRegistrationStatus::Invalid->value;
+    public const STATUS_WEBHOOK_VALID = WebhookRegistrationStatus::Valid->value;
+    public const STATUS_WEBHOOK_DISABLED = WebhookRegistrationStatus::Disabled->value;
 
     private WebhookResource $webhookResource;
-
-    private RouterInterface $router;
 
     private WebhookRegistry $webhookRegistry;
 
@@ -54,40 +54,27 @@ class WebhookService implements WebhookServiceInterface
         WebhookResource $webhookResource,
         WebhookRegistry $webhookRegistry,
         SystemConfigService $systemConfigService,
-        RouterInterface $router,
+        private readonly WebhookRegistrationChecker $registrationChecker,
+        private readonly WebhookUrlBuilder $urlBuilder,
+        private readonly CredentialsUtilInterface $credentialsUtil,
         private readonly LoggerInterface $logger,
     ) {
         $this->webhookResource = $webhookResource;
         $this->webhookRegistry = $webhookRegistry;
-        $this->router = $router;
         $this->systemConfigService = $systemConfigService;
     }
 
     public function getStatus(?string $salesChannelId): string
     {
-        if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
-            return self::STATUS_WEBHOOK_DISABLED;
-        }
-
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
-        if ($webhookId === '') {
-            return self::STATUS_WEBHOOK_MISSING;
-        }
-
-        try {
-            $registeredWebhookUrl = $this->webhookResource->getWebhookUrl($webhookId, $salesChannelId);
-        } catch (WebhookIdInvalidException) {
-            return self::STATUS_WEBHOOK_MISSING;
-        }
-
-        $webhookExecuteToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
-        $webhookUrl = $this->createWebhookUrl($webhookExecuteToken);
-
-        return $registeredWebhookUrl === $webhookUrl ? self::STATUS_WEBHOOK_VALID : self::STATUS_WEBHOOK_INVALID;
+        return $this->registrationChecker->check($salesChannelId)->status->value;
     }
 
     public function registerWebhook(?string $salesChannelId): string
     {
+        if ($salesChannelId !== null && $this->usesRootWebhook($salesChannelId)) {
+            return $this->registerWebhook(null);
+        }
+
         $webhookExecuteToken = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
 
         if ($salesChannelId !== null && $webhookExecuteToken === $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN)) {
@@ -99,7 +86,7 @@ class WebhookService implements WebhookServiceInterface
             $webhookExecuteToken = Random::getAlphanumericString(self::PAYPAL_WEBHOOK_TOKEN_LENGTH);
         }
 
-        $webhookUrl = $this->createWebhookUrl($webhookExecuteToken);
+        $webhookUrl = $this->urlBuilder->build($webhookExecuteToken);
         $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
 
         if ($salesChannelId !== null && $webhookId === $this->systemConfigService->getString(Settings::WEBHOOK_ID)) {
@@ -172,6 +159,16 @@ class WebhookService implements WebhookServiceInterface
         return $deleted ? WebhookService::WEBHOOK_DELETED : WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
     }
 
+    /**
+     * Webhooks belong to the PayPal app of the client ID: another one for the same app delivers every event twice.
+     */
+    private function usesRootWebhook(string $salesChannelId): bool
+    {
+        return $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId) === $this->systemConfigService->getString(Settings::WEBHOOK_ID)
+            && $this->credentialsUtil->getClientId($salesChannelId) === $this->credentialsUtil->getClientId()
+            && !$this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
+    }
+
     private function createWebhook(
         ?string $salesChannelId,
         string $webhookUrl,
@@ -215,16 +212,5 @@ class WebhookService implements WebhookServiceInterface
 
             return self::NO_WEBHOOK_ACTION_REQUIRED;
         }
-    }
-
-    private function createWebhookUrl(string $executeToken): string
-    {
-        $this->router->getContext()->setScheme('https');
-
-        return $this->router->generate(
-            'api.action.paypal.webhook.execute',
-            [self::PAYPAL_WEBHOOK_TOKEN_NAME => $executeToken],
-            UrlGeneratorInterface::ABSOLUTE_URL
-        );
     }
 }

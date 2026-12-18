@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Checkout\Payment\Service;
 
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -52,6 +53,40 @@ class OrderExecuteService
 
     /**
      * @throws PayPalApiException
+     */
+    public function createOrder(
+        OrderTransactionEntity $orderTransaction,
+        PayPalOrder $paypalOrder,
+        string $salesChannelId,
+        string $partnerAttributionId,
+        ?string $metaDataId = null,
+    ): PayPalOrder {
+        $requestId = $orderTransaction->getId() . ($orderTransaction->getUpdatedAt()?->getTimestamp() ?: '');
+
+        try {
+            return $this->orderResource->create($paypalOrder, $salesChannelId, $partnerAttributionId, false, $requestId, $metaDataId);
+        } catch (PayPalApiException $e) {
+            $purchaseUnit = $paypalOrder->getPurchaseUnits()->first();
+            if (!$this->isDuplicateInvoiceId($e) || $purchaseUnit === null || !$purchaseUnit->isset('invoiceId')) {
+                throw $e;
+            }
+
+            $this->logger->warning('PayPal already has a payment with the same invoice ID, retried without it', Log::context(
+                code: LogCode::CHECKOUT_INVOICE_ID_DUPLICATE,
+                exception: $e,
+                orderTransaction: $orderTransaction,
+                paypalOrder: $paypalOrder,
+                salesChannelId: $salesChannelId,
+            ));
+
+            $purchaseUnit->unset('invoiceId');
+
+            return $this->orderResource->create($paypalOrder, $salesChannelId, $partnerAttributionId, false, $requestId . '-no-invoice-id', $metaDataId);
+        }
+    }
+
+    /**
+     * @throws PayPalApiException
      * @throws PayerActionRequiredException
      */
     public function captureOrAuthorizeOrder(
@@ -65,8 +100,7 @@ class OrderExecuteService
             try {
                 return $this->doPayPalRequest($paypalOrder, $salesChannelId, $partnerAttributionId, $transactionId, $context);
             } catch (PayPalApiException $e) {
-                if ($e->getStatusCode() !== Response::HTTP_UNPROCESSABLE_ENTITY
-                    || !$e->is(PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID)) {
+                if (!$this->isDuplicateInvoiceId($e)) {
                     throw $e;
                 }
 
@@ -230,6 +264,12 @@ class OrderExecuteService
         $this->checkFinalizedStatus($response, $salesChannelId, $transactionId, $context);
 
         return $response;
+    }
+
+    private function isDuplicateInvoiceId(PayPalApiException $e): bool
+    {
+        return $e->getStatusCode() === Response::HTTP_UNPROCESSABLE_ENTITY
+            && $e->is(PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID);
     }
 
     private function createPayerActionRequiredException(

@@ -1,0 +1,126 @@
+@import "../../diagnostics-badge";
+
+.swag-paypal-settings-diagnostics-log {
+    &__subtitle {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+    }
+
+    &__toolbar {
+        padding: var(--scale-size-24);
+        border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
+        background: var(--color-elevation-surface-sunken);
+
+        .mt-field {
+            margin-bottom: 0;
+        }
+    }
+
+    &__search {
+        width: 100%;
+        align-items: flex-start;
+    }
+
+    &__filters {
+        display: flex;
+        gap: var(--scale-size-16);
+    }
+
+    // two levels, the "+N" of more and the select's 120px input stay on one line
+    &__level-filter {
+        width: 360px;
+
+        // Meteor sizes the input by its content, which would wrap it below the levels
+        .mt-select-selection-list .mt-select-selection-list__input-wrapper {
+            flex-basis: 0;
+        }
+    }
+
+    &__message {
+        // a flex item of the cell; width 0 keeps the text out of the table's automatic column sizing
+        flex: 1 1 0;
+        width: 0;
+        padding: 0;
+        overflow: hidden;
+        border: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+
+        // the cell's line height equals the font size, so Firefox would cut off the underline
+        line-height: normal;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        &:focus-visible {
+            outline: var(--scale-size-2) solid var(--color-border-brand-default);
+            outline-offset: var(--scale-size-2);
+            border-radius: var(--border-radius-2xs);
+        }
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+    }
+
+    // in the card's grid, Meteor's `margin: 0 auto` would shrink the banner to its text
+    & &__error.mt-banner {
+        margin: var(--scale-size-24);
+    }
+
+    &__empty {
+        padding: var(--scale-size-24);
+        text-align: center;
+    }
+}
+
+.swag-paypal-settings-diagnostics-log__level,
+.swag-paypal-settings-diagnostics-log-detail__level {
+    @include swag-paypal-diagnostics-badge;
+
+    @each $tone in (critical, attention, brand, secondary) {
+        &--#{$tone} {
+            @include swag-paypal-diagnostics-badge-tone($tone);
+        }
+    }
+}
+
+.swag-paypal-settings-diagnostics-log-detail {
+    &__facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        align-items: center;
+        gap: 8px 24px;
+        margin: 0 0 24px;
+
+        dt {
+            font-weight: 600;
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+
+    h4 {
+        margin: 16px 0 8px;
+    }
+
+    &__message {
+        overflow-wrap: anywhere;
+    }
+
+    &__json {
+        margin: 0;
+        padding: 12px 16px;
+        overflow-x: auto;
+        border-radius: 4px;
+        background: var(--color-background-secondary-default, #f0f2f5);
+        font-family: monospace;
+        font-size: 13px;
+    }
+}

@@ -130,172 +130,172 @@ parameters:
 			message: '#^Call to method setId\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/ACDCHandlerTest.php
+			path: tests/unit/Checkout/Method/ACDCHandlerTest.php
 
 		-
 			message: '#^Call to method setNextSchedule\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/ACDCHandlerTest.php
+			path: tests/unit/Checkout/Method/ACDCHandlerTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/ACDCHandlerTest.php
+			path: tests/unit/Checkout/Method/ACDCHandlerTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/ACDCHandlerTest.php
+			path: tests/unit/Checkout/Method/ACDCHandlerTest.php
 
 		-
 			message: '#^Parameter \#3 \$recurring of class Shopware\\Core\\Checkout\\Payment\\Cart\\PaymentTransactionStruct constructor expects Shopware\\Core\\Checkout\\Payment\\Cart\\Recurring\\RecurringDataStruct\|null, Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct given\.$#'
 			identifier: argument.type
 			count: 1
-			path: tests/Checkout/Method/ACDCHandlerTest.php
+			path: tests/unit/Checkout/Method/ACDCHandlerTest.php
 
 		-
 			message: '#^Call to method setId\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/VenmoHandlerTest.php
+			path: tests/integration/Checkout/Method/VenmoHandlerTest.php
 
 		-
 			message: '#^Call to method setNextSchedule\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/VenmoHandlerTest.php
+			path: tests/integration/Checkout/Method/VenmoHandlerTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/VenmoHandlerTest.php
+			path: tests/integration/Checkout/Method/VenmoHandlerTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Method/VenmoHandlerTest.php
+			path: tests/integration/Checkout/Method/VenmoHandlerTest.php
 
 		-
 			message: '#^Parameter \#3 \$recurring of class Shopware\\Core\\Checkout\\Payment\\Cart\\PaymentTransactionStruct constructor expects Shopware\\Core\\Checkout\\Payment\\Cart\\Recurring\\RecurringDataStruct\|null, Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct given\.$#'
 			identifier: argument.type
 			count: 1
-			path: tests/Checkout/Method/VenmoHandlerTest.php
+			path: tests/integration/Checkout/Method/VenmoHandlerTest.php
 
 		-
 			message: '#^Call to method getId\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Call to method set\(\) on an unknown class Shopware\\Commercial\\Subscription\\Framework\\Struct\\PlanIntervalMappingStruct\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Call to method setCustomFields\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Call to method setId\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 6
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Call to method setNextSchedule\(\) on an unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity\.$#'
 			identifier: class.notFound
 			count: 6
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct not found\.$#'
 			identifier: class.notFound
 			count: 5
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection not found\.$#'
 			identifier: class.notFound
 			count: 6
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionDefinition not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionEntity not found\.$#'
 			identifier: class.notFound
 			count: 6
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Instantiated class Shopware\\Commercial\\Subscription\\Framework\\Struct\\PlanIntervalMappingStruct not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^PHPDoc tag @var for variable \$managedContexts contains unknown class Shopware\\Commercial\\Subscription\\Framework\\Struct\\PlanIntervalMappingStruct\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^PHPDoc tag @var for variable \$subscriptionRepository contains unknown class Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection\.$#'
 			identifier: class.notFound
 			count: 9
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Parameter \#1 \$expected of static method PHPUnit\\Framework\\Assert\:\:assertSame\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Parameter \#2 \$definition of class Shopware\\Core\\Test\\Stub\\DataAbstractionLayer\\StaticEntityRepository constructor expects Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityDefinition\|null, Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionDefinition given\.$#'
 			identifier: argument.type
 			count: 5
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Parameter \#2 \$extension of method Shopware\\Core\\Framework\\Struct\\Struct\:\:addExtension\(\) expects Shopware\\Core\\Framework\\Struct\\Struct, Shopware\\Commercial\\Subscription\\Framework\\Struct\\PlanIntervalMappingStruct\<Shopware\\Core\\System\\SalesChannel\\SalesChannelContext\> given\.$#'
 			identifier: argument.type
 			count: 1
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Parameter \$recurring of class Shopware\\Core\\Checkout\\Payment\\Cart\\PaymentTransactionStruct constructor expects Shopware\\Core\\Checkout\\Payment\\Cart\\Recurring\\RecurringDataStruct\|null, Shopware\\Commercial\\Subscription\\Checkout\\Cart\\Recurring\\SubscriptionsRecurringDataStruct given\.$#'
 			identifier: argument.type
 			count: 6
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Type Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection in generic type Shopware\\Core\\Test\\Stub\\DataAbstractionLayer\\StaticEntityRepository\<Shopware\\Commercial\\Subscription\\Entity\\Subscription\\SubscriptionCollection\> in PHPDoc tag @var for variable \$subscriptionRepository is not subtype of template type TEntityCollection of Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityCollection of class Shopware\\Core\\Test\\Stub\\DataAbstractionLayer\\StaticEntityRepository\.$#'
 			identifier: generics.notSubtype
 			count: 9
-			path: tests/Checkout/Payment/Service/VaultTokenServiceTest.php
+			path: tests/unit/Checkout/Payment/Service/VaultTokenServiceTest.php
 
 		-
 			message: '#^Class Shopware\\Commercial\\SwagCommercial not found\.$#'
 			identifier: class.notFound
 			count: 1
-			path: tests/OrdersApi/Builder/Util/CustomIdProviderTest.php
+			path: tests/unit/OrdersApi/Builder/Util/CustomIdProviderTest.php
 
 		-
 			message: '#^Parameter \#1 \$baseClass of method Shopware\\Core\\Framework\\Plugin\\PluginEntity\:\:setBaseClass\(\) expects class\-string\<Shopware\\Core\\Framework\\Plugin\>, string given\.$#'
 			identifier: argument.type
 			count: 1
-			path: tests/OrdersApi/Builder/Util/CustomIdProviderTest.php
+			path: tests/unit/OrdersApi/Builder/Util/CustomIdProviderTest.php
