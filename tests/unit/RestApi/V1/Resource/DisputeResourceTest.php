@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Struct\V1\Disputes\Item;
 use Swag\PayPal\RestApi\V1\Resource\DisputeResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDispute;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDisputesList;
@@ -34,6 +35,16 @@ class DisputeResourceTest extends TestCase
         static::assertSame(3, $disputesCount);
 
         static::assertSame(GetDisputesList::LAST_ID, $disputes->last()?->getDisputeId());
+    }
+
+    public function testListFiltersByDisputeState(): void
+    {
+        $this->createResource()->list(TestDefaults::SALES_CHANNEL, Item::DISPUTE_STATE_RESOLVED);
+
+        static::assertSame(
+            'dispute_state=' . Item::DISPUTE_STATE_RESOLVED,
+            self::getClient()->getLast()?->getRequest()->getUri()->getQuery(),
+        );
     }
 
     public function testGet(): void

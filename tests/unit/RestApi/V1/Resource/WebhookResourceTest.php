@@ -103,6 +103,23 @@ class WebhookResourceTest extends TestCase
         $this->createWebHookResource()->getWebhookUrl(self::THROW_EXCEPTION_WITH_RESPONSE, TestDefaults::SALES_CHANNEL);
     }
 
+    public function testDeleteWebhook(): void
+    {
+        $this->createWebHookResource()->deleteWebhook(MockRequestHandler::TEST_WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
+
+        $request = self::getClient()->getLast()?->getRequest();
+        static::assertNotNull($request);
+        static::assertSame('DELETE', $request->getMethod());
+        static::assertStringEndsWith('/webhooks/' . MockRequestHandler::TEST_WEBHOOK_ID, $request->getUri()->getPath());
+    }
+
+    public function testDeleteWebhookThrowsExceptionInvalidId(): void
+    {
+        $this->expectException(WebhookIdInvalidException::class);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::THROW_EXCEPTION_INVALID_ID), '/') . '\z/');
+        $this->createWebHookResource()->deleteWebhook(self::THROW_EXCEPTION_INVALID_ID, TestDefaults::SALES_CHANNEL);
+    }
+
     public function testUpdateWebhook(): void
     {
         $this->createWebHookResource()->updateWebhook(self::TEST_URL, '', TestDefaults::SALES_CHANNEL);
