@@ -95,6 +95,18 @@ export default abstract class SwagPaypalCheckout<FS extends PayPalCoreJS.Funding
         ElementHelper.enable(this.el!);
     }
 
+    /**
+     * Payment methods in the checkout can't be used without the SDK, so the buyer gets the error message
+     * and has to choose another one. Additional buttons next to the main one are just hidden.
+     */
+    protected handleSdkBlocked(): boolean {
+        if (this.options.pageType === 'checkout') {
+            return false;
+        }
+
+        return super.handleSdkBlocked();
+    }
+
     protected submitValidation(data: SubmissionData<FS>): void {
         if (!this.confirmOrderForm.checkValidity()) {
             this.focusFirstInvalidField();

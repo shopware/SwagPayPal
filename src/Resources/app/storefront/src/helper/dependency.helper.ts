@@ -5,6 +5,9 @@ import PayPalPluginError from '../base/paypal-plugin.error';
 const PAYPAL_SDK_NAMESPACE = 'paypalV6';
 const PAYPAL_SDK_V5_NAMESPACE = 'paypalV5';
 
+// The error event of a script holds no reason, the browser could not load it. Matched by `PayPalPluginError.isSdkBlocked`
+const SCRIPT_NETWORK_ERROR = 'Network error loading script';
+
 export default class DependencyHelper {
     private static paypal: Promise<void>|null = null;
 
@@ -39,6 +42,11 @@ export default class DependencyHelper {
             return paypal;
         } catch (error) {
             DependencyHelper.paypal = null;
+
+            if (PayPalPluginError.isSdkBlocked(error)) {
+                throw PayPalPluginError.sdkBlocked(`Failed to load script "paypal-core-js": ${PayPalPluginError.stringifyError(error)}`);
+            }
+
             throw PayPalPluginError.scriptLoad('paypal-core-js', error);
         }
     }
@@ -108,8 +116,7 @@ export default class DependencyHelper {
 
             return new Promise<void>((resolve, reject) => {
                 currentScript.addEventListener('load', () => resolve(), { once: true });
-                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-                currentScript.addEventListener('error', (event) => reject(event.error), { once: true });
+                currentScript.addEventListener('error', () => reject(new Error(SCRIPT_NETWORK_ERROR)), { once: true });
             });
         }
 
@@ -130,8 +137,7 @@ export default class DependencyHelper {
                 // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
                 reject(`Script "${url.toString()}" loaded but check failed.`);
             }, { once: true });
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-            scriptTag.addEventListener('error', (event) => reject(event.error), { once: true });
+            scriptTag.addEventListener('error', () => reject(new Error(SCRIPT_NETWORK_ERROR)), { once: true });
 
             document.head.appendChild(scriptTag);
         });

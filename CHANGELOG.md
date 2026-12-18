@@ -6,6 +6,7 @@
 - Added the setting "Webhook URL" to the tab "Advanced" to register the webhook for the `APP_URL` instead of the URL of the Administration (shopware/SwagPayPal#997)
 - Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
 - Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
+- Fixes an issue, where PayPal could not be used if the PayPal JS SDK v6 was enabled and a content blocker blocked requests to PayPal. The checkout now redirects to PayPal after placing the order, and the browser reports the blocked SDK only once per page (shopware/shopware#23165)
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
 - Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
 
