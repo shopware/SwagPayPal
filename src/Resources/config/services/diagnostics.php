@@ -5,9 +5,18 @@
  * file that was distributed with this source code.
  */
 
+use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
+use Swag\PayPal\Diagnostics\Administration\ExpressCallbackDiagnosticsController;
 use Swag\PayPal\Diagnostics\Administration\TwigDiagnosticsController;
+use Swag\PayPal\Diagnostics\ExpressCallback\CallbackUrlBuilder;
+use Swag\PayPal\Diagnostics\ExpressCallback\ExpressCallbackDiagnostics;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
+use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbeSubscriber;
 use Swag\PayPal\Diagnostics\Twig\Inheritance\NamespaceHierarchyResolver;
@@ -16,6 +25,8 @@ use Swag\PayPal\Diagnostics\Twig\Override\TemplateOverrideAnalyzer;
 use Swag\PayPal\Diagnostics\Twig\Parser\TwigTemplateParser;
 use Swag\PayPal\Diagnostics\Twig\TwigDiagnostics;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -24,6 +35,43 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $services = $containerConfigurator->services();
+
+    // Express Checkout callback
+    $services->set(ExpressCallbackDiagnosticsController::class)
+        ->public()
+        ->args([
+            service(ExpressCallbackDiagnostics::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
+    $services->set(ExpressCallbackDiagnostics::class)
+        ->args([
+            service('sales_channel.repository'),
+            service(SystemConfigService::class),
+            service(PaymentMethodUtil::class),
+            service(ExpressCallbackStorage::class),
+            service(ReachabilityProbe::class),
+            service(CallbackUrlBuilder::class),
+            service(CredentialsUtil::class),
+        ]);
+
+    $services->set(CallbackUrlBuilder::class)
+        ->args([
+            service(ShippingCallbackUrlGenerator::class),
+        ]);
+
+    $services->set(ExpressCallbackStorage::class)
+        ->args([
+            service(AbstractKeyValueStorage::class),
+            service(ClockInterface::class),
+            service('monolog.logger.paypal'),
+        ]);
+
+    $services->set(ExpressCallbackRecordingSubscriber::class)
+        ->args([
+            service(ExpressCallbackStorage::class),
+        ])
+        ->tag('kernel.event_subscriber');
 
     // Reachability
     $services->set(HostResolver::class);

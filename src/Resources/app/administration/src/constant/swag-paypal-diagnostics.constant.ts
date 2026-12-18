@@ -11,7 +11,7 @@ export const SEVERITY_STATUSES: Record<Severity, DiagnosticsStatus> = {
 };
 
 // shows the time of the browser, not of the Admin user, like the log timestamps in the browser console
-export const DATE_FORMAT: Intl.DateTimeFormatOptions & { skipTimezoneConversion: boolean } = {
+const DATE_FORMAT: Intl.DateTimeFormatOptions & { skipTimezoneConversion: boolean } = {
     skipTimezoneConversion: true,
     year: 'numeric',
     month: '2-digit',
@@ -20,3 +20,7 @@ export const DATE_FORMAT: Intl.DateTimeFormatOptions & { skipTimezoneConversion:
     minute: '2-digit',
     second: '2-digit',
 };
+
+export function formatDiagnosticsDate(value: string): string {
+    return Shopware.Filter.getByName('date')(value, DATE_FORMAT);
+}
