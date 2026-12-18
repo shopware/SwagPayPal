@@ -40,9 +40,11 @@ class LocaleCodeProviderTest extends TestCase
         $locale = new LocaleEntity();
         $locale->setCode('en-GB');
         $language->setLocale($locale);
+        /** @var StaticEntityRepository<LanguageCollection> $languageRepository */
+        $languageRepository = new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition());
 
         $this->provider = new LocaleCodeProvider(
-            new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition()),
+            $languageRepository,
             $this->createPayPalLogger()
         );
     }

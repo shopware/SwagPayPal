@@ -399,6 +399,9 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
         $locale->setCode('en-GB');
         $language->setLocale($locale);
 
-        return new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition());
+        /** @var StaticEntityRepository<LanguageCollection> $languageRepository */
+        $languageRepository = new StaticEntityRepository([new LanguageCollection([$language])], new LanguageDefinition());
+
+        return $languageRepository;
     }
 }

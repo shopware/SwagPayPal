@@ -11,6 +11,7 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodDefinition;
@@ -701,10 +702,12 @@ class UpdateTest extends TestCase
     {
         $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
         $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfigService, '');
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
+        $orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
 
         return new WebhookService(
             $webhookResource,
-            new WebhookRegistry([new DummyWebhook(new StaticEntityRepository([], new OrderTransactionDefinition()))]),
+            new WebhookRegistry([new DummyWebhook($orderTransactionRepo)]),
             $systemConfigService,
             new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
             $urlBuilder,
