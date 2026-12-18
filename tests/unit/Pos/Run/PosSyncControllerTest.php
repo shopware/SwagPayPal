@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Run;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,13 +19,11 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
-use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
-use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
-use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
 use Swag\PayPal\Pos\PosSyncController;
 use Swag\PayPal\Pos\Run\Administration\LogCleaner;
 use Swag\PayPal\Pos\Run\Administration\SyncResetter;
 use Swag\PayPal\Pos\Run\RunService;
+use Swag\PayPal\Pos\Run\Task\AbstractTask;
 use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
@@ -34,8 +31,7 @@ use Swag\PayPal\Pos\Run\Task\ProductTask;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -54,45 +50,22 @@ class PosSyncControllerTest extends TestCase
      */
     private StaticEntityRepository $salesChannelRepository;
 
-    private MessageBusMock $messageBus;
-
     protected function setUp(): void
     {
         $this->salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
-        $this->messageBus = new MessageBusMock();
         $this->posSyncController = $this->createController();
     }
 
+    /**
+     * @return list<array{string, class-string<AbstractTask>}>
+     */
     public static function dataProviderSyncFunctions(): array
     {
         return [
-            [
-                'syncAll',
-                [
-                    SyncManagerHandler::SYNC_PRODUCT,
-                    SyncManagerHandler::SYNC_IMAGE,
-                    SyncManagerHandler::SYNC_PRODUCT,
-                    SyncManagerHandler::SYNC_INVENTORY,
-                ],
-            ],
-            [
-                'syncInventory',
-                [
-                    SyncManagerHandler::SYNC_INVENTORY,
-                ],
-            ],
-            [
-                'syncProducts',
-                [
-                    SyncManagerHandler::SYNC_PRODUCT,
-                ],
-            ],
-            [
-                'syncImages',
-                [
-                    SyncManagerHandler::SYNC_IMAGE,
-                ],
-            ],
+            ['syncAll', CompleteTask::class],
+            ['syncInventory', InventoryTask::class],
+            ['syncProducts', ProductTask::class],
+            ['syncImages', ImageTask::class],
         ];
     }
 
@@ -120,20 +93,22 @@ class PosSyncControllerTest extends TestCase
         $this->posSyncController->{$syncFunction}(self::INVALID_CHANNEL_ID, $context);
     }
 
+    /**
+     * @param class-string<AbstractTask> $taskClass
+     */
     #[DataProvider('dataProviderSyncFunctions')]
-    public function testSyncNormal(string $syncFunction, array $serviceCalls): void
+    public function testSyncNormal(string $syncFunction, string $taskClass): void
     {
         $context = Context::createDefaultContext();
         $salesChannel = $this->queuePosSalesChannel();
+        $task = $this->createMock($taskClass);
+        $task->expects($this->once())->method('execute')->with($salesChannel, $context)->willReturn('runId');
 
         // @phpstan-ignore method.dynamicName
-        $this->posSyncController->{$syncFunction}($salesChannel->getId(), $context);
+        $response = $this->createController(task: $task)->{$syncFunction}($salesChannel->getId(), $context);
 
-        $envelope = \current($this->messageBus->getEnvelopes());
-        static::assertNotFalse($envelope);
-        /** @var SyncManagerMessage $message */
-        $message = $envelope->getMessage();
-        static::assertSame($serviceCalls, $message->getSteps());
+        static::assertInstanceOf(JsonResponse::class, $response);
+        static::assertSame('{"runId":"runId"}', $response->getContent());
     }
 
     public function testAbortSync(): void
@@ -193,18 +168,16 @@ class PosSyncControllerTest extends TestCase
         ?ProductSelection $productSelection = null,
         ?RunService $runService = null,
         ?SyncResetter $syncResetter = null,
+        ?AbstractTask $task = null,
     ): PosSyncController {
-        $runService ??= static::createStub(RunService::class);
-        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
-
         return new PosSyncController(
             $this->salesChannelRepository,
-            new CompleteTask($messageDispatcher, $runService),
-            new ProductTask($messageDispatcher, $runService),
-            new ImageTask($messageDispatcher, $runService),
-            new InventoryTask($messageDispatcher, $runService),
+            $task instanceof CompleteTask ? $task : static::createStub(CompleteTask::class),
+            $task instanceof ProductTask ? $task : static::createStub(ProductTask::class),
+            $task instanceof ImageTask ? $task : static::createStub(ImageTask::class),
+            $task instanceof InventoryTask ? $task : static::createStub(InventoryTask::class),
             $logCleaner ?? static::createStub(LogCleaner::class),
-            $runService,
+            $runService ?? static::createStub(RunService::class),
             $syncResetter ?? static::createStub(SyncResetter::class),
             $productSelection ?? static::createStub(ProductSelection::class),
         );

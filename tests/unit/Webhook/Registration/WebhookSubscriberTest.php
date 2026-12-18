@@ -25,27 +25,17 @@ use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
-use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
-use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
-use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
-use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
-use Swag\PayPal\Webhook\WebhookRegistry;
-use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -54,10 +44,7 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(WebhookSubscriber::class)]
 class WebhookSubscriberTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     use PayPalLogTrait;
-    use ServicesTrait;
 
     private const WEBHOOK_ID = 'someWebhookId';
 
@@ -76,26 +63,30 @@ class WebhookSubscriberTest extends TestCase
 
     public function testRemoveWebhookWithInheritedConfiguration(): void
     {
-        $this->createWebhookSubscriber(['' => self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL => null])
-            ->removeSalesChannelWebhookConfiguration($this->createEvent());
+        $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID);
 
-        static::assertSame(self::WEBHOOK_ID, $this->systemConfigService->getString(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->never())->method('deregisterWebhook');
+
+        $this->createWebhookSubscriber($webhookService)->removeSalesChannelWebhookConfiguration($this->createEvent());
     }
 
     public function testRemoveWebhookWithOwnConfiguration(): void
     {
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => self::WEBHOOK_ID])
-            ->removeSalesChannelWebhookConfiguration($this->createEvent());
+        $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
-        static::assertSame('', $this->systemConfigService->getString(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->once())->method('deregisterWebhook')->with(TestDefaults::SALES_CHANNEL);
+
+        $this->createWebhookSubscriber($webhookService)->removeSalesChannelWebhookConfiguration($this->createEvent());
     }
 
     public function testRemoveWebhookWithNoConfiguration(): void
     {
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
-            ->removeSalesChannelWebhookConfiguration($this->createEvent());
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->never())->method('deregisterWebhook');
 
-        static::assertSame('', $this->systemConfigService->getString(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+        $this->createWebhookSubscriber($webhookService)->removeSalesChannelWebhookConfiguration($this->createEvent());
     }
 
     public function testRemoveWebhookLogsFailure(): void
@@ -145,7 +136,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookBefore($event);
     }
 
@@ -164,7 +155,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookBefore($event);
     }
 
@@ -183,7 +174,7 @@ class WebhookSubscriberTest extends TestCase
             ->expects($this->never())
             ->method('needsCheck');
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookBefore($event);
     }
 
@@ -201,7 +192,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(false);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookBefore($event);
     }
 
@@ -220,7 +211,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookAfter($event);
     }
 
@@ -239,7 +230,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookAfter($event);
     }
 
@@ -258,7 +249,7 @@ class WebhookSubscriberTest extends TestCase
             ->expects($this->never())
             ->method('needsCheck');
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookAfter($event);
     }
 
@@ -276,7 +267,7 @@ class WebhookSubscriberTest extends TestCase
             ->with(['some-key' => 'some-value'])
             ->willReturn(false);
 
-        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => null])
+        $this->createWebhookSubscriber()
             ->checkWebhookAfter($event);
     }
 
@@ -318,34 +309,12 @@ class WebhookSubscriberTest extends TestCase
         ], WebhookSubscriber::getSubscribedEvents());
     }
 
-    /**
-     * @param array<string, string|null> $configuration ([salesChannelId => webhookId])
-     */
-    private function createWebhookSubscriber(array $configuration): WebhookSubscriber
+    private function createWebhookSubscriber(?WebhookServiceInterface $webhookService = null): WebhookSubscriber
     {
-        $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
-        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $this->systemConfigService, '');
-        $webhookService = new WebhookService(
-            $webhookResource,
-            new WebhookRegistry([]),
-            $this->systemConfigService,
-            new WebhookRegistrationChecker($webhookResource, $this->systemConfigService, $urlBuilder),
-            $urlBuilder,
-            new CredentialsUtil($this->systemConfigService),
-            new NullLogger(),
-        );
-
-        foreach ($configuration as $salesChannelId => $webhookId) {
-            if ($salesChannelId === '') {
-                $salesChannelId = null;
-            }
-            $this->systemConfigService->set(Settings::WEBHOOK_ID, $webhookId, $salesChannelId);
-        }
-
         return new WebhookSubscriber(
             new NullLogger(),
             $this->systemConfigService,
-            $webhookService,
+            $webhookService ?? static::createStub(WebhookServiceInterface::class),
             $this->webhookSystemConfigHelper,
             $this->requestStack,
         );
