@@ -23,8 +23,8 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollecti
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
-use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Helper\SalesChannelTrait;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 
 /**
  * @internal

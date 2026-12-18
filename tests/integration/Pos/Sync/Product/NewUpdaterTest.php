@@ -23,7 +23,7 @@ use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 
 /**
  * @internal

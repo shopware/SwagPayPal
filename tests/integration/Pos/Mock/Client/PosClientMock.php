@@ -5,13 +5,14 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Mock\Client;
+namespace Swag\PayPal\Test\Integration\Pos\Mock\Client;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Authentication\OAuthCredentials;
 use Swag\PayPal\Pos\Client\PosClient;
 use Swag\PayPal\Pos\Resource\TokenResource;
+use Swag\PayPal\Test\Pos\Mock\Client\GuzzleClientMock;
 
 /**
  * @internal

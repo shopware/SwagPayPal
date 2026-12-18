@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Mock\Webhook;
+namespace Swag\PayPal\Test\Unit\Mock\Webhook;
 
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;

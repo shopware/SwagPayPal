@@ -18,7 +18,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductEntity;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Product\DeletedUpdater;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 
 /**
  * @internal

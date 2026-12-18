@@ -28,7 +28,7 @@ use Swag\PayPal\Pos\Sync\Product\NewUpdater;
 use Swag\PayPal\Pos\Sync\Product\OutdatedUpdater;
 use Swag\PayPal\Pos\Sync\Product\UnsyncedChecker;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 
 /**
  * @internal

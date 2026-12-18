@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Swag\PayPal\Migration\Migration1786431500OrderTransactions;
-use Swag\PayPal\Test\Helper\CompatSchemaTrait;
+use Swag\PayPal\Test\Integration\Helper\CompatSchemaTrait;
 
 /**
  * @internal

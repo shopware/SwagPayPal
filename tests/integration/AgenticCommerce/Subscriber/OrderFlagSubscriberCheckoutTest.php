@@ -17,7 +17,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParamete
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\FullCheckoutTrait;
+use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 
 /**
  * @internal

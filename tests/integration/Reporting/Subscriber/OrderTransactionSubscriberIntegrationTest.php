@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\StateMachine\Transition;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Swag\PayPal\Test\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Util\PaymentMethodUtil;
 
 /**

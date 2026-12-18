@@ -20,7 +20,7 @@ use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
 use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
-use Swag\PayPal\Test\Pos\Mock\Repositories\PosInventoryRepoMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Repositories\PosInventoryRepoMock;
 
 /**
  * @internal
