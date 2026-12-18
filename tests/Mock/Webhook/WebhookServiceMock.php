@@ -14,7 +14,7 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
-use Swag\PayPal\Test\Webhook\WebhookControllerTest;
+use Swag\PayPal\Test\Unit\Webhook\WebhookControllerTest;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;

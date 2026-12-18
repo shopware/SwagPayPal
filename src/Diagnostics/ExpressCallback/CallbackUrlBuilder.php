@@ -1,0 +1,42 @@
+<?php declare(strict_types=1);
+/*
+ * (c) shopware AG <info@shopware.com>
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Swag\PayPal\Diagnostics\ExpressCallback;
+
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
+
+/**
+ * @internal
+ */
+#[Package('checkout')]
+class CallbackUrlBuilder
+{
+    public function __construct(
+        private readonly ShippingCallbackUrlGenerator $urlGenerator,
+    ) {
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getCallbackUrls(SalesChannelEntity $salesChannel, string $token): array
+    {
+        $urls = [];
+
+        $storefrontPath = $this->urlGenerator->getPath($salesChannel->getId(), $token, storefront: true);
+        if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT && $storefrontPath !== null) {
+            foreach ($salesChannel->getDomains() ?? [] as $domain) {
+                $urls[] = \rtrim($domain->getUrl(), '/') . $storefrontPath;
+            }
+        }
+
+        return \array_values(\array_unique($urls));
+    }
+}
