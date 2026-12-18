@@ -14,9 +14,9 @@ export function unsignedPayPalAgentJwt(salesChannelId: string): string {
 
 const invalidAgentBearer = { Authorization: 'Bearer not.a.jwt' };
 
-type MerchantCartWithoutAgent
-    = | { case: 'missing' | 'badToken' }
-      | { case: 'get' | 'update', cartToken: string };
+type MerchantCartWithoutAgent =
+  | { case: 'missing' | 'badToken' }
+  | { case: 'get' | 'update', cartToken: string };
 
 export function requestMerchantCartWithoutPayPalAgent(
     request: APIRequestContext,
