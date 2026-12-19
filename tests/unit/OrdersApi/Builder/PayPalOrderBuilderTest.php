@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 #[Package('checkout')]
 #[CoversClass(PayPalOrderBuilder::class)]
-class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
+class PayPalOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
 {
     public function testGetOrderFromCartAddsAppSwitchContext(): void
     {

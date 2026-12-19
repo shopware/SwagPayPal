@@ -11,7 +11,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionDefinition;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -23,10 +22,7 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Cart\Transaction\Struct\TransactionCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
-use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
-use Shopware\Core\Checkout\Payment\Cart\Recurring\RecurringDataStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -39,9 +35,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\AbstractPaymentSource;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\ExperienceContext;
-use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
-use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -71,8 +65,6 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
     protected ItemListProvider $itemListProvider;
 
-    protected VaultTokenService&MockObject $vaultTokenService;
-
     protected function setUp(): void
     {
         $priceFormatter = new PriceFormatter();
@@ -84,7 +76,6 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
         $this->purchaseUnitProvider = new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $this->systemConfig);
         $this->itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
-        $this->vaultTokenService = $this->createMock(VaultTokenService::class);
     }
 
     public function testGetOrderHasShippingAddressName(): void
@@ -496,120 +487,6 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
         static::assertNotNull($taxTotal);
 
         static::assertSame((string) $productTax, $taxTotal->getValue());
-    }
-
-    public function testGetOrderRequestsVaultingWithSubscription(): void
-    {
-        if (!\class_exists(SubscriptionDefinition::class)) {
-            static::markTestSkipped('Commercial is not installed');
-        }
-
-        $orderTransaction = OrderFixture::createOrderTransaction();
-        $order = OrderFixture::createOrder();
-        $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
-
-        $this->vaultTokenService->expects($this->once())->method('shouldRequestVaulting')->willReturn(true);
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn(null);
-        $this->vaultTokenService->expects($this->once())->method('requestVaulting');
-
-        $this->getBuilder()->getOrder(
-            $paymentTransaction,
-            $orderTransaction,
-            $order,
-            Context::createDefaultContext(),
-            new Request(),
-        );
-    }
-
-    public function testGetOrderRequestsVaultingWithUserRequest(): void
-    {
-        $orderTransaction = OrderFixture::createOrderTransaction();
-        $order = OrderFixture::createOrder();
-        $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
-
-        $this->vaultTokenService->expects($this->once())->method('shouldRequestVaulting')->willReturn(true);
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn(null);
-        $this->vaultTokenService->expects($this->once())->method('requestVaulting');
-
-        $this->getBuilder()->getOrder(
-            $paymentTransaction,
-            $orderTransaction,
-            $order,
-            Context::createDefaultContext(),
-            new Request([], [VaultTokenService::REQUEST_CREATE_VAULT => true]),
-        );
-    }
-
-    public function testGetOrderUsesVaultTokenIfExists(): void
-    {
-        $orderTransaction = OrderFixture::createOrderTransaction();
-        $order = OrderFixture::createOrder();
-        $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
-
-        $vaultToken = new VaultTokenEntity();
-        $vaultToken->setToken('testToken');
-
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn($vaultToken);
-
-        $order = $this->getBuilder()->getOrder(
-            $paymentTransaction,
-            $orderTransaction,
-            $order,
-            Context::createDefaultContext(),
-            new Request([], [VaultTokenService::REQUEST_CREATE_VAULT => true]),
-        );
-
-        $paymentSource = $order->getPaymentSource()?->first($this->getPaymentSourceClass())?->jsonSerialize();
-
-        static::assertSame('testToken', $paymentSource['vault_id'] ?? null);
-    }
-
-    public function testGetOrderUsesTheSavedTokenAndRenewalsTheOneOfTheSubscription(): void
-    {
-        $orderTransaction = OrderFixture::createOrderTransaction();
-        $order = OrderFixture::createOrder();
-        $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
-        $context = Context::createDefaultContext();
-
-        // the payer sees their saved token, while renewals keep the one the subscription was last paid with
-        $this->vaultTokenService
-            ->expects($this->exactly(2))
-            ->method('getTokenForPayment')
-            ->willReturnCallback(static function (PaymentTransactionStruct $struct, OrderTransactionEntity $orderTransaction, OrderEntity $order, Context $context, bool $isRecurring): VaultTokenEntity {
-                $vaultToken = new VaultTokenEntity();
-                $vaultToken->setToken($isRecurring ? 'subscriptionToken' : 'savedToken');
-
-                return $vaultToken;
-            });
-
-        $payerSource = $this->getBuilder()
-            ->getOrder($paymentTransaction, $orderTransaction, $order, $context, new Request())
-            ->getPaymentSource()?->first($this->getPaymentSourceClass())?->jsonSerialize();
-        $renewalSource = $this->getBuilder()
-            ->getRecurringOrder($paymentTransaction, $orderTransaction, $order, $context)
-            ->getPaymentSource()?->first($this->getPaymentSourceClass())?->jsonSerialize();
-
-        static::assertSame('savedToken', $payerSource['vault_id'] ?? null);
-        static::assertSame('subscriptionToken', $renewalSource['vault_id'] ?? null);
-    }
-
-    public function testGetOrderNotUsesVaultTokenIfPreliminary(): void
-    {
-        $orderTransaction = OrderFixture::createOrderTransaction();
-        $order = OrderFixture::createOrder();
-        $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
-
-        $this->vaultTokenService->expects($this->never())->method('getTokenForPayment');
-
-        $order = $this->getBuilder()->getOrder(
-            $paymentTransaction,
-            $orderTransaction,
-            $order,
-            Context::createDefaultContext(),
-            new Request([], [VaultTokenService::REQUEST_CREATE_VAULT => true], [AbstractOrderBuilder::PRELIMINARY_ATTRIBUTE => true]),
-        );
-
-        static::assertArrayNotHasKey('vault_id', $order->getPaymentSource()?->first($this->getPaymentSourceClass())?->jsonSerialize() ?? ['vault_id' => 'foo']);
     }
 
     abstract protected function getBuilder(): AbstractOrderBuilder;
