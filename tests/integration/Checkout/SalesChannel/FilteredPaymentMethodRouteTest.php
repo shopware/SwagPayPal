@@ -32,9 +32,9 @@ use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\PaymentMethodTrait;
-use Swag\PayPal\Test\Helper\SalesChannelContextTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
+use Swag\PayPal\Test\Integration\Helper\PaymentMethodTrait;
+use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
