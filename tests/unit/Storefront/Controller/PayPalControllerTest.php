@@ -12,19 +12,34 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\AbstractCartDeleteRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\JWT\JWTException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannel\AbstractContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\PayUponInvoice;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
+use Swag\PayPal\Checkout\Exception\EmptyCartException;
+use Swag\PayPal\Checkout\Exception\MissingCountryIdException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\AbstractExpressCreateOrderRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\AbstractExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\AbstractExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\PUI\SalesChannel\AbstractPUIPaymentInstructionsRoute;
+use Swag\PayPal\Checkout\PUI\SalesChannel\PUIPaymentInstructionsResponse;
 use Swag\PayPal\Checkout\SalesChannel\AbstractClearVaultRoute;
 use Swag\PayPal\Checkout\SalesChannel\AbstractClientTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
@@ -35,14 +50,17 @@ use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Controller\PayPalController;
 use Swag\PayPal\Storefront\Data\Struct\AbstractScriptData;
+use Swag\PayPal\Storefront\Service\ReturnToken;
 use Swag\PayPal\Storefront\Service\ReturnTokenService;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PriceFormatter;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -67,6 +85,22 @@ class PayPalControllerTest extends TestCase
 
     private AbstractClearVaultRoute&MockObject $clearVaultRoute;
 
+    private AbstractMethodEligibilityRoute&MockObject $methodEligibilityRoute;
+
+    private AbstractPUIPaymentInstructionsRoute&MockObject $puiPaymentInstructionsRoute;
+
+    private AbstractExpressPrepareCheckoutRoute&MockObject $expressPrepareCheckoutRoute;
+
+    private AbstractExpressShippingCallbackRoute&MockObject $expressShippingCallbackRoute;
+
+    private AbstractClientTokenRoute&MockObject $clientTokenRoute;
+
+    private AbstractContextSwitchRoute&MockObject $contextSwitchRoute;
+
+    private AbstractCartDeleteRoute&MockObject $cartDeleteRoute;
+
+    private CartService&MockObject $cartService;
+
     private PayPalController&MockObject $controller;
 
     private SystemConfigServiceMock $systemConfigService;
@@ -77,6 +111,14 @@ class PayPalControllerTest extends TestCase
         $this->expressCreateOrderRoute = $this->createMock(AbstractExpressCreateOrderRoute::class);
         $this->returnTokenService = $this->createMock(ReturnTokenService::class);
         $this->clearVaultRoute = $this->createMock(AbstractClearVaultRoute::class);
+        $this->methodEligibilityRoute = $this->createMock(AbstractMethodEligibilityRoute::class);
+        $this->puiPaymentInstructionsRoute = $this->createMock(AbstractPUIPaymentInstructionsRoute::class);
+        $this->expressPrepareCheckoutRoute = $this->createMock(AbstractExpressPrepareCheckoutRoute::class);
+        $this->expressShippingCallbackRoute = $this->createMock(AbstractExpressShippingCallbackRoute::class);
+        $this->clientTokenRoute = $this->createMock(AbstractClientTokenRoute::class);
+        $this->contextSwitchRoute = $this->createMock(AbstractContextSwitchRoute::class);
+        $this->cartDeleteRoute = $this->createMock(AbstractCartDeleteRoute::class);
+        $this->cartService = $this->createMock(CartService::class);
         $this->returnTokenService
             ->method('generate')
             ->willReturn('return-token');
@@ -94,17 +136,17 @@ class PayPalControllerTest extends TestCase
             ->onlyMethods(['trans', 'addFlash', 'redirectToRoute'])
             ->setConstructorArgs([
                 $this->createOrderRoute,
-                $this->createMock(AbstractMethodEligibilityRoute::class),
-                $this->createMock(AbstractPUIPaymentInstructionsRoute::class),
-                $this->createMock(AbstractExpressPrepareCheckoutRoute::class),
+                $this->methodEligibilityRoute,
+                $this->puiPaymentInstructionsRoute,
+                $this->expressPrepareCheckoutRoute,
                 $this->expressCreateOrderRoute,
-                $this->createMock(AbstractExpressShippingCallbackRoute::class),
-                $this->createMock(AbstractContextSwitchRoute::class),
-                $this->createMock(AbstractCartDeleteRoute::class),
-                $this->createMock(CartService::class),
+                $this->expressShippingCallbackRoute,
+                $this->contextSwitchRoute,
+                $this->cartDeleteRoute,
+                $this->cartService,
                 new CartPriceService(new PriceFormatter()),
                 $this->clearVaultRoute,
-                $this->createMock(AbstractClientTokenRoute::class),
+                $this->clientTokenRoute,
                 $this->createPayPalLogger(),
                 $this->returnTokenService,
                 $this->router,
@@ -419,6 +461,255 @@ class PayPalControllerTest extends TestCase
         yield 'GET without fetch metadata and referer' => [Request::METHOD_GET, [], false];
     }
 
+    public function testRestoreContextRedirectsToConfirmPage(): void
+    {
+        $context = $this->generateSalesChannelContext();
+        $request = new Request();
+        $returnToken = new ReturnToken('context-token', $context->getSalesChannelId(), ReturnToken::TARGET_CHECKOUT_CONFIRM);
+        $redirect = new RedirectResponse('/checkout/confirm');
+
+        $this->returnTokenService
+            ->expects($this->once())
+            ->method('parse')
+            ->with('valid-token', $context->getSalesChannelId())
+            ->willReturn($returnToken);
+        $this->returnTokenService
+            ->expects($this->once())
+            ->method('restoreContextToken')
+            ->with($request, $returnToken);
+        $this->controller
+            ->expects($this->once())
+            ->method('redirectToRoute')
+            ->with('frontend.checkout.confirm.page', [])
+            ->willReturn($redirect);
+
+        $response = $this->controller->restoreContext($context, $request, 'valid-token');
+        static::assertInstanceOf(RedirectResponse::class, $response);
+        static::assertSame('/checkout/confirm', $response->getTargetUrl());
+    }
+
+    public function testRestoreContextRedirectsToEditOrderPage(): void
+    {
+        $request = new Request();
+        $orderId = '0190a1a2b3c47d5e8f9a0b1c2d3e4f5a';
+        $returnToken = new ReturnToken('context-token', 'sales-channel-id', ReturnToken::TARGET_ACCOUNT_ORDER_EDIT, $orderId);
+        $redirect = new RedirectResponse('/account/order/edit/' . $orderId);
+
+        $this->returnTokenService->method('parse')->willReturn($returnToken);
+        $this->returnTokenService
+            ->expects($this->once())
+            ->method('restoreContextToken')
+            ->with($request, $returnToken);
+        $this->controller
+            ->expects($this->once())
+            ->method('redirectToRoute')
+            ->with('frontend.account.edit-order.page', ['orderId' => $orderId])
+            ->willReturn($redirect);
+
+        $response = $this->controller->restoreContext($this->generateSalesChannelContext(), $request, 'valid-token');
+        static::assertInstanceOf(RedirectResponse::class, $response);
+        static::assertSame('/account/order/edit/' . $orderId, $response->getTargetUrl());
+    }
+
+    public function testExpressPrepareCartValidatesCartAndKeepsIt(): void
+    {
+        $context = $this->generateSalesChannelContext();
+        $this->cartService
+            ->expects($this->once())
+            ->method('getCart')
+            ->with($context->getToken(), $context)
+            ->willReturn($this->createCart(true));
+        $this->contextSwitchRoute
+            ->expects($this->once())
+            ->method('switchContext')
+            ->with(static::callback(static fn (RequestDataBag $data): bool => $data->all() === [SalesChannelContextService::PAYMENT_METHOD_ID => 'bodyMethod1']), $context);
+        $this->cartDeleteRoute->expects($this->never())->method('delete');
+
+        $response = $this->controller->expressPrepareCart(new Request(request: ['paymentMethodId' => 'bodyMethod1']), $context);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
+    public function testExpressPrepareCartRejectsEmptyCart(): void
+    {
+        $this->cartService->method('getCart')->willReturn($this->createCart(false));
+        $this->contextSwitchRoute->expects($this->never())->method('switchContext');
+        $this->cartDeleteRoute->expects($this->never())->method('delete');
+
+        $this->expectException(EmptyCartException::class);
+
+        $this->controller->expressPrepareCart(new Request(), $this->generateSalesChannelContext());
+    }
+
+    public function testExpressPrepareCartWithDeleteCartSkipsValidationAndDeletesCart(): void
+    {
+        $context = $this->generateSalesChannelContext();
+        $this->cartService->expects($this->never())->method('getCart');
+        $this->contextSwitchRoute
+            ->expects($this->once())
+            ->method('switchContext')
+            ->with(static::anything(), $context);
+        $this->cartDeleteRoute
+            ->expects($this->once())
+            ->method('delete')
+            ->with($context);
+
+        $response = $this->controller->expressPrepareCart(new Request(request: ['deleteCart' => '1', 'paymentMethodId' => 'bodyMethod1']), $context);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
+    #[DataProvider('expressPaymentMethodIdProvider')]
+    public function testExpressPrepareCartReadsPaymentMethodId(Request $request, string $expectedId): void
+    {
+        $this->contextSwitchRoute
+            ->expects($this->once())
+            ->method('switchContext')
+            ->with(static::callback(static fn (RequestDataBag $data): bool => $data->all() === [SalesChannelContextService::PAYMENT_METHOD_ID => $expectedId]), static::anything());
+
+        $this->controller->expressPrepareCart($request, $this->generateSalesChannelContext());
+    }
+
+    public static function expressPaymentMethodIdProvider(): \Generator
+    {
+        $body = ['deleteCart' => '1'];
+
+        yield 'from body' => [new Request(['paymentMethodId' => 'queryMethod'], $body + ['paymentMethodId' => 'bodyMethod']), 'bodyMethod'];
+        yield 'from query' => [new Request(['paymentMethodId' => 'queryMethod'], $body), 'queryMethod'];
+        yield 'filters non alphanumeric characters' => [new Request(request: $body + ['paymentMethodId' => 'abc-12_3']), 'abc123'];
+    }
+
+    public function testExpressPrepareCheckoutCopiesCodesFromSession(): void
+    {
+        $context = $this->generateSalesChannelContext();
+        $request = new Request();
+        $session = new Session(new MockArraySessionStorage());
+        $session->set(OrderService::AFFILIATE_CODE_KEY, 'affiliate');
+        $session->set(OrderService::CAMPAIGN_CODE_KEY, 'campaign');
+        $request->setSession($session);
+
+        $this->expressPrepareCheckoutRoute
+            ->expects($this->once())
+            ->method('prepareCheckout')
+            ->with($context, static::callback(static fn (Request $request): bool => $request->request->get(OrderService::AFFILIATE_CODE_KEY) === 'affiliate'
+                && $request->request->get(OrderService::CAMPAIGN_CODE_KEY) === 'campaign'))
+            ->willReturn(new ContextTokenResponse('context-token'));
+
+        $response = $this->controller->expressPrepareCheckout($request, $context);
+        static::assertInstanceOf(ContextTokenResponse::class, $response);
+        static::assertSame('context-token', $response->getToken());
+    }
+
+    public function testExpressPrepareCheckoutWithoutCodesInSession(): void
+    {
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        $this->expressPrepareCheckoutRoute
+            ->expects($this->once())
+            ->method('prepareCheckout')
+            ->with(static::anything(), static::callback(static fn (Request $request): bool => !$request->request->has(OrderService::AFFILIATE_CODE_KEY)
+                && !$request->request->has(OrderService::CAMPAIGN_CODE_KEY)))
+            ->willReturn(new ContextTokenResponse('context-token'));
+
+        $this->controller->expressPrepareCheckout($request, $this->generateSalesChannelContext());
+    }
+
+    #[DataProvider('expressPrepareCheckoutExceptionProvider')]
+    public function testExpressPrepareCheckoutReturnsErrorResponse(\Throwable $exception, string $expectedCode): void
+    {
+        $request = new Request();
+        $request->setSession(new Session(new MockArraySessionStorage()));
+
+        $this->expressPrepareCheckoutRoute
+            ->method('prepareCheckout')
+            ->willThrowException($exception);
+
+        $response = $this->controller->expressPrepareCheckout($request, $this->generateSalesChannelContext());
+
+        static::assertInstanceOf(JsonResponse::class, $response);
+        static::assertIsString($response->getContent());
+        $json = \json_decode($response->getContent(), true);
+        static::assertIsArray($json);
+        static::assertSame($expectedCode, $json['errors'][0]['code']);
+    }
+
+    public static function expressPrepareCheckoutExceptionProvider(): \Generator
+    {
+        yield 'PayPal API exception' => [new PayPalApiException('test', 'message', issue: 'issue'), 'SWAG_PAYPAL__API_issue'];
+        yield 'missing country' => [new MissingCountryIdException('order-id', 'DE'), 'SWAG_PAYPAL__MISSING_COUNTRY_ID'];
+    }
+
+    public function testClientTokenDelegatesToRoute(): void
+    {
+        $request = new Request();
+        $context = $this->generateSalesChannelContext();
+        $response = new Response('client-token');
+
+        $this->clientTokenRoute
+            ->expects($this->once())
+            ->method('getClientToken')
+            ->with($request, $context)
+            ->willReturn($response);
+
+        static::assertSame('client-token', $this->controller->clientToken($request, $context)->getContent());
+    }
+
+    public function testPaymentMethodEligibilityDelegatesToRoute(): void
+    {
+        $request = new Request();
+        $context = Context::createDefaultContext();
+        $response = new Response('eligibility');
+
+        $this->methodEligibilityRoute
+            ->expects($this->once())
+            ->method('setPaymentMethodEligibility')
+            ->with($request, $context)
+            ->willReturn($response);
+
+        static::assertSame('eligibility', $this->controller->paymentMethodEligibility($request, $context)->getContent());
+    }
+
+    public function testPuiPaymentInstructionsDelegatesToRoute(): void
+    {
+        $context = $this->generateSalesChannelContext();
+        $payUponInvoice = new PayUponInvoice();
+
+        $this->puiPaymentInstructionsRoute
+            ->expects($this->once())
+            ->method('getPaymentInstructions')
+            ->with('transaction-id', $context)
+            ->willReturn(new PUIPaymentInstructionsResponse($payUponInvoice));
+
+        static::assertSame($payUponInvoice, $this->controller->puiPaymentInstructions('transaction-id', $context)->getPaymentInstructions());
+    }
+
+    public function testExpressShippingCallbackDelegatesToRoute(): void
+    {
+        $request = new Request();
+        $context = $this->generateSalesChannelContext();
+        $response = new Response('shipping-callback');
+
+        $this->expressShippingCallbackRoute
+            ->expects($this->once())
+            ->method('handleCallback')
+            ->with($request, $context)
+            ->willReturn($response);
+
+        static::assertSame('shipping-callback', $this->controller->expressShippingCallback($request, $context)->getContent());
+    }
+
+    private function createCart(bool $withLineItem): Cart
+    {
+        $cart = new Cart('cart-token');
+        $cart->setPrice(new CartPrice(10.0, 10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+        if ($withLineItem) {
+            $cart->add(new LineItem('line-item', LineItem::PRODUCT_LINE_ITEM_TYPE));
+        }
+
+        return $cart;
+    }
+
     private function generateSalesChannelContext(): SalesChannelContext
     {
         $paymentMethod = (new PaymentMethodEntity())->assign([
@@ -429,6 +720,8 @@ class PayPalControllerTest extends TestCase
             'formattedHandlerIdentifier' => 'test_handler',
         ]);
 
-        return Generator::generateSalesChannelContext(paymentMethod: $paymentMethod);
+        $currency = (new CurrencyEntity())->assign(['id' => 'currency', 'isoCode' => 'EUR']);
+
+        return Generator::generateSalesChannelContext(currency: $currency, paymentMethod: $paymentMethod);
     }
 }
