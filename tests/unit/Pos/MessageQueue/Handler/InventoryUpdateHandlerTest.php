@@ -28,7 +28,7 @@ use Swag\PayPal\Pos\Run\RunService;
 #[CoversClass(InventoryUpdateHandler::class)]
 class InventoryUpdateHandlerTest extends TestCase
 {
-    public function testTest(): void
+    public function testInvokeDispatchesTheMessagesCreatedByTheInventorySync(): void
     {
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId(Uuid::randomHex());

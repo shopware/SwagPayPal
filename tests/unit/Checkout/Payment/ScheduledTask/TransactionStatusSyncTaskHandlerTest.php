@@ -73,7 +73,7 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
         );
     }
 
-    public function testRun(): void
+    public function testRunDispatchesASyncMessageForEachOpenTransaction(): void
     {
         $this->paymentMethodDataRegistry
             ->method('getPaymentHandlers')

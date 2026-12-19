@@ -34,7 +34,7 @@ use Swag\PayPal\AgenticCommerce\Subscriber\WebhookSubscriber;
 #[CoversClass(WebhookSubscriber::class)]
 class WebhookSubscriberTest extends TestCase
 {
-    public function testTest(): void
+    public function testRegistersActivatedAndDeregistersDeactivatedOrDeletedChannels(): void
     {
         $deleteResult = new EntityWriteResult(
             $deleteId = Uuid::randomHex(),

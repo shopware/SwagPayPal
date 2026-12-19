@@ -26,7 +26,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(AuthorizationResource::class)]
 class AuthorizationResourceTest extends TestCase
 {
-    public function testGet(): void
+    public function testGetReturnsTheAuthorizationWithItsId(): void
     {
         $authorizationResponse = $this->createAuthorizationResource(GetResourceAuthorizeResponseFixture::get())->get(
             'authorizationId',

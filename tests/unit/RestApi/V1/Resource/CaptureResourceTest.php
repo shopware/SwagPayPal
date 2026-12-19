@@ -26,7 +26,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    public function testGet(): void
+    public function testGetReturnsTheCaptureWithItsFinalCaptureFlag(): void
     {
         $captureResponse = $this->createCaptureResource(CaptureAuthorizationResponseFixture::get())->get(
             'captureId',

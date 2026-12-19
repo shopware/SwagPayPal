@@ -48,7 +48,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         );
     }
 
-    public function testHandleCallback(): void
+    public function testHandleCallbackRespondsWithTheRecalculatedOrder(): void
     {
         $payload = [
             'id' => 'paypal-order-id',

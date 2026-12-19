@@ -63,7 +63,7 @@ class VariantConverterTest extends TestCase
     private const OPTION2_NAME = 'Option Name 2';
     private const OPTION2_VALUE = 'Option Value 2';
 
-    public function testConvertMinimal(): void
+    public function testConvertVariantWithOnlyRequiredFields(): void
     {
         $productEntity = $this->createProductEntity();
 
@@ -102,7 +102,7 @@ class VariantConverterTest extends TestCase
         static::assertEquals($variant, $converted);
     }
 
-    public function testConvertMaximal(): void
+    public function testConvertVariantWithTranslationsBarcodeOptionsAndPrices(): void
     {
         $currency = $this->getCurrency();
 

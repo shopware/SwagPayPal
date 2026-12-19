@@ -95,7 +95,7 @@ class SyncManagerTest extends TestCase
         );
     }
 
-    public function testProcessMessages(): void
+    public function testProcessingTheFirstMessageQueuesAProductSingleSyncMessage(): void
     {
         $runId = $this->task->execute($this->salesChannel, $this->context);
         $this->assertRunStatus(PosSalesChannelRunDefinition::STATUS_IN_PROGRESS, 0, $runId);

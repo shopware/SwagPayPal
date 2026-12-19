@@ -29,7 +29,7 @@ use Symfony\Component\Clock\NativeClock;
 #[CoversClass(LogCleaner::class)]
 class LogCleanerTest extends TestCase
 {
-    public function testLogCleanup(): void
+    public function testCleanUpLogDeletesTheOutdatedRuns(): void
     {
         $runRepository = new StaticEntityRepository([$this->createLogHistory()], new PosSalesChannelRunDefinition());
         $logCleaner = new LogCleaner($runRepository, new NativeClock());
@@ -39,7 +39,7 @@ class LogCleanerTest extends TestCase
         static::assertSame([[['id' => 'run5'], ['id' => 'run7']]], $runRepository->deletes);
     }
 
-    public function testLogClear(): void
+    public function testClearLogDeletesAllRuns(): void
     {
         $runIds = \array_map(static fn (int $i) => "run{$i}", \range(1, 7));
         $runRepository = new StaticEntityRepository([$runIds], new PosSalesChannelRunDefinition());

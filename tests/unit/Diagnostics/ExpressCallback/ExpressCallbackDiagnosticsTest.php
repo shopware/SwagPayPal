@@ -68,7 +68,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
      * @param array<string, mixed> $settings
      */
     #[DataProvider('statusProvider')]
-    public function testStatus(array $settings, SalesChannelEntity $salesChannel, ExpressCallbackStatus $status): void
+    public function testStatusFollowsTheSalesChannelAndSettings(array $settings, SalesChannelEntity $salesChannel, ExpressCallbackStatus $status): void
     {
         $salesChannel->setId($this->salesChannelId);
 

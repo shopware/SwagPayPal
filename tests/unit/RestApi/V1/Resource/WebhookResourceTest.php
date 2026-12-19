@@ -44,7 +44,7 @@ class WebhookResourceTest extends TestCase
         $this->client = new TestClient();
     }
 
-    public function testCreateWebhook(): void
+    public function testCreateWebhookReturnsTheIdOfTheCreatedWebhook(): void
     {
         $webhookId = $this->createWebHookResource(200, ['id' => self::WEBHOOK_ID])->createWebhook('url', new Webhook(), TestDefaults::SALES_CHANNEL);
 
@@ -102,7 +102,7 @@ class WebhookResourceTest extends TestCase
         $this->createWebHookResource(400, self::createError('TEST'))->getWebhookUrl(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
-    public function testDeleteWebhook(): void
+    public function testDeleteWebhookSendsADeleteRequestForTheWebhookId(): void
     {
         $this->createWebHookResource(204, null)->deleteWebhook(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
@@ -119,7 +119,7 @@ class WebhookResourceTest extends TestCase
         $this->createWebHookResource(400, self::createError('INVALID_RESOURCE_ID'))->deleteWebhook(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
-    public function testUpdateWebhook(): void
+    public function testUpdateWebhookSendsASinglePatchWithTheNewUrl(): void
     {
         $this->createWebHookResource(200, [])->updateWebhook(self::TEST_URL, '', TestDefaults::SALES_CHANNEL);
 

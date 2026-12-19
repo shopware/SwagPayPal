@@ -41,7 +41,7 @@ class InformationFetchServiceTest extends TestCase
     private const INVALID_LANGUAGE_CODE = 'xy';
     private const TEST_API_KEY = 'testApiKey';
 
-    public function testInformation(): void
+    public function testAddInformationFillsCountryCurrencyAndLanguageFromTheAccount(): void
     {
         $context = Context::createDefaultContext();
         $informationFetchService = $this->getInformationFetchService(
@@ -56,7 +56,7 @@ class InformationFetchServiceTest extends TestCase
         static::assertEquals($expected, $information);
     }
 
-    public function testInvalidCountry(): void
+    public function testInvalidCurrencyCodeThrowsCurrencyNotFound(): void
     {
         $context = Context::createDefaultContext();
         $informationFetchService = $this->getInformationFetchService(
@@ -67,7 +67,7 @@ class InformationFetchServiceTest extends TestCase
         $informationFetchService->addInformation(new AdditionalInformation(), self::TEST_API_KEY, $context);
     }
 
-    public function testInvalidCurrency(): void
+    public function testInvalidCountryCodeThrowsCountryNotFound(): void
     {
         $context = Context::createDefaultContext();
         $informationFetchService = $this->getInformationFetchService(
@@ -78,7 +78,7 @@ class InformationFetchServiceTest extends TestCase
         $informationFetchService->addInformation(new AdditionalInformation(), self::TEST_API_KEY, $context);
     }
 
-    public function testInvalidLanguage(): void
+    public function testInvalidLanguageCodeLeavesTheLanguageEmpty(): void
     {
         $context = Context::createDefaultContext();
         $informationFetchService = $this->getInformationFetchService(

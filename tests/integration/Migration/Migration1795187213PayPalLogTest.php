@@ -33,7 +33,7 @@ class Migration1795187213PayPalLogTest extends TestCase
     /**
      * @throws Exception
      */
-    public function testMigration(): void
+    public function testMigrationCreatesTheLogTableWithGeneratedColumnsAndCanRunTwice(): void
     {
         $connection = $this->getContainer()->get(Connection::class);
         $connection->rollBack();

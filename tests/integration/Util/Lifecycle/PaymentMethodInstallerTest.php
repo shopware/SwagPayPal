@@ -82,7 +82,7 @@ class PaymentMethodInstallerTest extends TestCase
     }
 
     #[DataProvider('dataProviderContainerUse')]
-    public function testInstallAll(bool $useContainer): void
+    public function testInstallAllRegistersAHandlerForEveryInstalledPaymentMethodAndViceVersa(bool $useContainer): void
     {
         $context = Context::createDefaultContext();
         $installer = $this->createInstaller($useContainer);

@@ -75,7 +75,7 @@ class OrderTransactionServiceTest extends TestCase
     }
 
     #[DataProvider('isReservedProvider')]
-    public function testIsReserved(int|false $storedReservation, bool $expected): void
+    public function testPayPalOrderIdIsReservedOnlyWithAStoredTransaction(int|false $storedReservation, bool $expected): void
     {
         $this->connection
             ->method('fetchOne')

@@ -68,7 +68,7 @@ class PUIHandlerTest extends TestCase
 
     private Session $session;
 
-    public function testPay(): void
+    public function testPayMarksTheTransactionInProgressAndStoresThePayPalOrderId(): void
     {
         $productId = $this->createProduct();
         $context = $this->registerUser();

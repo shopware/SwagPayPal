@@ -25,7 +25,7 @@ use Swag\PayPal\Webhook\WebhookEventTypes;
 #[Package('checkout')]
 class CaptureReversedTest extends AbstractWebhookHandlerTestCase
 {
-    public function testInvoke(): void
+    public function testInvokeMarksThePaidTransactionAsPartiallyRefunded(): void
     {
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_REFUND);
         $this->assertInvoke(OrderTransactionStates::STATE_PARTIALLY_REFUNDED, $webhook, OrderTransactionStates::STATE_PAID);

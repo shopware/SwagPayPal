@@ -60,7 +60,7 @@ class InventoryChangedTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testInventoryChanged(): void
+    public function testInventoryWebhookAppliesTheStockChangeToProductsAndInventories(): void
     {
         $context = Context::createDefaultContext();
 

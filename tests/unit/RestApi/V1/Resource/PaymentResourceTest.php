@@ -33,7 +33,7 @@ class PaymentResourceTest extends TestCase
 {
     private const TEST_PAYMENT_ID = 'testPaymentId';
 
-    public function testGetSale(): void
+    public function testGetSaleReturnsTheCompletedSaleOfThePayment(): void
     {
         $payment = $this->createPaymentResource(GetPaymentSaleResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
@@ -61,7 +61,7 @@ class PaymentResourceTest extends TestCase
         static::assertSame(ConstantsV1::STATUS_COMPLETED, $refund->getState());
     }
 
-    public function testGetOrder(): void
+    public function testGetOrderReturnsThePendingOrderOfThePayment(): void
     {
         $payment = $this->createPaymentResource(GetPaymentOrderResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 

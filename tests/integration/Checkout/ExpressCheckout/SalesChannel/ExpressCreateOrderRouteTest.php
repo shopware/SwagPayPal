@@ -111,7 +111,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $route->createPayPalOrder(new Request(), $salesChannelContext);
     }
 
-    public function testCreatePayment(): void
+    public function testCreatePaymentSendsTheOrderUpdateCallbackConfig(): void
     {
         $salesChannelContext = $this->getSalesChannelContextWithCart();
 

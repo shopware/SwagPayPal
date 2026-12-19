@@ -65,7 +65,7 @@ class CompleteInventoryTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    public function testInventorySync(): void
+    public function testInventorySyncReconcilesLocalAndRemoteStock(): void
     {
         $context = Context::createDefaultContext();
         /** @var EntityRepository<PosSalesChannelInventoryCollection> $inventoryRepository */

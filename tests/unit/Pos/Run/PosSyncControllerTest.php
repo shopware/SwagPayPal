@@ -97,7 +97,7 @@ class PosSyncControllerTest extends TestCase
      * @param class-string<AbstractTask> $taskClass
      */
     #[DataProvider('dataProviderSyncFunctions')]
-    public function testSyncNormal(string $syncFunction, string $taskClass): void
+    public function testSyncExecutesTheTaskAndReturnsItsRunId(string $syncFunction, string $taskClass): void
     {
         $context = Context::createDefaultContext();
         $salesChannel = $this->queuePosSalesChannel();
@@ -111,7 +111,7 @@ class PosSyncControllerTest extends TestCase
         static::assertSame('{"runId":"runId"}', $response->getContent());
     }
 
-    public function testAbortSync(): void
+    public function testAbortSyncAbortsTheRun(): void
     {
         $runService = $this->createMock(RunService::class);
         $runService->expects($this->once())->method('abortRun');
@@ -128,7 +128,7 @@ class PosSyncControllerTest extends TestCase
         $this->createController(logCleaner: $logCleaner)->cleanUpLog($salesChannel->getId(), Context::createDefaultContext());
     }
 
-    public function testResetSync(): void
+    public function testResetSyncResetsTheSyncOfTheSalesChannel(): void
     {
         $syncResetter = $this->createMock(SyncResetter::class);
         $syncResetter->expects($this->atLeastOnce())->method('resetSync');
@@ -137,7 +137,7 @@ class PosSyncControllerTest extends TestCase
         $this->createController(syncResetter: $syncResetter)->resetSync($salesChannel->getId(), Context::createDefaultContext());
     }
 
-    public function testProductLog(): void
+    public function testProductLogLoadsTheFirstTenEntriesByDefault(): void
     {
         $productSelection = $this->createMock(ProductSelection::class);
         $productSelection->expects($this->once())->method('getProductLogCollection')->with(

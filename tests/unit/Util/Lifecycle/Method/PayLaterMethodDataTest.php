@@ -68,7 +68,7 @@ class PayLaterMethodDataTest extends TestCase
     }
 
     #[DataProvider('availabilityProvider')]
-    public function testIsAvailable(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
+    public function testIsAvailableDependsOnCurrencyCountryAndAmountRange(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
     {
         $availabilityContext = new AvailabilityContext();
         $availabilityContext->assign([
@@ -106,7 +106,7 @@ class PayLaterMethodDataTest extends TestCase
         static::assertSame('payPalPayLaterFieldData', $this->payLaterMethodData->getCheckoutTemplateExtensionId());
     }
 
-    public function testValidateCapability(): void
+    public function testValidateCapabilityIsAlwaysActive(): void
     {
         $merchantIntegrations = static::createStub(MerchantIntegrations::class);
 

@@ -88,7 +88,7 @@ class SettingsSaverTest extends TestCase
      * @param array<string, array<string, mixed>> $oldSettings
      */
     #[DataProvider('saveDataProvider')]
-    public function testSave(
+    public function testSaveReportsWhichCredentialsChangedAndAreValid(
         array $newSettings,
         array $oldSettings,
         ?string $salesChannelId,
@@ -373,7 +373,7 @@ class SettingsSaverTest extends TestCase
         ];
     }
 
-    public function testWebhookErrors(): void
+    public function testSaveReturnsTheWebhookErrorsFromBeforeAndAfterTheSave(): void
     {
         $salesChannelId = null;
         $newSettings = self::VALID_LIVE_CREDENTIALS_1;

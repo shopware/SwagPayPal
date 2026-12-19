@@ -116,7 +116,7 @@ class PayPalPaymentHandlerTest extends TestCase
         $this->stateMachineRegistry = $this->getContainer()->get(StateMachineRegistry::class);
     }
 
-    public function testPay(): void
+    public function testPayRedirectsToTheApproveUrlAndStoresThePayPalOrderId(): void
     {
         $settings = $this->getDefaultConfigData();
         $handler = $this->createPayPalPaymentHandler($settings, orderResource: $this->createOrderResource());

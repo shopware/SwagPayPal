@@ -25,7 +25,7 @@ class CategoryConverterTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testConvert(): void
+    public function testConvertTakesNameAndConvertedUuidOfTheCategory(): void
     {
         $shopwareCategory = $this->getCategory();
         if ($shopwareCategory === null) {

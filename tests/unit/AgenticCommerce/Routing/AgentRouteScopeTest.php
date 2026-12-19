@@ -93,7 +93,7 @@ class AgentRouteScopeTest extends TestCase
         static::assertFalse($scope->isAllowed($request));
     }
 
-    public function testIsAllowed(): void
+    public function testIsAllowedWithBothHeadersAndAnAgentSource(): void
     {
         $scope = new AgentRouteScope();
         $source = new AgentSource('MERCHANT_ID', new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'), ['cart'], 'sales-channel-id', 'debug-id');

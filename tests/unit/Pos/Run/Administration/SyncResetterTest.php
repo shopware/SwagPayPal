@@ -26,7 +26,7 @@ use Swag\PayPal\Pos\Run\Administration\SyncResetter;
 #[CoversClass(SyncResetter::class)]
 class SyncResetterTest extends TestCase
 {
-    public function testResetSync(): void
+    public function testResetSyncDeletesProductsInventoryMediaAndRunsOfTheSalesChannel(): void
     {
         $salesChannelId = Uuid::randomHex();
         $salesChannel = new SalesChannelEntity();

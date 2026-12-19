@@ -62,7 +62,7 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         ], \array_values($ids)), Context::createDefaultContext());
     }
 
-    public function testPrepare(): void
+    public function testPrepareCreatesCustomerFromPayPalOrderAndStoresOrderIdInCart(): void
     {
         $salesChannelContext = $this->createSalesChannelContextWithCart();
 

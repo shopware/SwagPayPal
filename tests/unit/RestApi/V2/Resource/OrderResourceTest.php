@@ -72,7 +72,7 @@ class OrderResourceTest extends TestCase
         static::assertSame('COMPLETED', $order->getStatus());
     }
 
-    public function testCapture(): void
+    public function testCaptureReturnsTheOrderWithAFinalCaptureOnly(): void
     {
         $order = $this->createResource(CaptureOrderCapture::get())->capture('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 
@@ -86,7 +86,7 @@ class OrderResourceTest extends TestCase
         static::assertNull($payments->getAuthorizations());
     }
 
-    public function testCreate(): void
+    public function testCreateReturnsTheIdOfTheCreatedOrder(): void
     {
         $order = new Order();
         $order->setIntent(CreateOrderCapture::ID);
@@ -116,7 +116,7 @@ class OrderResourceTest extends TestCase
         ], 'Created PayPal order {paypalOrderId}');
     }
 
-    public function testAuthorize(): void
+    public function testAuthorizeReturnsTheOrderWithACreatedAuthorizationOnly(): void
     {
         $order = $this->createResource(AuthorizeOrderAuthorization::get())->authorize('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 
