@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import SwagPayPalSettingsGeneral from '.';
 import SettingsFixture from '../../../../app/store/settings.fixture';
+import { setOrderProperties } from '../../../../app/store/order-definition.fixture';
 import type SwagPayPalSetting from 'SwagPayPal/app/component/swag-paypal-setting';
 
 Shopware.Component.register('swag-paypal-settings-general', Promise.resolve(SwagPayPalSettingsGeneral));
@@ -34,28 +35,12 @@ async function createWrapper() {
     );
 }
 
-// test orders came with `order.isTest`, the definition of the admin under test may have it or not
-const definitions = Shopware.EntityDefinition.getDefinitionRegistry() as Map<string, unknown>;
-const orderDefinition = definitions.get('order');
-
-function setOrderProperties(properties: Record<string, unknown>) {
-    Shopware.EntityDefinition.add('order', { entity: 'order', properties });
-}
-
 describe('swag-paypal-settings-general', () => {
     const store = Shopware.Store.get('swagPayPalSettings');
 
     beforeEach(() => {
         store.setConfig(null, SettingsFixture.Default);
         setOrderProperties({});
-    });
-
-    afterAll(() => {
-        if (orderDefinition) {
-            definitions.set('order', orderDefinition);
-        } else {
-            definitions.delete('order');
-        }
     });
 
     it('should be a Vue.js component', async () => {

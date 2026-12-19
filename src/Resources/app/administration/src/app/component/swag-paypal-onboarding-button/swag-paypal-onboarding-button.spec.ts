@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import SwagPayPalOnboardingButton from '.';
+import { setOrderProperties } from '../../store/order-definition.fixture';
 
 Shopware.Component.register('swag-paypal-onboarding-button', Promise.resolve(SwagPayPalOnboardingButton));
 
@@ -108,20 +109,8 @@ describe('swag-paypal-onboarding-button', () => {
     });
 
     describe('test orders', () => {
-        // test orders came with `order.isTest`, the definition of the admin under test may have it or not
-        const definitions = Shopware.EntityDefinition.getDefinitionRegistry() as Map<string, unknown>;
-        const orderDefinition = definitions.get('order');
-
-        afterEach(() => {
-            if (orderDefinition) {
-                definitions.set('order', orderDefinition);
-            } else {
-                definitions.delete('order');
-            }
-        });
-
         it('should keep a live sales channel live when connecting a sandbox account for them', async () => {
-            Shopware.EntityDefinition.add('order', { entity: 'order', properties: { isTest: { type: 'boolean' } } });
+            setOrderProperties({ isTest: { type: 'boolean' } });
             const wrapper = await createWrapper();
             const store = Shopware.Store.get('swagPayPalSettings');
 
@@ -136,7 +125,7 @@ describe('swag-paypal-onboarding-button', () => {
         });
 
         it('should switch to sandbox when connecting a sandbox account without them', async () => {
-            Shopware.EntityDefinition.add('order', { entity: 'order', properties: {} });
+            setOrderProperties({});
             const wrapper = await createWrapper();
             const store = Shopware.Store.get('swagPayPalSettings');
 
