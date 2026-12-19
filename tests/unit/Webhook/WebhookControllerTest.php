@@ -16,10 +16,16 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigDefinition;
+use Shopware\Core\System\SystemConfig\SystemConfigEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
@@ -31,10 +37,9 @@ use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookSignatureFixture;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
-use Swag\PayPal\Test\Mock\Repositories\DefinitionInstanceRegistryMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
-use Swag\PayPal\Test\Mock\Webhook\WebhookControllerSubclass;
-use Swag\PayPal\Test\Mock\Webhook\WebhookServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookControllerSubclass;
+use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookServiceMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
@@ -48,7 +53,6 @@ use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -499,10 +503,7 @@ class WebhookControllerTest extends TestCase
 
     private function createController(CertificateRetriever $certificateRetriever): WebhookController
     {
-        $definitionRegistry = new DefinitionInstanceRegistryMock([], $this->createMock(ContainerInterface::class));
-        $systemConfigRepo = $definitionRegistry->getRepository(
-            (new SystemConfigDefinition())->getEntityName()
-        );
+        $systemConfigRepo = new StaticEntityRepository([$this->searchSystemConfig(...)], new SystemConfigDefinition());
 
         return new WebhookController(
             $this->createPayPalLogger(),
@@ -513,6 +514,23 @@ class WebhookControllerTest extends TestCase
             $this->webhookStorage,
             new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $this->systemConfigService, ''),
         );
+    }
+
+    private function searchSystemConfig(Criteria $criteria, Context $context): SystemConfigCollection
+    {
+        $filter = $criteria->getFilters()[0];
+        \assert($filter instanceof EqualsFilter);
+
+        if ($context->hasExtension(self::EMPTY_TOKEN) || $filter->getValue() !== WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN) {
+            return new SystemConfigCollection([]);
+        }
+
+        $systemConfigEntity = new SystemConfigEntity();
+        $systemConfigEntity->setId(Uuid::randomHex());
+        $systemConfigEntity->setConfigurationKey(Settings::WEBHOOK_EXECUTE_TOKEN);
+        $systemConfigEntity->setConfigurationValue(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
+
+        return new SystemConfigCollection([$systemConfigEntity]);
     }
 
     private function createControllerWithAppUrl(string $appUrl, ?WebhookServiceInterface $webhookService = null): WebhookController

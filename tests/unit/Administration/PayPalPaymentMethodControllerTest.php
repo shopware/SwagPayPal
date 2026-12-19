@@ -14,11 +14,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Administration\PayPalPaymentMethodController;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Test\Integration\Util\PaymentMethodUtilTest;
-use Swag\PayPal\Test\Mock\Repositories\PaymentMethodRepoMock;
-use Swag\PayPal\Test\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,7 +33,12 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(PayPalPaymentMethodController::class)]
 class PayPalPaymentMethodControllerTest extends TestCase
 {
-    private SalesChannelRepoMock $salesChannelRepo;
+    private const PAYPAL_PAYMENT_METHOD_ID = '0afca95b4937428a884830cd516fb826';
+
+    /**
+     * @var StaticEntityRepository<SalesChannelCollection>
+     */
+    private StaticEntityRepository $salesChannelRepo;
 
     private MockObject&Connection $connection;
 
@@ -39,10 +46,14 @@ class PayPalPaymentMethodControllerTest extends TestCase
 
     protected function setUp(): void
     {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(PaymentMethodUtilTest::SALESCHANNEL_WITHOUT_PAYPAL_PAYMENT_METHOD);
+        $salesChannel->setName('SwagPayPal Test SalesChannel');
+
         $this->payPalPaymentMethodController = new PayPalPaymentMethodController(
             new PaymentMethodUtil(
                 $this->connection = $this->createMock(Connection::class),
-                $this->salesChannelRepo = new SalesChannelRepoMock(),
+                $this->salesChannelRepo = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition()),
                 $this->createMock(PaymentMethodDataRegistry::class),
             ),
         );
@@ -52,20 +63,21 @@ class PayPalPaymentMethodControllerTest extends TestCase
     {
         $this->connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturn([PayPalPaymentHandler::class => PaymentMethodRepoMock::PAYPAL_PAYMENT_METHOD_ID]);
+            ->willReturn([PayPalPaymentHandler::class => self::PAYPAL_PAYMENT_METHOD_ID]);
 
         $context = Context::createDefaultContext();
 
         $response = $this->payPalPaymentMethodController->setPayPalPaymentMethodAsSalesChannelDefault(new Request(), $context);
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
 
-        $updates = $this->salesChannelRepo->getUpdateData();
+        static::assertCount(1, $this->salesChannelRepo->updates);
+        $updates = $this->salesChannelRepo->updates[0];
         static::assertCount(1, $updates);
         $updateData = $updates[0];
         static::assertArrayHasKey('id', $updateData);
         static::assertSame(PaymentMethodUtilTest::SALESCHANNEL_WITHOUT_PAYPAL_PAYMENT_METHOD, $updateData['id']);
         static::assertArrayHasKey('paymentMethodId', $updateData);
-        static::assertSame(PaymentMethodRepoMock::PAYPAL_PAYMENT_METHOD_ID, $updateData['paymentMethodId']);
+        static::assertSame(self::PAYPAL_PAYMENT_METHOD_ID, $updateData['paymentMethodId']);
     }
 
     public function testSetPayPalPaymentMethodInvalidParameter(): void

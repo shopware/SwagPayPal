@@ -7,30 +7,37 @@
 
 namespace Swag\PayPal\Test\Integration\Pos\Sync\Product;
 
+use Monolog\Level;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogCollection;
-use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunLogEntity;
 use Swag\PayPal\Pos\Sync\Context\ProductContextFactory;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Pos\Mock\ProductContextMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelProductRepoMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 
 /**
  * @internal
  */
 #[Package('checkout')]
-class ProductSelectionTest extends AbstractTestProductSync
+class ProductSelectionTest extends TestCase
 {
-    private SalesChannelProductRepoMock $productRepository;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     private SalesChannelEntity $salesChannel;
 
@@ -40,7 +47,7 @@ class ProductSelectionTest extends AbstractTestProductSync
     {
         $context = Context::createDefaultContext();
 
-        $this->salesChannel = $this->getSalesChannel($context);
+        $this->salesChannel = PosSalesChannelFactory::create();
 
         $productContext = new ProductContextMock($this->salesChannel, $context);
         $productContextFactory = $this->createMock(ProductContextFactory::class);
@@ -53,12 +60,10 @@ class ProductSelectionTest extends AbstractTestProductSync
             ])]
         );
 
-        $this->productRepository = new SalesChannelProductRepoMock();
-
         $this->productSelection = new ProductSelection(
-            $this->productRepository,
+            $this->getContainer()->get('sales_channel.product.repository'),
             $productStreamBuilder,
-            $this->createMock(SalesChannelContextFactory::class)
+            $this->getContainer()->get(SalesChannelContextFactory::class)
         );
     }
 
@@ -75,23 +80,39 @@ class ProductSelectionTest extends AbstractTestProductSync
     public function testProductLog(): void
     {
         $context = Context::createDefaultContext();
+        $productId = Uuid::randomHex();
+        $logId = Uuid::randomHex();
 
-        $product = $this->getProduct();
-        $productLogCollection = new PosSalesChannelRunLogCollection();
-        $log = new PosSalesChannelRunLogEntity();
-        $log->setId(Uuid::randomHex());
-        $productLogCollection->add($log);
-        $product->addExtension(SwagPayPal::PRODUCT_LOG_POS_EXTENSION, $productLogCollection);
-        $this->productRepository->addMockEntity($product);
+        $this->getContainer()->get('product.repository')->create([[
+            'id' => $productId,
+            'productNumber' => 'product',
+            'name' => 'product',
+            'stock' => 1,
+            'tax' => ['name' => 'tax', 'taxRate' => 19],
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10.0, 'net' => 10.0, 'linked' => false]],
+            'visibilities' => [['salesChannelId' => TestDefaults::SALES_CHANNEL, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+        ]], $context);
+        $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository')->create([[
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'task' => 'product',
+            'steps' => [],
+            'logs' => [[
+                'id' => $logId,
+                'level' => Level::Info->value,
+                'message' => 'Product synced',
+                'productId' => $productId,
+            ]],
+        ]], $context);
 
         $posSalesChannel = $this->salesChannel->getExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION);
         static::assertNotNull($posSalesChannel);
         static::assertInstanceOf(PosSalesChannelEntity::class, $posSalesChannel);
-        $products = $this->productSelection->getProductLogCollection($this->salesChannel, 10, 1, $context);
+        $products = $this->productSelection->getProductLogCollection($this->salesChannel, 0, 10, $context);
 
-        $firstProduct = $products->getEntities()->first();
-        static::assertNotNull($firstProduct);
-        static::assertSame($product, $firstProduct);
-        static::assertSame($productLogCollection, $firstProduct->getExtension(SwagPayPal::PRODUCT_LOG_POS_EXTENSION));
+        $product = $products->getEntities()->get($productId);
+        static::assertNotNull($product);
+        $logs = $product->getExtension(SwagPayPal::PRODUCT_LOG_POS_EXTENSION);
+        static::assertInstanceOf(PosSalesChannelRunLogCollection::class, $logs);
+        static::assertSame([$logId], \array_values($logs->getIds()));
     }
 }
