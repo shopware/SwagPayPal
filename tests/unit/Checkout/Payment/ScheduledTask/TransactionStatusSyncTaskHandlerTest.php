@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessage;
@@ -58,8 +59,11 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
 
+        /** @var StaticEntityRepository<ScheduledTaskCollection> $scheduledTaskRepository */
+        $scheduledTaskRepository = new StaticEntityRepository([], new ScheduledTaskDefinition());
+
         $this->handler = new TransactionStatusSyncTaskHandler(
-            new StaticEntityRepository([], new ScheduledTaskDefinition()),
+            $scheduledTaskRepository,
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,
