@@ -65,7 +65,7 @@ class TestModeScope implements ResetInterface
      */
     public function supportsTestOrders(): bool
     {
-        return (new OrderEntity())->has(self::ORDER_PROPERTY);
+        return \property_exists(OrderEntity::class, self::ORDER_PROPERTY);
     }
 
     /**
