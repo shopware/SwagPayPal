@@ -30,11 +30,11 @@ use Swag\PayPal\RestApi\V1\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V1\Resource\OrdersResource;
 use Swag\PayPal\RestApi\V1\Resource\PaymentResource;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CaptureAuthorizationResponseFixture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetPaymentSaleResponseFixture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceAuthorizeResponseFixture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceOrderResponseFixture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceSaleResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\CaptureAuthorizationResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentSaleResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceAuthorizeResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceOrderResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceSaleResponseFixture;
 
 /**
  * @internal

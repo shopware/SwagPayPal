@@ -35,8 +35,8 @@ use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderAPM;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

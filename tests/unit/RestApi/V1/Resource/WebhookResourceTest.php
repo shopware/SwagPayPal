@@ -7,17 +7,19 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\PatchCollection;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
 use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
 use Swag\PayPal\Webhook\Exception\WebhookValidationError;
@@ -29,30 +31,24 @@ use Swag\PayPal\Webhook\Exception\WebhookValidationError;
 #[CoversClass(WebhookResource::class)]
 class WebhookResourceTest extends TestCase
 {
-    public const THROW_EXCEPTION_WITH_RESPONSE = 'getWebhookUrlShouldThrowExceptionWithResponse';
+    private const WEBHOOK_ID = 'testWebhookId';
 
-    public const THROW_EXCEPTION_INVALID_ID = 'getWebhookUrlShouldThrowExceptionWithInvalidResourceId';
+    private const TEST_URL = 'testUrl';
 
-    public const THROW_EXCEPTION_INVALID_URL = 'updateWebhookUrlShouldThrowExceptionWithInvalidWebhookUrl';
-
-    public const TEST_URL = 'testUrl';
-
-    public const TEST_URL_ALREADY_EXISTS = 'alreadyExistingTestUrl';
-
-    public const TEST_URL_INVALID = 'invalidTestUrl';
+    private const ERROR_MESSAGE = 'generalClientExceptionMessage';
 
     private TestClient $client;
 
     protected function setUp(): void
     {
-        $this->client = MockRequestHandler::createClient();
+        $this->client = new TestClient();
     }
 
     public function testCreateWebhook(): void
     {
-        $webhookId = $this->createWebHookResource()->createWebhook('url', new Webhook(), TestDefaults::SALES_CHANNEL);
+        $webhookId = $this->createWebHookResource(200, ['id' => self::WEBHOOK_ID])->createWebhook('url', new Webhook(), TestDefaults::SALES_CHANNEL);
 
-        static::assertSame(MockRequestHandler::TEST_WEBHOOK_ID, $webhookId);
+        static::assertSame(self::WEBHOOK_ID, $webhookId);
     }
 
     public function testCreateWebhookThrowsExceptionWithResponse(): void
@@ -61,71 +57,71 @@ class WebhookResourceTest extends TestCase
         $createWebhooks->assign(['url' => self::TEST_URL]);
 
         $this->expectException(PayPalApiException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . MockRequestHandler::GENERAL_CLIENT_EXCEPTION_MESSAGE, '/') . '\z/');
-        $this->createWebHookResource()->createWebhook(self::TEST_URL, $createWebhooks, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . self::ERROR_MESSAGE, '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('TEST'))->createWebhook(self::TEST_URL, $createWebhooks, TestDefaults::SALES_CHANNEL);
     }
 
     public function testCreateWebhookThrowsInvalidWebhookException(): void
     {
         $createWebhooks = new Webhook();
-        $createWebhooks->assign(['url' => self::TEST_URL_INVALID]);
+        $createWebhooks->assign(['url' => self::TEST_URL]);
 
         $this->expectException(WebhookValidationError::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Provided webhook URL "%s" is invalid', self::TEST_URL_INVALID), '/') . '\z/');
-        $this->createWebHookResource()->createWebhook(self::TEST_URL_INVALID, $createWebhooks, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Provided webhook URL "%s" is invalid', self::TEST_URL), '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('VALIDATION_ERROR'))->createWebhook(self::TEST_URL, $createWebhooks, TestDefaults::SALES_CHANNEL);
     }
 
     public function testCreateWebhookThrowsExceptionWebhookAlreadyExists(): void
     {
         $createWebhooks = new Webhook();
-        $createWebhooks->assign(['url' => self::TEST_URL_ALREADY_EXISTS]);
+        $createWebhooks->assign(['url' => self::TEST_URL]);
 
         $this->expectException(WebhookAlreadyExistsException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('WebhookUrl "%s" already exists', self::TEST_URL_ALREADY_EXISTS), '/') . '\z/');
-        $this->createWebHookResource()->createWebhook(self::TEST_URL_ALREADY_EXISTS, $createWebhooks, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('WebhookUrl "%s" already exists', self::TEST_URL), '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('WEBHOOK_URL_ALREADY_EXISTS'))->createWebhook(self::TEST_URL, $createWebhooks, TestDefaults::SALES_CHANNEL);
     }
 
     public function testGetWebhookUrl(): void
     {
-        $webhookUrl = $this->createWebHookResource()->getWebhookUrl(MockRequestHandler::TEST_WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
+        $webhookUrl = $this->createWebHookResource(200, ['url' => self::TEST_URL])->getWebhookUrl(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
-        static::assertSame(MockRequestHandler::GET_WEBHOOK_URL, $webhookUrl);
+        static::assertSame(self::TEST_URL, $webhookUrl);
     }
 
     public function testGetWebhookUrlThrowsExceptionInvalidId(): void
     {
         $this->expectException(WebhookIdInvalidException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::THROW_EXCEPTION_INVALID_ID), '/') . '\z/');
-        $this->createWebHookResource()->getWebhookUrl(self::THROW_EXCEPTION_INVALID_ID, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::WEBHOOK_ID), '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('INVALID_RESOURCE_ID'))->getWebhookUrl(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
     public function testGetWebhookUrlThrowsExceptionWithResponse(): void
     {
         $this->expectException(PayPalApiException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . MockRequestHandler::GENERAL_CLIENT_EXCEPTION_MESSAGE, '/') . '\z/');
-        $this->createWebHookResource()->getWebhookUrl(self::THROW_EXCEPTION_WITH_RESPONSE, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . self::ERROR_MESSAGE, '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('TEST'))->getWebhookUrl(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
     public function testDeleteWebhook(): void
     {
-        $this->createWebHookResource()->deleteWebhook(MockRequestHandler::TEST_WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
+        $this->createWebHookResource(204, null)->deleteWebhook(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
         $request = $this->client->getLast()?->getRequest();
         static::assertNotNull($request);
         static::assertSame('DELETE', $request->getMethod());
-        static::assertStringEndsWith('/webhooks/' . MockRequestHandler::TEST_WEBHOOK_ID, $request->getUri()->getPath());
+        static::assertStringEndsWith('/webhooks/' . self::WEBHOOK_ID, $request->getUri()->getPath());
     }
 
     public function testDeleteWebhookThrowsExceptionInvalidId(): void
     {
         $this->expectException(WebhookIdInvalidException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::THROW_EXCEPTION_INVALID_ID), '/') . '\z/');
-        $this->createWebHookResource()->deleteWebhook(self::THROW_EXCEPTION_INVALID_ID, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::WEBHOOK_ID), '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('INVALID_RESOURCE_ID'))->deleteWebhook(self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
     public function testUpdateWebhook(): void
     {
-        $this->createWebHookResource()->updateWebhook(self::TEST_URL, '', TestDefaults::SALES_CHANNEL);
+        $this->createWebHookResource(200, [])->updateWebhook(self::TEST_URL, '', TestDefaults::SALES_CHANNEL);
 
         $body = $this->client->getLastWhere(static fn ($context) => $context->getRequest()->getMethod() === 'PATCH')?->getRequestBody();
         static::assertIsArray($body);
@@ -137,8 +133,8 @@ class WebhookResourceTest extends TestCase
     public function testUpdateWebhookWithInvalidResourceId(): void
     {
         $this->expectException(WebhookIdInvalidException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::THROW_EXCEPTION_INVALID_ID), '/') . '\z/');
-        $this->createWebHookResource()->updateWebhook('', self::THROW_EXCEPTION_INVALID_ID, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Webhook with ID "%s" is invalid', self::WEBHOOK_ID), '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('INVALID_RESOURCE_ID'))->updateWebhook('', self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
     public function testUpdateWebhookThrowsInvalidUrlException(): void
@@ -147,8 +143,8 @@ class WebhookResourceTest extends TestCase
         $createWebhooks->assign(['url' => self::TEST_URL]);
 
         $this->expectException(PayPalApiException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . MockRequestHandler::GENERAL_CLIENT_EXCEPTION_MESSAGE, '/') . '\z/');
-        $this->createWebHookResource()->updateWebhook('', MockRequestHandler::TEST_WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "TEST" occurred with the following message: ' . self::ERROR_MESSAGE, '/') . '\z/');
+        $this->createWebHookResource(400, self::createError('TEST'))->updateWebhook('', self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
     public function testUpdateWebhookThrowsExceptionWithResponse(): void
@@ -158,11 +154,27 @@ class WebhookResourceTest extends TestCase
 
         $this->expectException(WebhookValidationError::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote(\sprintf('Provided webhook URL "%s" is invalid', self::TEST_URL), '/') . '\z/');
-        $this->createWebHookResource()->updateWebhook(self::TEST_URL, self::THROW_EXCEPTION_INVALID_URL, TestDefaults::SALES_CHANNEL);
+        $this->createWebHookResource(400, self::createError('VALIDATION_ERROR'))->updateWebhook(self::TEST_URL, self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
     }
 
-    private function createWebHookResource(): WebhookResource
+    /**
+     * @param array<mixed>|null $body
+     */
+    private function createWebHookResource(int $status, ?array $body): WebhookResource
     {
-        return new WebhookResource(MockRequestHandler::createGateways($this->client)->webhookGateway(), new ApiContextFactoryMock());
+        $this->client->addResponse(new Response($status, [], $body === null ? null : \json_encode($body, \JSON_THROW_ON_ERROR)));
+        $contextFactory = new ApiContextFactoryMock();
+        $gateways = new TestGateways($this->client, new RequestService());
+        $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        return new WebhookResource($gateways->webhookGateway(), $contextFactory);
+    }
+
+    /**
+     * @return array{name: string, message: string}
+     */
+    private static function createError(string $name): array
+    {
+        return ['name' => $name, 'message' => self::ERROR_MESSAGE];
     }
 }

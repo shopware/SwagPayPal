@@ -7,13 +7,16 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CreateTokenResponseFixture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\CreateTokenResponseFixture;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 
 /**
  * @internal
@@ -24,7 +27,7 @@ class TokenResourceTest extends TestCase
 {
     public function testGetToken(): void
     {
-        $token = $this->getTokenResource()->getToken('salesChannelId');
+        $token = $this->getTokenResource(CreateTokenResponseFixture::get())->getToken('salesChannelId');
 
         $dateNow = new \DateTime('now');
 
@@ -33,8 +36,13 @@ class TokenResourceTest extends TestCase
         static::assertTrue($dateNow < $token->getExpireDateTime());
     }
 
-    private function getTokenResource(): TokenResource
+    /**
+     * @param array<mixed> $response
+     */
+    private function getTokenResource(array $response): TokenResource
     {
-        return new TokenResource(MockRequestHandler::createGateways()->tokenGateway(), new ApiContextFactoryMock());
+        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+
+        return new TokenResource($gateways->tokenGateway(), new ApiContextFactoryMock());
     }
 }
