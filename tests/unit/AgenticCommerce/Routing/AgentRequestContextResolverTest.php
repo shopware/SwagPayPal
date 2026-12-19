@@ -531,7 +531,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $resolver->resolve($request);
     }
 
-    public function testResolve(): void
+    public function testResolveSetsTheSalesChannelContextOnTheRequest(): void
     {
         $iat = new \DateTimeImmutable();
         $exp = new \DateTimeImmutable('+1 hour');

@@ -56,7 +56,7 @@ class HoneyWebhookServiceTest extends TestCase
 {
     use PayPalLogTrait;
 
-    public function testRegisterWebhook(): void
+    public function testRegisterWebhookSendsTheInstallRequestAndMarksTheMerchantOnboarded(): void
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
@@ -131,7 +131,7 @@ class HoneyWebhookServiceTest extends TestCase
         $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'install']);
     }
 
-    public function testDeregisterWebhook(): void
+    public function testDeregisterWebhookSendsTheUninstallRequestAndClearsTheOnboardedFlag(): void
     {
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -182,7 +182,7 @@ class HoneyWebhookServiceTest extends TestCase
         $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'uninstall']);
     }
 
-    public function testReRegister(): void
+    public function testReRegisterSendsTheUninstallBeforeTheInstallRequest(): void
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();

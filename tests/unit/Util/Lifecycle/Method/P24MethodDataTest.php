@@ -30,7 +30,7 @@ class P24MethodDataTest extends TestCase
     }
 
     #[DataProvider('availabilityProvider')]
-    public function testIsAvailable(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
+    public function testIsAvailableDependsOnCurrencyCountryAndAmountRange(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
     {
         $availabilityContext = new AvailabilityContext();
         $availabilityContext->assign([

@@ -32,7 +32,7 @@ class Migration1692001928VaultTokenTest extends TestCase
     /**
      * @throws Exception
      */
-    public function testMigration(): void
+    public function testMigrationCreatesTheVaultTokenTablesAndCanRunTwice(): void
     {
         $connection = $this->getContainer()->get(Connection::class);
         $connection->rollBack();

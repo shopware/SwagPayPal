@@ -26,7 +26,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(RefundResource::class)]
 class RefundResourceTest extends TestCase
 {
-    public function testGet(): void
+    public function testGetReturnsTheRefundWithItsTotalRefundedAmount(): void
     {
         $refundId = GetRefund::ID;
         $refund = $this->createResource(GetRefund::get())->get($refundId, TestDefaults::SALES_CHANNEL);

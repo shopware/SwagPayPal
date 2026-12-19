@@ -28,7 +28,7 @@ use Swag\PayPal\SwagPayPal;
 #[CoversClass(CustomIdProvider::class)]
 class CustomIdProviderTest extends TestCase
 {
-    public function testCustomId(): void
+    public function testCustomIdContainsTransactionPluginAndShopwareVersion(): void
     {
         $plugin = new PluginEntity();
         $plugin->setId(Uuid::randomHex());

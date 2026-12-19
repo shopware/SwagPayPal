@@ -20,7 +20,7 @@ use Swag\PayPal\AgenticCommerce\SalesChannel\Response\AgentCartResponse;
 #[CoversClass(AgentCartResponse::class)]
 class AgentCartResponseTest extends TestCase
 {
-    public function testConstruct(): void
+    public function testResponseObjectHoldsTheCartData(): void
     {
         $cart = new PayPalCart();
         $cart->setId('test-token');

@@ -69,7 +69,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
     }
 
     #[DataProvider('provideInvokeData')]
-    public function testInvoke(
+    public function testInvokeAddsAndRemovesTrackersToMatchTheDeliveryTrackingCodes(
         ?OrderDeliveryEntity $orderDelivery,
         Order $payPalOrder,
         array $addedTrackers,

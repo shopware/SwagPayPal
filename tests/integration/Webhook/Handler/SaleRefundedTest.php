@@ -30,7 +30,7 @@ class SaleRefundedTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_SALE_REFUNDED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeMarksThePaidTransactionAsRefunded(): void
     {
         $webhook = $this->createWebhookV1();
         $this->assertInvoke(OrderTransactionStates::STATE_REFUNDED, $webhook, OrderTransactionStates::STATE_PAID);

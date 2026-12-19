@@ -108,7 +108,7 @@ class PosCommandTest extends TestCase
      * @param class-string<AbstractTask> $taskClass
      */
     #[DataProvider('dataProviderSyncFunctions')]
-    public function testSyncNormal(string $commandClassName, string $taskClass): void
+    public function testCommandExecutesItsTaskForTheSalesChannel(string $commandClassName, string $taskClass): void
     {
         $salesChannel = $this->createPosSalesChannel();
         $this->salesChannelRepository->addSearch(new SalesChannelCollection([$salesChannel]));
@@ -118,7 +118,7 @@ class PosCommandTest extends TestCase
         static::assertSame(0, $this->createCommands($task)[$commandClassName]->run(new ArrayInput([]), new NullOutput()));
     }
 
-    public function testLogCleanup(): void
+    public function testLogCleanupCleansEverySalesChannel(): void
     {
         $this->salesChannelRepository->addSearch(new SalesChannelCollection([$this->createPosSalesChannel(), $this->createPosSalesChannel()]));
         $logCleaner = $this->createMock(LogCleaner::class);
@@ -139,7 +139,7 @@ class PosCommandTest extends TestCase
         static::assertSame(0, $command->run(new ArrayInput(['salesChannelId' => $salesChannelId]), new NullOutput()));
     }
 
-    public function testSyncReset(): void
+    public function testSyncResetResetsEverySalesChannel(): void
     {
         $this->salesChannelRepository->addSearch(new SalesChannelCollection([$this->createPosSalesChannel(), $this->createPosSalesChannel()]));
         $syncResetter = $this->createMock(SyncResetter::class);

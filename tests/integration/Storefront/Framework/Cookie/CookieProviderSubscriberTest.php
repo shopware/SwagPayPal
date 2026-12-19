@@ -31,7 +31,7 @@ class CookieProviderSubscriberTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    public function testLoadService(): void
+    public function testSubscriberIsAvailableInTheContainer(): void
     {
         $subscriber = $this->getContainer()->get(CookieProviderSubscriber::class);
 

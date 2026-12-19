@@ -56,7 +56,7 @@ class MissedEventsCheckerTest extends TestCase
         );
     }
 
-    public function testMissedEvents(): void
+    public function testCountsEventsAfterTheLastWebhookAndNamesTheNewestOne(): void
     {
         $this->client->addResponse($this->createEventsResponse([
             ['WH-3', '2026-11-12T09:40:00.000Z', 'PAYMENT.CAPTURE.REFUNDED'],

@@ -44,7 +44,7 @@ class ClientTest extends TestCase
         );
     }
 
-    public function testSendRequest(): void
+    public function testSendRequestLogsASuccessfulResponseOnDebugLevel(): void
     {
         $requestHeader = [
             'some-header' => 'some-value',
@@ -120,7 +120,7 @@ class ClientTest extends TestCase
         static::assertSame('ok', $context['response']);
     }
 
-    public function testSendRequest400(): void
+    public function testSendRequest400LogsTheFailedRequestOnInfoLevel(): void
     {
         $responseHeader = [
             'some-header' => 'some-value',

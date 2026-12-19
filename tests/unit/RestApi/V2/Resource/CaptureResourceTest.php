@@ -29,7 +29,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    public function testGet(): void
+    public function testGetReturnsTheCaptureWhichIsNotFinal(): void
     {
         $captureId = GetCapture::ID;
         $capture = $this->createResource(GetCapture::get())->get($captureId, TestDefaults::SALES_CHANNEL);
@@ -38,7 +38,7 @@ class CaptureResourceTest extends TestCase
         static::assertFalse($capture->isFinalCapture());
     }
 
-    public function testRefund(): void
+    public function testRefundReturnsTheTotalRefundedAmount(): void
     {
         $refund = new Refund();
         $refund = $this->createResource(RefundCapture::get())->refund(

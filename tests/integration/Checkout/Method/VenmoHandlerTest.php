@@ -96,7 +96,7 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
         );
     }
 
-    public function testRecurring(): void
+    public function testRecurringCreatesAndCapturesAnOrderWithoutPatchingIt(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');

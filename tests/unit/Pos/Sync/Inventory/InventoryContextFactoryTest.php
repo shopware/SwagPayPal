@@ -61,7 +61,7 @@ class InventoryContextFactoryTest extends TestCase
         );
     }
 
-    public function testLocations(): void
+    public function testContextProvidesTheConfiguredLocationUuids(): void
     {
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
 
@@ -133,7 +133,7 @@ class InventoryContextFactoryTest extends TestCase
         static::assertNull($inventoryContext->getSingleRemoteInventory($product));
     }
 
-    public function testLocalInventory(): void
+    public function testUpdateLocalLoadsTheStoredStockOfSingleAndVariantProducts(): void
     {
         $singleProduct = InventoryFixture::getSingleProduct();
         $variantProduct = InventoryFixture::getVariantProduct();

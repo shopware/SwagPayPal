@@ -34,7 +34,7 @@ class MerchantIntegrationsResourceTest extends TestCase
         $this->client = new TestClient();
     }
 
-    public function testGet(): void
+    public function testGetRequestsTheIntegrationsOfTheMerchantAtTheSandboxPartner(): void
     {
         $integrations = $this->createResource(GetResourceMerchantIntegrations::get())->get('merchantId', TestDefaults::SALES_CHANNEL);
 

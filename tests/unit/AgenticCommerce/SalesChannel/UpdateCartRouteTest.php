@@ -98,7 +98,7 @@ class UpdateCartRouteTest extends TestCase
         $this->updateCartRoute->updateCart('invalid-token', new Request(), $this->salesChannelContext);
     }
 
-    public function testDeleteCustomer(): void
+    public function testDeleteCustomerWhenTheRequestHasNoCustomerData(): void
     {
         $content = json_encode(self::createItems());
         static::assertIsString($content);
@@ -128,7 +128,7 @@ class UpdateCartRouteTest extends TestCase
         static::assertSame([[['id' => $customer->getId()]]], $this->customerRepository->deletes);
     }
 
-    public function testUpsertAddresses(): void
+    public function testUpsertsCustomerAndBothAddressesKeepingTheirIds(): void
     {
         $content = json_encode(array_merge(self::createItems(), self::createCustomer()));
         static::assertIsString($content);

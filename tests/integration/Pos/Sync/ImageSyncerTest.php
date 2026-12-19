@@ -75,7 +75,7 @@ class ImageSyncerTest extends TestCase
     private const INVALID_SOURCE_URL = 'https://media3.giphy.com/media/3oeSAF90T9N04MyefS/giphy.gif';
 
     #[DataProvider('dataProviderImageSync')]
-    public function testImageSync(string $mediaDomain): void
+    public function testImageSyncUploadsValidImagesAndSkipsInvalidAndUnsupportedOnes(string $mediaDomain): void
     {
         $context = Context::createDefaultContext();
         $imageResource = $this->createImageResource();
@@ -185,7 +185,7 @@ class ImageSyncerTest extends TestCase
         $imageSyncManager->createMessages($salesChannel, $context, $runId);
     }
 
-    public function testCleanUp(): void
+    public function testCleanUpDeletesTheMediaOfTheSalesChannel(): void
     {
         $mediaRepo = $this->createMock(EntityRepository::class);
         $imageSyncer = new ImageSyncer(

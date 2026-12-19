@@ -110,7 +110,7 @@ class CheckoutRouteTest extends TestCase
         $route->checkout($token, new Request(), Generator::generateSalesChannelContext());
     }
 
-    public function testCheckout(): void
+    public function testCheckoutCompletesTheCartWhenPaymentNeedsNoRedirect(): void
     {
         $token = 'CART-TOKEN';
 

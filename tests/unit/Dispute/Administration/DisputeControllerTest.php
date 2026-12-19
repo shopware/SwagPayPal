@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(DisputeController::class)]
 class DisputeControllerTest extends TestCase
 {
-    public function testDisputeList(): void
+    public function testDisputeListReturnsItemsAndLinks(): void
     {
         $response = $this->createController()->disputeList(new Request());
 
@@ -69,7 +69,7 @@ class DisputeControllerTest extends TestCase
         $this->createController()->disputeList(new Request(['disputeStateFilter' => Item::DISPUTE_STATE_RESOLVED . ',InvalidState']));
     }
 
-    public function testDisputeDetails(): void
+    public function testDisputeDetailsReturnTheRequestedDispute(): void
     {
         $response = $this->createController()->disputeDetails(GetDispute::ID, new Request());
 

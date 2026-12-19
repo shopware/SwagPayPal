@@ -66,7 +66,7 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
         );
     }
 
-    public function testRun(): void
+    public function testRunDispatchesAFetchMessageForEachMatchingTransaction(): void
     {
         $puiMethodData = static::createStub(PUIMethodData::class);
 

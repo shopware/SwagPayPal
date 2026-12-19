@@ -77,7 +77,7 @@ class ProductSelectionTest extends TestCase
         ];
     }
 
-    public function testProductLog(): void
+    public function testProductLogCollectionContainsTheLogsOfTheProduct(): void
     {
         $context = Context::createDefaultContext();
         $productId = Uuid::randomHex();

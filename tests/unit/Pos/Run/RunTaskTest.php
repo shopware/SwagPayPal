@@ -75,7 +75,7 @@ class RunTaskTest extends TestCase
      * @param class-string<AbstractTask> $taskName
      */
     #[DataProvider('dataProviderRunTaskName')]
-    public function testNames(string $taskName, string $expectedName): void
+    public function testTaskHasItsRunTaskName(string $taskName, string $expectedName): void
     {
         $task = $this->getMockBuilder($taskName)
             ->disableOriginalConstructor()
@@ -122,7 +122,7 @@ class RunTaskTest extends TestCase
      * @param class-string<AbstractTask> $taskName
      */
     #[DataProvider('dataProviderExecution')]
-    public function testExecution(string $taskName, array $serviceCalls): void
+    public function testExecutionStartsARunWithTheStepsOfTheTask(string $taskName, array $serviceCalls): void
     {
         $context = Context::createDefaultContext();
 

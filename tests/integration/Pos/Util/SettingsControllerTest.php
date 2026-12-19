@@ -119,7 +119,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame($response->getContent(), \json_encode(['credentialsValid' => true]));
     }
 
-    public function testFetchInformation(): void
+    public function testFetchInformationReturnsTheAccountInformationAsJson(): void
     {
         $context = Context::createDefaultContext();
         $response = $this->getSettingsController()->fetchInformation(new Request([], [
@@ -180,7 +180,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(PosSalesChannelRunDefinition::STATUS_FINISHED, $run->getStatus());
     }
 
-    public function testProductCount(): void
+    public function testProductCountsContainLocalProductsOfTheCloneSalesChannelAndRemoteProducts(): void
     {
         $context = Context::createDefaultContext();
         $settingsController = $this->getSettingsController();

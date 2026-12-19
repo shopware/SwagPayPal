@@ -42,7 +42,7 @@ class GetCartRouteTest extends TestCase
         $getCartRoute->getCart('invalid-token', Generator::generateSalesChannelContext());
     }
 
-    public function testEmptyCart(): void
+    public function testEmptyCartIsReportedAsNonExistent(): void
     {
         $token = 'CART-11111111111111111111111111111111';
 
@@ -90,7 +90,7 @@ class GetCartRouteTest extends TestCase
         static::assertSame(PayPalCart::STATUS__INCOMPLETE, $response->getCart()->getStatus());
     }
 
-    public function testValidCart(): void
+    public function testCartWithoutValidationIssuesIsReady(): void
     {
         $token = 'CART-11111111111111111111111111111111';
 

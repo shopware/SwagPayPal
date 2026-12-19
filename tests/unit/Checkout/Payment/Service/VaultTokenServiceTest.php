@@ -345,7 +345,7 @@ class VaultTokenServiceTest extends TestCase
         ));
     }
 
-    public function testRequestVaulting(): void
+    public function testRequestVaultingStoresOnSuccessForMerchantUsage(): void
     {
         $paymentSource = new Paypal();
 
@@ -367,7 +367,7 @@ class VaultTokenServiceTest extends TestCase
         static::assertSame('MERCHANT', $paymentSource->getAttributes()->getVault()->getUsageType());
     }
 
-    public function testGetSubscription(): void
+    public function testGetSubscriptionsReturnsTheSubscriptionsOfARecurringTransaction(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');

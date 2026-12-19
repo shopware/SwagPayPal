@@ -63,7 +63,7 @@ class PayPalOrdersControllerTest extends TestCase
     private const NOTE_TO_PAYER = 'testNoteToPayer';
     private const TOO_LONG_NOTE_TO_PAYER = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata test';
 
-    public function testOrdersDetail(): void
+    public function testOrderDetailsReturnTheFetchedPayPalOrder(): void
     {
         $response = $this->createController()->orderDetails(
             'orderTransactionId',
@@ -99,7 +99,7 @@ class PayPalOrdersControllerTest extends TestCase
         );
     }
 
-    public function testAuthorizationsDetail(): void
+    public function testAuthorizationDetailsReturnTheFetchedAuthorization(): void
     {
         $response = $this->createController()->authorizationDetails(
             'orderTransactionId',
@@ -113,7 +113,7 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetAuthorization::ID, $authorizationDetailArray['id']);
     }
 
-    public function testCapturesDetail(): void
+    public function testCaptureDetailsReturnTheFetchedCapture(): void
     {
         $response = $this->createController()->captureDetails(
             'orderTransactionId',
@@ -127,7 +127,7 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetCapture::ID, $captureDetailArray['id']);
     }
 
-    public function testRefundsDetail(): void
+    public function testRefundDetailsReturnTheFetchedRefund(): void
     {
         $response = $this->createController()->refundDetails(
             'orderTransactionId',
@@ -141,7 +141,7 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetRefund::ID, $refundDetailArray['id']);
     }
 
-    public function testRefundCapture(): void
+    public function testRefundCaptureSendsAmountInvoiceIdAndNoteToPayer(): void
     {
         $sentRefund = $this->executeRefund($this->createCaptureRefundRequest());
 
@@ -215,7 +215,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $this->executeRefund($request);
     }
 
-    public function testCaptureAuthorization(): void
+    public function testCaptureAuthorizationReturnsTheCaptureAndLogsIt(): void
     {
         $request = $this->createCaptureRefundRequest();
         $request->request->set(PayPalOrdersController::REQUEST_PARAMETER_IS_FINAL, 'false');
@@ -326,7 +326,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         yield 'cancelled' => [ConstantsV2::ORDER_REFUND_CANCELLED, false];
     }
 
-    public function testVoidAuthorization(): void
+    public function testVoidAuthorizationRespondsWithNoContentAndLogsIt(): void
     {
         $authorizationResource = $this->createMock(AuthorizationResource::class);
         $authorizationResource->expects($this->once())->method('void')->with('authorizationId', TestDefaults::SALES_CHANNEL);
