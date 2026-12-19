@@ -60,14 +60,19 @@ class WebhookServiceTest extends TestCase
     public function testRegisterRecoversWhenSubscriptionAlreadyExists(): void
     {
         $this->queueSalesChannel(withSigningKey: false);
-        $this->queueSalesChannel(withSigningKey: false);
 
-        $calls = 0;
+        $subscriptionExists = true;
         $resource = $this->createMock(SubscriptionResource::class);
+        $resource->expects($this->once())
+            ->method('removeWebhook')
+            ->with(static::isInstanceOf(PosSalesChannelEntity::class), (new UuidConverter())->convertUuidToV1($this->salesChannelId))
+            ->willReturnCallback(static function () use (&$subscriptionExists): void {
+                $subscriptionExists = false;
+            });
         $resource->expects($this->exactly(2))
             ->method('createWebhook')
-            ->willReturnCallback(function () use (&$calls): SubscriptionResponse {
-                if (++$calls === 1) {
+            ->willReturnCallback(function () use (&$subscriptionExists): SubscriptionResponse {
+                if ($subscriptionExists) {
                     throw $this->createApiException(PosApiError::ERROR_TYPE_SUBSCRIPTION_EXISTS);
                 }
 
