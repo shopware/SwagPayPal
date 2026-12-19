@@ -26,6 +26,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Inventory\BulkChanges;
 use Swag\PayPal\Pos\Api\Inventory\BulkChanges\ProductChange;
@@ -88,7 +90,7 @@ class CompleteInventoryTest extends TestCase
 
         $messageBus = new MessageBusMock();
         $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), static::createStub(EntityRepository::class));
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), new StaticEntityRepository([], new SalesChannelDefinition()));
 
         $inventorySyncManager = new InventorySyncManager(
             $messageDispatcher,

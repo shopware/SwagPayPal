@@ -27,11 +27,11 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Order\SalesChannel\AbstractSetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -88,7 +88,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
 
         $route = new CreateOrderRoute(
             $this->createTaxedCartService($cart, $salesChannelContext),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new OrderDefinition()),
             $payPalOrderBuilder,
             static::createStub(ACDCOrderBuilder::class),
             static::createStub(ApplePayOrderBuilder::class),
@@ -119,7 +119,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
 
         $route = new CreateOrderRoute(
             $this->createTaxedCartService(new Cart($salesChannelContext->getToken()), $salesChannelContext),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new OrderDefinition()),
             $this->createOrderBuilder(PayPalOrderBuilder::class, $expectedBuilder === 'paypal'),
             $this->createOrderBuilder(ACDCOrderBuilder::class, $expectedBuilder === 'acdc'),
             $this->createOrderBuilder(ApplePayOrderBuilder::class, $expectedBuilder === 'applepay'),

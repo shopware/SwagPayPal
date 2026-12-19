@@ -16,6 +16,7 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
@@ -587,7 +588,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $settings,
                 $this->createMock(SalesChannelRepository::class)
             ),
-            $this->createMock(EntityRepository::class),
+            new StaticEntityRepository([], new CustomerDefinition()),
         );
     }
 

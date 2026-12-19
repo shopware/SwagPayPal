@@ -24,13 +24,15 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPage;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
@@ -77,7 +79,10 @@ class InstallmentBannerSubscriberTest extends TestCase
 
     private MockObject&ExcludedProductValidator $excludedProductValidator;
 
-    private Stub&EntityRepository $languageRepository;
+    /**
+     * @var StaticEntityRepository<LanguageCollection>
+     */
+    private StaticEntityRepository $languageRepository;
 
     private Stub&LocaleCodeProvider $localeCodeProvider;
 
@@ -89,7 +94,7 @@ class InstallmentBannerSubscriberTest extends TestCase
         $this->paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
         $this->paymentMethodUtil->method('getPayPalPaymentMethodId')->willReturn($this->payPalPaymentMethodId);
         $this->excludedProductValidator = $this->createMock(ExcludedProductValidator::class);
-        $this->languageRepository = static::createStub(EntityRepository::class);
+        $this->languageRepository = new StaticEntityRepository([], new LanguageDefinition());
         $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $this->payLaterMethodData = new PayLaterMethodData(static::createStub(ContainerInterface::class));
     }

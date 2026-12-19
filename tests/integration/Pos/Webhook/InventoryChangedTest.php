@@ -15,7 +15,6 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -171,8 +170,8 @@ class InventoryChangedTest extends TestCase
         $inventorySyncer = $this->createMock(InventorySyncer::class);
         $inventorySyncer->expects($this->never())->method('updateLocalChanges');
 
-        $productRepository = $this->createMock(EntityRepository::class);
-        $productRepository->expects($this->never())->method('search');
+        /** @var StaticEntityRepository<ProductCollection> $productRepository */
+        $productRepository = new StaticEntityRepository([], new ProductDefinition());
 
         $inventoryChangedHandler = new InventoryChangedHandler(
             $apiKeyDecoder,

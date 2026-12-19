@@ -11,15 +11,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\PUI\MessageQueue\PUIInstructionsFetchMessage;
 use Swag\PayPal\Checkout\PUI\ScheduledTask\PUIInstructionsFetchTaskHandler;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -35,7 +38,10 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(PUIInstructionsFetchTaskHandler::class)]
 class PUIInstructionsFetchTaskHandlerTest extends TestCase
 {
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private PaymentMethodDataRegistry&MockObject $paymentMethodDataRegistry;
 
@@ -45,12 +51,12 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
 
         $this->handler = new PUIInstructionsFetchTaskHandler(
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ScheduledTaskDefinition()),
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,
@@ -77,14 +83,11 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('searchIds')
-            ->willReturnCallback(static function ($newCriteria) use (&$criteria, $searchResult) {
-                $criteria = $newCriteria;
+        $this->orderTransactionRepository->addSearch(static function ($newCriteria) use (&$criteria, $searchResult) {
+            $criteria = $newCriteria;
 
-                return $searchResult;
-            });
+            return $searchResult;
+        });
 
         $this->bus->expects($this->once())
             ->method('dispatch')

@@ -12,8 +12,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupDefinition;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
@@ -25,7 +25,9 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\Salutation\SalutationDefinition;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Coupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
@@ -68,15 +70,10 @@ class ShopwareCartTransformerTest extends TestCase
                 new EntitySearchResult(CountryDefinition::ENTITY_NAME, 1, new CountryCollection([$country2]), null, new Criteria(), Context::createDefaultContext())
             );
 
-        $repository = static::createStub(EntityRepository::class);
-        $repository
-            ->method('searchIds')
-            ->willReturn($idResult);
-
         $transformer = new ShopwareCartTransformer(
             $salesChannelRepository,
-            $repository,
-            $repository,
+            new StaticEntityRepository([$idResult, $idResult], new SalutationDefinition()),
+            new StaticEntityRepository([$idResult], new CustomerGroupDefinition()),
             static::createStub(ProductLineItemFactory::class),
             static::createStub(PromotionLineItemFactory::class),
         );
@@ -124,8 +121,8 @@ class ShopwareCartTransformerTest extends TestCase
 
         $transformer = new ShopwareCartTransformer(
             static::createStub(SalesChannelRepository::class),
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new SalutationDefinition()),
+            new StaticEntityRepository([[]], new CustomerGroupDefinition()),
             static::createStub(ProductLineItemFactory::class),
             static::createStub(PromotionLineItemFactory::class),
         );
@@ -157,8 +154,8 @@ class ShopwareCartTransformerTest extends TestCase
 
         $transformer = new ShopwareCartTransformer(
             static::createStub(SalesChannelRepository::class),
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new SalutationDefinition()),
+            new StaticEntityRepository([], new CustomerGroupDefinition()),
             $productFactory,
             $promotionFactory,
         );

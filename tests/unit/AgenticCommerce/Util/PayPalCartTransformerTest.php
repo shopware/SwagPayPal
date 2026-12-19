@@ -32,20 +32,24 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Content\Product\Cart\ProductNotFoundError;
 use Shopware\Core\Content\Product\Cart\PurchaseStepsError;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
+use Shopware\Core\System\Country\CountryCollection;
+use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\LanguageInfo;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Address;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCoupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCouponCollection;
@@ -74,8 +78,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToPayPalCart(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -116,8 +120,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToCartItems(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -207,8 +211,8 @@ class PayPalCartTransformerTest extends TestCase
             ->willReturn(new ShippingMethodRouteResponse($result));
 
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             $shippingRouteMock,
             static::createStub(ValidationIssues::class),
         );
@@ -278,8 +282,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullCustomer(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -290,8 +294,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerNoPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -307,8 +311,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerValidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -327,8 +331,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerInvalidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -344,8 +348,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testCreateTotals(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -374,8 +378,8 @@ class PayPalCartTransformerTest extends TestCase
         $this->expectException(AgentException::class);
 
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([new CountryCollection()], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -389,8 +393,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullAddress(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -413,13 +417,11 @@ class PayPalCartTransformerTest extends TestCase
             Context::createCLIContext()
         );
 
-        $repository = static::createStub(EntityRepository::class);
-        $repository
-            ->method('search')
-            ->willReturn($result);
+        /** @var StaticEntityRepository<CountryCollection> $repository */
+        $repository = new StaticEntityRepository([$result, $result], new CountryDefinition());
 
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
             $repository,
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
@@ -464,8 +466,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToValidationIssuesNoIssues(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );
@@ -514,8 +516,8 @@ class PayPalCartTransformerTest extends TestCase
             });
 
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([new ProductCollection()], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             $validationIssueMock,
         );
@@ -605,8 +607,8 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToAppliedCouponsNoCoupons(): void
     {
         $transformer = new PayPalCartTransformer(
-            static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ProductDefinition()),
+            new StaticEntityRepository([], new CountryDefinition()),
             static::createStub(AbstractShippingMethodRoute::class),
             static::createStub(ValidationIssues::class),
         );

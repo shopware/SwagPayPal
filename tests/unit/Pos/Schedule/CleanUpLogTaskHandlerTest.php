@@ -10,8 +10,8 @@ namespace Swag\PayPal\Test\Unit\Pos\Schedule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -34,7 +34,7 @@ class CleanUpLogTaskHandlerTest extends TestCase
         $logCleaner->expects($this->once())->method('cleanUpLog')->with(TestDefaults::SALES_CHANNEL);
 
         $handler = new CleanUpLogTaskHandler(
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new ScheduledTaskDefinition()),
             new NullLogger(),
             $this->createSalesChannelRepository(PosSalesChannelFactory::create()),
             $logCleaner,
