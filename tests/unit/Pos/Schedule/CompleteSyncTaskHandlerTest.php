@@ -11,8 +11,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
@@ -45,8 +46,11 @@ class CompleteSyncTaskHandlerTest extends TestCase
                 return Uuid::randomHex();
             });
 
+        /** @var StaticEntityRepository<ScheduledTaskCollection> $scheduledTaskRepository */
+        $scheduledTaskRepository = new StaticEntityRepository([], new ScheduledTaskDefinition());
+
         $handler = new CompleteSyncTaskHandler(
-            static::createStub(EntityRepository::class),
+            $scheduledTaskRepository,
             new NullLogger(),
             $this->createSalesChannelRepository($first, $second),
             $completeTask,

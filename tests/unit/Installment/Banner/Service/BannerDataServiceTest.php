@@ -16,15 +16,15 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageDefinition;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Pagelet\Footer\FooterPagelet;
 use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
@@ -48,7 +48,10 @@ class BannerDataServiceTest extends TestCase
 
     private SystemConfigServiceMock $systemConfigService;
 
-    private Stub&EntityRepository $languageRepository;
+    /**
+     * @var StaticEntityRepository<LanguageCollection>
+     */
+    private StaticEntityRepository $languageRepository;
 
     private BannerDataService $bannerDataService;
 
@@ -60,7 +63,7 @@ class BannerDataServiceTest extends TestCase
             Settings::SDK_V6_ENABLED => true,
         ]);
         $this->paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
-        $this->languageRepository = static::createStub(EntityRepository::class);
+        $this->languageRepository = new StaticEntityRepository([], new LanguageDefinition());
 
         $this->bannerDataService = new BannerDataService(
             $this->localeCodeProvider,
@@ -225,21 +228,12 @@ class BannerDataServiceTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext($context);
         $salesChannelContext->getCurrency()->setIsoCode($isoCurrency);
 
-        $this->languageRepository
-            ->method('search')
-            ->willReturnCallback(static fn (Criteria $criteria) => new EntitySearchResult(
-                'language',
-                1,
-                new EntityCollection(
-                    \array_map(static fn ($id) => (new LanguageEntity())->assign([
-                        'id' => $id,
-                        'locale' => (new LocaleEntity())->assign(['code' => $id]),
-                    ]), $criteria->getIds()),
-                ),
-                null,
-                $criteria,
-                $context,
-            ));
+        $this->languageRepository->addSearch(static fn (Criteria $criteria) => new LanguageCollection(
+            \array_map(static fn ($id) => (new LanguageEntity())->assign([
+                'id' => $id,
+                'locale' => (new LocaleEntity())->assign(['code' => $id]),
+            ]), $criteria->getIds()),
+        ));
 
         return $salesChannelContext;
     }

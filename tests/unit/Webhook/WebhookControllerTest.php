@@ -15,7 +15,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -209,7 +208,7 @@ class WebhookControllerTest extends TestCase
         $controller = new WebhookControllerSubclass(
             $this->createPayPalLogger(),
             new WebhookServiceMock($systemConfig),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new SystemConfigDefinition()),
             $this->systemConfigService,
             static::createStub(WebhookSignatureValidator::class),
             $this->webhookStorage,
@@ -545,7 +544,7 @@ class WebhookControllerTest extends TestCase
         return new WebhookController(
             $this->createPayPalLogger(),
             $webhookService ?? new WebhookServiceMock($config),
-            $this->createMock(EntityRepository::class),
+            new StaticEntityRepository([], new SystemConfigDefinition()),
             $config,
             $this->createMock(WebhookSignatureValidator::class),
             $this->webhookStorage,

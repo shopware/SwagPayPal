@@ -9,19 +9,19 @@ namespace Swag\PayPal\Test\Unit\AgenticCommerce\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Administration\Notification\NotificationCollection;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
-use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
 use Swag\PayPal\AgenticCommerce\HoneyWebhookResult;
 use Swag\PayPal\AgenticCommerce\HoneyWebhookService;
@@ -71,11 +71,9 @@ class WebhookSubscriberTest extends TestCase
             []
         );
 
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('searchIds')
-            ->willReturnCallback(static function (Criteria $criteria) use ($deleteId, $activateId, $deactiveId) {
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([
+            static function (Criteria $criteria) use ($deleteId, $activateId, $deactiveId) {
                 static::assertSame([$deleteId, $activateId, $deactiveId], $criteria->getIds());
 
                 $data = [
@@ -84,7 +82,8 @@ class WebhookSubscriberTest extends TestCase
                 ];
 
                 return new IdSearchResult(2, $data, $criteria, Context::createCLIContext());
-            });
+            },
+        ], new SalesChannelDefinition());
 
         $webhookResult = new HoneyWebhookResult(true, 'success message', null);
         $webhook = $this->createMock(HoneyWebhookService::class);
@@ -98,10 +97,8 @@ class WebhookSubscriberTest extends TestCase
             ->method('deregister')
             ->willReturn($webhookResult);
 
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->exactly(3))
-            ->method('create');
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $subscriber = new WebhookSubscriber(
             $salesChannelRepository,
@@ -110,14 +107,14 @@ class WebhookSubscriberTest extends TestCase
         );
 
         $subscriber->handleWebhookLifecycle($event);
+
+        static::assertCount(3, $notificationRepository->creates);
     }
 
     public function testEmptyWriteResult(): void
     {
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->never())
-            ->method('searchIds');
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
 
         $webhook = $this->createMock(HoneyWebhookService::class);
         $webhook
@@ -127,10 +124,8 @@ class WebhookSubscriberTest extends TestCase
             ->expects($this->never())
             ->method('deregister');
 
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->never())
-            ->method('create');
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $subscriber = new WebhookSubscriber(
             $salesChannelRepository,
@@ -141,6 +136,8 @@ class WebhookSubscriberTest extends TestCase
         $event = new EntityWrittenEvent(SalesChannelDefinition::ENTITY_NAME, [], Context::createCLIContext(), []);
 
         $subscriber->handleWebhookLifecycle($event);
+
+        static::assertSame([], $notificationRepository->creates);
     }
 
     public function testNotRegisteredExceptionIsSkipped(): void
@@ -149,13 +146,13 @@ class WebhookSubscriberTest extends TestCase
         $webhook = static::createStub(HoneyWebhookService::class);
         $webhook->method('deregister')->willThrowException(HoneyWebhookException::salesChannelNotRegistered());
 
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->never())
-            ->method('create');
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $this->createSubscriber($webhook, $notificationRepository, [])
             ->handleWebhookLifecycle($this->createDeactivationEvent($id, true));
+
+        static::assertSame([], $notificationRepository->creates);
     }
 
     public function testOtherExceptionCreatesErrorNotification(): void
@@ -165,20 +162,14 @@ class WebhookSubscriberTest extends TestCase
         $webhook = static::createStub(HoneyWebhookService::class);
         $webhook->method('deregister')->willThrowException(HoneyWebhookException::invalidSalesChannel());
 
-        $notifications = [];
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->once())
-            ->method('create')
-            ->willReturnCallback(static function (array $data) use (&$notifications): EntityWrittenContainerEvent {
-                $notifications = $data;
-
-                return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection(), []);
-            });
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $this->createSubscriber($webhook, $notificationRepository, [])
             ->handleWebhookLifecycle($this->createDeactivationEvent($id, true, $userId));
 
+        static::assertCount(1, $notificationRepository->creates);
+        $notifications = $notificationRepository->creates[0];
         static::assertCount(1, $notifications);
         static::assertIsArray($notifications[0]);
         static::assertSame('error', $notifications[0]['status']);
@@ -193,20 +184,14 @@ class WebhookSubscriberTest extends TestCase
         $webhook = static::createStub(HoneyWebhookService::class);
         $webhook->method('deregister')->willReturn(new HoneyWebhookResult(false, 'failure message', 'ERROR'));
 
-        $notifications = [];
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->once())
-            ->method('create')
-            ->willReturnCallback(static function (array $data) use (&$notifications): EntityWrittenContainerEvent {
-                $notifications = $data;
-
-                return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection(), []);
-            });
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $this->createSubscriber($webhook, $notificationRepository, [])
             ->handleWebhookLifecycle($this->createDeactivationEvent($id, true, $userId));
 
+        static::assertCount(1, $notificationRepository->creates);
+        $notifications = $notificationRepository->creates[0];
         static::assertIsArray($notifications[0]);
         static::assertSame('error', $notifications[0]['status']);
         static::assertSame('PayPal agentic commerce: failure message', $notifications[0]['message']);
@@ -217,13 +202,13 @@ class WebhookSubscriberTest extends TestCase
         $webhook = static::createStub(HoneyWebhookService::class);
         $webhook->method('deregister')->willReturn(new HoneyWebhookResult(true, 'success message', null));
 
-        $notificationRepository = $this->createMock(EntityRepository::class);
-        $notificationRepository
-            ->expects($this->never())
-            ->method('create');
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
 
         $this->createSubscriber($webhook, $notificationRepository, [])
             ->handleWebhookLifecycle($this->createDeactivationEvent(Uuid::randomHex(), false));
+
+        static::assertSame([], $notificationRepository->creates);
     }
 
     public function testActiveNonAgenticSalesChannelIsDeregistered(): void
@@ -246,7 +231,9 @@ class WebhookSubscriberTest extends TestCase
             []
         );
 
-        $this->createSubscriber($webhook, static::createStub(EntityRepository::class), [])
+        /** @var StaticEntityRepository<NotificationCollection> $notificationRepository */
+        $notificationRepository = new StaticEntityRepository([]);
+        $this->createSubscriber($webhook, $notificationRepository, [])
             ->handleWebhookLifecycle($event);
     }
 
@@ -256,21 +243,22 @@ class WebhookSubscriberTest extends TestCase
     }
 
     /**
+     * @param StaticEntityRepository<NotificationCollection> $notificationRepository
      * @param list<string> $agenticSalesChannelIds
      */
-    private function createSubscriber(HoneyWebhookService $webhook, EntityRepository $notificationRepository, array $agenticSalesChannelIds): WebhookSubscriber
+    private function createSubscriber(HoneyWebhookService $webhook, StaticEntityRepository $notificationRepository, array $agenticSalesChannelIds): WebhookSubscriber
     {
-        $salesChannelRepository = static::createStub(EntityRepository::class);
-        $salesChannelRepository
-            ->method('searchIds')
-            ->willReturnCallback(static function (Criteria $criteria, Context $context) use ($agenticSalesChannelIds): IdSearchResult {
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([
+            static function (Criteria $criteria, Context $context) use ($agenticSalesChannelIds): IdSearchResult {
                 $data = [];
                 foreach ($agenticSalesChannelIds as $id) {
                     $data[$id] = ['primaryKey' => $id, 'data' => []];
                 }
 
                 return new IdSearchResult(\count($data), $data, $criteria, $context);
-            });
+            },
+        ], new SalesChannelDefinition());
 
         return new WebhookSubscriber($salesChannelRepository, $webhook, $notificationRepository);
     }

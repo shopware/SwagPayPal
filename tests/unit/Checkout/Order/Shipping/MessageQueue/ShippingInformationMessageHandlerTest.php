@@ -22,10 +22,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Exception\ApiException;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\Tracker;
@@ -47,7 +47,10 @@ class ShippingInformationMessageHandlerTest extends TestCase
 {
     use PayPalLogTrait;
 
-    private EntityRepository&MockObject $orderDeliveryRepository;
+    /**
+     * @var StaticEntityRepository<OrderDeliveryCollection>
+     */
+    private StaticEntityRepository $orderDeliveryRepository;
 
     private OrderResource&MockObject $orderResource;
 
@@ -55,7 +58,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderDeliveryRepository = $this->createMock(EntityRepository::class);
+        $this->orderDeliveryRepository = new StaticEntityRepository([], new OrderDeliveryDefinition());
         $this->orderResource = $this->createMock(OrderResource::class);
 
         $this->handler = new ShippingInformationMessageHandler(
@@ -79,10 +82,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $hasAdded = $addedTrackers !== [];
         $hasRemoved = $removedTrackers !== [];
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->exactly((int) $isDataComplete))
@@ -281,10 +281,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $payPalOrder = self::createPayPalOrder(trackingCodes: ['code-b']);
         $payPalException = new PayPalApiException('', '(/carrier)', issue: PayPalApiException::ISSUE_INVALID_PARAMETER_VALUE);
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->once())
@@ -342,10 +339,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $payPalOrder = self::createPayPalOrder();
         $payPalException = new PayPalApiException('', '(/carrier)', issue: PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND);
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->once())
@@ -381,10 +375,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $orderDelivery = self::createOrderDelivery(self::createOrder(), trackingCodes: ['code-a']);
         $payPalException = new PayPalApiException('', 'NOT FOUND', issue: PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND);
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->once())
@@ -418,10 +409,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             retryAt: new \DateTimeImmutable('2026-01-01T00:02:00+00:00'),
         );
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->once())
@@ -459,10 +447,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             null,
         );
 
-        $this->orderDeliveryRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($orderDelivery));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult($orderDelivery));
 
         $this->orderResource
             ->expects($this->once())

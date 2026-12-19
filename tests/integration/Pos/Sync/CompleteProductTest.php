@@ -32,6 +32,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Presentation;
@@ -124,7 +126,7 @@ class CompleteProductTest extends TestCase
 
         $messageBus = new MessageBusMock();
         $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), static::createStub(EntityRepository::class));
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), new StaticEntityRepository([], new SalesChannelDefinition()));
 
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
