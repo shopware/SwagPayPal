@@ -14,6 +14,7 @@ use Shopware\Commercial\Subscription\Checkout\Cart\Recurring\SubscriptionsRecurr
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionCollection;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionDefinition;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionEntity;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
@@ -225,6 +226,9 @@ Subscription not found', '/') . '\z/');
         /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
         $vaultTokenRepository = new StaticEntityRepository([new VaultTokenCollection()], new VaultTokenDefinition());
 
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+
         $handler = new VenmoHandler(
             new SettingsValidationService($systemConfig, new NullLogger()),
             $this->stateMachineRegistry,
@@ -259,7 +263,7 @@ Subscription not found', '/') . '\z/');
             $orderResource,
             new VaultTokenService(
                 $vaultTokenRepository,
-                new StaticEntityRepository([], new CustomerDefinition()),
+                $customerRepository,
                 null,
             ),
             $this->orderTransactionRepo,
