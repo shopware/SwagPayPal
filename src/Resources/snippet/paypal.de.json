@@ -1,4 +1,7 @@
 {
+    "error": {
+        "SWAG_PAYPAL__ORDER_IN_PROGRESS": "Ihre Zahlung wird bereits verarbeitet. Bitte prüfen Sie in einigen Minuten Ihre Bestellungen und E-Mails, bevor Sie erneut bestellen."
+    },
     "paypal": {
         "general": {
             "paymentCancel": "Der Zahlungsvorgang wurde abgebrochen. Bitte versuchen Sie es noch einmal oder wählen Sie eine andere Zahlungsmethode aus.",

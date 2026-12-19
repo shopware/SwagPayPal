@@ -26,6 +26,7 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\PayPalSDK\Struct\V2\Order;
+use Swag\PayPal\Checkout\Payment\Service\PendingCartOrderService;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
@@ -61,7 +62,8 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
         private readonly OrderResource $orderResource,
         private readonly LoggerInterface $logger,
         private readonly AbstractPaymentTransactionStructFactory $paymentTransactionStructFactory,
-        private readonly AbstractSetPaymentOrderRoute $paymentOrderRoute
+        private readonly AbstractSetPaymentOrderRoute $paymentOrderRoute,
+        private readonly PendingCartOrderService $pendingCartOrderService,
     ) {
     }
 
@@ -134,12 +136,19 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
                 default => $this->payPalOrderBuilder,
             };
 
-            $paypalOrder = $orderId
+            $cart = $orderId ? null : $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
+
+            $paypalOrder = $cart === null
                 ? $this->getOrderFromOrder($orderBuilder, $orderId, $customer, $request, $salesChannelContext)
-                : $this->getOrderFromCart($orderBuilder, $salesChannelContext, $requestDataBag);
+                : $orderBuilder->getOrderFromCart($cart, $salesChannelContext, $requestDataBag);
 
             $salesChannelId = $salesChannelContext->getSalesChannelId();
             $response = $this->orderResource->create($paypalOrder, $salesChannelId, $this->getPartnerAttributionId($product));
+
+            // PayPal, Pay Later and SEPA; the other products are paid in the browser, and subscription carts need their own context
+            if ($cart !== null && $orderBuilder === $this->payPalOrderBuilder && !$request->attributes->getBoolean('_subscriptionCart')) {
+                $this->pendingCartOrderService->remember($response->getId(), $cart, $requestDataBag, $salesChannelContext);
+            }
 
             return new TokenResponse($response->getId());
         } catch (\Throwable $e) {
@@ -151,16 +160,6 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
 
             throw $e;
         }
-    }
-
-    private function getOrderFromCart(
-        AbstractOrderBuilder $orderBuilder,
-        SalesChannelContext $salesChannelContext,
-        RequestDataBag $requestDataBag,
-    ): Order {
-        $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);
-
-        return $orderBuilder->getOrderFromCart($cart, $salesChannelContext, $requestDataBag);
     }
 
     private function getOrderFromOrder(

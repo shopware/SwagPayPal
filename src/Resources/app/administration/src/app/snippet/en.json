@@ -82,6 +82,7 @@
       "spbAlternativePaymentMethodsEnabled": "Enable the alternative payment methods for the Smart Payment Buttons.",
       "spbShowPayLater": "Display 'Pay Later' button next to PayPal button",
       "spbAppSwitchEnabled": "Enable App Switch for Smart Payment Buttons",
+      "spbOrderCompletionEnabled": "Complete orders of customers who don't return to the shop",
       "spbButtonColor": "Button color",
       "spbButtonColor": "Button colour",
       "spbButtonShape": "Button shape",
@@ -128,6 +129,7 @@
       "spbButtonLanguageIso": "If not set, the sales channel language will be used.",
       "spbAlternativePaymentMethodsEnabled": "Alternative payment methods are credit- and debit cards and more.",
       "spbAppSwitchEnabled": "Allows suitable mobile PayPal checkouts to continue in the PayPal app and return to the storefront. Requires PayPal App Switch support for the buyer's device and browser.",
+      "spbOrderCompletionEnabled": "If customers approve a payment in the PayPal window but don't return to the shop, e.g. after switching to the app of their bank, the order is placed and paid in the background. Applies to PayPal, Pay Later and SEPA direct debit.",
       "webhookUrlSource": "Applies to all Sales Channels. PayPal sends the webhook events to this host. Saving a change updates the registered webhooks.",
       "logLevel": "Applies to all Sales Channels. Debug also stores every request to PayPal; set it only while analysing a problem."
     },

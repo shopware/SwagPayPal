@@ -26,6 +26,7 @@ class TableInstaller
         VaultTokenDefinition::ENTITY_NAME,
         TransactionReportDefinition::ENTITY_NAME,
         'swag_paypal_order_transactions',
+        'swag_paypal_pending_cart_order',
         LogLineDefinition::ENTITY_NAME,
     ];
 

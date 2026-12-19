@@ -10,6 +10,7 @@ use Monolog\Processor\UidProcessor;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Framework\Plugin\Util\PluginIdProvider;
+use Swag\PayPal\Checkout\Payment\Service\PendingCartOrderService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\Availability\AvailabilityService;
 use Swag\PayPal\Util\IntrospectionProcessor;
@@ -105,6 +106,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentMethodStateService::class),
             service(PosStateService::class),
             service(AgenticCommerceService::class),
+            service(PendingCartOrderService::class),
         ]);
 
     $services->set(PluginLifecycleSubscriber::class)

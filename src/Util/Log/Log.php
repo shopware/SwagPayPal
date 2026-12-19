@@ -39,6 +39,7 @@ final class Log
     public const ERROR_CODE = 'errorCode';
     public const SALES_CHANNEL_ID = 'salesChannelId';
     public const ROUTE = 'route';
+    public const REASON = 'reason';
 
     // Objects `context()` expands into the keys below
     public const ORDER_TRANSACTION = 'orderTransaction';
@@ -151,6 +152,7 @@ final class Log
         ?\Throwable $exception = null,
         ?string $errorCode = null,
         ?string $salesChannelId = null,
+        ?string $reason = null,
         // Objects, expanded into the keys below
         ?OrderTransactionEntity $orderTransaction = null,
         ?Order $paypalOrder = null,

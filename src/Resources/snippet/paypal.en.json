@@ -1,4 +1,7 @@
 {
+    "error": {
+        "SWAG_PAYPAL__ORDER_IN_PROGRESS": "Your payment is already being processed. Please check your orders and e-mails in a few minutes, before you order again."
+    },
     "paypal": {
         "general": {
             "paymentCancel": "The payment process has been cancelled. Please try again or choose another payment method.",

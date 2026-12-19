@@ -7,12 +7,16 @@
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Checkout\Cart\SalesChannel\CartOrderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStructFactory;
+use Shopware\Core\Checkout\Payment\PaymentProcessor;
 use Shopware\Core\Checkout\Payment\SalesChannel\PaymentMethodRoute;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Card\AbstractCardValidator;
@@ -34,11 +38,15 @@ use Swag\PayPal\Checkout\Payment\Method\VenmoHandler;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Checkout\Payment\ScheduledTask\OrderTransactionsCleanupTask;
 use Swag\PayPal\Checkout\Payment\ScheduledTask\OrderTransactionsCleanupTaskHandler;
+use Swag\PayPal\Checkout\Payment\ScheduledTask\PendingCartOrderTask;
+use Swag\PayPal\Checkout\Payment\ScheduledTask\PendingCartOrderTaskHandler;
 use Swag\PayPal\Checkout\Payment\ScheduledTask\TransactionStatusSyncTask;
 use Swag\PayPal\Checkout\Payment\ScheduledTask\TransactionStatusSyncTaskHandler;
+use Swag\PayPal\Checkout\Payment\Service\CartOrderCompletionService;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
+use Swag\PayPal\Checkout\Payment\Service\PendingCartOrderService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\ClearVaultRoute;
@@ -48,6 +56,7 @@ use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\FilteredPaymentMethodRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\SalesChannel\PendingCartOrderRoute;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -126,6 +135,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('monolog.logger.paypal'),
             service(PaymentTransactionStructFactory::class),
             service(SetPaymentOrderRoute::class),
+            service(PendingCartOrderService::class),
         ]);
 
     $services->set(CustomerVaultTokenRoute::class)
@@ -155,6 +165,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AvailabilityService::class),
             service('order.repository'),
             service(MethodEligibilityStateService::class),
+        ]);
+
+    $services->set(PendingCartOrderRoute::class)
+        ->decorate(CartOrderRoute::class, null, -1500)
+        ->public()
+        ->args([
+            service('.inner'),
+            service(PendingCartOrderService::class),
+            service(OrderTransactionService::class),
+            service('order.repository'),
+            service('clock'),
+            service('monolog.logger.paypal'),
         ]);
 
     $services->set(AbstractCardValidator::class)
@@ -265,6 +287,29 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
         ]);
 
+    $services->set(PendingCartOrderService::class)
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+            service('monolog.logger.paypal'),
+            service(SystemConfigService::class),
+        ]);
+
+    $services->set(CartOrderCompletionService::class)
+        ->args([
+            service(PendingCartOrderService::class),
+            service(SalesChannelContextService::class),
+            service(CartService::class),
+            service(OrderService::class),
+            service(PaymentProcessor::class),
+            service(OrderTransactionService::class),
+            service(OrderTransactionStateHandler::class),
+            service('order.repository'),
+            service(PriceFormatter::class),
+            service('request_stack'),
+            service('monolog.logger.paypal'),
+        ]);
+
     $services->set(VaultTokenService::class)
         ->args([
             service('swag_paypal_vault_token.repository'),
@@ -283,6 +328,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(OrderTransactionsCleanupTask::class)
         ->tag('shopware.scheduled.task');
+
+    $services->set(PendingCartOrderTask::class)
+        ->tag('shopware.scheduled.task');
+
+    $services->set(PendingCartOrderTaskHandler::class)
+        ->args([
+            service('scheduled_task.repository'),
+            service('monolog.logger.paypal'),
+            service(PendingCartOrderService::class),
+            service(OrderTransactionService::class),
+            service(OrderResource::class),
+            service(CartOrderCompletionService::class),
+            service(ClockInterface::class),
+        ])
+        ->tag('messenger.message_handler');
 
     $services->set(OrderTransactionsCleanupTaskHandler::class)
         ->args([

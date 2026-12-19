@@ -10,6 +10,7 @@
 - SEPA-Lastschrift nutzt jetzt ebenfalls das PayPal JS SDK v6, wenn es aktiviert ist
 - Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
 - Behebt ein Problem, bei dem der Zettle-Lagerbestands-Webhook eines Verkaufskanals nicht erneut registriert werden konnte, wenn Zettle die vorherige Registrierung noch kannte
+- Behebt ein Problem, bei dem Zahlungen ohne Bestellung verloren gingen, wenn Kunden sie im PayPal-Fenster freigaben, aber nicht in den Shop zurückkehrten, z. B. nach dem Wechsel in die App ihrer Bank. Der Shop legt Bestellungen mit PayPal, Später Bezahlen und SEPA-Lastschrift jetzt im Hintergrund an und bezahlt sie. Das lässt sich mit der Einstellung "Bestellungen abschließen, wenn Kunden nicht in den Shop zurückkehren" im Tab "Storefront-Darstellung" ausschalten (shopware/SwagPayPal#1094)
 
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)

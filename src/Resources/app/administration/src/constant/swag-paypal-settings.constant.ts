@@ -163,6 +163,7 @@ export const SYSTEM_CONFIGS = [
     'SwagPayPal.settings.spbCheckoutEnabled',
     'SwagPayPal.settings.spbAlternativePaymentMethodsEnabled',
     'SwagPayPal.settings.spbAppSwitchEnabled',
+    'SwagPayPal.settings.spbOrderCompletionEnabled',
 
     'SwagPayPal.settings.acdcForce3DS',
 
