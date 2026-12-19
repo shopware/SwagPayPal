@@ -44,7 +44,7 @@ class FundingEligibilityDataService extends AbstractScriptDataService
             ...parent::getBaseData($context),
             'methodEligibilityUrl' => $this->router->generate('frontend.paypal.payment-method-eligibility'),
             'filteredPaymentMethods' => $this->getFilteredPaymentMethods($context),
-            // @deprecated tag:v11.0.0 - Will be removed, SEPA eligibility will be checked via SDK v6.
+            // @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 has no eligibility check for SEPA
             'sepaActive' => $this->paymentMethodUtil->isPaymentMethodActive($context, [SEPAHandler::class]),
         ]);
     }

@@ -17,7 +17,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\Migration\Migration1795187213PayPalLog;
-use Swag\PayPal\Test\Helper\CompatSchemaTrait;
+use Swag\PayPal\Test\Integration\Helper\CompatSchemaTrait;
 
 /**
  * @internal
