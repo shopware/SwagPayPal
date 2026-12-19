@@ -77,6 +77,8 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private SystemConfigCollection $ownWebhooks;
 
+    private SystemConfigCollection $ownSandboxWebhooks;
+
     /**
      * @var list<?string>
      */
@@ -90,7 +92,8 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->testModeScope->method('supportsTestOrders')->willReturnCallback(fn (): bool => $this->supportsTestOrders);
 
         $this->ownWebhooks = new SystemConfigCollection();
-        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks]);
+        $this->ownSandboxWebhooks = new SystemConfigCollection();
+        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks, fn () => $this->ownSandboxWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
             new NullLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
@@ -459,6 +462,23 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         $this->webhookService->expects($this->never())->method('deregisterWebhook');
         $this->recordRegistrations();
+
+        static::assertSame([], $this->helper->checkWebhookAfter([null]));
+        static::assertSame([null, 'sc-moved'], $this->registered);
+    }
+
+    public function testChecksTheSalesChannelsWithAnOwnSandboxWebhookWhenTheRootIsProcessed(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret']);
+        $this->systemConfigService->setMultiple([Settings::CLIENT_ID_SANDBOX => 'own-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'own-sandbox-client-secret'], 'sc-moved');
+        $this->ownSandboxWebhooks = new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID_SANDBOX, 'own-sandbox-id', 'sc-moved'),
+        ]);
+        $this->sandboxWebhookService->method('registerWebhook')->willReturnCallback(function (?string $salesChannelId): string {
+            $this->registered[] = $salesChannelId;
+
+            return 'registered';
+        });
 
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
         static::assertSame([null, 'sc-moved'], $this->registered);

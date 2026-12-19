@@ -279,8 +279,12 @@ class WebhookSystemConfigHelper
      */
     private function registerSalesChannelsWithOwnWebhookSettings(array &$errors): void
     {
-        foreach ($this->findSalesChannelsWithOwnWebhookSettings() as $salesChannelId) {
+        foreach ($this->findSalesChannelsWithOwnWebhookSettings(Settings::WEBHOOK_ID) as $salesChannelId) {
             $this->registerIfConfigured($salesChannelId, $errors);
+        }
+
+        foreach ($this->findSalesChannelsWithOwnWebhookSettings(Settings::WEBHOOK_ID_SANDBOX) as $salesChannelId) {
+            \array_push($errors, ...$this->checkSandboxWebhook($salesChannelId));
         }
     }
 
@@ -340,16 +344,16 @@ class WebhookSystemConfigHelper
     /**
      * @return list<string>
      */
-    private function findSalesChannelsWithOwnWebhookSettings(): array
+    private function findSalesChannelsWithOwnWebhookSettings(string $webhookIdKey): array
     {
         $criteria = (new Criteria())->addFilter(
-            new EqualsFilter('configurationKey', Settings::WEBHOOK_ID),
+            new EqualsFilter('configurationKey', $webhookIdKey),
             new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
         );
 
         $configs = $this->systemConfigRepository->search($criteria, new Context(new SystemSource()))->getEntities();
 
-        $rootWebhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID);
+        $rootWebhookId = $this->systemConfigService->getString($webhookIdKey);
 
         return \array_values($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
             $value = $config->getConfigurationValue();
