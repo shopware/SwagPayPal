@@ -30,6 +30,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -134,6 +135,7 @@ class CreateOrderRouteTest extends TestCase
             new NullLogger(),
             new PaymentTransactionStructFactory(),
             $this->paymentOrderRoute = $this->createMock(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
         );
     }
 

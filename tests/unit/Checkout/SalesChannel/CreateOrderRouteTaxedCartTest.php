@@ -30,6 +30,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -90,6 +91,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             new NullLogger(),
             $this->createMock(AbstractPaymentTransactionStructFactory::class),
             $this->createMock(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
         );
 
         static::expectExceptionObject($exception);

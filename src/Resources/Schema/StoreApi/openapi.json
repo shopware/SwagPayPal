@@ -214,6 +214,18 @@
                 ],
                 "description": "Retrieves a client ID token for the current sales channel",
                 "operationId": "paypalClientToken",
+                "parameters": [
+                    {
+                        "name": "orderId",
+                        "in": "query",
+                        "description": "Identifier of an order of the customer to pay, whose environment the token follows",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Client ID token",
@@ -296,6 +308,18 @@
                 ],
                 "description": "Tries to get the customer vault token",
                 "operationId": "getPayPalCustomerVaultToken",
+                "parameters": [
+                    {
+                        "name": "orderId",
+                        "in": "query",
+                        "description": "Identifier of an order of the customer to pay again, whose environment the token follows",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "The customer vault token",

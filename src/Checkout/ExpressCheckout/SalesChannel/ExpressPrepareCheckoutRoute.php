@@ -23,6 +23,7 @@ use Swag\PayPal\Checkout\CheckoutException;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Util\Log\FailureClassifier;
 use Swag\PayPal\Util\Log\Log;
@@ -49,6 +50,7 @@ class ExpressPrepareCheckoutRoute extends AbstractExpressPrepareCheckoutRoute
         private readonly CartService $cartService,
         private readonly CartPriceService $cartPriceService,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -88,7 +90,8 @@ class ExpressPrepareCheckoutRoute extends AbstractExpressPrepareCheckoutRoute
                 throw RoutingException::missingRequestParameter(self::PAYPAL_REQUEST_PARAMETER_TOKEN);
             }
 
-            $paypalOrder = $this->orderResource->get($paypalOrderId, $salesChannelContext->getSalesChannel()->getId());
+            // the PayPal order of a test session is in the sandbox
+            $paypalOrder = $this->testModeScope->runForContext($salesChannelContext, fn () => $this->orderResource->get($paypalOrderId, $salesChannelContext->getSalesChannel()->getId()));
 
             if ($paypalOrder->getStatus() !== ConstantsV2::ORDER_APPROVED) {
                 throw CheckoutException::wrongOrderState(ConstantsV2::ORDER_APPROVED, $paypalOrder->getStatus());

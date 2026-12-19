@@ -23,6 +23,7 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\DigitalGoodsCategoryRemover;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -50,6 +51,7 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
         private readonly SystemConfigService $systemConfigService,
         private readonly ShippingCallbackUrlGenerator $shippingCallbackUrlGenerator,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -82,6 +84,12 @@ class ExpressCreateOrderRoute extends AbstractExpressCreateOrderRoute
     )]
     #[Route(path: '/store-api/paypal/express/create-order', name: 'store-api.paypal.express.create_order', methods: ['POST'])]
     public function createPayPalOrder(Request $request, SalesChannelContext $salesChannelContext): TokenResponse
+    {
+        // a test session pays in the sandbox
+        return $this->testModeScope->runForContext($salesChannelContext, fn () => $this->createOrderFromCart($request, $salesChannelContext));
+    }
+
+    private function createOrderFromCart(Request $request, SalesChannelContext $salesChannelContext): TokenResponse
     {
         try {
             $cart = $this->cartService->getCart($salesChannelContext->getToken(), $salesChannelContext, caching: false, taxed: true);

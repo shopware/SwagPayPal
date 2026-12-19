@@ -106,6 +106,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RegisterRoute::class),
             service(PayPalOrderBuilder::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(GetCartRoute::class)
