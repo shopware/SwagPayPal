@@ -21,7 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Amount;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Item;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\ItemCollection;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
-use Swag\PayPal\Test\Helper\CheckoutRouteTrait;
+use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
 use Swag\PayPal\Util\PriceFormatter;
 
 /**

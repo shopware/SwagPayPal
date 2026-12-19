@@ -19,9 +19,8 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Payment;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
-use Swag\PayPal\Test\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Helper\StateMachineStateTrait;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
+use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
@@ -37,6 +36,8 @@ abstract class AbstractWebhookHandlerTestCase extends TestCase
     use KernelTestBehaviour;
     use OrderTransactionTrait;
     use StateMachineStateTrait;
+
+    protected const WEBHOOK_WITHOUT_TRANSACTION = 'webhookIdWithoutTransaction';
 
     protected EntityRepository $orderTransactionRepository;
 
@@ -147,7 +148,7 @@ abstract class AbstractWebhookHandlerTestCase extends TestCase
         $this->webhookHandler->invoke($webhook, $context);
     }
 
-    protected function createWebhookV1(?string $parentPayment = OrderTransactionRepoMock::WEBHOOK_PAYMENT_ID): Event
+    protected function createWebhookV1(?string $parentPayment = self::WEBHOOK_PAYMENT_ID): Event
     {
         return (new Event())->assign(['resource' => ['parent_payment' => $parentPayment]]);
     }

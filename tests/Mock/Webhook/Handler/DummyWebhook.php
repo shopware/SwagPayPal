@@ -7,10 +7,11 @@
 
 namespace Swag\PayPal\Test\Mock\Webhook\Handler;
 
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Webhook\WebhookHandler;
 
 /**
@@ -23,9 +24,15 @@ class DummyWebhook implements WebhookHandler
 
     public const ORDER_TRANSACTION_UPDATE_DATA_KEY = 'dummyWebhookInvoked';
 
-    private OrderTransactionRepoMock $orderTransactionRepo;
+    /**
+     * @var EntityRepository<OrderTransactionCollection>
+     */
+    private EntityRepository $orderTransactionRepo;
 
-    public function __construct(OrderTransactionRepoMock $orderTransactionRepo)
+    /**
+     * @param EntityRepository<OrderTransactionCollection> $orderTransactionRepo
+     */
+    public function __construct(EntityRepository $orderTransactionRepo)
     {
         $this->orderTransactionRepo = $orderTransactionRepo;
     }
