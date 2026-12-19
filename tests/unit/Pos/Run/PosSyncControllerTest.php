@@ -114,14 +114,15 @@ class PosSyncControllerTest extends TestCase
 
         static::assertInstanceOf(JsonResponse::class, $response);
         static::assertSame('{"runId":"runId"}', $response->getContent());
-        static::assertNotNull($this->salesChannelCriteria);
-        static::assertSame([$salesChannel->getId()], $this->salesChannelCriteria->getIds());
+        $criteria = $this->salesChannelCriteria;
+        static::assertNotNull($criteria);
+        static::assertSame([$salesChannel->getId()], $criteria->getIds());
         static::assertEquals([
             new EqualsFilter('typeId', SwagPayPal::SALES_CHANNEL_TYPE_POS),
             new EqualsFilter('active', true),
-        ], $this->salesChannelCriteria->getFilters());
-        static::assertTrue($this->salesChannelCriteria->hasAssociation(SwagPayPal::SALES_CHANNEL_POS_EXTENSION));
-        static::assertTrue($this->salesChannelCriteria->hasAssociation('currency'));
+        ], $criteria->getFilters());
+        static::assertTrue($criteria->hasAssociation(SwagPayPal::SALES_CHANNEL_POS_EXTENSION));
+        static::assertTrue($criteria->hasAssociation('currency'));
     }
 
     public function testAbortSyncAbortsTheRun(): void
