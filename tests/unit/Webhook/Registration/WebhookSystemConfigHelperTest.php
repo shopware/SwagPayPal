@@ -20,7 +20,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookValidationError;
@@ -34,6 +34,8 @@ use Swag\PayPal\Webhook\WebhookServiceInterface;
 #[CoversClass(WebhookSystemConfigHelper::class)]
 class WebhookSystemConfigHelperTest extends TestCase
 {
+    use PayPalLogTrait;
+
     private const WEBHOOK_KEYS = [
         Settings::CLIENT_ID,
         Settings::CLIENT_SECRET,
@@ -56,8 +58,6 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::CLIENT_SECRET => 'own-client-secret',
     ];
 
-    private PayPalLogRecorder $payPalLogs;
-
     private MockObject&WebhookServiceInterface $webhookService;
 
     private StaticSystemConfigService $systemConfigService;
@@ -78,7 +78,6 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->ownWebhooks = new SystemConfigCollection();
         $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
@@ -177,7 +176,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             ->willThrowException(new WebhookValidationError('https://shop.example/api/_action/paypal/webhook/execute?sw-token=0123456789abcdef0123456789abcdef'));
 
         $helper = new WebhookSystemConfigHelper(
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             $this->webhookService,
             $this->systemConfigService,
             new SettingsValidationService($this->systemConfigService, new NullLogger()),
@@ -185,7 +184,7 @@ class WebhookSystemConfigHelperTest extends TestCase
         );
         $helper->checkWebhookAfter([null]);
 
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_REGISTRATION_FAILED, Level::Error);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_REGISTRATION_FAILED, Level::Error);
         static::assertStringNotContainsString('0123456789abcdef', \json_encode($record->toArray(), \JSON_THROW_ON_ERROR));
         static::assertSame(
             'https://shop.example/api/_action/paypal/webhook/execute',

@@ -49,7 +49,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -63,13 +63,13 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(AbstractPaymentMethodHandler::class)]
 class AbstractPaymentMethodHandlerTest extends TestCase
 {
+    use PayPalLogTrait;
+
     private const TRANSACTION_ID = '0199633a7f147221b5db96bf83dfc774';
     private const PAYPAL_ORDER_ID = 'paypalOrderId';
     private const RETURN_URL = 'https://example.com/payment/finalize-transaction';
     private const CONFIRMED_APPROVAL_URL = 'https://www.sandbox.paypal.com/checkoutnow?token=' . self::PAYPAL_ORDER_ID . '&confirmed=1';
     private const MOBILE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/15E148 Safari/604.1';
-
-    private PayPalLogRecorder $payPalLogs;
 
     private OrderResource&MockObject $orderResource;
 
@@ -89,7 +89,6 @@ class AbstractPaymentMethodHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $order = new OrderEntity();
         $order->setId('order-id');
         $order->setOrderNumber('10000');
@@ -194,7 +193,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::assertSame($this->payerActionRequired, $exception);
             static::assertSame('SWAG_PAYPAL__API_PAYER_ACTION_REQUIRED', $exception->getErrorCode());
 
-            $record = $this->payPalLogs->assertLogged(
+            $record = $this->assertPayPalLogged(
                 LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED,
                 Level::Error,
                 [Log::ORDER_TRANSACTION_ID => self::TRANSACTION_ID, Log::PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID],
@@ -227,7 +226,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::assertSame($this->payerActionRequired, $exception);
         }
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED,
             Level::Error,
             [Log::ORDER_TRANSACTION_ID => self::TRANSACTION_ID, Log::PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID],
@@ -260,7 +259,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::assertSame($this->payerActionRequired, $exception);
         }
 
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED, Level::Notice);
+        $this->assertPayPalLogged(LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED, Level::Notice);
     }
 
     public function testPayDoesNotHideUnexpectedConfirmationErrors(): void
@@ -281,7 +280,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::assertSame($confirmationException, $exception);
         }
 
-        $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYER_ACTION_RECOVERY_FAILED);
     }
 
     public function testPayerActionRecoveryLeavesTheVaultingToThePreparedOrder(): void
@@ -514,7 +513,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             $this->orderResource,
             $this->vaultTokenService,
             new StaticEntityRepository([new OrderTransactionCollection([$this->orderTransaction])]),
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             $orderBuilder,
         );
     }

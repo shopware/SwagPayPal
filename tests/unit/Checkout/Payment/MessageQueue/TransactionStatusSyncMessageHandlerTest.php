@@ -32,7 +32,7 @@ use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -43,7 +43,7 @@ use Swag\PayPal\Util\Log\LogCode;
 #[CoversClass(TransactionStatusSyncMessageHandler::class)]
 class TransactionStatusSyncMessageHandlerTest extends TestCase
 {
-    private PayPalLogRecorder $payPalLogs;
+    use PayPalLogTrait;
 
     private EntityRepository&MockObject $orderTransactionRepository;
 
@@ -57,7 +57,6 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
         $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
         $this->orderResource = $this->createMock(OrderResource::class);
@@ -68,7 +67,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             $this->orderTransactionStateHandler,
             $this->orderResource,
             $this->transactionDataService,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
     }
 
@@ -130,7 +129,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         ($this->handler)($message);
 
         // the status change itself is logged by the PaymentStatusChangeSubscriber
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     public static function dataProviderInvokeWithAllMatchingStatus(): \Generator
@@ -210,7 +209,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_TRANSITION_FAILED,
             Level::Error,
             [Log::PAYPAL_ORDER_ID => 'paypal-order-id', Log::ORDER_TRANSACTION_ID => 'transaction-id'],
@@ -251,7 +250,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_REQUEST_FAILED,
             Level::Warning,
             [Log::PAYPAL_ORDER_ID => 'paypal-order-id'],
@@ -295,7 +294,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_PAYPAL_ORDER_EXPIRED,
             Level::Info,
             [Log::PAYPAL_ORDER_ID => 'paypal-order-id'],
@@ -324,7 +323,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     public function testInvokeWithMissingPayPalOrderId(): void
@@ -355,7 +354,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        $this->payPalLogs->assertLogged(
+        $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_PAYPAL_ORDER_MISSING,
             Level::Info,
             [Log::ORDER_TRANSACTION_ID => 'transaction-id'],
@@ -456,6 +455,6 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
         ($this->handler)($message);
 
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 }

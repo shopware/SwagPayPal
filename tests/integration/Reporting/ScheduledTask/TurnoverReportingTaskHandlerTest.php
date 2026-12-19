@@ -15,7 +15,6 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Monolog\Level;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
@@ -38,7 +37,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Reporting\ScheduledTask\TurnoverReportingTaskHandler;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -50,8 +49,7 @@ class TurnoverReportingTaskHandlerTest extends TestCase
 {
     use BasicTestDataBehaviour;
     use KernelTestBehaviour;
-
-    private PayPalLogRecorder $payPalLogs;
+    use PayPalLogTrait;
 
     private EntityRepository $transactionReportRepository;
 
@@ -59,17 +57,11 @@ class TurnoverReportingTaskHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->transactionReportRepository = $this->getContainer()->get('swag_paypal_transaction_report.repository');
 
         $this->handler = $this->getContainer()->get(TurnoverReportingTaskHandler::class);
 
         $this->getContainer()->get(Connection::class)->executeStatement('TRUNCATE TABLE `swag_paypal_transaction_report`');
-    }
-
-    protected function tearDown(): void
-    {
-        $this->payPalLogs->stopRecording();
     }
 
     public function testRun(): void
@@ -135,9 +127,7 @@ class TurnoverReportingTaskHandlerTest extends TestCase
 
         $this->replaceGuzzleClient($client);
 
-        $logger = static::getContainer()->get('monolog.logger.paypal');
-        static::assertInstanceOf(Logger::class, $logger);
-        $this->payPalLogs->recordFrom($logger);
+        $this->recordPayPalLogs(static::getContainer());
 
         $this->handler->run();
 
@@ -152,8 +142,8 @@ class TurnoverReportingTaskHandlerTest extends TestCase
         $leftoverReportIds = $this->transactionReportRepository->searchIds(new Criteria(), Context::createDefaultContext())->getIds();
         static::assertEquals([$rejectedTransactionReport['orderTransactionId']], $leftoverReportIds);
 
-        static::assertCount(1, $this->payPalLogs->getRecords());
-        $record = $this->payPalLogs->assertLogged(LogCode::REPORTING_TURNOVER_FAILED, Level::Warning, [Log::CURRENCY => 'EUR'], 'Could not report the PayPal turnover in {currency}');
+        static::assertCount(1, $this->getPayPalLogRecords());
+        $record = $this->assertPayPalLogged(LogCode::REPORTING_TURNOVER_FAILED, Level::Warning, [Log::CURRENCY => 'EUR'], 'Could not report the PayPal turnover in {currency}');
         static::assertSame(ClientException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 

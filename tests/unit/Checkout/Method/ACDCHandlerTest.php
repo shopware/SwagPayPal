@@ -59,7 +59,7 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -71,7 +71,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ACDCHandler::class)]
 class ACDCHandlerTest extends TestCase
 {
-    private PayPalLogRecorder $payPalLogs;
+    use PayPalLogTrait;
 
     private ACDCHandler $handler;
 
@@ -100,7 +100,6 @@ class ACDCHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->handler = new ACDCHandler(
             $this->settingsValidationService = $this->createMock(SettingsValidationService::class),
             $this->stateMachineRegistry = $this->createMock(StateMachineRegistry::class),
@@ -1045,12 +1044,12 @@ class ACDCHandlerTest extends TestCase
             PayerActionRequiredException::payerActionRequired('paypalOrderId')->getMessage(),
         ));
 
-        $this->handler->setLogger($this->payPalLogs->createLogger());
+        $this->handler->setLogger($this->createPayPalLogger());
 
         try {
             $this->handler->recurring($paymentTransaction, $context);
         } finally {
-            $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => 'paypalOrderId']);
+            $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => 'paypalOrderId']);
         }
     }
 

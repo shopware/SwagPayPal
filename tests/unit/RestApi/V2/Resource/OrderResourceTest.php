@@ -17,6 +17,7 @@ use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
@@ -25,7 +26,6 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefundedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -36,12 +36,7 @@ use Swag\PayPal\Util\Log\LogCode;
 #[CoversClass(OrderResource::class)]
 class OrderResourceTest extends TestCase
 {
-    private PayPalLogRecorder $payPalLogs;
-
-    protected function setUp(): void
-    {
-        $this->payPalLogs = new PayPalLogRecorder();
-    }
+    use PayPalLogTrait;
 
     public function testGetCreated(): void
     {
@@ -99,14 +94,14 @@ class OrderResourceTest extends TestCase
 
     public function testCreateLogsTheCreatedOrder(): void
     {
-        $resource = new OrderResource(MockRequestHandler::createGateways()->orderGateway(), new ApiContextFactoryMock(), $this->payPalLogs->createLogger());
+        $resource = new OrderResource(MockRequestHandler::createGateways()->orderGateway(), new ApiContextFactoryMock(), $this->createPayPalLogger());
 
         $order = new Order();
         $order->setIntent(CreateOrderCapture::ID);
         $order->assign(['purchase_units' => [['amount' => ['value' => '10.00', 'currency_code' => 'EUR'], 'invoice_id' => 'INV-1']]]);
         $response = $resource->create($order, TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_ORDER_CREATED, Level::Info, [
+        $this->assertPayPalLogged(LogCode::CHECKOUT_ORDER_CREATED, Level::Info, [
             Log::PAYPAL_ORDER_ID => $response->getId(),
             Log::SALES_CHANNEL_ID => TestDefaults::SALES_CHANNEL,
             Log::PARTNER_ATTRIBUTION_ID => PartnerAttributionId::PAYPAL_CLASSIC,

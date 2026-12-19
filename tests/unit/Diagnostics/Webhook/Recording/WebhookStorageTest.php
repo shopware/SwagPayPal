@@ -21,8 +21,8 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -35,16 +35,11 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(LastWebhook::class)]
 class WebhookStorageTest extends TestCase
 {
+    use PayPalLogTrait;
+
     private const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
     private const SENT_AT = '2026-11-12T10:00:00+00:00';
-
-    private PayPalLogRecorder $payPalLogs;
-
-    protected function setUp(): void
-    {
-        $this->payPalLogs = new PayPalLogRecorder();
-    }
 
     public function testKeepsTheLastWebhookPerToken(): void
     {
@@ -115,9 +110,9 @@ class WebhookStorageTest extends TestCase
         $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
-        self::createStorage($keyValueStorage, new MockClock(), $this->payPalLogs->createLogger())->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-1');
+        self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-1');
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
             Level::Warning,
             [Log::WEBHOOK_EVENT_TYPE => 'PAYMENT.CAPTURE.COMPLETED', Log::WEBHOOK_EVENT_ID => 'WH-1'],
@@ -157,8 +152,8 @@ class WebhookStorageTest extends TestCase
         $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
         $keyValueStorage->method('get')->willThrowException(new \RuntimeException('Database is gone'));
 
-        static::assertFalse(self::createStorage($keyValueStorage, new MockClock(), $this->payPalLogs->createLogger())->recordTest(self::TOKEN, 'WH-TEST'));
-        $this->payPalLogs->assertLogged(
+        static::assertFalse(self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->recordTest(self::TOKEN, 'WH-TEST'));
+        $this->assertPayPalLogged(
             LogCode::DIAGNOSTICS_WEBHOOK_RECORDING_FAILED,
             Level::Warning,
             [Log::WEBHOOK_EVENT_ID => 'WH-TEST'],

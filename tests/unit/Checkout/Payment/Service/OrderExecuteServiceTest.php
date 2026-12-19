@@ -32,11 +32,11 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,7 +48,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(OrderExecuteService::class)]
 class OrderExecuteServiceTest extends TestCase
 {
-    private PayPalLogRecorder $payPalLogs;
+    use PayPalLogTrait;
 
     private OrderResource&MockObject $orderResource;
 
@@ -58,14 +58,13 @@ class OrderExecuteServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->transactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
         $this->orderExecuteService = new OrderExecuteService(
             $this->orderResource,
             $this->transactionStateHandler,
             static::createStub(OrderNumberPatchBuilder::class),
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
     }
 
@@ -109,8 +108,8 @@ class OrderExecuteServiceTest extends TestCase
         $finalized = $this->orderExecuteService->checkFinalizedStatus($order, Uuid::randomHex(), $transactionId, $context, false);
 
         static::assertTrue($finalized);
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_PENDING, Level::Info, [Log::CAPTURE_STATUS => ConstantsV2::ORDER_CAPTURE_PENDING]);
-        $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED);
+        $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_PENDING, Level::Info, [Log::CAPTURE_STATUS => ConstantsV2::ORDER_CAPTURE_PENDING]);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED);
     }
 
     public function testCheckFinalizedStatusSetsInProgressOnPendingAuthorization(): void
@@ -309,7 +308,7 @@ class OrderExecuteServiceTest extends TestCase
         $this->transactionStateHandler->expects($this->never())->method('authorize');
 
         static::assertFalse($this->orderExecuteService->isCancellationAllowed('paypal-order-id', 'sales-channel-id'));
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_CANCELLATION_UNVERIFIED, Level::Warning, [Log::PAYPAL_ORDER_ID => 'paypal-order-id']);
+        $this->assertPayPalLogged(LogCode::CHECKOUT_CANCELLATION_UNVERIFIED, Level::Warning, [Log::PAYPAL_ORDER_ID => 'paypal-order-id']);
     }
 
     public static function orderLookupFailureProvider(): \Generator
@@ -448,7 +447,7 @@ class OrderExecuteServiceTest extends TestCase
 
         static::assertSame($response, $this->orderExecuteService->createOrder($orderTransaction, $paypalOrder, Uuid::randomHex(), Uuid::randomHex()));
 
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => $orderTransaction->getId()]);
+        $this->assertPayPalLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE, Level::Warning, [Log::ORDER_TRANSACTION_ID => $orderTransaction->getId()]);
     }
 
     #[DataProvider('createOrderFailureProvider')]
@@ -467,7 +466,7 @@ class OrderExecuteServiceTest extends TestCase
             static::assertSame($exception, $e);
         }
 
-        $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_INVOICE_ID_DUPLICATE);
     }
 
     public static function createOrderFailureProvider(): \Generator

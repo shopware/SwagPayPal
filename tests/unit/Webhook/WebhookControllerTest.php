@@ -33,13 +33,13 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookSignatureFixture;
 use Swag\PayPal\Test\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookControllerSubclass;
 use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookServiceMock;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
@@ -72,14 +72,14 @@ use Symfony\Component\Routing\Router;
 #[CoversClass(WebhookController::class)]
 class WebhookControllerTest extends TestCase
 {
+    use PayPalLogTrait;
+
     public const THROW_PAYPAL_API_EXCEPTION = 'executeWebhookThrowsPayPalApiException';
     public const THROW_WEBHOOK_EXCEPTION = 'executeWebhookThrowsWebhookException';
     public const THROW_GENERAL_EXCEPTION = 'executeWebhookThrowsGeneralException';
     public const THROW_NOT_FOUND_EXCEPTION = 'executeWebhookThrowsNotFoundException';
     public const THROW_TRANSACTION_UNKNOWN_EXCEPTION = 'executeWebhookThrowsTransactionUnknownException';
     public const EMPTY_TOKEN = 'emptyExecuteToken';
-
-    private PayPalLogRecorder $payPalLogs;
 
     private WebhookController $controller;
 
@@ -91,7 +91,6 @@ class WebhookControllerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $this->systemConfigService->set(Settings::WEBHOOK_ID, WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_ID);
 
@@ -193,7 +192,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertRecorded(WebhookOutcome::Handled);
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::WEBHOOK_EVENT_PROCESSED,
             Level::Info,
             message: 'Processed PayPal webhook event {webhookEventType}',
@@ -208,7 +207,7 @@ class WebhookControllerTest extends TestCase
         $context->addExtension(self::THROW_TRANSACTION_UNKNOWN_EXCEPTION, new ArrayStruct());
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
         $controller = new WebhookControllerSubclass(
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             new WebhookServiceMock($systemConfig),
             $this->createMock(EntityRepository::class),
             $this->systemConfigService,
@@ -239,7 +238,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
 
         $this->assertRecorded(WebhookOutcome::Failed);
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_EVENT_FAILED, Level::Error);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_EVENT_FAILED, Level::Error);
         static::assertSame(PayPalApiException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 
@@ -255,7 +254,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
 
         $this->assertRecorded(WebhookOutcome::Failed);
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_EVENT_INVALID, Level::Error);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_EVENT_INVALID, Level::Error);
         static::assertSame(WebhookException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 
@@ -271,7 +270,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
 
         $this->assertRecorded(WebhookOutcome::Failed);
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_EVENT_FAILED, Level::Error);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_EVENT_FAILED, Level::Error);
         static::assertSame(\RuntimeException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 
@@ -285,7 +284,7 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Shopware token is invalid', $response->getContent());
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-        $this->payPalLogs->assertLogged(LogCode::WEBHOOK_TOKEN_INVALID, Level::Warning, [Log::WEBHOOK_EVENT_ID => WebhookDataFixture::get()['id']]);
+        $this->assertPayPalLogged(LogCode::WEBHOOK_TOKEN_INVALID, Level::Warning, [Log::WEBHOOK_EVENT_ID => WebhookDataFixture::get()['id']]);
     }
 
     public function testExecuteWebhookEmptyTokenSent(): void
@@ -297,7 +296,7 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Shopware token is invalid', $response->getContent());
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     public function testExecuteWebhookInvalidToken(): void
@@ -311,7 +310,7 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Shopware token is invalid', $response->getContent());
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
         static::assertNull($this->webhookStorage->getLast('invalidtoken'));
         static::assertFalse($this->keyValueStorage->has(WebhookStorage::KEY_PREFIX . Hasher::hash('invalidtoken')));
     }
@@ -326,7 +325,7 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Shopware token is invalid', $response->getContent());
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_TOKEN_INVALID, Level::Warning, [Log::WEBHOOK_EVENT_ID => WebhookDataFixture::get()['id']]);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_TOKEN_INVALID, Level::Warning, [Log::WEBHOOK_EVENT_ID => WebhookDataFixture::get()['id']]);
         static::assertStringNotContainsString('invalid-token', \json_encode($record->context, \JSON_THROW_ON_ERROR));
     }
 
@@ -354,12 +353,12 @@ class WebhookControllerTest extends TestCase
         $this->assertRecorded(WebhookOutcome::Handled);
 
         $ignored = \array_filter(
-            $this->payPalLogs->getRecords(),
+            $this->getPayPalLogRecords(),
             static fn (LogRecord $record) => $record->message === 'Ignored PayPal webhook event {webhookEventType}: the plugin doesn\'t handle this event type',
         );
         static::assertCount(1, $ignored);
         static::assertSame(Level::Debug, \reset($ignored)->level);
-        static::assertSame([], \array_filter($this->payPalLogs->getRecords(), static fn (LogRecord $record) => $record->level === Level::Info));
+        static::assertSame([], \array_filter($this->getPayPalLogRecords(), static fn (LogRecord $record) => $record->level === Level::Info));
     }
 
     public function testExecuteWebhookTransactionUnknown(): void
@@ -372,7 +371,7 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         $this->assertRecorded(WebhookOutcome::UnknownTransaction);
-        $record = $this->payPalLogs->assertLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_TRANSACTION_UNKNOWN, Level::Warning);
         static::assertSame(WebhookOrderTransactionNotFoundException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
     }
 
@@ -383,7 +382,7 @@ class WebhookControllerTest extends TestCase
         $this->controller->executeWebhook($request, Context::createDefaultContext());
 
         $records = \array_values(\array_filter(
-            $this->payPalLogs->getRecords(),
+            $this->getPayPalLogRecords(),
             static fn (LogRecord $record) => $record->message === 'Received a PayPal webhook event',
         ));
         static::assertCount(1, $records);
@@ -414,7 +413,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertTrue($this->webhookStorage->hasTestArrived(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
         static::assertNull($this->webhookStorage->getLast(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN));
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     public function testExecuteWebhookRejectsSimulatedEventsOtherThanTheTest(): void
@@ -493,13 +492,13 @@ class WebhookControllerTest extends TestCase
 
         static::assertSame('Webhook signature could not be verified', $response->getContent());
         static::assertSame($statusCode, $response->getStatusCode());
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::WEBHOOK_SIGNATURE_INVALID,
             $level,
             message: 'Rejected a PayPal webhook event whose signature could not be verified',
         );
         static::assertStringContainsString($reason, $record->context[Log::EXCEPTION]['message'] ?? '');
-        $this->payPalLogs->assertNotLogged(LogCode::WEBHOOK_EVENT_PROCESSED);
+        $this->assertPayPalNotLogged(LogCode::WEBHOOK_EVENT_PROCESSED);
     }
 
     private function createController(CertificateRetriever $certificateRetriever): WebhookController
@@ -507,7 +506,7 @@ class WebhookControllerTest extends TestCase
         $systemConfigRepo = new StaticEntityRepository([$this->searchSystemConfig(...)], new SystemConfigDefinition());
 
         return new WebhookController(
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             new WebhookServiceMock(SystemConfigServiceMock::createWithoutCredentials()),
             $systemConfigRepo,
             $this->systemConfigService,
@@ -544,7 +543,7 @@ class WebhookControllerTest extends TestCase
         $config = SystemConfigServiceMock::createWithoutCredentials();
 
         return new WebhookController(
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             $webhookService ?? new WebhookServiceMock($config),
             $this->createMock(EntityRepository::class),
             $config,

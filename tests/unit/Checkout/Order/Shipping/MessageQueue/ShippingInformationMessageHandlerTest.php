@@ -34,7 +34,7 @@ use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessageH
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -45,7 +45,7 @@ use Swag\PayPal\Util\Log\LogCode;
 #[CoversClass(ShippingInformationMessageHandler::class)]
 class ShippingInformationMessageHandlerTest extends TestCase
 {
-    private PayPalLogRecorder $payPalLogs;
+    use PayPalLogTrait;
 
     private EntityRepository&MockObject $orderDeliveryRepository;
 
@@ -55,14 +55,13 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderDeliveryRepository = $this->createMock(EntityRepository::class);
         $this->orderResource = $this->createMock(OrderResource::class);
 
         $this->handler = new ShippingInformationMessageHandler(
             $this->orderDeliveryRepository,
             $this->orderResource,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
     }
 
@@ -131,7 +130,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
         if (!$hasCapture || !$isDataComplete) {
-            static::assertSame([], $this->payPalLogs->getRecords());
+            static::assertSame([], $this->getPayPalLogRecords());
 
             return;
         }
@@ -143,17 +142,17 @@ class ShippingInformationMessageHandlerTest extends TestCase
         ];
 
         if ($hasAdded) {
-            $record = $this->payPalLogs->assertLogged(LogCode::TRACKING_CODES_ADDED, Level::Info, $expected);
+            $record = $this->assertPayPalLogged(LogCode::TRACKING_CODES_ADDED, Level::Info, $expected);
             static::assertIsString($record->context[Log::TRACKING_CODES]);
         } else {
-            $this->payPalLogs->assertNotLogged(LogCode::TRACKING_CODES_ADDED);
+            $this->assertPayPalNotLogged(LogCode::TRACKING_CODES_ADDED);
         }
 
         if ($hasRemoved) {
-            $record = $this->payPalLogs->assertLogged(LogCode::TRACKING_CODES_REMOVED, Level::Info, $expected);
+            $record = $this->assertPayPalLogged(LogCode::TRACKING_CODES_REMOVED, Level::Info, $expected);
             static::assertIsString($record->context[Log::TRACKING_CODES]);
         } else {
-            $this->payPalLogs->assertNotLogged(LogCode::TRACKING_CODES_REMOVED);
+            $this->assertPayPalNotLogged(LogCode::TRACKING_CODES_REMOVED);
         }
     }
 
@@ -331,7 +330,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
-        $this->payPalLogs->assertLogged(LogCode::TRACKING_CARRIER_UNSUPPORTED, Level::Warning, [
+        $this->assertPayPalLogged(LogCode::TRACKING_CARRIER_UNSUPPORTED, Level::Warning, [
             Log::CARRIER => 'invalid-carrier',
             Log::ORDER_NUMBER => '10000',
         ]);
@@ -402,7 +401,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
-        $this->payPalLogs->assertLogged(LogCode::TRACKING_PAYPAL_ORDER_NOT_FOUND, Level::Warning, [
+        $this->assertPayPalLogged(LogCode::TRACKING_PAYPAL_ORDER_NOT_FOUND, Level::Warning, [
             Log::ORDER_NUMBER => '10000',
             Log::PAYPAL_ORDER_ID => 'paypal-order-id',
         ]);
@@ -445,7 +444,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             static::assertNotNull($e->getRetryAt());
         }
 
-        $this->payPalLogs->assertNotLogged(LogCode::TRACKING_PAYPAL_ORDER_NOT_FOUND);
+        $this->assertPayPalNotLogged(LogCode::TRACKING_PAYPAL_ORDER_NOT_FOUND);
     }
 
     public function testRateLimitedAddTrackerThrowsPayPalExceptionForRetryStrategy(): void
@@ -487,7 +486,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             static::assertNull($e->getRetryAt());
         }
 
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     private static function createPayPalOrder(

@@ -27,9 +27,9 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Exception\MissingCountryIdException;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -41,16 +41,14 @@ class ExpressCustomerServiceTest extends TestCase
 {
     use CheckoutRouteTrait;
     use IntegrationTestBehaviour;
+    use PayPalLogTrait;
 
     public const TEST_PAYMENT_ID_WITHOUT_STATE = 'testPaymentIdWithoutState';
     public const TEST_PAYMENT_ID_WITH_COUNTRY_WITHOUT_STATES = 'testPaymentIdWithCountryWithoutStates';
     public const TEST_PAYMENT_ID_WITH_STATE_NOT_FOUND = 'testPaymentIdWithStateNotFound';
 
-    private PayPalLogRecorder $payPalLogs;
-
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $criteria = (new Criteria())->setLimit(1)->addFilter(new EqualsFilter('iso', 'US'));
         $usCountryId = static::getContainer()->get('country.repository')->searchIds($criteria, Context::createDefaultContext())->firstId();
 
@@ -87,13 +85,13 @@ class ExpressCustomerServiceTest extends TestCase
         static::assertSame('New York', $countryState->getName());
         static::assertSame(GetOrderCapture::PAYER_PHONE_NUMBER, $address->getPhoneNumber());
 
-        $this->payPalLogs->assertLogged(LogCode::EXPRESS_CUSTOMER_CREATED, Level::Info, [
+        $this->assertPayPalLogged(LogCode::EXPRESS_CUSTOMER_CREATED, Level::Info, [
             Log::CUSTOMER_ID => $customer->getId(),
             Log::CUSTOMER_NUMBER => $customer->getCustomerNumber(),
             Log::GUEST => true,
             Log::PAYPAL_ORDER_ID => $order->getId(),
         ]);
-        $this->payPalLogs->assertNotLogged(LogCode::EXPRESS_CUSTOMER_LOGGED_IN);
+        $this->assertPayPalNotLogged(LogCode::EXPRESS_CUSTOMER_LOGGED_IN);
     }
 
     public function testLoginSameAccountRegistersNewGuest(): void
@@ -110,7 +108,7 @@ class ExpressCustomerServiceTest extends TestCase
         static::assertNotNull($addresses);
         static::assertCount(1, $addresses);
 
-        $this->payPalLogs->assertNotLogged(LogCode::EXPRESS_CUSTOMER_LOGGED_IN);
+        $this->assertPayPalNotLogged(LogCode::EXPRESS_CUSTOMER_LOGGED_IN);
     }
 
     public function testLoginWithoutShippingAddress(): void
@@ -200,7 +198,7 @@ class ExpressCustomerServiceTest extends TestCase
             $countryStateRepo,
             $salutationRepo,
             $settings,
-            $this->payPalLogs->createLogger()
+            $this->createPayPalLogger()
         );
     }
 }

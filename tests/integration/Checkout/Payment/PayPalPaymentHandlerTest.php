@@ -48,6 +48,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
@@ -62,7 +63,6 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PriceFormatter;
@@ -80,6 +80,7 @@ class PayPalPaymentHandlerTest extends TestCase
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
     use PaymentTransactionTrait;
+    use PayPalLogTrait;
     use SalesChannelContextTrait;
     use ServicesTrait;
 
@@ -91,8 +92,6 @@ class PayPalPaymentHandlerTest extends TestCase
     private const TEST_CUSTOMER_LAST_NAME = 'LastName';
     private const TEST_AMOUNT = '20028.00';
     private const TEST_SHIPPING = '10.00';
-
-    private PayPalLogRecorder $payPalLogs;
 
     private EntityRepository $orderTransactionRepo;
 
@@ -115,7 +114,6 @@ class PayPalPaymentHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderTransactionRepo = $this->getContainer()->get(OrderTransactionDefinition::ENTITY_NAME . '.repository');
         $this->stateMachineRegistry = $this->getContainer()->get(StateMachineRegistry::class);
     }
@@ -237,12 +235,12 @@ class PayPalPaymentHandlerTest extends TestCase
 
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_UNCONFIRMED, $transactionId, Context::createDefaultContext());
 
-        $record = $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYER_ACTION_REDIRECT, Level::Info, [
+        $record = $this->assertPayPalLogged(LogCode::CHECKOUT_PAYER_ACTION_REDIRECT, Level::Info, [
             Log::ORDER_TRANSACTION_ID => $transactionId,
             Log::PAYPAL_ORDER_ID => GetOrderCapture::ID,
         ]);
         static::assertArrayHasKey(Log::ORDER_NUMBER, $record->context);
-        $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
     }
 
     /**
@@ -411,11 +409,11 @@ class PayPalPaymentHandlerTest extends TestCase
             );
             static::fail('Expected the cancellation to be rethrown');
         } catch (PaymentException $e) {
-            $record = $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_CANCELLED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
+            $record = $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_CANCELLED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
             static::assertSame($e::class, $record->context[Log::EXCEPTION]['class'] ?? null);
             static::assertSame($e->getMessage(), $record->context[Log::EXCEPTION]['message'] ?? null);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_DECLINED);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_DECLINED);
         }
     }
 
@@ -553,7 +551,7 @@ class PayPalPaymentHandlerTest extends TestCase
     private function createPayPalPaymentHandler(array $settings = [], ?VaultTokenService $vaultTokenService = null, ?OrderResource $orderResource = null): PayPalPaymentHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $logger = $this->payPalLogs->createLogger();
+        $logger = $this->createPayPalLogger();
         $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 

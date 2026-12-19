@@ -45,6 +45,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
@@ -56,7 +57,6 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderDeclined;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PriceFormatter;
@@ -73,10 +73,9 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
     use PaymentTransactionTrait;
+    use PayPalLogTrait;
     use SalesChannelContextTrait;
     use ServicesTrait;
-
-    protected PayPalLogRecorder $payPalLogs;
 
     protected EntityRepository $orderTransactionRepo;
 
@@ -89,7 +88,6 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderTransactionRepo = $this->getContainer()->get(OrderTransactionDefinition::ENTITY_NAME . '.repository');
         $this->stateMachineRegistry = $this->getContainer()->get(StateMachineRegistry::class);
     }
@@ -107,13 +105,13 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         $this->assertCustomFields($transactionId, Context::createDefaultContext(), GetOrderCapture::ID, PartnerAttributionId::PAYPAL_PPCP, CaptureOrderCapture::CAPTURE_ID);
         $this->assertPatchData($transactionId);
 
-        $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED, Level::Info, [
+        $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED, Level::Info, [
             Log::ORDER_TRANSACTION_ID => $transactionId,
             Log::PAYPAL_ORDER_ID => CaptureOrderCapture::ID,
             Log::CAPTURE_ID => CaptureOrderCapture::CAPTURE_ID,
             Log::CAPTURE_STATUS => 'COMPLETED',
         ]);
-        $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
+        $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
     }
 
     public function testPayCaptureDeclined(): void
@@ -131,15 +129,15 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         try {
             $handler->pay($this->createRequest(CaptureOrderDeclined::ID), $paymentTransaction, Context::createDefaultContext(), null);
         } finally {
-            $record = $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [
+            $record = $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [
                 Log::ORDER_TRANSACTION_ID => $transactionId,
                 Log::PAYPAL_ORDER_ID => CaptureOrderDeclined::ID,
             ]);
             static::assertNotSame('unknown', $record->context[Log::ORDER_NUMBER] ?? null);
             static::assertSame(OrderFailedException::class, $record->context[Log::EXCEPTION]['class'] ?? null);
             static::assertSame(ConstantsV2::ORDER_CAPTURE_DECLINED, $record->context[Log::EXCEPTION]['parameters']['status'] ?? null);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_CAPTURED);
         }
     }
 
@@ -172,9 +170,9 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         try {
             $handler->pay($this->createRequest(AuthorizeOrderDenied::ID), $paymentTransaction, Context::createDefaultContext(), null);
         } finally {
-            $record = $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
+            $record = $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
             static::assertSame(ConstantsV2::ORDER_AUTHORIZATION_DENIED, $record->context[Log::EXCEPTION]['parameters']['status'] ?? null);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_AUTHORIZED);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_AUTHORIZED);
         }
     }
 
@@ -190,8 +188,8 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         try {
             $handler->pay($this->createRequest(GetOrderCapture::ID), $paymentTransaction, Context::createDefaultContext(), null);
         } finally {
-            $this->payPalLogs->assertLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
-            $this->payPalLogs->assertNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
+            $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
+            $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
         }
     }
 
@@ -261,7 +259,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
     protected function createPaymentHandler(array $settings = [], ?OrderResource $orderResource = null): AbstractPaymentMethodHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $logger = $this->payPalLogs->createLogger();
+        $logger = $this->createPayPalLogger();
         $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 

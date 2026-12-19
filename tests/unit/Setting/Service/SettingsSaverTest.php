@@ -19,7 +19,7 @@ use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsSaver;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
@@ -31,6 +31,8 @@ use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 #[CoversClass(SettingsSaver::class)]
 class SettingsSaverTest extends TestCase
 {
+    use PayPalLogTrait;
+
     private const VALID_LIVE_CREDENTIALS_1 = [
         Settings::CLIENT_ID => 'valid-client-id-1',
         Settings::CLIENT_SECRET => 'valid-client-secret-1',
@@ -55,8 +57,6 @@ class SettingsSaverTest extends TestCase
         Settings::MERCHANT_PAYER_ID_SANDBOX => 'valid-merchant-id-sandbox-2',
     ];
 
-    private PayPalLogRecorder $payPalLogs;
-
     private SystemConfigService&MockObject $systemConfigService;
 
     private ApiCredentialService&MockObject $apiCredentialService;
@@ -69,7 +69,6 @@ class SettingsSaverTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->systemConfigService = $this->createMock(SystemConfigService::class);
         $this->apiCredentialService = $this->createMock(ApiCredentialService::class);
         $this->webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
@@ -450,13 +449,13 @@ class SettingsSaverTest extends TestCase
             $this->apiCredentialService,
             $this->webhookSystemConfigHelper,
             $this->sdkV6EligibilityService,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
         $information = $saver->save($newSettings, $salesChannelId);
 
         static::assertTrue($information->getLiveCredentialsChanged());
         static::assertFalse($information->getLiveCredentialsValid());
-        $this->payPalLogs->assertLogged(LogCode::SETTINGS_CREDENTIALS_UNVERIFIED, Level::Warning, [Log::SANDBOX => false]);
+        $this->assertPayPalLogged(LogCode::SETTINGS_CREDENTIALS_UNVERIFIED, Level::Warning, [Log::SANDBOX => false]);
     }
 
     public function testSdkV6StaysEnabledWhenItIsActivatedInThePayPalAccount(): void
@@ -604,7 +603,7 @@ class SettingsSaverTest extends TestCase
             $this->apiCredentialService,
             $this->webhookSystemConfigHelper,
             $this->sdkV6EligibilityService,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
 
         $saver->save([
@@ -612,7 +611,7 @@ class SettingsSaverTest extends TestCase
             Settings::INTENT => 'sale',
         ], 'sales-channel-id');
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::SETTINGS_SAVED,
             Level::Info,
             [
@@ -639,13 +638,13 @@ class SettingsSaverTest extends TestCase
             $this->apiCredentialService,
             $this->webhookSystemConfigHelper,
             $this->sdkV6EligibilityService,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
 
         // the Administration sends null for every inherited value
         $saver->save([Settings::BRAND_NAME => null, Settings::INTENT => null], 'sales-channel-id');
 
-        $this->payPalLogs->assertLogged(LogCode::SETTINGS_SAVED, Level::Info, [Log::CHANGED_KEYS => 'intent']);
+        $this->assertPayPalLogged(LogCode::SETTINGS_SAVED, Level::Info, [Log::CHANGED_KEYS => 'intent']);
     }
 
     public function testSaveLogsNothingWithoutChanges(): void
@@ -657,12 +656,12 @@ class SettingsSaverTest extends TestCase
             $this->apiCredentialService,
             $this->webhookSystemConfigHelper,
             $this->sdkV6EligibilityService,
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
 
         $saver->save([Settings::BRAND_NAME => 'brand']);
 
-        static::assertSame([], $this->payPalLogs->getRecords());
+        static::assertSame([], $this->getPayPalLogRecords());
     }
 
     public function testSaveChecksTheWebhookForAChangedUrlSource(): void

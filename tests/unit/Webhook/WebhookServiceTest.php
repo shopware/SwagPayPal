@@ -24,9 +24,9 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\WebhookCollection;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
@@ -52,6 +52,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(WebhookService::class)]
 class WebhookServiceTest extends TestCase
 {
+    use PayPalLogTrait;
+
     public const THROW_WEBHOOK_ID_INVALID = 'webhookIdInvalid';
 
     public const ALREADY_EXISTING_WEBHOOK_ID = 'alreadyExistingTestWebhookId';
@@ -59,8 +61,6 @@ class WebhookServiceTest extends TestCase
 
     private const WEBHOOK_URL = 'testWebhookUrl';
     private const WEBHOOK_ID = 'testWebhookId';
-
-    private PayPalLogRecorder $payPalLogs;
 
     /**
      * @var StaticEntityRepository<OrderTransactionCollection>
@@ -80,7 +80,6 @@ class WebhookServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
 
@@ -96,7 +95,7 @@ class WebhookServiceTest extends TestCase
             new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
             $urlBuilder,
             new CredentialsUtil($this->systemConfig),
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
         );
     }
 
@@ -498,8 +497,8 @@ class WebhookServiceTest extends TestCase
 
     private function assertSingleLog(string $message, string $code, string $webhookId): void
     {
-        static::assertCount(1, $this->payPalLogs->getRecords());
-        $record = $this->payPalLogs->assertLogged($code, Level::Info, [Log::WEBHOOK_ID => $webhookId], $message);
+        static::assertCount(1, $this->getPayPalLogRecords());
+        $record = $this->assertPayPalLogged($code, Level::Info, [Log::WEBHOOK_ID => $webhookId], $message);
 
         $encoded = \json_encode($record->context, \JSON_THROW_ON_ERROR);
         static::assertStringNotContainsString(self::WEBHOOK_URL, $encoded);
@@ -526,7 +525,7 @@ class WebhookServiceTest extends TestCase
                 new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
                 $urlBuilder,
                 new CredentialsUtil($this->systemConfig),
-                $this->payPalLogs->createLogger(),
+                $this->createPayPalLogger(),
             ),
             $urlBuilder,
         ];

@@ -27,8 +27,8 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
-use Swag\PayPal\Test\Unit\Util\Log\Stub\PayPalLogRecorder;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Registration\WebhookSubscriber;
@@ -44,9 +44,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(WebhookSubscriber::class)]
 class WebhookSubscriberTest extends TestCase
 {
-    private const WEBHOOK_ID = 'someWebhookId';
+    use PayPalLogTrait;
 
-    private PayPalLogRecorder $payPalLogs;
+    private const WEBHOOK_ID = 'someWebhookId';
 
     private SystemConfigService $systemConfigService;
 
@@ -56,7 +56,6 @@ class WebhookSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->payPalLogs = new PayPalLogRecorder();
         $this->systemConfigService = SystemConfigServiceMock::createWithCredentials();
         $this->webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
         $this->requestStack = new RequestStack();
@@ -100,7 +99,7 @@ class WebhookSubscriberTest extends TestCase
         $webhookService->method('deregisterWebhook')->willThrowException($exception);
 
         $subscriber = new WebhookSubscriber(
-            $this->payPalLogs->createLogger(),
+            $this->createPayPalLogger(),
             $this->systemConfigService,
             $webhookService,
             $this->webhookSystemConfigHelper,
@@ -109,7 +108,7 @@ class WebhookSubscriberTest extends TestCase
 
         $subscriber->removeSalesChannelWebhookConfiguration($this->createEvent());
 
-        $record = $this->payPalLogs->assertLogged(
+        $record = $this->assertPayPalLogged(
             LogCode::WEBHOOK_DEREGISTRATION_FAILED,
             Level::Warning,
             [
