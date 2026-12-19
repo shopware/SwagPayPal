@@ -191,12 +191,12 @@ class ShippingOptionsProviderTest extends TestCase
         ?AbstractShippingCostRoute $shippingCostRoute = null,
         string $shopwareVersion = '6.7.14.0',
     ): ShippingOptionsProvider {
-        $response = $this->createMock(ShippingMethodRouteResponse::class);
+        $response = static::createStub(ShippingMethodRouteResponse::class);
         $response
             ->method('getShippingMethods')
             ->willReturn(new ShippingMethodCollection($shippingMethods));
 
-        $shippingMethodRoute = $this->createMock(AbstractShippingMethodRoute::class);
+        $shippingMethodRoute = static::createStub(AbstractShippingMethodRoute::class);
         $shippingMethodRoute
             ->method('load')
             ->willReturn($response);
@@ -214,7 +214,7 @@ class ShippingOptionsProviderTest extends TestCase
             static::markTestSkipped('AbstractShippingCostRoute does not exist');
         }
 
-        $response = $this->createMock(ShippingCostRouteResponse::class);
+        $response = static::createStub(ShippingCostRouteResponse::class);
         $response
             ->method('getShippingCost')
             ->willReturnCallback(static fn (string $shippingMethodId) => isset($shippingTotals[$shippingMethodId]) ? new CalculatedPrice(

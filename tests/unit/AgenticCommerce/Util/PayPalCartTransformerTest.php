@@ -74,10 +74,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToPayPalCart(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
@@ -96,7 +96,7 @@ class PayPalCartTransformerTest extends TestCase
         $customer->setDefaultShippingAddress($address);
         $customer->setDefaultBillingAddress($address);
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn($currency);
@@ -122,16 +122,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToCartItems(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn($currency);
@@ -216,16 +216,16 @@ class PayPalCartTransformerTest extends TestCase
             ->willReturn(new ShippingMethodRouteResponse($result));
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $shippingRouteMock,
-            $this->createMock(ValidationIssues::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn($currency);
@@ -290,10 +290,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullCustomer(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         static::assertNull($transformer->convertCustomer(null));
@@ -302,10 +302,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerNoPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer(null));
@@ -319,10 +319,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerValidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer('+12 12345-67890'));
@@ -339,10 +339,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerInvalidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer('1234567890'));
@@ -356,16 +356,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testCreateTotals(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn($currency);
@@ -389,10 +389,10 @@ class PayPalCartTransformerTest extends TestCase
         $this->expectException(AgentException::class);
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $address = new CustomerAddressEntity();
@@ -404,10 +404,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullAddress(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         static::assertNull($transformer->convertAddress(null, ShippingAddress::class, Context::createCLIContext()));
@@ -428,16 +428,16 @@ class PayPalCartTransformerTest extends TestCase
             Context::createCLIContext()
         );
 
-        $repository = $this->createMock(EntityRepository::class);
+        $repository = static::createStub(EntityRepository::class);
         $repository
             ->method('search')
             ->willReturn($result);
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $repository,
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $countryState = new CountryStateEntity();
@@ -479,16 +479,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToValidationIssuesNoIssues(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         ['validationIssues' => $issues, 'status' => $status] = $transformer->convertToValidationIssues(
             new Cart(Uuid::randomHex()),
             new CartItemCollection(),
-            $this->createMock(SalesChannelContext::class)
+            static::createStub(SalesChannelContext::class)
         );
 
         static::assertCount(0, $issues);
@@ -497,7 +497,7 @@ class PayPalCartTransformerTest extends TestCase
 
     public function testConvertToValidationIssues(): void
     {
-        $validationIssueMock = $this->createMock(ValidationIssues::class);
+        $validationIssueMock = static::createStub(ValidationIssues::class);
         $validationIssueMock
             ->method('cartError')
             ->willReturnCallback(static function (Error $error) {
@@ -529,13 +529,13 @@ class PayPalCartTransformerTest extends TestCase
             });
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
             $validationIssueMock,
         );
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn(new CurrencyEntity());
@@ -625,16 +625,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToAppliedCouponsNoCoupons(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
+        $context = static::createStub(SalesChannelContext::class);
         $context
             ->method('getCurrency')
             ->willReturn($currency);

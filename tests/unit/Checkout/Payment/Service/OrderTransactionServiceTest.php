@@ -51,7 +51,7 @@ class OrderTransactionServiceTest extends TestCase
         $this->connection
             ->expects($this->once())
             ->method('insert')
-            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+            ->willThrowException(static::createStub(UniqueConstraintViolationException::class));
         $this->connection
             ->expects($this->once())
             ->method('fetchOne')
@@ -65,7 +65,7 @@ class OrderTransactionServiceTest extends TestCase
         $this->connection
             ->expects($this->once())
             ->method('insert')
-            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+            ->willThrowException(static::createStub(UniqueConstraintViolationException::class));
         $this->connection
             ->expects($this->once())
             ->method('fetchOne')

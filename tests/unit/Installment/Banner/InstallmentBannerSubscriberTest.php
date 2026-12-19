@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Installment\Banner;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -76,9 +77,9 @@ class InstallmentBannerSubscriberTest extends TestCase
 
     private MockObject&ExcludedProductValidator $excludedProductValidator;
 
-    private MockObject&EntityRepository $languageRepository;
+    private Stub&EntityRepository $languageRepository;
 
-    private MockObject&LocaleCodeProvider $localeCodeProvider;
+    private Stub&LocaleCodeProvider $localeCodeProvider;
 
     private PayLaterMethodData $payLaterMethodData;
 
@@ -88,9 +89,9 @@ class InstallmentBannerSubscriberTest extends TestCase
         $this->paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
         $this->paymentMethodUtil->method('getPayPalPaymentMethodId')->willReturn($this->payPalPaymentMethodId);
         $this->excludedProductValidator = $this->createMock(ExcludedProductValidator::class);
-        $this->languageRepository = $this->createMock(EntityRepository::class);
-        $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
-        $this->payLaterMethodData = new PayLaterMethodData($this->createMock(ContainerInterface::class));
+        $this->languageRepository = static::createStub(EntityRepository::class);
+        $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
+        $this->payLaterMethodData = new PayLaterMethodData(static::createStub(ContainerInterface::class));
     }
 
     public function testGetSubscribedEvents(): void

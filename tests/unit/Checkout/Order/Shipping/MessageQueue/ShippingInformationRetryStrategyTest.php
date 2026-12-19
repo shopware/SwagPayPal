@@ -299,25 +299,21 @@ class ShippingInformationRetryStrategyTest extends TestCase
         SenderInterface $sender,
         RetryStrategyInterface $retryStrategy,
     ): SendFailedMessageForRetryListener {
-        $sendersLocator = $this->createMock(ContainerInterface::class);
+        $sendersLocator = static::createStub(ContainerInterface::class);
         $sendersLocator
             ->method('has')
-            ->with('async')
-            ->willReturn(true);
+            ->willReturnMap([['async', true]]);
         $sendersLocator
             ->method('get')
-            ->with('async')
-            ->willReturn($sender);
+            ->willReturnMap([['async', $sender]]);
 
-        $retryStrategyLocator = $this->createMock(ContainerInterface::class);
+        $retryStrategyLocator = static::createStub(ContainerInterface::class);
         $retryStrategyLocator
             ->method('has')
-            ->with('async')
-            ->willReturn(true);
+            ->willReturnMap([['async', true]]);
         $retryStrategyLocator
             ->method('get')
-            ->with('async')
-            ->willReturn($retryStrategy);
+            ->willReturnMap([['async', $retryStrategy]]);
 
         return new SendFailedMessageForRetryListener($sendersLocator, $retryStrategyLocator);
     }

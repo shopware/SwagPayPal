@@ -66,7 +66,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             null,
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
 
         $variant = $this->createVariant();
@@ -86,7 +86,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             null,
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
 
         $variant = $this->createVariant();
@@ -120,7 +120,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             $currency,
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
 
         $variant = $this->createVariant();

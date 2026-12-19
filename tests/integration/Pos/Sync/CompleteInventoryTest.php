@@ -87,14 +87,14 @@ class CompleteInventoryTest extends TestCase
         );
 
         $messageBus = new MessageBusMock();
-        $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
+        $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), static::createStub(EntityRepository::class));
 
         $inventorySyncManager = new InventorySyncManager(
             $messageDispatcher,
             new ProductSelection(
                 $salesChannelProductRepository,
-                $this->createMock(ProductStreamBuilder::class),
+                static::createStub(ProductStreamBuilder::class),
                 $this->getContainer()->get(SalesChannelContextFactory::class)
             ),
             $salesChannelProductRepository,
@@ -105,7 +105,7 @@ class CompleteInventoryTest extends TestCase
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -221,7 +221,7 @@ class CompleteInventoryTest extends TestCase
 
     public function testDisabledInventoryStockManagement(): void
     {
-        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), static::createStub(Connection::class), new NativeClock());
 
         $productSelection = $this->createMock(ProductSelection::class);
         $productSelection->expects($this->never())->method('getSalesChannelContext');

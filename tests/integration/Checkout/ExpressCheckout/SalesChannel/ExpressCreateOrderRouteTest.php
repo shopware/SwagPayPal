@@ -66,7 +66,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $cart = new Cart('token');
         $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService->method('getCart')->willReturn($cart);
 
         $route = new ExpressCreateOrderRoute(
@@ -75,7 +75,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->createOrderResource(),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(ShippingCallbackUrlGenerator::class),
+            static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -90,7 +90,7 @@ class ExpressCreateOrderRouteTest extends TestCase
 
         $cart = new Cart('token');
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService->method('getCart')->willReturn($cart);
 
         $orderResource = $this->createMock(OrderResource::class);
@@ -98,11 +98,11 @@ class ExpressCreateOrderRouteTest extends TestCase
 
         $route = new ExpressCreateOrderRoute(
             $cartService,
-            $this->createMock(PayPalOrderBuilder::class),
+            static::createStub(PayPalOrderBuilder::class),
             $orderResource,
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(ShippingCallbackUrlGenerator::class),
+            static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -134,7 +134,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));
         $cart->setPrice(new CartPrice(10.0, 10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService->method('getCart')->willReturn($cart);
 
         $digitalItem = new Item();
@@ -146,7 +146,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $paypalOrder = new Order();
         $paypalOrder->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
 
-        $paypalOrderBuilder = $this->createMock(PayPalOrderBuilder::class);
+        $paypalOrderBuilder = static::createStub(PayPalOrderBuilder::class);
         $paypalOrderBuilder->method('getOrderFromCart')->willReturn($paypalOrder);
 
         $route = new ExpressCreateOrderRoute(
@@ -155,7 +155,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->createOrderResource(),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
-            $this->createMock(ShippingCallbackUrlGenerator::class),
+            static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
         );
 
@@ -306,15 +306,15 @@ class ExpressCreateOrderRouteTest extends TestCase
         $amountProvider = new AmountProvider($priceFormatter);
         $addressProvider = new AddressProvider();
         $customIdProvider = static::createStub(CustomIdProvider::class);
-        $itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
+        $itemListProvider = new ItemListProvider($priceFormatter, static::createStub(EventDispatcherInterface::class), new NullLogger());
 
         $paypalOrderBuilder = new PayPalOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
         );
 
         return new ExpressCreateOrderRoute(

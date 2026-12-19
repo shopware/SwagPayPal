@@ -50,7 +50,7 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId('sales-channel-id');
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getSalesChannel')
             ->willReturn($salesChannel);
@@ -59,7 +59,7 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
         $cart = new Cart($newToken);
         $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));
 
-        $newSalesChannelContext = $this->createMock(SalesChannelContext::class);
+        $newSalesChannelContext = static::createStub(SalesChannelContext::class);
         $newSalesChannelContext
             ->method('getToken')
             ->willReturn($newToken);

@@ -49,7 +49,11 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
         $approvalUrl = 'https://www.sandbox.paypal.com/checkoutnow?token=' . GetOrderCapture::ID;
         $confirmedPaymentSource = null;
         $orderResource = $this->createMock(OrderResource::class);
-        $orderResource->method('get')->with(GetOrderCapture::ID)->willReturn((new Order())->assign(GetOrderCapture::get()));
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId): Order {
+            static::assertSame(GetOrderCapture::ID, $orderId);
+
+            return (new Order())->assign(GetOrderCapture::get());
+        });
         $orderResource->expects($this->once())->method('capture')->willThrowException(
             new PayPalApiException('UNPROCESSABLE_ENTITY', 'Payer action required', Response::HTTP_UNPROCESSABLE_ENTITY, PayerActionRequiredException::ISSUE_PAYER_ACTION_REQUIRED),
         );

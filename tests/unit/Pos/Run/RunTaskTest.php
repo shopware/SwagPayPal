@@ -52,7 +52,7 @@ class RunTaskTest extends TestCase
         $this->messageBus = new CollectingMessageBus();
         $this->runService = $this->createMock(RunService::class);
 
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
         $this->tasks = [
             CompleteTask::class => new CompleteTask($messageDispatcher, $this->runService),
             ProductTask::class => new ProductTask($messageDispatcher, $this->runService),

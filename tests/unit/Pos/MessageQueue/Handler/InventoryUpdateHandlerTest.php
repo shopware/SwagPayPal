@@ -35,7 +35,7 @@ class InventoryUpdateHandlerTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId(Uuid::randomHex());
 
-        $repositoryMock = $this->createMock(EntityRepository::class);
+        $repositoryMock = static::createStub(EntityRepository::class);
         $repositoryMock
             ->method('search')
             ->willReturn(new EntitySearchResult(
@@ -53,18 +53,19 @@ class InventoryUpdateHandlerTest extends TestCase
             'values',
         ];
 
-        $inventorySyncMock = $this->createMock(InventorySyncManager::class);
+        $inventorySyncMock = static::createStub(InventorySyncManager::class);
         $inventorySyncMock
             ->method('createMessages')
             ->willReturn($mockResult);
 
         $dispatcherMock = $this->createMock(MessageDispatcher::class);
         $dispatcherMock
+            ->expects($this->once())
             ->method('bulkDispatch')
             ->with($mockResult);
 
         (new InventoryUpdateHandler(
-            $this->createMock(RunService::class),
+            static::createStub(RunService::class),
             $repositoryMock,
             $inventorySyncMock,
             $dispatcherMock,

@@ -31,9 +31,9 @@ class VaultPaymentTokenDeletedTest extends TestCase
     public function testGetEventType(): void
     {
         $handler = new VaultPaymentTokenDeleted(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(OrderTransactionStateHandler::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(OrderTransactionStateHandler::class),
+            static::createStub(EntityRepository::class),
         );
 
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_DELETED, $handler->getEventType());
@@ -59,8 +59,8 @@ class VaultPaymentTokenDeletedTest extends TestCase
         $webhook->assign(['resource_type' => 'payment_token', 'resource_version' => '3.0', 'resource' => ['id' => 'hatoken']]);
 
         $handler = new VaultPaymentTokenDeleted(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultRepo,
         );
 
@@ -86,8 +86,8 @@ class VaultPaymentTokenDeletedTest extends TestCase
         $webhook->assign(['resource_type' => 'payment_token', 'resource_version' => '3.0', 'resource' => ['id' => 'hatoken']]);
 
         $handler = new VaultPaymentTokenDeleted(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultRepo,
         );
 
@@ -104,8 +104,8 @@ class VaultPaymentTokenDeletedTest extends TestCase
 
         $webhook = new Event();
         $handler = new VaultPaymentTokenDeleted(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultRepo,
         );
 

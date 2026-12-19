@@ -33,7 +33,7 @@ class PUIMethodDataTest extends TestCase
     {
         $merchantIntegrations = (new MerchantIntegrations())->assign($data);
 
-        $methodData = new PUIMethodData($this->createMock(ContainerInterface::class));
+        $methodData = new PUIMethodData(static::createStub(ContainerInterface::class));
 
         static::assertSame($expected, $methodData->validateCapability($merchantIntegrations));
     }

@@ -80,18 +80,18 @@ class ExpressShippingCallbackServiceTaxedCartTest extends TestCase
             ->with($cart, $salesChannelContext)
             ->willReturn(new ShippingOptionCollection([$shippingOption]));
 
-        $blockedShippingMethodSwitcher = $this->createMock(BlockedShippingMethodSwitcher::class);
+        $blockedShippingMethodSwitcher = static::createStub(BlockedShippingMethodSwitcher::class);
         $blockedShippingMethodSwitcher
             ->method('switch')
             ->willReturn($salesChannelContext->getShippingMethod());
 
         $service = new ExpressShippingCallbackService(
             $this->createTaxedCartService($cart, $salesChannelContext),
-            $this->createMock(SalesChannelRepository::class),
+            static::createStub(SalesChannelRepository::class),
             $orderBuilder,
             $shippingOptionsProvider,
-            $this->createMock(AbstractContextSwitchRoute::class),
-            $this->createMock(AbstractSalesChannelContextFactory::class),
+            static::createStub(AbstractContextSwitchRoute::class),
+            static::createStub(AbstractSalesChannelContextFactory::class),
             $blockedShippingMethodSwitcher,
             new NullLogger(),
         );
@@ -180,16 +180,16 @@ class ExpressShippingCallbackServiceTaxedCartTest extends TestCase
             ->willReturn(new CartResponse($cart));
 
         $cartService = new CartService(
-            $this->createMock(AbstractCartPersister::class),
-            $this->createMock(EventDispatcherInterface::class),
-            $this->createMock(CartCalculator::class),
+            static::createStub(AbstractCartPersister::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(CartCalculator::class),
             $cartLoadRoute,
-            $this->createMock(AbstractCartDeleteRoute::class),
-            $this->createMock(AbstractCartItemAddRoute::class),
-            $this->createMock(AbstractCartItemUpdateRoute::class),
-            $this->createMock(AbstractCartItemRemoveRoute::class),
-            $this->createMock(AbstractCartOrderRoute::class),
-            $this->createMock(CartFactory::class),
+            static::createStub(AbstractCartDeleteRoute::class),
+            static::createStub(AbstractCartItemAddRoute::class),
+            static::createStub(AbstractCartItemUpdateRoute::class),
+            static::createStub(AbstractCartItemRemoveRoute::class),
+            static::createStub(AbstractCartOrderRoute::class),
+            static::createStub(CartFactory::class),
         );
 
         // resolving the sales channel context already cached an untaxed cart for this token

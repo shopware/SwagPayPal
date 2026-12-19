@@ -50,7 +50,7 @@ class ProductSelectionTest extends TestCase
         $this->salesChannel = PosSalesChannelFactory::create();
 
         $productContext = new ProductContextMock($this->salesChannel, $context);
-        $productContextFactory = $this->createMock(ProductContextFactory::class);
+        $productContextFactory = static::createStub(ProductContextFactory::class);
         $productContextFactory->method('getContext')->willReturn($productContext);
 
         $productStreamBuilder = static::createStub(ProductStreamBuilder::class);

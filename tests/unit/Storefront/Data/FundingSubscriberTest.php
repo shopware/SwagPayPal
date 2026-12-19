@@ -76,11 +76,12 @@ class FundingSubscriberTest extends TestCase
 
         $credentialsUtil = new CredentialsUtil($this->systemConfigService);
 
-        $localeCodeProvider = $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
+        $localeCodeProvider = $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $localeCodeProvider->method('getFormattedLocaleCode')->willReturn('en_GB');
 
-        $router = $this->router = $this->createMock(RouterInterface::class);
+        $router = $this->createMock(RouterInterface::class);
         $router->expects($this->atMost(2))->method('generate')->willReturn('/paypal/payment-method-eligibility');
+        $this->router = $router;
 
         $this->session = new Session(new MockArraySessionStorage());
         $this->session->set(MethodEligibilityRoute::SESSION_KEY, [SEPAHandler::class]);
@@ -91,7 +92,7 @@ class FundingSubscriberTest extends TestCase
         $this->requestStack = new RequestStack();
         $this->requestStack->push($request);
 
-        $paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
+        $paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $paymentMethodUtil
             ->method('isPaymentMethodActive')
             ->willReturnCallback(static fn (SalesChannelContext $context, ?array $handlerIdentifier = null): bool => $handlerIdentifier === \array_values(MethodEligibilityRoute::REMOVABLE_PAYMENT_HANDLERS)
@@ -105,7 +106,7 @@ class FundingSubscriberTest extends TestCase
                 $localeCodeProvider,
                 $router,
                 $this->requestStack,
-                new MethodEligibilityStateService($this->createMock(SalesChannelContextPersister::class)),
+                new MethodEligibilityStateService(static::createStub(SalesChannelContextPersister::class)),
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
@@ -170,7 +171,7 @@ class FundingSubscriberTest extends TestCase
         $this->systemConfigService->set(Settings::CLIENT_ID, self::TEST_CLIENT_ID);
         $this->systemConfigService->set(Settings::CLIENT_SECRET, 'testClientSecret');
 
-        $paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
+        $paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $paymentMethodUtil
             ->method('isPaymentMethodActive')
             ->willReturn(false);
@@ -215,7 +216,7 @@ class FundingSubscriberTest extends TestCase
         $this->systemConfigService->set(Settings::CLIENT_ID, self::TEST_CLIENT_ID);
         $this->systemConfigService->set(Settings::CLIENT_SECRET, 'testClientSecret');
 
-        $paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
+        $paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $paymentMethodUtil
             ->method('isPaymentMethodActive')
             ->willReturnCallback(static fn (SalesChannelContext $context, ?array $handlerIdentifier = null): bool => $handlerIdentifier !== [SEPAHandler::class]);
@@ -228,7 +229,7 @@ class FundingSubscriberTest extends TestCase
                 $this->localeCodeProvider,
                 $this->router,
                 $this->requestStack,
-                new MethodEligibilityStateService($this->createMock(SalesChannelContextPersister::class)),
+                new MethodEligibilityStateService(static::createStub(SalesChannelContextPersister::class)),
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
