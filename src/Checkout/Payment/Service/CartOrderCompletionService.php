@@ -118,7 +118,15 @@ class CartOrderCompletionService
             $this->cartService->getCart($context->getToken(), $context, caching: false);
             // from here on an exception doesn't tell whether the order was stored
             $isOutcomeKnown = false;
-            $orderId = $context->state(fn (): string => $this->orderService->createOrder(new RequestDataBag($data), $context), self::STATE);
+
+            try {
+                $orderId = $context->state(fn (): string => $this->orderService->createOrder(new RequestDataBag($data), $context), self::STATE);
+            } catch (\Throwable $e) {
+                // core refuses before it stores the order, but a subscriber can throw the same exception after that
+                $isOutcomeKnown = $this->getRefusalReasonOfException($e) !== null && !$this->hasNewerOrder($pendingOrder, $context);
+
+                throw $e;
+            }
 
             if ($this->paymentProcessor->pay($orderId, new Request(request: $data), $context) !== null) {
                 $this->failTransaction($paypalOrderId, $context);
@@ -134,9 +142,8 @@ class CartOrderCompletionService
                 Log::context(...$logContext, code: LogCode::CART_ORDER_COMPLETED, orderId: $orderId),
             );
         } catch (\Throwable $e) {
-            $reason = $orderId === null ? $this->getRefusalReasonOfException($e) : null;
+            $reason = $isOutcomeKnown && $orderId === null ? $this->getRefusalReasonOfException($e) : null;
             if ($reason !== null) {
-                $isOutcomeKnown = true;
                 $this->logRefusal($logContext, $reason, $e);
 
                 return;
@@ -227,6 +234,18 @@ class CartOrderCompletionService
             return 'the cart total differs from the approved amount';
         }
 
+        if ($this->hasNewerOrder($pendingOrder, $context)) {
+            return 'the customer placed an order in the meantime';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param PendingCartOrder $pendingOrder
+     */
+    private function hasNewerOrder(array $pendingOrder, SalesChannelContext $context): bool
+    {
         // the e-mail also finds guests who ordered again in another browser, e.g. the one their bank sent them back to
         $criteria = (new Criteria())
             ->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
@@ -238,10 +257,7 @@ class CartOrderCompletionService
             ]))
             ->addFilter(new RangeFilter('createdAt', [RangeFilter::GTE => $pendingOrder['createdAt']]))
             ->setLimit(1);
-        if ($this->orderRepository->searchIds($criteria, $context->getContext())->firstId() !== null) {
-            return 'the customer placed an order in the meantime';
-        }
 
-        return null;
+        return $this->orderRepository->searchIds($criteria, $context->getContext())->firstId() !== null;
     }
 }

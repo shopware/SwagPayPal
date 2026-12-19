@@ -302,6 +302,8 @@ class CartOrderCompletionServiceTest extends TestCase
     public function testRefusalOfCoreIsNoFailure(\Throwable $exception, string $reason, Level $level): void
     {
         $this->prepare($this->createContext(), $this->createCart());
+        // no order was stored
+        $this->orderRepository->addSearch([]);
         $this->orderService->expects($this->once())->method('createOrder')->willThrowException($exception);
 
         $this->pendingCartOrderService->expects($this->once())->method('release');
@@ -311,6 +313,23 @@ class CartOrderCompletionServiceTest extends TestCase
 
         $this->assertPayPalLogged(LogCode::CART_ORDER_COMPLETION_REFUSED, $level, [Log::REASON => $reason]);
         $this->assertPayPalNotLogged(LogCode::CART_ORDER_COMPLETION_FAILED);
+    }
+
+    public function testRefusalAfterTheOrderIsStoredIsAFailure(): void
+    {
+        $this->prepare($this->createContext(), $this->createCart());
+        // a subscriber of another plugin threw the exception, after core stored the order
+        $this->orderRepository->addSearch([self::ORDER_ID]);
+        $this->orderService->expects($this->once())->method('createOrder')->willThrowException(new ConstraintViolationException(new ConstraintViolationList(), []));
+
+        // a late browser would place another order
+        $this->pendingCartOrderService->expects($this->never())->method('release');
+        $this->paymentProcessor->expects($this->never())->method('pay');
+
+        $this->service->complete(PendingCartOrderFixture::get(), $this->createPayPalOrder());
+
+        $this->assertPayPalLogged(LogCode::CART_ORDER_COMPLETION_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => PendingCartOrderFixture::PAYPAL_ORDER_ID]);
+        $this->assertPayPalNotLogged(LogCode::CART_ORDER_COMPLETION_REFUSED);
     }
 
     public static function refusedByCoreProvider(): \Generator
@@ -387,9 +406,10 @@ class CartOrderCompletionServiceTest extends TestCase
     public function testFailedPlacementIsLoggedAndNotPaid(): void
     {
         $this->prepare($this->createContext(), $this->createCart());
+        $this->orderRepository->addSearch([]);
         $this->orderService->expects($this->once())->method('createOrder')->willThrowException(new \RuntimeException('database is gone'));
 
-        // the order may have been stored before
+        // the order may have been stored before, even if it isn't found
         $this->pendingCartOrderService->expects($this->never())->method('release');
         $this->paymentProcessor->expects($this->never())->method('pay');
 

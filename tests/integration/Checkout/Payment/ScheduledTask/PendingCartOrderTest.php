@@ -32,6 +32,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -70,6 +71,7 @@ use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * @internal
@@ -196,19 +198,28 @@ class PendingCartOrderTest extends TestCase
         $this->assertPayPalLogged(LogCode::CART_ORDER_COMPLETED, Level::Info, [Log::ORDER_ID => $orderIds[0]]);
     }
 
-    public function testBrowserPlacesNoSecondOrderIfTheTaskFailedRightAfterStoringTheOrder(): void
+    #[DataProvider('failureAfterStoringProvider')]
+    public function testBrowserPlacesNoSecondOrderIfTheTaskFailedRightAfterStoringTheOrder(\Throwable $exception): void
     {
         $context = $this->createPayPalContext();
         $cart = $this->addToCart($this->createProduct(), $context);
         $this->pendingCartOrderService->remember(self::PAYPAL_ORDER_ID, $cart, new DataBag(['tos' => 'on']), $context);
         $this->paymentProcessor->expects($this->never())->method('pay');
-        $this->addEventListener($this->getContainer()->get('event_dispatcher'), CheckoutOrderPlacedEvent::class, static function (): never {
-            throw new \RuntimeException('listener failed');
+        $this->addEventListener($this->getContainer()->get('event_dispatcher'), CheckoutOrderPlacedEvent::class, static function () use ($exception): never {
+            throw $exception;
         });
 
         $this->runTaskUntilCompletion($this->createHandler($cart->getPrice()->getTotalPrice()));
 
         $this->assertLateBrowserPlacesNoSecondOrder($cart, $context);
+    }
+
+    public static function failureAfterStoringProvider(): \Generator
+    {
+        yield 'any failure' => [new \RuntimeException('listener failed')];
+        // core refuses to place an order with the same exceptions, but before it stores the order
+        yield 'validation of another plugin' => [new ConstraintViolationException(new ConstraintViolationList(), [])];
+        yield 'cart another plugin misses' => [CartException::tokenNotFound('token')];
     }
 
     public function testBrowserPlacesNoSecondOrderIfThePaymentFailedBeforeItStarted(): void
