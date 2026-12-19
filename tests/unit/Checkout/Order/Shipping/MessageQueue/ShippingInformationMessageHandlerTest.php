@@ -34,7 +34,7 @@ use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessageH
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 

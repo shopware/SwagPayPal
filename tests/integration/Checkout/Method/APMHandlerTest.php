@@ -45,10 +45,9 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderAPM;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAPM;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -64,7 +63,6 @@ class APMHandlerTest extends TestCase
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
     use ServicesTrait;
-    use StateMachineStateTrait;
 
     #[DataProvider('dataProviderOrderBuilder')]
     public function testPayAndFinalize(AbstractAPMOrderBuilder $orderBuilder): void

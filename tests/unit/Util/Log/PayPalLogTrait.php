@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Helper;
+namespace Swag\PayPal\Test\Unit\Util\Log;
 
 use Monolog\Handler\TestHandler;
 use Monolog\Level;

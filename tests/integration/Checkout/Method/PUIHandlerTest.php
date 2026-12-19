@@ -42,12 +42,11 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderPUI;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -66,7 +65,6 @@ class PUIHandlerTest extends TestCase
     use OrderTransactionTrait;
     use PayPalLogTrait;
     use ServicesTrait;
-    use StateMachineStateTrait;
 
     private Session $session;
 
