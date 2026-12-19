@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos;
+namespace Swag\PayPal\Test\Unit\Pos\_fixtures;
 
 use Shopware\Core\Framework\Log\Package;
 
@@ -42,7 +42,6 @@ final class ConstantsForTesting
     public const PRODUCT_E_ID_VARIANT = 'f3a9b5e2-ed1a-152d-b1a5-98a6ff32cece';
     public const PRODUCT_F_ID = '308f915c928b4f878e5a7d4ba1dedc7b';
     public const PRODUCT_F_ID_CONVERTED = '308f915c-928b-1f87-8e5a-7d4ba1dedc7b';
-    public const PRODUCT_F_ID_VARIANT = '308f915c-928b-1f87-8e5a-7d4ba1dedc7c';
     public const PRODUCT_G_ID = '8450d162fd204e25bc470568420f881a';
     public const PRODUCT_G_ID_CONVERTED = '8450d162-fd20-1e25-bc47-0568420f881a';
     public const PRODUCT_G_ID_VARIANT = '8450d162-fd20-1e25-bc47-0568420f881b';
@@ -52,12 +51,9 @@ final class ConstantsForTesting
     public const VARIANT_B_ID = '613a6776247843329303088e8e095b47';
     public const VARIANT_B_ID_CONVERTED = '613a6776-2478-1332-9303-088e8e095b47';
     public const VARIANT_C_ID = '9330d162fd204e25bc470568420f882f';
-    public const VARIANT_C_ID_CONVERTED = '9330d162-fd20-1e25-bc47-0568420f882f';
     public const VARIANT_D_ID = '785f1dc1ac6d4789938a960a973b7326';
-    public const VARIANT_D_ID_CONVERTED = '785f1dc1-ac6d-1789-938a-960a973b7326';
 
     public const PRODUCT_DESCRIPTION = 'Product Description';
-    public const PRODUCT_NUMBER = 'Number';
     public const PRODUCT_PRICE = 11.11;
     public const PRODUCT_PRICE_CONVERTED = 1111;
 

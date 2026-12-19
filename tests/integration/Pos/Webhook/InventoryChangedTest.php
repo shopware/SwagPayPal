@@ -42,10 +42,12 @@ use Swag\PayPal\Pos\Webhook\Handler\InventoryChangedHandler;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryLocationsFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -79,7 +81,7 @@ class InventoryChangedTest extends TestCase
 
         $localCalculator = new LocalWebhookCalculator();
         $inventoryContextFactory = new InventoryContextFactory(
-            new InventoryResource(new PosClientFactoryMock()),
+            new InventoryResource(PosClientFactoryMock::withResponses(GetInventoryLocationsFixture::get(), GetInventoryFixture::get())),
             new UuidConverter(),
             $inventoryRepository
         );

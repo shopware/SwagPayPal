@@ -30,7 +30,7 @@ use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
