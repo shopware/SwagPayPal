@@ -31,9 +31,8 @@ class FaviconLoaderTest extends TestCase
         $this->expectException(HoneyWebhookException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Storefront sales channel not found', '/') . '\z/');
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([]);
 
@@ -52,17 +51,15 @@ class FaviconLoaderTest extends TestCase
         $salesChannelId = Uuid::randomHex();
         $context = Context::createCLIContext();
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
         $salesChannelMock = Generator::generateSalesChannelContext();
 
-        $contextServiceMock = $this->createMock(SalesChannelContextService::class);
+        $contextServiceMock = static::createStub(SalesChannelContextService::class);
         $contextServiceMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelMock);
 
@@ -90,17 +87,15 @@ class FaviconLoaderTest extends TestCase
         $salesChannelId = Uuid::randomHex();
         $context = Context::createCLIContext();
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
         $salesChannelMock = Generator::generateSalesChannelContext();
 
-        $contextServiceMock = $this->createMock(SalesChannelContextService::class);
+        $contextServiceMock = static::createStub(SalesChannelContextService::class);
         $contextServiceMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelMock);
 

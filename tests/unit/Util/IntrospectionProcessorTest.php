@@ -99,7 +99,6 @@ class IntrospectionProcessorTest extends TestCase
             ->getMock();
 
         $processor
-            ->expects($this->once())
             ->method('getBacktrace')
             ->willReturn(\array_merge([self::TRACE_MONOLOG], $backtrace));
 

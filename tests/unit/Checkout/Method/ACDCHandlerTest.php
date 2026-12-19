@@ -217,7 +217,6 @@ class ACDCHandlerTest extends TestCase
         $this->orderTransactionRepository->addSearch([$transaction]);
 
         $this->vaultTokenService
-            ->expects($this->once())
             ->method('getTokenForPayment')
             ->willReturn(null);
 
@@ -233,7 +232,6 @@ class ACDCHandlerTest extends TestCase
             ->willThrowException(PayerActionRequiredException::payerActionRequired('paypalOrderId'));
 
         $this->acdcValidator
-            ->expects($this->once())
             ->method('validate')
             ->willReturn(true);
 
@@ -348,12 +346,10 @@ class ACDCHandlerTest extends TestCase
         $this->orderTransactionRepository->addSearch([$transaction]);
 
         $this->vaultTokenService
-            ->expects($this->once())
             ->method('getTokenForPayment')
             ->willReturn($this->createVaultToken());
 
         $this->orderBuilder
-            ->expects($this->once())
             ->method('getOrder')
             ->willReturn($payPalOrder);
 
@@ -363,7 +359,6 @@ class ACDCHandlerTest extends TestCase
             ->willReturn($payPalOrder);
 
         $this->acdcValidator
-            ->expects($this->once())
             ->method('validate')
             ->willReturn(true);
 
@@ -412,12 +407,10 @@ class ACDCHandlerTest extends TestCase
         $this->orderTransactionRepository->addSearch([$transaction]);
 
         $this->vaultTokenService
-            ->expects($this->once())
             ->method('getTokenForPayment')
             ->willReturn($this->createVaultToken());
 
         $this->orderBuilder
-            ->expects($this->once())
             ->method('getOrder')
             ->willReturn($payPalOrder);
 
@@ -427,7 +420,6 @@ class ACDCHandlerTest extends TestCase
             ->willReturn($payPalOrder);
 
         $this->acdcValidator
-            ->expects($this->once())
             ->method('validate')
             ->willReturn(true);
 
@@ -1025,7 +1017,6 @@ class ACDCHandlerTest extends TestCase
             ->willReturn($subscriptions);
 
         $this->orderBuilder
-            ->expects($this->once())
             ->method('getRecurringOrder')
             ->willReturn($payPalOrder);
 

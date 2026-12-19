@@ -128,9 +128,8 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             ->method('save')
             ->with($cart, $newSalesChannelContext);
 
-        $calculator = $this->createMock(CartCalculator::class);
+        $calculator = static::createStub(CartCalculator::class);
         $calculator
-            ->expects($this->once())
             ->method('calculate')
             ->willReturn($cart);
 

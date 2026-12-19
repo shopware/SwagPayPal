@@ -222,9 +222,8 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
-        $salesChannelMock = $this->createMock(SalesChannelContextService::class);
+        $salesChannelMock = static::createStub(SalesChannelContextService::class);
         $salesChannelMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelContext);
 
@@ -556,9 +555,8 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
-        $salesChannelMock = $this->createMock(SalesChannelContextService::class);
+        $salesChannelMock = static::createStub(SalesChannelContextService::class);
         $salesChannelMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelContext);
 

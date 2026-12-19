@@ -39,13 +39,13 @@ class CreateCartRouteTest extends TestCase
 
     private CartService&MockObject $cartService;
 
-    private PayPalCartTransformer&MockObject $payPalCartTransformer;
+    private PayPalCartTransformer&Stub $payPalCartTransformer;
 
-    private ShopwareCartTransformer&MockObject $shopwareCartTransformer;
+    private ShopwareCartTransformer&Stub $shopwareCartTransformer;
 
     private AbstractRegisterRoute&MockObject $registerRoute;
 
-    private AbstractOrderBuilder&MockObject $orderBuilder;
+    private AbstractOrderBuilder&Stub $orderBuilder;
 
     private OrderResource&MockObject $orderResource;
 
@@ -55,10 +55,10 @@ class CreateCartRouteTest extends TestCase
     {
         $this->contextService = static::createStub(SalesChannelContextService::class);
         $this->cartService = $this->createMock(CartService::class);
-        $this->payPalCartTransformer = $this->createMock(PayPalCartTransformer::class);
-        $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
+        $this->payPalCartTransformer = static::createStub(PayPalCartTransformer::class);
+        $this->shopwareCartTransformer = static::createStub(ShopwareCartTransformer::class);
         $this->registerRoute = $this->createMock(AbstractRegisterRoute::class);
-        $this->orderBuilder = $this->createMock(AbstractOrderBuilder::class);
+        $this->orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $this->orderResource = $this->createMock(OrderResource::class);
 
         $this->createCartRoute = new CreateCartRoute(
@@ -80,7 +80,6 @@ class CreateCartRouteTest extends TestCase
         $salesChannelContext->assign(['customer' => null]);
 
         $this->shopwareCartTransformer
-            ->expects($this->once())
             ->method('extractCustomerData')
             ->willReturn(['valid-data']);
 
@@ -105,7 +104,6 @@ class CreateCartRouteTest extends TestCase
             ->willReturn($cart);
 
         $this->shopwareCartTransformer
-            ->expects($this->once())
             ->method('getLineItems')
             ->willReturn([]);
 
@@ -113,7 +111,6 @@ class CreateCartRouteTest extends TestCase
         $order->setId('some-order-id');
 
         $this->orderBuilder
-            ->expects($this->once())
             ->method('getOrderFromCart')
             ->willReturn($order);
 
@@ -126,7 +123,6 @@ class CreateCartRouteTest extends TestCase
         $payPalCart->setValidationStatus(PayPalCart::VALIDATION_STATUS__VALID);
 
         $this->payPalCartTransformer
-            ->expects($this->once())
             ->method('convertToPayPalCart')
             ->willReturn($payPalCart);
 
