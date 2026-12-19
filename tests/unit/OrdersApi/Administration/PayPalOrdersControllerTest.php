@@ -12,11 +12,16 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Struct\ArrayStruct;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
@@ -29,7 +34,6 @@ use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\RestApi\V2\Resource\RefundResource;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureAuthorization;
@@ -40,7 +44,6 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefund;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
@@ -82,29 +85,23 @@ class PayPalOrdersControllerTest extends TestCase
 
     public function testOrdersDetailThrowsExceptionWithoutTransaction(): void
     {
-        $context = Context::createDefaultContext();
-        $context->addExtension(ConstantsForTesting::WITHOUT_TRANSACTION, new ArrayStruct());
-
         $this->expectException(PaymentException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('The transaction with id orderTransactionId is invalid or could not be found.', '/') . '\z/');
-        $this->createController()->orderDetails(
+        $this->createController(orderTransactions: new OrderTransactionCollection())->orderDetails(
             'orderTransactionId',
             'paypalOrderId',
-            $context
+            Context::createDefaultContext()
         );
     }
 
     public function testOrdersDetailThrowsExceptionWithoutOrder(): void
     {
-        $context = Context::createDefaultContext();
-        $context->addExtension(ConstantsForTesting::WITHOUT_ORDER, new ArrayStruct());
-
         $this->expectException(OrderNotFoundException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Order "orderTransactionId" could not be found.', '/') . '\z/');
-        $this->createController()->orderDetails(
+        $this->createController(orderTransactions: $this->createOrderTransactions(false))->orderDetails(
             'orderTransactionId',
             GetOrderCapture::ID,
-            $context
+            Context::createDefaultContext()
         );
     }
 
@@ -385,9 +382,9 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         }
     }
 
-    private function createController(?PaymentStatusUtilV2 $paymentStatusUtil = null): PayPalOrdersController
+    private function createController(?PaymentStatusUtilV2 $paymentStatusUtil = null, ?OrderTransactionCollection $orderTransactions = null): PayPalOrdersController
     {
-        $orderTransactionRepo = new OrderTransactionRepoMock();
+        $orderTransactionRepo = new StaticEntityRepository([$orderTransactions ?? $this->createOrderTransactions()], new OrderTransactionDefinition());
 
         $paymentGateway = self::paymentGateway();
 
@@ -418,11 +415,27 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
             $authorizationResource ?? new AuthorizationResource($paymentGateway, new ApiContextFactoryMock()),
             $captureResource ?? new CaptureResource($paymentGateway, new ApiContextFactoryMock()),
             new RefundResource($paymentGateway, new ApiContextFactoryMock()),
-            new OrderTransactionRepoMock(),
+            new StaticEntityRepository([$this->createOrderTransactions()], new OrderTransactionDefinition()),
             $paymentStatusUtil,
             new CaptureRefundCreator(new PriceFormatter()),
             $this->createPayPalLogger(),
         );
+    }
+
+    private function createOrderTransactions(bool $withOrder = true): OrderTransactionCollection
+    {
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId('orderTransactionTestId');
+
+        if ($withOrder) {
+            $order = new OrderEntity();
+            $order->setId('testOrderId');
+            $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+            $orderTransaction->setOrder($order);
+            $orderTransaction->setOrderId($order->getId());
+        }
+
+        return new OrderTransactionCollection([$orderTransaction]);
     }
 
     private function createCaptureRefundRequest(

@@ -11,9 +11,10 @@ use Doctrine\DBAL\Connection;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Util\AccessKeyHelper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -25,11 +26,12 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Exception\PosTokenException;
 use Swag\PayPal\Pos\Api\Service\ApiKeyDecoder;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunCollection;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
-use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunEntity;
 use Swag\PayPal\Pos\Exception\ExistingPosAccountException;
 use Swag\PayPal\Pos\MessageQueue\Handler\CloneVisibilityHandler;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
@@ -50,17 +52,13 @@ use Swag\PayPal\Pos\Setting\SettingsController;
 use Swag\PayPal\Pos\Setting\Struct\AdditionalInformation;
 use Swag\PayPal\Pos\Setting\Struct\ProductCount;
 use Swag\PayPal\Pos\Sync\ProductSelection;
-use Swag\PayPal\Test\Mock\CacheMock;
+use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Integration\Mock\CacheMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetProductCountFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\Client\TokenClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\ProductVisibilityRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelProductRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -73,25 +71,15 @@ class SettingsControllerTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    private const FROM_SALES_CHANNEL = 'salesChannelA';
-    private const TO_SALES_CHANNEL = 'salesChannelB';
     private const LOCAL_PRODUCT_COUNT = 5;
 
-    private ProductVisibilityRepoMock $productVisibilityRepository;
-
     private MessageBusMock $messageBus;
-
-    private SalesChannelProductRepoMock $salesChannelProductRepository;
-
-    private SalesChannelRepoMock $salesChannelRepository;
-
-    private RunRepoMock $runRepository;
 
     private RunServiceMock $runService;
 
     public function testValidateCredentialsValid(): void
     {
-        $response = $this->getSettingsController(false)->validateApiCredentials(new Request([], [
+        $response = $this->getSettingsController()->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::VALID_API_KEY,
         ]), Context::createDefaultContext());
         static::assertSame($response->getContent(), \json_encode(['credentialsValid' => true]));
@@ -100,13 +88,15 @@ class SettingsControllerTest extends TestCase
     public function testValidateCredentialsInvalid(): void
     {
         $this->expectException(PosTokenException::class);
-        $this->getSettingsController(false)->validateApiCredentials(new Request([], [
+        $this->getSettingsController()->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::INVALID_API_KEY,
         ]), Context::createDefaultContext());
     }
 
     public function testValidateCredentialsDuplicate(): void
     {
+        $this->createPosSalesChannel();
+
         $this->expectException(ExistingPosAccountException::class);
         $this->getSettingsController()->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::VALID_API_KEY,
@@ -115,13 +105,11 @@ class SettingsControllerTest extends TestCase
 
     public function testValidateCredentialsDuplicateSameSalesChannel(): void
     {
-        $settingsController = $this->getSettingsController();
-        $this->salesChannelRepository->getCollection()->remove($this->salesChannelRepository->getMockEntityWithNoTypeId()->getId());
-        $this->salesChannelRepository->getCollection()->remove($this->salesChannelRepository->getMockInactiveEntity()->getId());
+        $salesChannelId = $this->createPosSalesChannel();
 
-        $response = $settingsController->validateApiCredentials(new Request([], [
+        $response = $this->getSettingsController()->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::VALID_API_KEY,
-            'salesChannelId' => $this->salesChannelRepository->getMockEntity()->getId(),
+            'salesChannelId' => $salesChannelId,
         ]), Context::createDefaultContext());
         static::assertSame($response->getContent(), \json_encode(['credentialsValid' => true]));
     }
@@ -139,25 +127,22 @@ class SettingsControllerTest extends TestCase
     {
         $context = Context::createDefaultContext();
         $settingsController = $this->getSettingsController();
+        $toSalesChannelId = $this->createPosSalesChannel();
 
-        $this->salesChannelRepository->getMockEntityWithNoTypeId()->setId(self::TO_SALES_CHANNEL);
-        $this->salesChannelRepository->addMockEntity($this->salesChannelRepository->getMockEntityWithNoTypeId());
+        $this->createProducts(TestDefaults::SALES_CHANNEL, 3);
+        $this->createProducts($toSalesChannelId, 1);
 
-        $this->productVisibilityRepository->createMockEntity(self::FROM_SALES_CHANNEL, 30);
-        $this->productVisibilityRepository->createMockEntity(self::FROM_SALES_CHANNEL, 30);
-        $this->productVisibilityRepository->createMockEntity(self::FROM_SALES_CHANNEL, 30);
-        $this->productVisibilityRepository->createMockEntity(self::TO_SALES_CHANNEL, 30);
-
-        static::assertCount(3, $this->productVisibilityRepository->filterBySalesChannelId(self::FROM_SALES_CHANNEL));
-        static::assertCount(1, $this->productVisibilityRepository->filterBySalesChannelId(self::TO_SALES_CHANNEL));
+        static::assertSame(3, $this->countVisibilities(TestDefaults::SALES_CHANNEL, $context));
+        static::assertSame(1, $this->countVisibilities($toSalesChannelId, $context));
 
         $settingsController->cloneProductVisibility(new Request([], [
-            'fromSalesChannelId' => self::FROM_SALES_CHANNEL,
-            'toSalesChannelId' => self::TO_SALES_CHANNEL,
+            'fromSalesChannelId' => TestDefaults::SALES_CHANNEL,
+            'toSalesChannelId' => $toSalesChannelId,
         ]), $context);
 
+        $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
         $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->salesChannelRepository);
+        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $salesChannelRepository);
 
         $this->messageBus->execute([
             new CloneVisibilityHandler(
@@ -165,7 +150,7 @@ class SettingsControllerTest extends TestCase
                 new Logger('test'),
                 $messageDispatcher,
                 $messageHydrator,
-                $this->productVisibilityRepository
+                $this->getContainer()->get('product_visibility.repository')
             ),
             new SyncManagerHandler(
                 $messageDispatcher,
@@ -178,11 +163,14 @@ class SettingsControllerTest extends TestCase
             ),
         ]);
 
-        static::assertCount(3, $this->productVisibilityRepository->filterBySalesChannelId(self::FROM_SALES_CHANNEL));
-        static::assertCount(3, $this->productVisibilityRepository->filterBySalesChannelId(self::TO_SALES_CHANNEL));
+        static::assertSame(3, $this->countVisibilities(TestDefaults::SALES_CHANNEL, $context));
+        static::assertSame(3, $this->countVisibilities($toSalesChannelId, $context));
 
-        /** @var PosSalesChannelRunEntity|null $run */
-        $run = $this->runRepository->search(new Criteria(), $context)->getEntities()->first();
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('salesChannelId', $toSalesChannelId));
+        /** @var EntityRepository<PosSalesChannelRunCollection> $runRepository */
+        $runRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository');
+        $run = $runRepository->search($criteria, $context)->getEntities()->first();
         static::assertNotNull($run);
         static::assertSame(PosSalesChannelRunDefinition::STATUS_FINISHED, $run->getStatus());
     }
@@ -192,22 +180,11 @@ class SettingsControllerTest extends TestCase
         $context = Context::createDefaultContext();
         $settingsController = $this->getSettingsController();
 
-        for ($i = 0; $i < self::LOCAL_PRODUCT_COUNT * 2; ++$i) {
-            $product = new SalesChannelProductEntity();
-            $product->setId(Uuid::randomHex());
-            $product->setVersionId(Uuid::randomHex());
-            if ($i % 2 === 0) {
-                $product->setParentId(Uuid::randomHex());
-            }
-            $this->salesChannelProductRepository->addMockEntity($product);
-        }
-
-        $this->salesChannelRepository->getMockEntityWithNoTypeId()->setId(TestDefaults::SALES_CHANNEL);
-        $this->salesChannelRepository->addMockEntity($this->salesChannelRepository->getMockEntityWithNoTypeId());
+        $this->createProducts(TestDefaults::SALES_CHANNEL, self::LOCAL_PRODUCT_COUNT, true);
 
         $request = new Request([
-            'salesChannelId' => $this->salesChannelRepository->getMockEntity()->getId(),
-            'cloneSalesChannelId' => $this->salesChannelRepository->getMockEntityWithNoTypeId()->getId(),
+            'salesChannelId' => $this->createPosSalesChannel(),
+            'cloneSalesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
 
         $response = $settingsController->getProductCounts($request, $context);
@@ -225,7 +202,7 @@ class SettingsControllerTest extends TestCase
         $settingsController = $this->getSettingsController();
 
         $request = new Request([
-            'salesChannelId' => $this->salesChannelRepository->getMockEntity()->getId(),
+            'salesChannelId' => $this->createPosSalesChannel(),
         ]);
 
         $response = $settingsController->getProductCounts($request, $context);
@@ -237,7 +214,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(\json_encode($expected), $response->getContent());
     }
 
-    private function getSettingsController(bool $withSalesChannels = true): SettingsController
+    private function getSettingsController(): SettingsController
     {
         /** @var EntityRepository $countryRepository */
         $countryRepository = $this->getContainer()->get('country.repository');
@@ -257,25 +234,19 @@ class SettingsControllerTest extends TestCase
         $deliveryTimeRepository = $this->getContainer()->get('delivery_time.repository');
         /** @var EntityRepository $ruleRepository */
         $ruleRepository = $this->getContainer()->get('rule.repository');
+        $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
+        $salesChannelProductRepository = $this->getContainer()->get('sales_channel.product.repository');
 
-        $this->productVisibilityRepository = new ProductVisibilityRepoMock();
         $this->messageBus = new MessageBusMock();
-        $this->runRepository = new RunRepoMock();
         $this->runService = new RunServiceMock(
-            $this->runRepository,
-            new RunLogRepoMock(),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
             $this->createMock(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
 
-        $this->salesChannelProductRepository = new SalesChannelProductRepoMock();
-        $this->salesChannelRepository = new SalesChannelRepoMock();
         $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
-
-        if (!$withSalesChannels) {
-            $this->salesChannelRepository->getCollection()->clear();
-        }
 
         return new SettingsController(
             new ApiCredentialService(
@@ -284,7 +255,7 @@ class SettingsControllerTest extends TestCase
                     new TokenClientFactoryMock(),
                     new NativeClock()
                 ),
-                $this->salesChannelRepository,
+                $salesChannelRepository,
                 new ApiKeyDecoder()
             ),
             new InformationFetchService(
@@ -304,21 +275,82 @@ class SettingsControllerTest extends TestCase
             ),
             new ProductVisibilityCloneService(
                 $messageDispatcher,
-                $this->productVisibilityRepository,
+                $this->getContainer()->get('product_visibility.repository'),
                 $this->runService,
-                $this->salesChannelRepository
+                $salesChannelRepository
             ),
             new ProductCountService(
                 new ProductResource(new PosClientFactoryMock()),
                 new ProductSelection(
-                    $this->salesChannelProductRepository,
+                    $salesChannelProductRepository,
                     $this->createMock(ProductStreamBuilder::class),
                     $this->getContainer()->get(SalesChannelContextFactory::class)
                 ),
-                $this->salesChannelProductRepository,
-                $this->salesChannelRepository
+                $salesChannelProductRepository,
+                $salesChannelRepository
             )
         );
+    }
+
+    private function createPosSalesChannel(): string
+    {
+        $context = Context::createDefaultContext();
+        $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
+        $storefront = $salesChannelRepository->search(new Criteria([TestDefaults::SALES_CHANNEL]), $context)->getEntities()->first();
+        static::assertInstanceOf(SalesChannelEntity::class, $storefront);
+
+        $id = Uuid::randomHex();
+        $salesChannelRepository->create([[
+            'id' => $id,
+            'typeId' => SwagPayPal::SALES_CHANNEL_TYPE_POS,
+            'name' => 'PayPal POS',
+            'accessKey' => AccessKeyHelper::generateAccessKey('sales-channel'),
+            'languageId' => $storefront->getLanguageId(),
+            'languages' => [['id' => $storefront->getLanguageId()]],
+            'currencyId' => $storefront->getCurrencyId(),
+            'paymentMethodId' => $storefront->getPaymentMethodId(),
+            'shippingMethodId' => $storefront->getShippingMethodId(),
+            'countryId' => $storefront->getCountryId(),
+            'navigationCategoryId' => $storefront->getNavigationCategoryId(),
+            'customerGroupId' => $storefront->getCustomerGroupId(),
+            SwagPayPal::SALES_CHANNEL_POS_EXTENSION => [
+                'apiKey' => ConstantsForTesting::VALID_API_KEY,
+            ],
+        ]], $context);
+
+        return $id;
+    }
+
+    private function createProducts(string $salesChannelId, int $count, bool $withVariant = false): void
+    {
+        $products = [];
+        for ($i = 0; $i < $count; ++$i) {
+            $productId = Uuid::randomHex();
+            $product = [
+                'id' => $productId,
+                'productNumber' => $productId,
+                'name' => 'product',
+                'stock' => 1,
+                'tax' => ['name' => 'tax', 'taxRate' => 19],
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10.0, 'net' => 10.0, 'linked' => false]],
+                'visibilities' => [['salesChannelId' => $salesChannelId, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+            ];
+            if ($withVariant) {
+                $variantId = Uuid::randomHex();
+                $product['children'] = [['id' => $variantId, 'productNumber' => $variantId, 'stock' => 1]];
+            }
+            $products[] = $product;
+        }
+
+        $this->getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+    }
+
+    private function countVisibilities(string $salesChannelId, Context $context): int
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('salesChannelId', $salesChannelId));
+
+        return $this->getContainer()->get('product_visibility.repository')->searchIds($criteria, $context)->getTotal();
     }
 
     private function createExpectedFetchedInformation(Context $context): AdditionalInformation

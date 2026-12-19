@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
-use Swag\PayPal\Test\Helper\FullCheckoutTrait;
+use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 
 /**
  * @internal
