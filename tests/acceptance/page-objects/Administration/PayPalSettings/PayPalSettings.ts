@@ -26,6 +26,9 @@ export class PayPalSettings implements PageObject {
     // advanced tab
     public readonly webhookCard: Locator;
     public readonly crossBorderMessagingCard: Locator;
+    public readonly liveMerchantIdInput: Locator;
+    public readonly sandboxMerchantIdInput: Locator;
+    public readonly brandNameInput: Locator;
 
     constructor(page: Page) {
         this.page = page;
@@ -48,6 +51,9 @@ export class PayPalSettings implements PageObject {
 
         this.webhookCard = page.locator('.swag-paypal-settings-webhook');
         this.crossBorderMessagingCard = page.locator('.swag-paypal-settings-cross-border');
+        this.liveMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerId"]');
+        this.sandboxMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerIdSandbox"]');
+        this.brandNameInput = page.locator('[name="SwagPayPal.settings.brandName"]');
     }
 
     url() {

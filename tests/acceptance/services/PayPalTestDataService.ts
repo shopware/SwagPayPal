@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
     FixtureTypes,
     TestDataService,
@@ -190,5 +191,98 @@ export class PayPalTestDataService extends TestDataService {
         expect(deleteOperationsResponse.ok()).toBeTruthy();
 
         return deleteOperationsResponse;
+    }
+
+    readDefaultStoreAccessKey(): string {
+        const accessKey = this.defaultSalesChannel.accessKey;
+        if (!accessKey) {
+            throw new Error('The default sales channel has no store API access key.');
+        }
+
+        return accessKey;
+    }
+
+    async createStorefrontSalesChannel(): Promise<{ id: string, accessKey: string }> {
+        const source = this.defaultSalesChannel;
+        if (!source.typeId || !source.languageId || !source.currencyId || !source.paymentMethodId
+          || !source.shippingMethodId || !source.countryId || !source.customerGroupId
+          || !source.navigationCategoryId) {
+            throw new Error('The default sales channel is missing the configuration needed to copy a storefront.');
+        }
+        const { uuid } = this.IdProvider.getIdPair();
+        const accessKey = `SWSC${randomBytes(16).toString('hex').slice(0, 26).toUpperCase()}`;
+        const response = await this.AdminApiClient.post('sales-channel?_response=detail', {
+            data: {
+                id: uuid,
+                name: `PayPal acceptance ${uuid.slice(0, 8)}`,
+                active: true,
+                typeId: source.typeId,
+                accessKey,
+                languageId: source.languageId,
+                currencyId: source.currencyId,
+                paymentMethodId: source.paymentMethodId,
+                shippingMethodId: source.shippingMethodId,
+                countryId: source.countryId,
+                customerGroupId: source.customerGroupId,
+                navigationCategoryId: source.navigationCategoryId,
+                currencies: [{ id: source.currencyId }],
+                languages: [{ id: source.languageId }],
+                countries: [{ id: source.countryId }],
+                paymentMethods: [{ id: source.paymentMethodId }],
+                shippingMethods: [{ id: source.shippingMethodId }],
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not create a second storefront sales channel, HTTP ${response.status()}.`);
+        }
+
+        this.addCreatedRecord('sales-channel', uuid);
+
+        return {
+            id: uuid,
+            accessKey,
+        };
+    }
+
+    async assignTransactionPaymentMethod(transactionId: string, paymentMethodId: string): Promise<void> {
+        const update = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: { paymentMethodId },
+        });
+
+        if (!update.ok()) {
+            throw new Error(`Could not assign payment method ${paymentMethodId} to ${transactionId}, HTTP ${update.status()}.`);
+        }
+    }
+
+    async setTransactionCustomFields(transactionId: string, customFields: Record<string, unknown>): Promise<void> {
+        const response = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: {
+                customFields,
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not update order transaction ${transactionId}, HTTP ${response.status()}.`);
+        }
+    }
+
+    async readTransactionCustomField(transactionId: string, field: string): Promise<unknown> {
+        const response = await this.AdminApiClient.post('search/order-transaction', {
+            data: {
+                limit: 1,
+                ids: [transactionId],
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not read order transaction ${transactionId}, HTTP ${response.status()}.`);
+        }
+
+        const json = await response.json() as {
+            data: { customFields?: Record<string, unknown> | null }[]
+        };
+
+        return json.data[0]?.customFields?.[field];
     }
 }
