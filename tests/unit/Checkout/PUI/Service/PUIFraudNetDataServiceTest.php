@@ -51,6 +51,7 @@ class PUIFraudNetDataServiceTest extends TestCase
     {
         $registry = static::createStub(PaymentMethodDataRegistry::class);
         $registry->method('getPaymentMethod')->willReturn(static::createStub(PUIMethodData::class));
+        $registry->method('getEntityIdFromData')->willReturn(Uuid::randomHex());
         $service = new PUIFraudNetDataService($registry, static::createStub(CredentialsUtilInterface::class));
         $context = Generator::generateSalesChannelContext();
 
@@ -64,6 +65,7 @@ class PUIFraudNetDataServiceTest extends TestCase
     {
         $registry = static::createStub(PaymentMethodDataRegistry::class);
         $registry->method('getPaymentMethod')->willReturn(static::createStub(PUIMethodData::class));
+        $registry->method('getEntityIdFromData')->willReturn(Uuid::randomHex());
         $credentialsUtil = static::createStub(CredentialsUtilInterface::class);
         $credentialsUtil->method('isSandbox')->willReturn(false);
 
