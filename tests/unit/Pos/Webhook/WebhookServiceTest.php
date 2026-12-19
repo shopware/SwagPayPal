@@ -262,7 +262,7 @@ class WebhookServiceTest extends TestCase
             $resource,
             new WebhookRegistry(new \ArrayObject([])),
             $this->salesChannelRepository,
-            new StaticSystemConfigService(['core.basicInformation.email' => $contactEmail]),
+            new StaticSystemConfigService([$this->salesChannelId => ['core.basicInformation.email' => $contactEmail]]),
             new UuidConverter(),
             $router,
         );
