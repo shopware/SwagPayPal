@@ -33,6 +33,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\OrdersApi\Builder\Util\ShippingOptionsProvider;
 use Swag\PayPal\Util\PriceFormatter;
 
@@ -284,14 +285,9 @@ class ShippingOptionsProviderTest extends TestCase
         $shippingMethod = new ShippingMethodEntity();
         $shippingMethod->setId($selectedShippingMethodId);
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getCurrency')
-            ->willReturn($currency);
-        $salesChannelContext
-            ->method('getShippingMethod')
-            ->willReturn($shippingMethod);
-
-        return $salesChannelContext;
+        return Generator::generateSalesChannelContext(
+            currency: $currency,
+            shippingMethod: $shippingMethod,
+        );
     }
 }

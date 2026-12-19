@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Theme\AbstractResolvedConfigLoader;
 use Shopware\Storefront\Theme\ConfigLoader\AbstractAvailableThemeProvider;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
@@ -58,7 +58,7 @@ class FaviconLoaderTest extends TestCase
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = static::createStub(SalesChannelContext::class);
+        $salesChannelMock = Generator::generateSalesChannelContext();
 
         $contextServiceMock = $this->createMock(SalesChannelContextService::class);
         $contextServiceMock
@@ -96,7 +96,7 @@ class FaviconLoaderTest extends TestCase
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = static::createStub(SalesChannelContext::class);
+        $salesChannelMock = Generator::generateSalesChannelContext();
 
         $contextServiceMock = $this->createMock(SalesChannelContextService::class);
         $contextServiceMock

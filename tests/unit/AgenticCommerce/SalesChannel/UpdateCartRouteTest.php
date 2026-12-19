@@ -22,6 +22,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
@@ -54,7 +55,7 @@ class UpdateCartRouteTest extends TestCase
 
     private MockObject&ContextSwitchRoute $contextSwitchRoute;
 
-    private Stub&SalesChannelContext $salesChannelContext;
+    private SalesChannelContext $salesChannelContext;
 
     protected function setUp(): void
     {
@@ -65,7 +66,8 @@ class UpdateCartRouteTest extends TestCase
         $this->customerAddressRepository = $this->createMock(EntityRepository::class);
         $this->cartService = $this->createMock(CartService::class);
         $this->contextSwitchRoute = $this->createMock(ContextSwitchRoute::class);
-        $this->salesChannelContext = static::createStub(SalesChannelContext::class);
+        $this->salesChannelContext = Generator::generateSalesChannelContext();
+        $this->salesChannelContext->assign(['customer' => null]);
 
         $this->updateCartRoute = new UpdateCartRoute(
             $this->contextService,
@@ -94,9 +96,7 @@ class UpdateCartRouteTest extends TestCase
         $customer = new CustomerEntity();
         $customer->setId(Uuid::randomHex());
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn($customer);
+        $this->salesChannelContext->assign(['customer' => $customer]);
 
         $this->customerRepository
             ->expects($this->once())
@@ -132,9 +132,7 @@ class UpdateCartRouteTest extends TestCase
         $customer->setDefaultShippingAddressId(Uuid::randomHex());
         $customer->setDefaultBillingAddressId(Uuid::randomHex());
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn($customer);
+        $this->salesChannelContext->assign(['customer' => $customer]);
 
         $this->customerAddressRepository
             ->expects($this->never())
@@ -205,9 +203,7 @@ class UpdateCartRouteTest extends TestCase
         $customer->setDefaultShippingAddressId(Uuid::randomHex());
         $customer->setDefaultBillingAddressId(Uuid::randomHex());
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn($customer);
+        $this->salesChannelContext->assign(['customer' => $customer]);
 
         $this->customerAddressRepository
             ->expects($this->once())
@@ -267,10 +263,6 @@ class UpdateCartRouteTest extends TestCase
         $content = json_encode(array_merge(self::createItems(), self::createShippingOptions()));
         static::assertIsString($content);
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn(null);
-
         $this->cartService
             ->expects($this->once())
             ->method('deleteCart');
@@ -302,10 +294,6 @@ class UpdateCartRouteTest extends TestCase
         $content = json_encode(array_merge(self::createItems(), self::createShippingOptions()));
         static::assertIsString($content);
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn(null);
-
         $this->cartService
             ->expects($this->once())
             ->method('deleteCart');
@@ -335,12 +323,7 @@ class UpdateCartRouteTest extends TestCase
         $shippingMethod = new ShippingMethodEntity();
         $shippingMethod->setId($options['available_shipping_options'][1]['id']);
 
-        $this->salesChannelContext
-            ->method('getCustomer')
-            ->willReturn(null);
-        $this->salesChannelContext
-            ->method('getShippingMethod')
-            ->willReturn($shippingMethod);
+        $this->salesChannelContext->assign(['shippingMethod' => $shippingMethod]);
 
         $this->cartService
             ->expects($this->once())

@@ -45,7 +45,7 @@ use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\LanguageInfo;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Address;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCoupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCouponCollection;
@@ -96,13 +96,7 @@ class PayPalCartTransformerTest extends TestCase
         $customer->setDefaultShippingAddress($address);
         $customer->setDefaultBillingAddress($address);
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
-        $context
-            ->method('getCustomer')
-            ->willReturn($customer);
+        $context = Generator::generateSalesChannelContext(currency: $currency, customer: $customer);
 
         $cart = new Cart('some-token');
 
@@ -131,10 +125,7 @@ class PayPalCartTransformerTest extends TestCase
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $noPriceId = Uuid::randomHex();
         $lineItem1 = new LineItem($noPriceId, 'product', $noPriceId, 10);
@@ -225,10 +216,7 @@ class PayPalCartTransformerTest extends TestCase
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $delivery1 = clone $delivery2 = clone $delivery3 = new Delivery(
             new DeliveryPositionCollection(),
@@ -365,10 +353,7 @@ class PayPalCartTransformerTest extends TestCase
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $totals = $transformer->createTotals($this->createCart(), $context);
 
@@ -488,7 +473,7 @@ class PayPalCartTransformerTest extends TestCase
         ['validationIssues' => $issues, 'status' => $status] = $transformer->convertToValidationIssues(
             new Cart(Uuid::randomHex()),
             new CartItemCollection(),
-            static::createStub(SalesChannelContext::class)
+            Generator::generateSalesChannelContext()
         );
 
         static::assertCount(0, $issues);
@@ -535,16 +520,11 @@ class PayPalCartTransformerTest extends TestCase
             $validationIssueMock,
         );
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn(new CurrencyEntity());
-        $context
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext());
-        $context
-            ->method('getLanguageInfo')
-            ->willReturn(new LanguageInfo('Test', 'en-GB'));
+        $context = Generator::generateSalesChannelContext(
+            baseContext: Context::createCLIContext(),
+            currency: new CurrencyEntity(),
+            languageInfo: new LanguageInfo('Test', 'en-GB'),
+        );
 
         $outOfStockId = Uuid::randomHex();
         $priceChangedId = Uuid::randomHex();
@@ -634,10 +614,7 @@ class PayPalCartTransformerTest extends TestCase
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = static::createStub(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $lineItem1 = new LineItem(Uuid::randomHex(), 'promotion');
         $lineItem1->setPrice(new CalculatedPrice(-10, -10, new CalculatedTaxCollection(), new TaxRuleCollection()));
