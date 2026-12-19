@@ -55,6 +55,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
     private ShippingInformationMessageHandler $handler;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $this->orderDeliveryRepository = $this->createMock(EntityRepository::class);
@@ -64,7 +66,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             $this->orderDeliveryRepository,
             $this->orderResource,
             $this->createPayPalLogger(),
-            new TestModeScope(),
+            $this->testModeScope = new TestModeScope(),
         );
     }
 
@@ -494,13 +496,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
     public function testInvokeForATestOrderSendsTheTrackingCodesInTestMode(): void
     {
-        $testModeScope = new TestModeScope();
-        $handler = new ShippingInformationMessageHandler(
-            $this->orderDeliveryRepository,
-            $this->orderResource,
-            $this->createPayPalLogger(),
-            $testModeScope,
-        );
+        $testModeScope = $this->testModeScope;
 
         $this->orderDeliveryRepository
             ->expects($this->once())
@@ -532,7 +528,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
                 static::assertTrue($testModeScope->isActive(), 'The tracking codes of a test order must be removed in the sandbox');
             });
 
-        $handler(new ShippingInformationMessage('order-delivery-id'));
+        ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
         static::assertFalse($testModeScope->isActive());
     }

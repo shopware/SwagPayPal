@@ -51,7 +51,7 @@ class ShippingInformationMessageHandler
         /** @var OrderDeliveryEntity|null $orderDelivery */
         $orderDelivery = $this->orderDeliveryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
         $order = $orderDelivery?->getOrder();
-        if ($orderDelivery === null || $order === null) {
+        if ($order === null) {
             return;
         }
 
@@ -59,18 +59,18 @@ class ShippingInformationMessageHandler
         $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery));
     }
 
-    private function sendTrackingCodes(OrderDeliveryEntity $orderDelivery): void
+    private function sendTrackingCodes(?OrderDeliveryEntity $orderDelivery): void
     {
-        $orderTransaction = $orderDelivery->getOrder()?->getTransactions()?->last();
-        $orderLineItems = $orderDelivery->getOrder()?->getLineItems() ?? new OrderLineItemCollection();
-        $salesChannelId = $orderDelivery->getOrder()?->getSalesChannelId();
-        $shippingMethodName = $orderDelivery->getShippingMethod()?->getTranslation('name') ?? $orderDelivery->getShippingMethod()?->getId() ?? '';
-        $carrier = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
-        $carrierOtherName = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery->getShippingMethod()?->getTranslation('name') ?? '';
+        $orderTransaction = $orderDelivery?->getOrder()?->getTransactions()?->last();
+        $orderLineItems = $orderDelivery?->getOrder()?->getLineItems() ?? new OrderLineItemCollection();
+        $salesChannelId = $orderDelivery?->getOrder()?->getSalesChannelId();
+        $shippingMethodName = $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? $orderDelivery?->getShippingMethod()?->getId() ?? '';
+        $carrier = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
+        $carrierOtherName = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? '';
         $orderId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
         $partnerAttributionId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
 
-        if (!$orderTransaction || !\is_string($salesChannelId) || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
+        if (!$orderDelivery || !$orderTransaction || !\is_string($salesChannelId) || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
             return;
         }
 
