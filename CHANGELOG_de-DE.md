@@ -9,6 +9,7 @@
 - Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
 - SEPA-Lastschrift nutzt jetzt ebenfalls das PayPal JS SDK v6, wenn es aktiviert ist
 - Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
+- Behebt ein Problem, bei dem der Zettle-Lagerbestands-Webhook eines Verkaufskanals nicht erneut registriert werden konnte, wenn Zettle die vorherige Registrierung noch kannte
 
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
