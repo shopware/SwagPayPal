@@ -18,7 +18,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
  * Loads the order a customer pays again, e.g. on the edit order page, by an ID of the request:
- * that order, not the visitor's session, decides about the test mode
+ * that order, not the visitor's session, decides about the sandbox
  */
 #[Package('checkout')]
 class CustomerOrderLoader

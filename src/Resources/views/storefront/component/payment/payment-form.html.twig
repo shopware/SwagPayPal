@@ -9,7 +9,7 @@
         {% if page.extensions[constant('Swag\\PayPal\\Checkout\\TestMode\\TestModeHintSubscriber::EXTENSION_NAME')] %}
             {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with {
                 type: 'info',
-                content: 'paypal.testMode.unavailable'|trans|sw_sanitize
+                content: 'paypal.testSession.unavailable'|trans|sw_sanitize
             } %}
         {% endif %}
     {% endblock %}

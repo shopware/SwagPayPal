@@ -429,20 +429,23 @@ class PayPalOrdersController extends AbstractController
         Context $context,
         Request $request,
     ): Response {
-        return $this->runForTransaction($orderTransactionId, $context, function (string $salesChannelId) use ($orderTransactionId, $authorizationId, $context, $request): Response {
-            $this->authorizationResource->void($authorizationId, $salesChannelId, $this->getPartnerAttributionId($request));
+        return $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->sendVoid($orderTransactionId, $authorizationId, $salesChannelId, $context, $request));
+    }
 
-            $this->logger->info('Voided authorization {authorizationId} in the Administration', Log::context(
-                code: LogCode::ADMIN_AUTHORIZATION_VOIDED,
-                salesChannelId: $salesChannelId,
-                orderTransactionId: $orderTransactionId,
-                authorizationId: $authorizationId,
-            ));
+    private function sendVoid(string $orderTransactionId, string $authorizationId, string $salesChannelId, Context $context, Request $request): Response
+    {
+        $this->authorizationResource->void($authorizationId, $salesChannelId, $this->getPartnerAttributionId($request));
 
-            $this->paymentStatusUtil->applyVoidState($orderTransactionId, $context);
+        $this->logger->info('Voided authorization {authorizationId} in the Administration', Log::context(
+            code: LogCode::ADMIN_AUTHORIZATION_VOIDED,
+            salesChannelId: $salesChannelId,
+            orderTransactionId: $orderTransactionId,
+            authorizationId: $authorizationId,
+        ));
 
-            return new Response('', Response::HTTP_NO_CONTENT);
-        });
+        $this->paymentStatusUtil->applyVoidState($orderTransactionId, $context);
+
+        return new Response('', Response::HTTP_NO_CONTENT);
     }
 
     /**

@@ -38,7 +38,7 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         static::assertFalse($this->scope->isTestContext($context));
 
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         static::assertTrue($this->scope->isTestContext($context));
     }
 
@@ -99,14 +99,14 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->isActive()));
 
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         static::assertTrue($this->scope->runForContext($context, fn () => $this->scope->isActive()));
     }
 
     public function testRunForContextKeepsAnOuterScope(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
 
         // e.g. the vault token route called for the page of a live order in a test session
         static::assertFalse($this->scope->runForOrder(
@@ -122,7 +122,7 @@ class TestModeScopeTest extends TestCase
     public function testRunForOrderIgnoresTheSession(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
 
         $active = $this->scope->runForContext($context, fn () => $this->scope->runForOrder(
             TestOrderFactory::createOrder(false),
@@ -156,7 +156,7 @@ class TestModeScopeTest extends TestCase
     public function testRunForPageInATestSession(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
 
         static::assertTrue($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
         static::assertTrue($this->scope->runForPage($context, null, fn () => $this->scope->isActive()));
@@ -166,7 +166,7 @@ class TestModeScopeTest extends TestCase
     public function testRunForCacheablePageUsesTheConfiguredEnvironment(mixed $httpCache, bool $cacheable): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         $request = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => $httpCache]);
 
         static::assertSame(!$cacheable, $this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
@@ -185,7 +185,7 @@ class TestModeScopeTest extends TestCase
     public function testRunForAppScriptPageUsesTheConfiguredEnvironment(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         // the app script may enable the HTTP cache after the page was loaded
         $request = new Request(attributes: ['_route' => 'frontend.script_endpoint']);
 
