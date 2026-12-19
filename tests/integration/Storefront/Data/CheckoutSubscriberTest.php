@@ -84,7 +84,7 @@ class CheckoutSubscriberTest extends TestCase
     protected function setUp(): void
     {
         $this->paymentMethodDataRegistry = $this->getContainer()->get(PaymentMethodDataRegistry::class);
-        $this->eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $this->eventDispatcher = static::createStub(EventDispatcherInterface::class);
     }
 
     public function testGetSubscribedEvents(): void
@@ -331,7 +331,7 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
-            $this->createMock(CustomerVaultTokenRoute::class)
+            static::createStub(CustomerVaultTokenRoute::class)
         );
 
         $acdcDataService = new ACDCCheckoutDataService(
@@ -348,37 +348,37 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
-            $this->createMock(CustomerVaultTokenRoute::class)
+            static::createStub(CustomerVaultTokenRoute::class)
         );
 
-        $sessionMock = $this->createMock(Session::class);
+        $sessionMock = static::createStub(Session::class);
         $sessionMock->method('getFlashbag')->willReturn(new FlashBag());
         $request = new Request();
         $request->setSession($sessionMock);
         $requestStack = new RequestStack();
         $requestStack->push($request);
 
-        $sepaMethodDataMock = $this->createMock(SEPAMethodData::class);
+        $sepaMethodDataMock = static::createStub(SEPAMethodData::class);
         $sepaMethodDataMock->method('getCheckoutDataService')->willReturn($sepaDataService);
         $sepaMethodDataMock->method('getCheckoutTemplateExtensionId')->willReturn(SEPAMethodData::PAYPAL_SEPA_FIELD_DATA_EXTENSION_ID);
         $sepaMethodDataMock->method('getHandler')->willReturn(SEPAHandler::class);
 
-        $payLaterMethodDataMock = $this->createMock(PayLaterMethodData::class);
+        $payLaterMethodDataMock = static::createStub(PayLaterMethodData::class);
         $payLaterMethodDataMock->method('getCheckoutDataService')->willReturn($payLaterDataService);
         $payLaterMethodDataMock->method('getCheckoutTemplateExtensionId')->willReturn(PayLaterMethodData::PAYPAL_PAY_LATER_FIELD_DATA_EXTENSION_ID);
         $payLaterMethodDataMock->method('getHandler')->willReturn(PayLaterHandler::class);
 
-        $venmoMethodDataMock = $this->createMock(VenmoMethodData::class);
+        $venmoMethodDataMock = static::createStub(VenmoMethodData::class);
         $venmoMethodDataMock->method('getCheckoutDataService')->willReturn($venmoDataService);
         $venmoMethodDataMock->method('getCheckoutTemplateExtensionId')->willReturn(VenmoMethodData::PAYPAL_VENMO_FIELD_DATA_EXTENSION_ID);
         $venmoMethodDataMock->method('getHandler')->willReturn(VenmoHandler::class);
 
-        $acdcMethodDataMock = $this->createMock(ACDCMethodData::class);
+        $acdcMethodDataMock = static::createStub(ACDCMethodData::class);
         $acdcMethodDataMock->method('getCheckoutDataService')->willReturn($acdcDataService);
         $acdcMethodDataMock->method('getCheckoutTemplateExtensionId')->willReturn(ACDCMethodData::PAYPAL_ACDC_FIELD_DATA_EXTENSION_ID);
         $acdcMethodDataMock->method('getHandler')->willReturn(ACDCHandler::class);
 
-        $spbMethodDataMock = $this->createMock(PayPalMethodData::class);
+        $spbMethodDataMock = static::createStub(PayPalMethodData::class);
         $spbMethodDataMock->method('getCheckoutDataService')->willReturn($spbDataService);
         $spbMethodDataMock->method('getCheckoutTemplateExtensionId')->willReturn(PayPalMethodData::PAYPAL_SMART_PAYMENT_BUTTONS_DATA_EXTENSION_ID);
         $spbMethodDataMock->method('getHandler')->willReturn(PayPalPaymentHandler::class);

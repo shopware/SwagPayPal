@@ -11,6 +11,7 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
@@ -79,7 +80,7 @@ class PayPalControllerTest extends TestCase
 
     private AbstractExpressCreateOrderRoute&MockObject $expressCreateOrderRoute;
 
-    private RouterInterface&MockObject $router;
+    private RouterInterface&Stub $router;
 
     private ReturnTokenService&MockObject $returnTokenService;
 
@@ -122,7 +123,7 @@ class PayPalControllerTest extends TestCase
         $this->returnTokenService
             ->method('generate')
             ->willReturn('return-token');
-        $this->router = $this->createMock(RouterInterface::class);
+        $this->router = static::createStub(RouterInterface::class);
         $this->router
             ->method('generate')
             ->willReturnMap([

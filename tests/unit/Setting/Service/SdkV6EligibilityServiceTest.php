@@ -57,7 +57,7 @@ class SdkV6EligibilityServiceTest extends TestCase
 
     public function testUndeterminedWhenTheTokenCarriesNoScope(): void
     {
-        $gateway = $this->createMock(TokenGatewayInterface::class);
+        $gateway = static::createStub(TokenGatewayInterface::class);
         $gateway->method('getToken')->willReturn((new Token())->assign(['expires_in' => 32389]));
 
         static::assertNull($this->createService($gateway)->isEligible());
@@ -65,7 +65,7 @@ class SdkV6EligibilityServiceTest extends TestCase
 
     public function testUndeterminedWhenPayPalIsNotReachable(): void
     {
-        $gateway = $this->createMock(TokenGatewayInterface::class);
+        $gateway = static::createStub(TokenGatewayInterface::class);
         $exception = new ApiException(ApiException::CODE_SERVICE_UNAVAILABLE, 'Service Unavailable', new Response(503));
         $gateway->method('getToken')->willThrowException($exception);
 
@@ -84,7 +84,7 @@ class SdkV6EligibilityServiceTest extends TestCase
 
     public function testUndeterminedWithoutCredentials(): void
     {
-        $apiContextFactory = $this->createMock(ApiContextFactoryInterface::class);
+        $apiContextFactory = static::createStub(ApiContextFactoryInterface::class);
         $apiContextFactory
             ->method('getApiContext')
             ->willThrowException(new PayPalSettingsInvalidException(Settings::CLIENT_ID));
@@ -136,7 +136,7 @@ class SdkV6EligibilityServiceTest extends TestCase
 
     private function createTokenGateway(string $scope): TokenGatewayInterface
     {
-        $gateway = $this->createMock(TokenGatewayInterface::class);
+        $gateway = static::createStub(TokenGatewayInterface::class);
         $gateway->method('getToken')->willReturn($this->createToken($scope));
 
         return $gateway;

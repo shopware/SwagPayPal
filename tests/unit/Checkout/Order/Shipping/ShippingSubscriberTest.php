@@ -99,9 +99,9 @@ class ShippingSubscriberTest extends TestCase
     public function testTriggerChangeSet(): void
     {
         $orderDeliveryDefinition = new OrderDeliveryDefinition();
-        $orderDeliveryDefinition->compile($this->createMock(DefinitionInstanceRegistry::class));
+        $orderDeliveryDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
         $orderDefinition = new OrderDefinition();
-        $orderDefinition->compile($this->createMock(DefinitionInstanceRegistry::class));
+        $orderDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
 
         $event = new PreWriteValidationEvent(WriteContext::createFromContext(Context::createDefaultContext()), [
             new DeleteCommand($orderDeliveryDefinition, ['id' => Uuid::randomBytes()], new EntityExistence('order_delivery', ['id' => Uuid::randomHex()], true, false, false, [])), // not touched, wrong command
@@ -124,7 +124,7 @@ class ShippingSubscriberTest extends TestCase
     public function testTriggerChangeSetNonLiveVersion(): void
     {
         $entityDefinition = new OrderDeliveryDefinition();
-        $entityDefinition->compile($this->createMock(DefinitionInstanceRegistry::class));
+        $entityDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
 
         $event = new PreWriteValidationEvent(WriteContext::createFromContext(Context::createDefaultContext()->createWithVersionId(Uuid::randomHex())), [
             new UpdateCommand($entityDefinition, [], ['id' => Uuid::randomBytes()], new EntityExistence('order_delivery', ['id' => Uuid::randomHex()], true, false, false, []), ''), // not touched, no payload

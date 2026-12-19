@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Reporting\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -44,7 +45,7 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 #[CoversClass(OrderTransactionSubscriber::class)]
 class OrderTransactionSubscriberTest extends TestCase
 {
-    private PaymentMethodDataRegistry&MockObject $methodDataRegistry;
+    private PaymentMethodDataRegistry&Stub $methodDataRegistry;
 
     private EntityRepository&MockObject $transactionReportRepository;
 
@@ -54,7 +55,7 @@ class OrderTransactionSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->methodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
+        $this->methodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $this->methodDataRegistry
             ->method('getPaymentHandlers')
             ->willReturn([PayPalPaymentHandler::class]);

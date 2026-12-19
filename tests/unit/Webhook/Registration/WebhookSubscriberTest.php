@@ -95,7 +95,7 @@ class WebhookSubscriberTest extends TestCase
         $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
 
         $exception = new \RuntimeException('PayPal is down');
-        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService = static::createStub(WebhookServiceInterface::class);
         $webhookService->method('deregisterWebhook')->willThrowException($exception);
 
         $subscriber = new WebhookSubscriber(

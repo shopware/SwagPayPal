@@ -168,7 +168,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
     {
         $salesChannel = self::createSalesChannel();
         $salesChannel->setId($this->salesChannelId);
-        $urlBuilder = $this->createMock(CallbackUrlBuilder::class);
+        $urlBuilder = static::createStub(CallbackUrlBuilder::class);
         $urlBuilder->method('getCallbackUrls')->willReturn(['https://shop.example/paypal/express/shipping-callback/a/b', 'https://other.example/paypal/express/shipping-callback/a/b']);
 
         $httpClient = new MockHttpClient([
@@ -192,9 +192,9 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             new StaticSystemConfigService(),
             $this->createPaymentMethodUtil(),
             new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
-            $this->createMock(ReachabilityProbe::class),
-            $this->createMock(CallbackUrlBuilder::class),
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(ReachabilityProbe::class),
+            static::createStub(CallbackUrlBuilder::class),
+            static::createStub(CredentialsUtilInterface::class),
         );
 
         $this->expectExceptionObject(SalesChannelException::salesChannelNotFound($this->salesChannelId));

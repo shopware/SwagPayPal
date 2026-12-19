@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Diagnostics\Twig;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -32,19 +33,19 @@ use Twig\Source;
 #[CoversClass(TwigDiagnostics::class)]
 class TwigDiagnosticsTest extends TestCase
 {
-    private NamespaceHierarchyResolver&MockObject $namespaceHierarchyResolver;
+    private NamespaceHierarchyResolver&Stub $namespaceHierarchyResolver;
 
     private TemplateChainLoader&MockObject $templateChainLoader;
 
-    private TemplateOverrideAnalyzer&MockObject $analyzer;
+    private TemplateOverrideAnalyzer&Stub $analyzer;
 
     private TwigDiagnostics $twigDiagnostics;
 
     protected function setUp(): void
     {
-        $this->namespaceHierarchyResolver = $this->createMock(NamespaceHierarchyResolver::class);
+        $this->namespaceHierarchyResolver = static::createStub(NamespaceHierarchyResolver::class);
         $this->templateChainLoader = $this->createMock(TemplateChainLoader::class);
-        $this->analyzer = $this->createMock(TemplateOverrideAnalyzer::class);
+        $this->analyzer = static::createStub(TemplateOverrideAnalyzer::class);
 
         $this->twigDiagnostics = new TwigDiagnostics($this->namespaceHierarchyResolver, $this->templateChainLoader, $this->analyzer, [
             'Subscription' => ['path' => '/plugins/SwagCommercial/src/Subscription', 'namespace' => 'Shopware\\Commercial\\Subscription'],
@@ -94,7 +95,7 @@ class TwigDiagnosticsTest extends TestCase
             ->method('load')
             ->with(['MyTheme', 'SwagPayPal', 'Framework'], TemplateArea::Documents)
             ->willReturn([$invoice]);
-        $this->analyzer->method('analyze')->with($invoice)->willReturn([$invoiceOverride]);
+        $this->analyzer->method('analyze')->willReturnMap([[$invoice, [$invoiceOverride]]]);
 
         static::assertEquals(
             new TwigDiagnosticsResult(
@@ -117,7 +118,7 @@ class TwigDiagnosticsTest extends TestCase
         $this->namespaceHierarchyResolver->method('resolveForStorefront')->willReturn(null);
         $this->namespaceHierarchyResolver->method('resolveForDocuments')->willReturn(['MyTheme', 'Subscription', 'SwagPayPal', 'Framework']);
         $this->templateChainLoader->method('load')->willReturn([$invoice]);
-        $this->analyzer->method('analyze')->with($invoice)->willReturn([$commercialOverride, $appOverride, $themeOverride, $lookalikeOverride]);
+        $this->analyzer->method('analyze')->willReturnMap([[$invoice, [$commercialOverride, $appOverride, $themeOverride, $lookalikeOverride]]]);
 
         static::assertEquals(
             new TemplateAreaResult(applicable: true, overrides: [$themeOverride, $lookalikeOverride]),
@@ -137,7 +138,7 @@ class TwigDiagnosticsTest extends TestCase
         $this->namespaceHierarchyResolver->method('resolveForStorefront')->willReturn(null);
         $this->namespaceHierarchyResolver->method('resolveForDocuments')->willReturn(['MyTheme', 'SwagPayPal', 'Framework']);
         $this->templateChainLoader->method('load')->willReturn([$invoice]);
-        $this->analyzer->method('analyze')->with($invoice)->willReturn([$unreadable, $conditional, $replaced, $dynamic, $skipped]);
+        $this->analyzer->method('analyze')->willReturnMap([[$invoice, [$unreadable, $conditional, $replaced, $dynamic, $skipped]]]);
 
         static::assertEquals(
             [$replaced, $skipped, $conditional, $dynamic, $unreadable],

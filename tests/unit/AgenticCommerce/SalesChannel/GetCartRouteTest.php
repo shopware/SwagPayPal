@@ -35,11 +35,11 @@ class GetCartRouteTest extends TestCase
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Cart ID format is invalid. Expected format: CART-[a-zA-Z0-9]{32}', '/') . '\z/');
 
         $getCartRoute = new GetCartRoute(
-            $this->createMock(CartService::class),
-            $this->createMock(PayPalCartTransformer::class)
+            static::createStub(CartService::class),
+            static::createStub(PayPalCartTransformer::class)
         );
 
-        $getCartRoute->getCart('invalid-token', $this->createMock(SalesChannelContext::class));
+        $getCartRoute->getCart('invalid-token', static::createStub(SalesChannelContext::class));
     }
 
     public function testEmptyCart(): void
@@ -49,17 +49,17 @@ class GetCartRouteTest extends TestCase
         $this->expectException(AgentException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Cart with ID \'' . $token . '\' does not exist', '/') . '\z/');
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService
             ->method('getCart')
             ->willReturn(new Cart('token'));
 
         $getCartRoute = new GetCartRoute(
             $cartService,
-            $this->createMock(PayPalCartTransformer::class)
+            static::createStub(PayPalCartTransformer::class)
         );
 
-        $getCartRoute->getCart($token, $this->createMock(SalesChannelContext::class));
+        $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
     }
 
     public function testCartWithValidationIssues(): void
@@ -69,7 +69,7 @@ class GetCartRouteTest extends TestCase
         $cart = new Cart('token');
         $cart->add(new LineItem(Uuid::randomHex(), 'test'));
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService
             ->method('getCart')
             ->willReturn($cart);
@@ -78,14 +78,14 @@ class GetCartRouteTest extends TestCase
         $payPalCart->setValidationStatus(PayPalCart::VALIDATION_STATUS__INVALID);
         $payPalCart->setValidationIssues(new ValidationIssueCollection([new ValidationIssue()]));
 
-        $cartTransformer = $this->createMock(PayPalCartTransformer::class);
+        $cartTransformer = static::createStub(PayPalCartTransformer::class);
         $cartTransformer
             ->method('convertToPayPalCart')
             ->willReturn($payPalCart);
 
         $getCartRoute = new GetCartRoute($cartService, $cartTransformer);
 
-        $response = $getCartRoute->getCart($token, $this->createMock(SalesChannelContext::class));
+        $response = $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
 
         static::assertSame(PayPalCart::STATUS__INCOMPLETE, $response->getCart()->getStatus());
     }
@@ -97,7 +97,7 @@ class GetCartRouteTest extends TestCase
         $cart = new Cart('token');
         $cart->add(new LineItem(Uuid::randomHex(), 'test'));
 
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService
             ->method('getCart')
             ->willReturn($cart);
@@ -105,14 +105,14 @@ class GetCartRouteTest extends TestCase
         $payPalCart = new PayPalCart();
         $payPalCart->setValidationStatus(PayPalCart::VALIDATION_STATUS__VALID);
 
-        $cartTransformer = $this->createMock(PayPalCartTransformer::class);
+        $cartTransformer = static::createStub(PayPalCartTransformer::class);
         $cartTransformer
             ->method('convertToPayPalCart')
             ->willReturn($payPalCart);
 
         $getCartRoute = new GetCartRoute($cartService, $cartTransformer);
 
-        $response = $getCartRoute->getCart($token, $this->createMock(SalesChannelContext::class));
+        $response = $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
 
         static::assertSame(PayPalCart::STATUS__READY, $response->getCart()->getStatus());
     }

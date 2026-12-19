@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\AgenticCommerce\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
@@ -39,7 +40,7 @@ class UpdateCartRouteTest extends TestCase
 {
     private UpdateCartRoute $updateCartRoute;
 
-    private MockObject&SalesChannelContextService $contextService;
+    private Stub&SalesChannelContextService $contextService;
 
     private MockObject&ShopwareCartTransformer $shopwareCartTransformer;
 
@@ -53,18 +54,18 @@ class UpdateCartRouteTest extends TestCase
 
     private MockObject&ContextSwitchRoute $contextSwitchRoute;
 
-    private MockObject&SalesChannelContext $salesChannelContext;
+    private Stub&SalesChannelContext $salesChannelContext;
 
     protected function setUp(): void
     {
-        $this->contextService = $this->createMock(SalesChannelContextService::class);
+        $this->contextService = static::createStub(SalesChannelContextService::class);
         $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
         $this->createCartRoute = $this->createMock(CreateCartRoute::class);
         $this->customerRepository = $this->createMock(EntityRepository::class);
         $this->customerAddressRepository = $this->createMock(EntityRepository::class);
         $this->cartService = $this->createMock(CartService::class);
         $this->contextSwitchRoute = $this->createMock(ContextSwitchRoute::class);
-        $this->salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $this->salesChannelContext = static::createStub(SalesChannelContext::class);
 
         $this->updateCartRoute = new UpdateCartRoute(
             $this->contextService,

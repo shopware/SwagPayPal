@@ -62,7 +62,7 @@ class VaultDataServiceTest extends TestCase
 
         $service = new VaultDataService(
             new StaticEntityRepository([]),
-            $this->createMock(PaymentMethodDataRegistry::class),
+            static::createStub(PaymentMethodDataRegistry::class),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -76,7 +76,7 @@ class VaultDataServiceTest extends TestCase
 
         $service = new VaultDataService(
             new StaticEntityRepository([]),
-            $this->createMock(PaymentMethodDataRegistry::class),
+            static::createStub(PaymentMethodDataRegistry::class),
         );
 
         $data = $service->buildData($salesChannelContext);

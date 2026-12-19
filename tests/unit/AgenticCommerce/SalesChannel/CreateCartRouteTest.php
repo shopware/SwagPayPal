@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\AgenticCommerce\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
@@ -34,7 +35,7 @@ use Symfony\Component\HttpFoundation\Request;
 #[Package('checkout')]
 class CreateCartRouteTest extends TestCase
 {
-    private SalesChannelContextService&MockObject $contextService;
+    private SalesChannelContextService&Stub $contextService;
 
     private CartService&MockObject $cartService;
 
@@ -52,7 +53,7 @@ class CreateCartRouteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->contextService = $this->createMock(SalesChannelContextService::class);
+        $this->contextService = static::createStub(SalesChannelContextService::class);
         $this->cartService = $this->createMock(CartService::class);
         $this->payPalCartTransformer = $this->createMock(PayPalCartTransformer::class);
         $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
@@ -75,7 +76,7 @@ class CreateCartRouteTest extends TestCase
     {
         $cartData = array_merge(self::createItems(), self::createCustomer());
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getCustomer')
             ->willReturn(null);

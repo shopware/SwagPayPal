@@ -54,7 +54,7 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
         $this->bus = $this->createMock(MessageBusInterface::class);
 
         $this->handler = new TransactionStatusSyncTaskHandler(
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,

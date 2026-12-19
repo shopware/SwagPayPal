@@ -50,7 +50,7 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
         $this->bus = $this->createMock(MessageBusInterface::class);
 
         $this->handler = new PUIInstructionsFetchTaskHandler(
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,

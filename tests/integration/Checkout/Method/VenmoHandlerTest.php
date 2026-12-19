@@ -241,7 +241,7 @@ Subscription not found', '/') . '\z/');
                     ),
                     new ItemListProvider(
                         new PriceFormatter(),
-                        $this->createMock(EventDispatcherInterface::class),
+                        static::createStub(EventDispatcherInterface::class),
                         new NullLogger(),
                     ),
                 ),
@@ -250,17 +250,17 @@ Subscription not found', '/') . '\z/');
             new TransactionDataService(
                 $this->orderTransactionRepo,
                 new CredentialsUtil($systemConfig),
-                $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
+                static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
             new VaultTokenService(
-                $this->createMock(EntityRepository::class),
-                $this->createMock(EntityRepository::class),
+                static::createStub(EntityRepository::class),
+                static::createStub(EntityRepository::class),
                 null,
             ),
             $this->orderTransactionRepo,
             $logger,
-            $this->createMock(VenmoOrderBuilder::class),
+            static::createStub(VenmoOrderBuilder::class),
         );
 
         return $handler;

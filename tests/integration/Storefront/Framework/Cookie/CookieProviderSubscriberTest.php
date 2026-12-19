@@ -54,7 +54,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $cookieGroupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                static::createStub(SalesChannelContext::class)
             ));
 
         $entries = $cookieGroupCollection->get('cookie.groupRequired')?->getEntries();
@@ -105,7 +105,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                static::createStub(SalesChannelContext::class)
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();
@@ -139,7 +139,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                static::createStub(SalesChannelContext::class)
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();
@@ -178,7 +178,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                static::createStub(SalesChannelContext::class)
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();

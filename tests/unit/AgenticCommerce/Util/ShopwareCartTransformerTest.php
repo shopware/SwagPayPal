@@ -60,7 +60,7 @@ class ShopwareCartTransformerTest extends TestCase
         $country2->setId($overallRandomId);
         $country2->setStates(new CountryStateCollection([$state2]));
 
-        $salesChannelRepository = $this->createMock(SalesChannelRepository::class);
+        $salesChannelRepository = static::createStub(SalesChannelRepository::class);
         $salesChannelRepository
             ->method('search')
             ->willReturnOnConsecutiveCalls(
@@ -68,7 +68,7 @@ class ShopwareCartTransformerTest extends TestCase
                 new EntitySearchResult(CountryDefinition::ENTITY_NAME, 1, new CountryCollection([$country2]), null, new Criteria(), Context::createDefaultContext())
             );
 
-        $repository = $this->createMock(EntityRepository::class);
+        $repository = static::createStub(EntityRepository::class);
         $repository
             ->method('searchIds')
             ->willReturn($idResult);
@@ -77,11 +77,11 @@ class ShopwareCartTransformerTest extends TestCase
             $salesChannelRepository,
             $repository,
             $repository,
-            $this->createMock(ProductLineItemFactory::class),
-            $this->createMock(PromotionLineItemFactory::class),
+            static::createStub(ProductLineItemFactory::class),
+            static::createStub(PromotionLineItemFactory::class),
         );
 
-        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, $this->createMock(SalesChannelContext::class));
+        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, static::createStub(SalesChannelContext::class));
 
         static::assertSame('John', $customerData['firstName']);
         static::assertSame('Smith', $customerData['lastName']);
@@ -123,26 +123,29 @@ class ShopwareCartTransformerTest extends TestCase
         $this->expectExceptionMessageMatches('/\A' . \preg_quote($exception->getMessage(), '/') . '\z/');
 
         $transformer = new ShopwareCartTransformer(
-            $this->createMock(SalesChannelRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(ProductLineItemFactory::class),
-            $this->createMock(PromotionLineItemFactory::class),
+            static::createStub(SalesChannelRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ProductLineItemFactory::class),
+            static::createStub(PromotionLineItemFactory::class),
         );
 
-        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), $this->createMock(SalesChannelContext::class));
+        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), static::createStub(SalesChannelContext::class));
     }
 
     public function testGetLineItems(): void
     {
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
 
         $itemId = Uuid::randomHex();
-        $productFactory = $this->createMock(ProductLineItemFactory::class);
+        $productFactory = static::createStub(ProductLineItemFactory::class);
         $productFactory
             ->method('create')
-            ->with(['id' => $itemId, 'quantity' => 2])
-            ->willReturn(new LineItem($itemId, LineItem::PRODUCT_LINE_ITEM_TYPE, $itemId, 2));
+            ->willReturnCallback(static function (array $data) use ($itemId): LineItem {
+                static::assertSame(['id' => $itemId, 'quantity' => 2], $data);
+
+                return new LineItem($itemId, LineItem::PRODUCT_LINE_ITEM_TYPE, $itemId, 2);
+            });
 
         $promotionId = Uuid::randomHex();
         $promotionFactory = $this->createMock(PromotionLineItemFactory::class);
@@ -153,9 +156,9 @@ class ShopwareCartTransformerTest extends TestCase
             ->willReturn(new LineItem($promotionId, LineItem::PROMOTION_LINE_ITEM_TYPE, 'some-code'));
 
         $transformer = new ShopwareCartTransformer(
-            $this->createMock(SalesChannelRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(SalesChannelRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $productFactory,
             $promotionFactory,
         );

@@ -344,7 +344,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
 
     public function testRefundCaptureLogsRefundEvenIfThePaymentStatusUpdateFails(): void
     {
-        $paymentStatusUtil = $this->createMock(PaymentStatusUtilV2::class);
+        $paymentStatusUtil = static::createStub(PaymentStatusUtilV2::class);
         $paymentStatusUtil->method('applyRefundState')->willThrowException(new \RuntimeException('state update failed'));
 
         $this->expectExceptionObject(new \RuntimeException('state update failed'));

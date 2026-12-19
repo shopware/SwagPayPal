@@ -62,7 +62,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         $customer = new CustomerEntity();
         $customer->setId('customer-id');
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getCustomer')
             ->willReturn($customer);
@@ -91,16 +91,16 @@ class CreateOrderRouteTaxedCartTest extends TestCase
 
         $route = new CreateOrderRoute(
             $this->createTaxedCartService($cart, $salesChannelContext),
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $payPalOrderBuilder,
-            $this->createMock(ACDCOrderBuilder::class),
-            $this->createMock(ApplePayOrderBuilder::class),
-            $this->createMock(GooglePayOrderBuilder::class),
-            $this->createMock(VenmoOrderBuilder::class),
-            $this->createMock(OrderResource::class),
+            static::createStub(ACDCOrderBuilder::class),
+            static::createStub(ApplePayOrderBuilder::class),
+            static::createStub(GooglePayOrderBuilder::class),
+            static::createStub(VenmoOrderBuilder::class),
+            static::createStub(OrderResource::class),
             new NullLogger(),
-            $this->createMock(AbstractPaymentTransactionStructFactory::class),
-            $this->createMock(AbstractSetPaymentOrderRoute::class),
+            static::createStub(AbstractPaymentTransactionStructFactory::class),
+            static::createStub(AbstractSetPaymentOrderRoute::class),
         );
 
         static::expectExceptionObject($exception);
@@ -203,16 +203,16 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             ->willReturn(new CartResponse($cart));
 
         $cartService = new CartService(
-            $this->createMock(AbstractCartPersister::class),
-            $this->createMock(EventDispatcherInterface::class),
-            $this->createMock(CartCalculator::class),
+            static::createStub(AbstractCartPersister::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(CartCalculator::class),
             $cartLoadRoute,
-            $this->createMock(AbstractCartDeleteRoute::class),
-            $this->createMock(AbstractCartItemAddRoute::class),
-            $this->createMock(AbstractCartItemUpdateRoute::class),
-            $this->createMock(AbstractCartItemRemoveRoute::class),
-            $this->createMock(AbstractCartOrderRoute::class),
-            $this->createMock(CartFactory::class),
+            static::createStub(AbstractCartDeleteRoute::class),
+            static::createStub(AbstractCartItemAddRoute::class),
+            static::createStub(AbstractCartItemUpdateRoute::class),
+            static::createStub(AbstractCartItemRemoveRoute::class),
+            static::createStub(AbstractCartOrderRoute::class),
+            static::createStub(CartFactory::class),
         );
 
         // resolving the sales channel context already cached an untaxed cart for this token

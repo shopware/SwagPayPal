@@ -66,7 +66,7 @@ class ValidationIssuesTest extends TestCase
     #[DataProvider('dataProviderOutOfStock')]
     public function testInsufficientInventory(int $stock, bool $isRestock): void
     {
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);
@@ -151,7 +151,7 @@ class ValidationIssuesTest extends TestCase
             $this->expectExceptionMessageMatches('/\A' . \preg_quote('Init price need to be lower then actual price', '/') . '\z/');
         }
 
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);
@@ -217,7 +217,7 @@ class ValidationIssuesTest extends TestCase
     #[DataProvider('dataProviderCartError')]
     public function testCartError(Error $error, string $code): void
     {
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);

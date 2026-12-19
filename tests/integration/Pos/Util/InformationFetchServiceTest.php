@@ -147,7 +147,7 @@ class InformationFetchServiceTest extends TestCase
                 'timeZone' => 'Europe/Berlin',
             ]);
 
-        $clientFactory = $this->createMock(PosClientFactory::class);
+        $clientFactory = static::createStub(PosClientFactory::class);
         $clientFactory->method('getPosClient')->willReturn($client);
 
         return new UserResource($clientFactory);

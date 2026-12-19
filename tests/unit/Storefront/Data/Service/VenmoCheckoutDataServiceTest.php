@@ -57,7 +57,7 @@ class VenmoCheckoutDataServiceTest extends TestCase
         $this->customerVaultTokenRoute = $this->createMock(CustomerVaultTokenRoute::class);
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
 
-        $container = $this->createMock(Container::class);
+        $container = static::createStub(Container::class);
         $container
             ->method('get')
             ->willReturnCallback(function (string $service): mixed {
@@ -75,10 +75,10 @@ class VenmoCheckoutDataServiceTest extends TestCase
 
         $this->checkoutDataService = new VenmoCheckoutDataService(
             $this->paymentMethodDataRegistry,
-            $this->createMock(LocaleCodeProvider::class),
-            $this->createMock(RouterInterface::class),
+            static::createStub(LocaleCodeProvider::class),
+            static::createStub(RouterInterface::class),
             $this->systemConfigService,
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(CredentialsUtilInterface::class),
             $this->customerVaultTokenRoute,
         );
     }
