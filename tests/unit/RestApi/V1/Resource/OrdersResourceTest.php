@@ -7,14 +7,17 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V1\Resource\OrdersResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceOrderResponseFixture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceOrderResponseFixture;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 
 /**
  * @internal
@@ -25,7 +28,7 @@ class OrdersResourceTest extends TestCase
 {
     public function testGet(): void
     {
-        $ordersResponse = $this->createOrdersResource()->get(
+        $ordersResponse = $this->createOrdersResource(GetResourceOrderResponseFixture::get())->get(
             'ordersId',
             TestDefaults::SALES_CHANNEL
         );
@@ -38,8 +41,15 @@ class OrdersResourceTest extends TestCase
         static::assertSame(GetResourceOrderResponseFixture::ID, $ordersArray['id']);
     }
 
-    private function createOrdersResource(): OrdersResource
+    /**
+     * @param array<mixed> $response
+     */
+    private function createOrdersResource(array $response): OrdersResource
     {
-        return new OrdersResource(MockRequestHandler::createGateways()->paymentV1Gateway(), new ApiContextFactoryMock());
+        $contextFactory = new ApiContextFactoryMock();
+        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+        $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        return new OrdersResource($gateways->paymentV1Gateway(), $contextFactory);
     }
 }

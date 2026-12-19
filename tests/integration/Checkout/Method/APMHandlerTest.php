@@ -48,8 +48,8 @@ use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderAPM;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CreateOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 

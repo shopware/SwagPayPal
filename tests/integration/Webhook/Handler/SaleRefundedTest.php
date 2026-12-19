@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\ConstantsV1;
 use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource\Sale;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceSaleResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceSaleResponseFixture;
 use Swag\PayPal\Webhook\Handler\SaleRefunded;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 

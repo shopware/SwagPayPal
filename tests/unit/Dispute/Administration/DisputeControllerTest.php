@@ -16,8 +16,8 @@ use Shopware\PayPalSDK\Struct\V1\Disputes;
 use Shopware\PayPalSDK\Struct\V1\Disputes\Item;
 use Swag\PayPal\Dispute\Administration\DisputeController;
 use Swag\PayPal\RestApi\V1\Resource\DisputeResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDispute;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDisputesList;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetDispute;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetDisputesList;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 

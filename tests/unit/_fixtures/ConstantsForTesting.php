@@ -16,10 +16,8 @@ use Shopware\Core\Framework\Log\Package;
 final class ConstantsForTesting
 {
     public const VALID_CLIENT_ID = 'valid-id';
-    public const INVALID_CLIENT_ID = 'invalid-id';
 
     public const VALID_CLIENT_SECRET = 'valid-secret';
-    public const INVALID_CLIENT_SECRET = 'invalid-secret';
 
     public const VALID_ORDER_ID = 'valid-order-id';
 
