@@ -50,10 +50,7 @@ class SandboxWebhookServiceTest extends TestCase
                 return 'sandbox-webhook-id';
             });
 
-        $urlBuilder = static::createStub(WebhookUrlBuilder::class);
-        $urlBuilder->method('build')->willReturnCallback(static fn (string $token): string => 'https://shop.example/webhook?sw-token=' . $token);
-
-        $service = $this->createService($webhookResource, $systemConfigService, $testModeScope, $urlBuilder);
+        $service = $this->createService($webhookResource, $systemConfigService, $testModeScope);
 
         static::assertSame(WebhookService::WEBHOOK_CREATED, $service->registerWebhook(null));
         static::assertFalse($testModeScope->isActive());
@@ -86,10 +83,7 @@ class SandboxWebhookServiceTest extends TestCase
                 return 'https://shop.example/webhook?sw-token=sandbox-token';
             });
 
-        $urlBuilder = static::createStub(WebhookUrlBuilder::class);
-        $urlBuilder->method('build')->willReturnCallback(static fn (string $token): string => 'https://shop.example/webhook?sw-token=' . $token);
-
-        static::assertSame(WebhookService::STATUS_WEBHOOK_VALID, $this->createService($webhookResource, $systemConfigService, $testModeScope, $urlBuilder)->getStatus(null));
+        static::assertSame(WebhookService::STATUS_WEBHOOK_VALID, $this->createService($webhookResource, $systemConfigService, $testModeScope)->getStatus(null));
     }
 
     public function testDeregistersOnlyTheSandboxWebhook(): void
@@ -108,7 +102,7 @@ class SandboxWebhookServiceTest extends TestCase
             ->with('sandbox-webhook-id', null)
             ->willReturnCallback(static fn () => static::assertTrue($testModeScope->isActive()));
 
-        $service = $this->createService($webhookResource, $systemConfigService, $testModeScope, static::createStub(WebhookUrlBuilder::class));
+        $service = $this->createService($webhookResource, $systemConfigService, $testModeScope);
 
         static::assertSame(WebhookService::WEBHOOK_DELETED, $service->deregisterWebhook(null));
         static::assertSame('', $systemConfigService->getString(Settings::WEBHOOK_ID_SANDBOX));
@@ -119,8 +113,10 @@ class SandboxWebhookServiceTest extends TestCase
         WebhookResource $webhookResource,
         StaticSystemConfigService $systemConfigService,
         TestModeScope $testModeScope,
-        WebhookUrlBuilder $urlBuilder,
     ): SandboxWebhookService {
+        $urlBuilder = static::createStub(WebhookUrlBuilder::class);
+        $urlBuilder->method('build')->willReturnCallback(static fn (string $token): string => 'https://shop.example/webhook?sw-token=' . $token);
+
         return new SandboxWebhookService(
             $webhookResource,
             new WebhookRegistry([]),
