@@ -41,8 +41,11 @@ class VaultPaymentTokenCreatedTest extends TestCase
 {
     public function testGetEventType(): void
     {
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepository */
+        $orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
+
         $handler = new VaultPaymentTokenCreated(
-            new StaticEntityRepository([], new OrderTransactionDefinition()),
+            $orderTransactionRepository,
             static::createStub(OrderTransactionStateHandler::class),
             static::createStub(VaultTokenService::class),
             static::createStub(PaymentTransactionStructFactory::class),

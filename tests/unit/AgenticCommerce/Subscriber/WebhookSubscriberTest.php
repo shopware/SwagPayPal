@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
@@ -70,6 +71,7 @@ class WebhookSubscriberTest extends TestCase
             []
         );
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([
             static function (Criteria $criteria) use ($deleteId, $activateId, $deactiveId) {
                 static::assertSame([$deleteId, $activateId, $deactiveId], $criteria->getIds());
@@ -111,6 +113,7 @@ class WebhookSubscriberTest extends TestCase
 
     public function testEmptyWriteResult(): void
     {
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
 
         $webhook = $this->createMock(HoneyWebhookService::class);
@@ -245,6 +248,7 @@ class WebhookSubscriberTest extends TestCase
      */
     private function createSubscriber(HoneyWebhookService $webhook, StaticEntityRepository $notificationRepository, array $agenticSalesChannelIds): WebhookSubscriber
     {
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([
             static function (Criteria $criteria, Context $context) use ($agenticSalesChannelIds): IdSearchResult {
                 $data = [];
