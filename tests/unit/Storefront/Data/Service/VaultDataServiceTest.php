@@ -173,7 +173,7 @@ class VaultDataServiceTest extends TestCase
 
         $testModeScope = new TestModeScope();
         $service = new VaultDataService(
-            new StaticEntityRepository([new VaultTokenCollection(), new VaultTokenCollection()]),
+            new StaticEntityRepository([new VaultTokenCollection()]),
             $paymentMethodDataRegistry,
             $testModeScope,
         );

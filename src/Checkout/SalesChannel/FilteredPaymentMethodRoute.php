@@ -68,7 +68,7 @@ class FilteredPaymentMethodRoute extends AbstractPaymentMethodRoute
         $order = $this->checkOrder($request, $context->getContext());
 
         try {
-            // without sandbox credentials, PayPal is hidden for a test order and in a test session
+            // without complete sandbox credentials, PayPal is hidden for a test order and in a test session
             $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException) {
             return $this->removeAllPaymentMethods($response);
