@@ -483,7 +483,9 @@ class PayPalControllerTest extends TestCase
             ->with('frontend.checkout.confirm.page', [])
             ->willReturn($redirect);
 
-        static::assertSame($redirect, $this->controller->restoreContext($context, $request, 'valid-token'));
+        $response = $this->controller->restoreContext($context, $request, 'valid-token');
+        static::assertInstanceOf(RedirectResponse::class, $response);
+        static::assertSame('/checkout/confirm', $response->getTargetUrl());
     }
 
     public function testRestoreContextRedirectsToEditOrderPage(): void
@@ -504,7 +506,9 @@ class PayPalControllerTest extends TestCase
             ->with('frontend.account.edit-order.page', ['orderId' => $orderId])
             ->willReturn($redirect);
 
-        static::assertSame($redirect, $this->controller->restoreContext($this->generateSalesChannelContext(), $request, 'valid-token'));
+        $response = $this->controller->restoreContext($this->generateSalesChannelContext(), $request, 'valid-token');
+        static::assertInstanceOf(RedirectResponse::class, $response);
+        static::assertSame('/account/order/edit/' . $orderId, $response->getTargetUrl());
     }
 
     public function testExpressPrepareCartValidatesCartAndKeepsIt(): void
@@ -583,16 +587,17 @@ class PayPalControllerTest extends TestCase
         $session->set(OrderService::AFFILIATE_CODE_KEY, 'affiliate');
         $session->set(OrderService::CAMPAIGN_CODE_KEY, 'campaign');
         $request->setSession($session);
-        $tokenResponse = new ContextTokenResponse('context-token');
 
         $this->expressPrepareCheckoutRoute
             ->expects($this->once())
             ->method('prepareCheckout')
             ->with($context, static::callback(static fn (Request $request): bool => $request->request->get(OrderService::AFFILIATE_CODE_KEY) === 'affiliate'
                 && $request->request->get(OrderService::CAMPAIGN_CODE_KEY) === 'campaign'))
-            ->willReturn($tokenResponse);
+            ->willReturn(new ContextTokenResponse('context-token'));
 
-        static::assertSame($tokenResponse, $this->controller->expressPrepareCheckout($request, $context));
+        $response = $this->controller->expressPrepareCheckout($request, $context);
+        static::assertInstanceOf(ContextTokenResponse::class, $response);
+        static::assertSame('context-token', $response->getToken());
     }
 
     public function testExpressPrepareCheckoutWithoutCodesInSession(): void
@@ -639,7 +644,7 @@ class PayPalControllerTest extends TestCase
     {
         $request = new Request();
         $context = $this->generateSalesChannelContext();
-        $response = new Response();
+        $response = new Response('client-token');
 
         $this->clientTokenRoute
             ->expects($this->once())
@@ -647,14 +652,14 @@ class PayPalControllerTest extends TestCase
             ->with($request, $context)
             ->willReturn($response);
 
-        static::assertSame($response, $this->controller->clientToken($request, $context));
+        static::assertSame('client-token', $this->controller->clientToken($request, $context)->getContent());
     }
 
     public function testPaymentMethodEligibilityDelegatesToRoute(): void
     {
         $request = new Request();
         $context = Context::createDefaultContext();
-        $response = new Response();
+        $response = new Response('eligibility');
 
         $this->methodEligibilityRoute
             ->expects($this->once())
@@ -662,28 +667,28 @@ class PayPalControllerTest extends TestCase
             ->with($request, $context)
             ->willReturn($response);
 
-        static::assertSame($response, $this->controller->paymentMethodEligibility($request, $context));
+        static::assertSame('eligibility', $this->controller->paymentMethodEligibility($request, $context)->getContent());
     }
 
     public function testPuiPaymentInstructionsDelegatesToRoute(): void
     {
         $context = $this->generateSalesChannelContext();
-        $response = new PUIPaymentInstructionsResponse(new PayUponInvoice());
+        $payUponInvoice = new PayUponInvoice();
 
         $this->puiPaymentInstructionsRoute
             ->expects($this->once())
             ->method('getPaymentInstructions')
             ->with('transaction-id', $context)
-            ->willReturn($response);
+            ->willReturn(new PUIPaymentInstructionsResponse($payUponInvoice));
 
-        static::assertSame($response, $this->controller->puiPaymentInstructions('transaction-id', $context));
+        static::assertSame($payUponInvoice, $this->controller->puiPaymentInstructions('transaction-id', $context)->getPaymentInstructions());
     }
 
     public function testExpressShippingCallbackDelegatesToRoute(): void
     {
         $request = new Request();
         $context = $this->generateSalesChannelContext();
-        $response = new Response();
+        $response = new Response('shipping-callback');
 
         $this->expressShippingCallbackRoute
             ->expects($this->once())
@@ -691,7 +696,7 @@ class PayPalControllerTest extends TestCase
             ->with($request, $context)
             ->willReturn($response);
 
-        static::assertSame($response, $this->controller->expressShippingCallback($request, $context));
+        static::assertSame('shipping-callback', $this->controller->expressShippingCallback($request, $context)->getContent());
     }
 
     private function createCart(bool $withLineItem): Cart
