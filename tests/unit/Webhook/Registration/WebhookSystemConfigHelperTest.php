@@ -14,6 +14,8 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigEntity;
@@ -93,7 +95,13 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         $this->ownWebhooks = new SystemConfigCollection();
         $this->ownSandboxWebhooks = new SystemConfigCollection();
-        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks, fn () => $this->ownSandboxWebhooks]);
+        $searchOwnWebhooks = function (Criteria $criteria): SystemConfigCollection {
+            $keyFilter = $criteria->getFilters()[0];
+            static::assertInstanceOf(EqualsFilter::class, $keyFilter);
+
+            return $keyFilter->getValue() === Settings::WEBHOOK_ID_SANDBOX ? $this->ownSandboxWebhooks : $this->ownWebhooks;
+        };
+        $this->systemConfigRepository = new StaticEntityRepository([$searchOwnWebhooks, $searchOwnWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
             new NullLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
