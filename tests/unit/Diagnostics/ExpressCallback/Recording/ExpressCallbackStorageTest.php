@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;

@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Mock;
+namespace Swag\PayPal\Test\Unit\Mock;
 
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;

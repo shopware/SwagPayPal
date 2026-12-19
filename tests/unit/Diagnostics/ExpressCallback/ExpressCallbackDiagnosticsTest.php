@@ -36,7 +36,7 @@ use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\Clock\MockClock;
