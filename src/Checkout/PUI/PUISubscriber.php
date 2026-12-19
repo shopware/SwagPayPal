@@ -15,6 +15,7 @@ use Shopware\Storefront\Page\Checkout\Finish\CheckoutFinishPageLoadedEvent;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -38,6 +39,7 @@ class PUISubscriber implements EventSubscriberInterface
         SettingsValidationServiceInterface $settingsValidationService,
         PUIFraudNetDataService $puiFraudNetDataService,
         PUIPaymentInstructionDataService $puiPaymentInstructionDataService,
+        private readonly TestModeScope $testModeScope,
     ) {
         $this->settingsValidationService = $settingsValidationService;
         $this->puiFraudNetDataService = $puiFraudNetDataService;
@@ -55,6 +57,24 @@ class PUISubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
+        // an existing order decides itself, a test order is paid in the sandbox
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addFraudNetDataToEditOrderPage($event));
+    }
+
+    public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
+    {
+        // a test session pays in the sandbox
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->addFraudNetDataToConfirmPage($event));
+    }
+
+    public function onCheckoutFinishLoaded(CheckoutFinishPageLoadedEvent $event): void
+    {
+        // the instructions of a test order come from the sandbox
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addPaymentInstructionsToFinishPage($event));
+    }
+
+    private function addFraudNetDataToEditOrderPage(AccountEditOrderPageLoadedEvent $event): void
+    {
         if (!$this->checkSettings($event->getSalesChannelContext())) {
             return;
         }
@@ -64,7 +84,7 @@ class PUISubscriber implements EventSubscriberInterface
         $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $buttonData);
     }
 
-    public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
+    private function addFraudNetDataToConfirmPage(CheckoutConfirmPageLoadedEvent $event): void
     {
         if (!$this->checkSettings($event->getSalesChannelContext())) {
             return;
@@ -78,7 +98,7 @@ class PUISubscriber implements EventSubscriberInterface
         $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $puiFraudNetData);
     }
 
-    public function onCheckoutFinishLoaded(CheckoutFinishPageLoadedEvent $event): void
+    private function addPaymentInstructionsToFinishPage(CheckoutFinishPageLoadedEvent $event): void
     {
         if (!$this->checkSettings($event->getSalesChannelContext(), false)) {
             return;

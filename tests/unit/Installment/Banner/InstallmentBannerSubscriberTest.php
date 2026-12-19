@@ -383,7 +383,8 @@ class InstallmentBannerSubscriberTest extends TestCase
                 $this->languageRepository
             ),
             $this->excludedProductValidator,
-            $this->payLaterMethodData
+            $this->payLaterMethodData,
+            new TestModeScope(),
         );
     }
 

@@ -126,6 +126,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service(FundingEligibilityDataService::class),
             service(PaymentMethodUtil::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -133,6 +134,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SettingsValidationService::class),
             service(VaultDataService::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -151,6 +153,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('swag_paypal_vault_token.repository'),
             service(PaymentMethodDataRegistry::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(AbstractCheckoutDataService::class)
@@ -202,6 +205,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service('request_stack'),
             service('event_dispatcher'),
+            service(TestModeScope::class),
             tagged_iterator('swag.paypal.payment.storefront.checkout.data'),
         ])
         ->tag('kernel.event_subscriber');

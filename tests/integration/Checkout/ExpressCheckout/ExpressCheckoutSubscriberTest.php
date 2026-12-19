@@ -19,11 +19,15 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\KernelListenerPriorities;
@@ -34,6 +38,7 @@ use Shopware\Core\System\Language\LanguageDefinition;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelEntitySearchResultLoadedEvent;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -520,6 +525,27 @@ class ExpressCheckoutSubscriberTest extends TestCase
         static::assertCount(3, $paymentMethods);
     }
 
+    public function testAddExcludedProductsToSearchResultWithoutCredentials(): void
+    {
+        $excludedProductId = Uuid::randomHex();
+        $otherProductId = Uuid::randomHex();
+        $excludedProduct = new SalesChannelProductEntity();
+        $excludedProduct->setId($excludedProductId);
+        $otherProduct = new SalesChannelProductEntity();
+        $otherProduct->setId($otherProductId);
+        $event = new SalesChannelEntitySearchResultLoadedEvent(
+            $this->getContainer()->get(SalesChannelProductDefinition::class),
+            new EntitySearchResult('product', 2, new ProductCollection([$excludedProduct, $otherProduct]), null, new Criteria(), Context::createDefaultContext()),
+            $this->createSalesChannelContext(),
+        );
+
+        // a test session can show the sandbox buttons without live credentials
+        $this->getExpressCheckoutSubscriber(true, false, false, $excludedProductId, false)->addExcludedProductsToSearchResult($event);
+
+        static::assertTrue($excludedProduct->hasExtension(ExcludedProductValidator::PRODUCT_EXCLUDED_FOR_PAYPAL));
+        static::assertFalse($otherProduct->hasExtension(ExcludedProductValidator::PRODUCT_EXCLUDED_FOR_PAYPAL));
+    }
+
     private function assertExpressCheckoutButtonData(
         ExpressCheckoutButtonData $expectedExpressCheckoutButtonData,
         ?ExpressCheckoutButtonData $actualExpressCheckoutButtonData,
@@ -557,11 +583,11 @@ class ExpressCheckoutSubscriberTest extends TestCase
         ]);
     }
 
-    private function getExpressCheckoutSubscriber(bool $withSettings = true, bool $disableEcsListing = false, bool $disableEcsDetail = false, ?string $excludedProductId = null): ExpressCheckoutSubscriber
+    private function getExpressCheckoutSubscriber(bool $withSettings = true, bool $disableEcsListing = false, bool $disableEcsDetail = false, ?string $excludedProductId = null, bool $withCredentials = true): ExpressCheckoutSubscriber
     {
         $settings = $this->createSystemConfigServiceMock($withSettings ? [
-            Settings::CLIENT_ID => 'someClientId',
-            Settings::CLIENT_SECRET => 'someClientSecret',
+            Settings::CLIENT_ID => $withCredentials ? 'someClientId' : null,
+            Settings::CLIENT_SECRET => $withCredentials ? 'someClientSecret' : null,
             Settings::ECS_LISTING_ENABLED => !$disableEcsListing,
             Settings::ECS_DETAIL_ENABLED => !$disableEcsDetail,
             Settings::EXCLUDED_PRODUCT_IDS => \array_filter([$excludedProductId]),
@@ -589,6 +615,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $this->createMock(SalesChannelRepository::class)
             ),
             $this->createMock(EntityRepository::class),
+            new TestModeScope(),
         );
     }
 

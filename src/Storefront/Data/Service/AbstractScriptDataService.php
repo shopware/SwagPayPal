@@ -35,11 +35,13 @@ abstract class AbstractScriptDataService
     {
         $salesChannelId = $context->getSalesChannelId();
         $merchantPayerId = $this->credentialsUtil->getMerchantPayerId($salesChannelId);
+        // the client token of an existing order follows the order, like its payment
+        $orderParameters = $order !== null ? ['orderId' => $order->getId()] : [];
 
         return [
             '_v6Enabled' => $this->systemConfigService->getBool(Settings::SDK_V6_ENABLED, $salesChannelId),
             'clientId' => $this->credentialsUtil->getClientId($salesChannelId),
-            'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token'),
+            'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token', $orderParameters),
             'environment' => $this->credentialsUtil->isSandbox($salesChannelId) ? 'sandbox' : 'production',
             'merchantPayerId' => $merchantPayerId,
             'languageIso' => $this->getButtonLanguage($context),

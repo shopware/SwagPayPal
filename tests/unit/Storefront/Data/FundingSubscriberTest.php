@@ -110,6 +110,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
     }
 
@@ -180,6 +181,7 @@ class FundingSubscriberTest extends TestCase
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -233,6 +235,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();

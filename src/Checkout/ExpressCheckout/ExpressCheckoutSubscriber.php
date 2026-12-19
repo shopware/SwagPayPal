@@ -42,6 +42,7 @@ use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataService;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Setting\Settings;
@@ -70,6 +71,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
         private readonly PaymentMethodUtil $paymentMethodUtil,
         private readonly ExcludedProductValidator $excludedProductValidator,
         private readonly EntityRepository $customerRepository,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -111,10 +113,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
             || $event instanceof NavigationPageLoadedEvent
             || $event instanceof SearchPageLoadedEvent;
 
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData(
-            $event,
-            $addProductToCart
-        );
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event, $addProductToCart));
 
         if ($expressCheckoutButtonData === null) {
             return;
@@ -138,7 +137,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
 
     public function addExpressCheckoutDataToPagelet(PageletLoadedEvent $event): void
     {
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event, true);
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event, true));
 
         if ($expressCheckoutButtonData === null) {
             return;
@@ -157,7 +156,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
 
     public function addExpressCheckoutDataToBuyBoxSwitch(SwitchBuyBoxVariantEvent $event): void
     {
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event);
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event));
 
         if ($expressCheckoutButtonData === null) {
             return;
@@ -174,7 +173,9 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
      */
     public function addExcludedProductsToSearchResult(SalesChannelEntitySearchResultLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext(), $event::class)) {
+        // not the credentials: a test session can show the sandbox buttons in a shop without live credentials
+        if (!$this->paymentMethodUtil->isPaymentMethodActive($event->getSalesChannelContext(), [PayPalMethodData::class])
+            || !$this->expressOptionForEventEnabled($event->getSalesChannelContext()->getSalesChannelId(), $event::class)) {
             return;
         }
 

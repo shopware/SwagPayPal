@@ -388,6 +388,7 @@ class CheckoutSubscriberTest extends TestCase
             new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
             $requestStack,
             $this->eventDispatcher,
+            new TestModeScope(),
             [
                 $acdcMethodDataMock,
                 $sepaMethodDataMock,
