@@ -31,7 +31,7 @@ use Shopware\PayPalSDK\Struct\V1\Payment;
 use Shopware\PayPalSDK\Struct\V1\Payment\Transaction;
 use Shopware\PayPalSDK\Struct\V1\Payment\TransactionCollection;
 use Shopware\PayPalSDK\Struct\V1\Refund;
-use Swag\PayPal\Test\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Util\PaymentStatusUtil;
 use Swag\PayPal\Util\PriceFormatter;
 

@@ -15,11 +15,6 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('checkout')]
 final class ConstantsForTesting
 {
-    // Constants for the repo mocks
-    public const REPO_SEARCH_RESULT_TOTAL_WITH_RESULTS = 1;
-
-    public const REPO_SEARCH_RESULT_TOTAL_WITHOUT_RESULTS = 0;
-
     public const VALID_CLIENT_ID = 'valid-id';
     public const INVALID_CLIENT_ID = 'invalid-id';
 
@@ -34,9 +29,6 @@ final class ConstantsForTesting
 
     public const PAYPAL_RESOURCE_THROWS_EXCEPTION = 'createRequestThrowsException';
     public const PAYPAL_RESPONSE_HAS_NO_APPROVAL_URL = 'noApprovalUrl';
-
-    public const WITHOUT_TRANSACTION = 'noTransactionFound';
-    public const WITHOUT_ORDER = 'noOrderFound';
 
     public const PAYMENT_TRANSACTION_DOMAIN = 'http://www.test.de/';
 
