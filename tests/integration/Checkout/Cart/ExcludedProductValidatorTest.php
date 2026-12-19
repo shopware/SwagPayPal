@@ -22,8 +22,8 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\FullCheckoutTrait;
-use Swag\PayPal\Test\Helper\PaymentMethodTrait;
+use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
+use Swag\PayPal\Test\Integration\Helper\PaymentMethodTrait;
 use Swag\PayPal\Util\PaymentMethodUtil;
 
 /**

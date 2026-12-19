@@ -11,21 +11,23 @@ use Doctrine\DBAL\Connection;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Content\Category\CategoryEntity;
-use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
-use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
-use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionCollection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Presentation;
@@ -63,22 +65,14 @@ use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Helper\SalesChannelTrait;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateProductFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
 use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\UpdateProductFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\PosClientFactoryMock;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\PosInventoryRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\PosMediaRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\PosProductRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\ProductRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunLogRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\RunRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelProductRepoMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
 /**
@@ -87,8 +81,8 @@ use Symfony\Component\Clock\NativeClock;
 #[Package('checkout')]
 class CompleteProductTest extends TestCase
 {
+    use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
-    use SalesChannelTrait;
 
     private const MEDIA_UPLOADED_URL = 'https://via.placeholder.com/500x500';
     private const MEDIA_A_ID = 'd7f9cc539a9c463ab95f15884872aad7';
@@ -97,10 +91,13 @@ class CompleteProductTest extends TestCase
     public function testProductSync(): void
     {
         $productResource = new ProductResource(new PosClientFactoryMock());
-        $posProductRepository = new PosProductRepoMock();
-        $posMediaRepository = new PosMediaRepoMock();
-        $productRepository = new ProductRepoMock();
-        $salesChannelProductRepository = new SalesChannelProductRepoMock();
+        /** @var EntityRepository<PosSalesChannelProductCollection> $posProductRepository */
+        $posProductRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_product.repository');
+        /** @var EntityRepository<PosSalesChannelMediaCollection> $posMediaRepository */
+        $posMediaRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_media.repository');
+        $posInventoryRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_inventory.repository');
+        /** @var SalesChannelRepository<SalesChannelProductCollection> $salesChannelProductRepository */
+        $salesChannelProductRepository = $this->getContainer()->get('sales_channel.product.repository');
 
         $salesChannelContextFactory = static::getContainer()->get('Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory');
         static::assertInstanceOf(AbstractSalesChannelContextFactory::class, $salesChannelContextFactory);
@@ -125,8 +122,8 @@ class CompleteProductTest extends TestCase
         $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
 
         $runService = new RunServiceMock(
-            new RunRepoMock(),
-            new RunLogRepoMock(),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
+            $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
             $this->createMock(Connection::class),
             new Logger('test'),
             new NativeClock()
@@ -141,12 +138,12 @@ class CompleteProductTest extends TestCase
             new NewUpdater(
                 $productResource,
                 new NullLogger(),
-                new VariantInventoryCleaner(new PosInventoryRepoMock())
+                new VariantInventoryCleaner($posInventoryRepository)
             ),
             new OutdatedUpdater(
                 $productResource,
                 new NullLogger(),
-                new VariantInventoryCleaner(new PosInventoryRepoMock())
+                new VariantInventoryCleaner($posInventoryRepository)
             ),
             new DeletedUpdater(
                 $productResource,
@@ -206,17 +203,15 @@ class CompleteProductTest extends TestCase
             $productSelection,
             $salesChannelProductRepository,
             $productSyncer,
-            new SalesChannelRepoMock()
+            $this->getContainer()->get('swag_paypal_pos_sales_channel.repository')
         );
 
         $context = Context::createDefaultContext();
-        $salesChannel = $this->getSalesChannel($context);
-        $category = $this->getCategory();
+        $salesChannel = PosSalesChannelFactory::create();
         $currency = $salesChannel->getCurrency();
         static::assertNotNull($currency);
-        $mediaA = $this->getMedia(self::MEDIA_A_ID, 'first.jpg');
-        $mediaB = $this->getMedia(self::MEDIA_B_ID, 'second.jpg');
-        $mediaC = $this->getMedia(Uuid::randomHex(), 'non_existing.jpg');
+        $mediaCId = Uuid::randomHex();
+        $this->createMedia([self::MEDIA_A_ID, self::MEDIA_B_ID, $mediaCId]);
 
         /*
           * A - unchanged
@@ -227,29 +222,58 @@ class CompleteProductTest extends TestCase
           * F - removed
           * G - manually added to Zettle
           */
-        $productA = $salesChannelProductRepository->createMockEntity($category, $currency, 'productA', ConstantsForTesting::PRODUCT_A_ID);
-        $productRepository->addMockEntity($productA);
-        $productB = $salesChannelProductRepository->createMockEntity($category, $currency, 'productB', ConstantsForTesting::PRODUCT_B_ID, null, null, 2);
-        $productRepository->addMockEntity($productB);
-        $variantA = $salesChannelProductRepository->createMockEntity($category, $currency, 'productB_variantA', ConstantsForTesting::VARIANT_A_ID, ConstantsForTesting::PRODUCT_B_ID);
-        $productRepository->addMockEntity($variantA);
-        $variantB = $salesChannelProductRepository->createMockEntity($category, $currency, 'productB_variantB', ConstantsForTesting::VARIANT_B_ID, ConstantsForTesting::PRODUCT_B_ID);
-        $productRepository->addMockEntity($variantB);
-        $this->assignVariantOptions($productB, $variantA, $variantB);
-        $productB->setChildCount(2);
-        $productC = $salesChannelProductRepository->createMockEntity($category, $currency, 'productC', ConstantsForTesting::PRODUCT_C_ID, null, $mediaB);
-        $productRepository->addMockEntity($productC);
-        $productD = $salesChannelProductRepository->createMockEntity($category, $currency, 'productD', ConstantsForTesting::PRODUCT_D_ID);
-        $productRepository->addMockEntity($productD);
-        $productE = $salesChannelProductRepository->createMockEntity($category, $currency, 'productE', ConstantsForTesting::PRODUCT_E_ID, null, null, 2);
-        $productRepository->addMockEntity($productE);
-        $variantC = $salesChannelProductRepository->createMockEntity($category, $currency, 'productE_variantC', ConstantsForTesting::VARIANT_C_ID, ConstantsForTesting::PRODUCT_E_ID, $mediaA);
-        $productRepository->addMockEntity($variantC);
-        $variantD = $salesChannelProductRepository->createMockEntity($category, $currency, 'productE_variantD', ConstantsForTesting::VARIANT_D_ID, ConstantsForTesting::PRODUCT_E_ID, $mediaA);
-        $productRepository->addMockEntity($variantD);
-        $this->assignVariantOptions($productE, $variantC, $variantD);
-        $productE->setChildCount(2);
-        static::assertCount(9, $productRepository->getCollection());
+        $optionIds = [Uuid::randomHex(), Uuid::randomHex()];
+        $this->getContainer()->get('property_group.repository')->create([[
+            'name' => 'group',
+            'options' => [
+                ['id' => $optionIds[0], 'name' => 'option0'],
+                ['id' => $optionIds[1], 'name' => 'option1'],
+            ],
+        ]], $context);
+        $configuratorSettings = [['optionId' => $optionIds[0]], ['optionId' => $optionIds[1]]];
+
+        $this->getContainer()->get('product.repository')->create([
+            $this->createProductPayload(ConstantsForTesting::PRODUCT_A_ID, 'productA'),
+            $this->createProductPayload(ConstantsForTesting::PRODUCT_B_ID, 'productB') + [
+                'configuratorSettings' => $configuratorSettings,
+                'children' => [
+                    $this->createVariantPayload(ConstantsForTesting::VARIANT_A_ID, 'productB_variantA', $optionIds[0]),
+                    $this->createVariantPayload(ConstantsForTesting::VARIANT_B_ID, 'productB_variantB', $optionIds[1]),
+                ],
+            ],
+            $this->createProductPayload(ConstantsForTesting::PRODUCT_C_ID, 'productC') + $this->createCoverPayload(self::MEDIA_B_ID),
+            $this->createProductPayload(ConstantsForTesting::PRODUCT_D_ID, 'productD'),
+            $this->createProductPayload(ConstantsForTesting::PRODUCT_E_ID, 'productE') + [
+                'configuratorSettings' => $configuratorSettings,
+                'children' => [
+                    $this->createVariantPayload(ConstantsForTesting::VARIANT_C_ID, 'productE_variantC', $optionIds[0]) + $this->createCoverPayload(self::MEDIA_A_ID),
+                    $this->createVariantPayload(ConstantsForTesting::VARIANT_D_ID, 'productE_variantD', $optionIds[1]) + $this->createCoverPayload(self::MEDIA_A_ID),
+                ],
+            ],
+        ], $context);
+
+        $criteria = new Criteria();
+        $productSelection->addAssociations($criteria);
+        $products = $salesChannelProductRepository->search($criteria, $productSelection->getSalesChannelContext($salesChannel))->getEntities();
+        static::assertCount(9, $products);
+        $productA = $products->get(ConstantsForTesting::PRODUCT_A_ID);
+        $productB = $products->get(ConstantsForTesting::PRODUCT_B_ID);
+        $variantA = $products->get(ConstantsForTesting::VARIANT_A_ID);
+        $variantB = $products->get(ConstantsForTesting::VARIANT_B_ID);
+        $productC = $products->get(ConstantsForTesting::PRODUCT_C_ID);
+        $productD = $products->get(ConstantsForTesting::PRODUCT_D_ID);
+        $productE = $products->get(ConstantsForTesting::PRODUCT_E_ID);
+        $variantC = $products->get(ConstantsForTesting::VARIANT_C_ID);
+        $variantD = $products->get(ConstantsForTesting::VARIANT_D_ID);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productA);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productB);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantA);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantB);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productC);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productD);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $productE);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantC);
+        static::assertInstanceOf(SalesChannelProductEntity::class, $variantD);
 
         // create current checksum for unchanged product A
         $convertedGroupingA = $productConverter->convertShopwareProducts(
@@ -259,17 +283,25 @@ class CompleteProductTest extends TestCase
         )->first();
         static::assertNotNull($convertedGroupingA);
 
-        $productStateA = $posProductRepository->createMockEntity($productA, $convertedGroupingA->getProduct(), TestDefaults::SALES_CHANNEL);
-        $productStateD = $posProductRepository->createMockEntity($productD, new Product(), TestDefaults::SALES_CHANNEL);
-        $productStateE = $posProductRepository->createMockEntity($productE, new Product(), TestDefaults::SALES_CHANNEL);
-        $deletedProductF = new ProductEntity();
-        $deletedProductF->setId(ConstantsForTesting::PRODUCT_F_ID);
-        $deletedProductF->setVersionId(Uuid::randomHex());
-        $productStateF = $posProductRepository->createMockEntity($deletedProductF, new Product(), TestDefaults::SALES_CHANNEL);
-        static::assertCount(4, $posProductRepository->getCollection());
+        $posProductRepository->create([
+            $this->createProductState(ConstantsForTesting::PRODUCT_A_ID, $convertedGroupingA->getProduct()),
+            $this->createProductState(ConstantsForTesting::PRODUCT_D_ID, new Product()),
+            $this->createProductState(ConstantsForTesting::PRODUCT_E_ID, new Product()),
+            $this->createProductState(ConstantsForTesting::PRODUCT_F_ID, new Product()),
+        ], $context);
 
-        $existingMedia = $posMediaRepository->createMockEntity($mediaA, TestDefaults::SALES_CHANNEL, 'lookupKey', self::MEDIA_UPLOADED_URL);
-        $removableMedia = $posMediaRepository->createMockEntity($mediaC, TestDefaults::SALES_CHANNEL);
+        $posMediaRepository->create([
+            [
+                'salesChannelId' => TestDefaults::SALES_CHANNEL,
+                'mediaId' => self::MEDIA_A_ID,
+                'lookupKey' => 'lookupKey',
+                'url' => self::MEDIA_UPLOADED_URL,
+            ],
+            [
+                'salesChannelId' => TestDefaults::SALES_CHANNEL,
+                'mediaId' => $mediaCId,
+            ],
+        ], $context);
 
         $runId = $runService->startRun(TestDefaults::SALES_CHANNEL, 'product', [], $context);
         $messages = $productSyncManager->createMessages($salesChannel, $context, $runId);
@@ -281,11 +313,18 @@ class CompleteProductTest extends TestCase
             $productCleanupSyncHandler,
         ]);
 
-        static::assertCount(5, $posProductRepository->getCollection());
-        static::assertFalse($posProductRepository->getCollection()->has($productStateF->getUniqueIdentifier()));
-        static::assertSame($convertedGroupingA->getProduct()->generateChecksum(), $productStateA->getChecksum());
-        static::assertNotSame((new Product())->generateChecksum(), $productStateD->getChecksum());
-        static::assertNotSame((new Product())->generateChecksum(), $productStateE->getChecksum());
+        $salesChannelCriteria = new Criteria();
+        $salesChannelCriteria->addFilter(new EqualsFilter('salesChannelId', TestDefaults::SALES_CHANNEL));
+
+        $checksums = [];
+        foreach ($posProductRepository->search($salesChannelCriteria, $context)->getEntities() as $productState) {
+            $checksums[$productState->getProductId()] = $productState->getChecksum();
+        }
+        static::assertCount(5, $checksums);
+        static::assertArrayNotHasKey(ConstantsForTesting::PRODUCT_F_ID, $checksums);
+        static::assertSame($convertedGroupingA->getProduct()->generateChecksum(), $checksums[ConstantsForTesting::PRODUCT_A_ID]);
+        static::assertNotSame((new Product())->generateChecksum(), $checksums[ConstantsForTesting::PRODUCT_D_ID]);
+        static::assertNotSame((new Product())->generateChecksum(), $checksums[ConstantsForTesting::PRODUCT_E_ID]);
 
         static::assertNotNull(DeleteProductsFixture::$deletedUuids);
         static::assertEqualsCanonicalizing(
@@ -293,46 +332,126 @@ class CompleteProductTest extends TestCase
             \array_values(DeleteProductsFixture::$deletedUuids)
         );
 
-        static::assertEquals($this->createConvertedProduct($productB, $variantA, $variantB), CreateProductFixture::$lastCreatedProducts[1]);
+        static::assertEquals(
+            $this->sortVariantsAndOptions($this->createConvertedProduct($productB, $variantA, $variantB)),
+            $this->sortVariantsAndOptions(CreateProductFixture::$lastCreatedProducts[1])
+        );
         $productC->assign(['cover' => null]);
         static::assertEquals($this->createConvertedProduct($productC, $productC), CreateProductFixture::$lastCreatedProducts[0]);
         static::assertEquals($this->createConvertedProduct($productD, $productD), UpdateProductFixture::$lastUpdatedProducts[0]);
-        static::assertEquals($this->createConvertedProduct($productE, $variantC, $variantD), UpdateProductFixture::$lastUpdatedProducts[1]);
+        static::assertEquals(
+            $this->sortVariantsAndOptions($this->createConvertedProduct($productE, $variantC, $variantD)),
+            $this->sortVariantsAndOptions(UpdateProductFixture::$lastUpdatedProducts[1])
+        );
         static::assertCount(2, CreateProductFixture::$lastCreatedProducts);
         static::assertCount(2, UpdateProductFixture::$lastUpdatedProducts);
 
-        static::assertCount(2, $posMediaRepository->getCollection());
-        static::assertTrue($posMediaRepository->getCollection()->has($existingMedia->getUniqueIdentifier()));
-        static::assertFalse($posMediaRepository->getCollection()->has($removableMedia->getUniqueIdentifier()));
+        $mediaIds = [];
+        foreach ($posMediaRepository->search($salesChannelCriteria, $context)->getEntities() as $posMedia) {
+            $mediaIds[] = $posMedia->getMediaId();
+        }
+        static::assertEqualsCanonicalizing([self::MEDIA_A_ID, self::MEDIA_B_ID], $mediaIds);
     }
 
-    private function getMedia(string $id, string $url): MediaEntity
+    /**
+     * @param list<string> $mediaIds
+     */
+    private function createMedia(array $mediaIds): void
     {
-        $media = new MediaEntity();
-        $media->setId($id);
-        $media->setUrl($url);
-        $media->setMimeType('image/jpeg');
-        $media->setFileName('image');
-        $media->setFileExtension('jpg');
-        $media->setUrl('/image.jpg');
-
-        return $media;
+        Context::createDefaultContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($mediaIds): void {
+            $this->getContainer()->get('media.repository')->create(\array_map(static fn (string $id) => [
+                'id' => $id,
+                'mimeType' => 'image/jpeg',
+                'fileName' => 'image',
+                'fileExtension' => 'jpg',
+                'path' => 'image.jpg',
+            ], $mediaIds), $context);
+        });
     }
 
-    private function getCategory(): CategoryEntity
+    /**
+     * @return array<string, mixed>
+     */
+    private function createProductPayload(string $id, string $name): array
     {
-        $criteria = new Criteria();
-        $criteria->addAssociation('translation');
-        $criteria->setLimit(1);
+        return [
+            'id' => $id,
+            'productNumber' => $name,
+            'name' => $name,
+            'description' => ConstantsForTesting::PRODUCT_DESCRIPTION,
+            'stock' => 1,
+            'tax' => ['name' => 'tax', 'taxRate' => 19],
+            'price' => [$this->createPrice(ConstantsForTesting::PRODUCT_PRICE)],
+            'purchasePrices' => [$this->createPrice(ConstantsForTesting::PRODUCT_PRICE * 2)],
+            'categories' => [['name' => 'category']],
+            'visibilities' => [['salesChannelId' => TestDefaults::SALES_CHANNEL, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+        ];
+    }
 
-        /** @var EntityRepository $categoryRepository */
-        $categoryRepository = static::getContainer()->get('category.repository');
-        /** @var CategoryEntity|null $category */
-        $category = $categoryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
+    /**
+     * @return array<string, mixed>
+     */
+    private function createVariantPayload(string $id, string $name, string $optionId): array
+    {
+        return [
+            'id' => $id,
+            'productNumber' => $name,
+            'name' => $name,
+            'description' => ConstantsForTesting::PRODUCT_DESCRIPTION,
+            'stock' => 1,
+            'options' => [['id' => $optionId]],
+        ];
+    }
 
-        static::assertNotNull($category);
+    /**
+     * @return array<string, mixed>
+     */
+    private function createCoverPayload(string $mediaId): array
+    {
+        $productMediaId = Uuid::randomHex();
 
-        return $category;
+        return [
+            'media' => [['id' => $productMediaId, 'mediaId' => $mediaId, 'position' => 0]],
+            'coverId' => $productMediaId,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createPrice(float $gross): array
+    {
+        return ['currencyId' => Defaults::CURRENCY, 'gross' => $gross, 'net' => $gross / 1.19, 'linked' => false];
+    }
+
+    private function sortVariantsAndOptions(mixed $product): Product
+    {
+        static::assertInstanceOf(Product::class, $product);
+
+        $variants = $product->getVariants();
+        \usort($variants, static fn (Variant $a, Variant $b) => $a->getUuid() <=> $b->getUuid());
+        $product->setVariants($variants);
+
+        foreach ($product->getVariantOptionDefinitions()?->getDefinitions() ?? [] as $definition) {
+            $properties = $definition->getProperties();
+            \usort($properties, static fn (Property $a, Property $b) => $a->getValue() <=> $b->getValue());
+            $definition->setProperties($properties);
+        }
+
+        return $product;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createProductState(string $productId, Product $product): array
+    {
+        return [
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+            'productId' => $productId,
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'checksum' => $product->generateChecksum(),
+        ];
     }
 
     private function createConvertedProduct(SalesChannelProductEntity $productEntity, SalesChannelProductEntity ...$variants): Product
@@ -411,19 +530,5 @@ class CompleteProductTest extends TestCase
         }
 
         return $product;
-    }
-
-    private function assignVariantOptions(SalesChannelProductEntity $parent, SalesChannelProductEntity ...$variants): void
-    {
-        $settings = \array_values($parent->getConfiguratorSettings()?->getElements() ?? []);
-        foreach (\array_values($variants) as $index => $variant) {
-            $option = ($settings[$index] ?? null)?->getOption();
-            if ($option === null) {
-                continue;
-            }
-            $option->getGroup()?->setName('group');
-            $option->setName('option' . $index);
-            $variant->setOptions(new PropertyGroupOptionCollection([$option]));
-        }
     }
 }

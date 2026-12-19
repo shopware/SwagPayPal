@@ -11,7 +11,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Webhook\Handler\AuthorizationVoided;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
@@ -39,8 +38,8 @@ class AuthorizationVoidedTest extends AbstractWebhookHandlerTestCase
 
     public function testInvokeWithoutTransaction(): void
     {
-        $webhook = $this->createWebhookV1(OrderTransactionRepoMock::WEBHOOK_WITHOUT_TRANSACTION);
-        $reason = \sprintf('with the PayPal ID "%s"', OrderTransactionRepoMock::WEBHOOK_WITHOUT_TRANSACTION);
+        $webhook = $this->createWebhookV1(self::WEBHOOK_WITHOUT_TRANSACTION);
+        $reason = \sprintf('with the PayPal ID "%s"', self::WEBHOOK_WITHOUT_TRANSACTION);
         $this->assertInvokeWithoutTransaction(WebhookEventTypes::PAYMENT_AUTHORIZATION_VOIDED, $webhook, $reason);
     }
 

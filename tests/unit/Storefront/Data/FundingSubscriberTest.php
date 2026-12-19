@@ -211,7 +211,7 @@ class FundingSubscriberTest extends TestCase
     }
 
     /**
-     * @deprecated tag:v11.0.0 - Will be removed with the v5 SEPA eligibility check.
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 has no eligibility check for SEPA
      */
     public function testAddFundingAvailabilityDataToPageWithInactiveSepa(): void
     {

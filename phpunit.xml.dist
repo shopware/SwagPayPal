@@ -24,9 +24,6 @@
         <testsuite name="integration">
             <directory>tests/integration</directory>
         </testsuite>
-        <testsuite name="devops">
-            <directory>tests/DevOps</directory>
-        </testsuite>
     </testsuites>
 
     <source>

@@ -9,8 +9,10 @@ namespace Swag\PayPal\Test\Unit\Webhook;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\WebhookRegistry;
@@ -24,7 +26,7 @@ class WebhookRegistryTest extends TestCase
 {
     public function testGetWebhookHandler(): void
     {
-        $registry = new WebhookRegistry([new DummyWebhook(new OrderTransactionRepoMock())]);
+        $registry = new WebhookRegistry([$this->createDummyWebhook()]);
         $webhook = $registry->getWebhookHandler(DummyWebhook::EVENT_TYPE);
 
         static::assertInstanceOf(DummyWebhook::class, $webhook);
@@ -32,7 +34,7 @@ class WebhookRegistryTest extends TestCase
 
     public function testGetUnknownWebhookHandler(): void
     {
-        $registry = new WebhookRegistry([new DummyWebhook(new OrderTransactionRepoMock())]);
+        $registry = new WebhookRegistry([$this->createDummyWebhook()]);
 
         $this->expectException(WebhookException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('No webhook handler found for event "Foo". Shopware does not need to handle this event.', '/') . '\z/');
@@ -43,6 +45,14 @@ class WebhookRegistryTest extends TestCase
     {
         $this->expectException(WebhookException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('The specified event is already registered.', '/') . '\z/');
-        new WebhookRegistry([new DummyWebhook(new OrderTransactionRepoMock()), new DummyWebhook(new OrderTransactionRepoMock())]);
+        new WebhookRegistry([$this->createDummyWebhook(), $this->createDummyWebhook()]);
+    }
+
+    private function createDummyWebhook(): DummyWebhook
+    {
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
+        $orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
+
+        return new DummyWebhook($orderTransactionRepo);
     }
 }
