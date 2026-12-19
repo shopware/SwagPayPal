@@ -25,6 +25,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
@@ -298,7 +299,7 @@ class WebhookSubscriberTest extends TestCase
                 new NullLogger(),
                 $webhookService,
                 $this->systemConfigService,
-                new SettingsValidationService($this->systemConfigService, new NullLogger()),
+                new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
                 $systemConfigRepository,
             ),
             $this->requestStack,
@@ -331,7 +332,7 @@ class WebhookSubscriberTest extends TestCase
             $this->systemConfigService,
             new WebhookRegistrationChecker($webhookResource, $this->systemConfigService, $urlBuilder),
             $urlBuilder,
-            new CredentialsUtil($this->systemConfigService),
+            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             new NullLogger(),
         );
 

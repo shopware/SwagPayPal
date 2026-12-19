@@ -30,6 +30,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -256,7 +257,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         $handlerClass = $this->getPaymentHandlerClassName();
 
         $handler = new $handlerClass(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -283,7 +284,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
             ),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,

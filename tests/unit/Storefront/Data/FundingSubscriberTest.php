@@ -32,6 +32,7 @@ use Shopware\Storefront\Pagelet\Footer\FooterPageletLoadedEvent;
 use Swag\PayPal\Checkout\Payment\Method\SEPAHandler;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
@@ -74,7 +75,7 @@ class FundingSubscriberTest extends TestCase
     {
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
 
-        $credentialsUtil = new CredentialsUtil($this->systemConfigService);
+        $credentialsUtil = new CredentialsUtil($this->systemConfigService, new TestModeScope());
 
         $localeCodeProvider = $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
         $localeCodeProvider->method('getFormattedLocaleCode')->willReturn('en_GB');
@@ -98,7 +99,7 @@ class FundingSubscriberTest extends TestCase
                 || $handlerIdentifier === [SEPAHandler::class]);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService = new FundingEligibilityDataService(
                 $credentialsUtil,
                 $this->systemConfigService,
@@ -176,7 +177,7 @@ class FundingSubscriberTest extends TestCase
             ->willReturn(false);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
         );
@@ -221,9 +222,9 @@ class FundingSubscriberTest extends TestCase
             ->willReturnCallback(static fn (SalesChannelContext $context, ?array $handlerIdentifier = null): bool => $handlerIdentifier !== [SEPAHandler::class]);
 
         $subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             new FundingEligibilityDataService(
-                new CredentialsUtil($this->systemConfigService),
+                new CredentialsUtil($this->systemConfigService, new TestModeScope()),
                 $this->systemConfigService,
                 $this->localeCodeProvider,
                 $this->router,

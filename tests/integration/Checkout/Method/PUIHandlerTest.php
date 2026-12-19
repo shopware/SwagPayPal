@@ -32,6 +32,7 @@ use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingBirthdayException;
 use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -224,7 +225,7 @@ class PUIHandlerTest extends TestCase
         $request->setSession($this->session);
 
         $handler = new PUIHandler(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->getContainer()->get(StateMachineRegistry::class),
             new OrderExecuteService(
                 $orderResource,

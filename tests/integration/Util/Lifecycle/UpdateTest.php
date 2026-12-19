@@ -49,6 +49,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\ExperienceContext;
 use Swag\PayPal\Checkout\Payment\Method\ACDCHandler;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Resource\SubscriptionResource;
 use Swag\PayPal\Pos\Setting\Service\InformationDefaultService;
@@ -710,7 +711,7 @@ class UpdateTest extends TestCase
             $systemConfigService,
             new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
             $urlBuilder,
-            new CredentialsUtil($systemConfigService),
+            new CredentialsUtil($systemConfigService, new TestModeScope()),
             new NullLogger(),
         );
     }

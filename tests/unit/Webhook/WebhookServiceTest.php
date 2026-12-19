@@ -21,6 +21,7 @@ use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V1\Webhook\WebhookCollection;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
@@ -94,7 +95,7 @@ class WebhookServiceTest extends TestCase
             $this->systemConfig,
             new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
             $urlBuilder,
-            new CredentialsUtil($this->systemConfig),
+            new CredentialsUtil($this->systemConfig, new TestModeScope()),
             $this->createPayPalLogger(),
         );
     }
@@ -524,7 +525,7 @@ class WebhookServiceTest extends TestCase
                 $this->systemConfig,
                 new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
                 $urlBuilder,
-                new CredentialsUtil($this->systemConfig),
+                new CredentialsUtil($this->systemConfig, new TestModeScope()),
                 $this->createPayPalLogger(),
             ),
             $urlBuilder,
