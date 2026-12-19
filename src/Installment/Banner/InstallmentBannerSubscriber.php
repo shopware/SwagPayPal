@@ -73,79 +73,83 @@ class InstallmentBannerSubscriber implements EventSubscriberInterface
 
     public function addInstallmentBanner(PageLoadedEvent $pageLoadedEvent): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($pageLoadedEvent->getSalesChannelContext(), $pageLoadedEvent->getRequest(), function () use ($pageLoadedEvent): void {
-            $salesChannelContext = $pageLoadedEvent->getSalesChannelContext();
-            if (!$this->checkSettings($salesChannelContext)) {
-                return;
-            }
-
-            /** @var CheckoutCartPage|CheckoutConfirmPage|CheckoutRegisterPage|OffcanvasCartPage|ProductPage $page */
-            $page = $pageLoadedEvent->getPage();
-
-            if ($page instanceof ProductPage) {
-                if ($this->excludedProductValidator->isProductExcluded($page->getProduct(), $pageLoadedEvent->getSalesChannelContext())) {
-                    return;
-                }
-
-                $availabilityContext = AvailabilityContextBuilder::buildFromProduct($page->getProduct(), $salesChannelContext);
-            }
-
-            if (!$page instanceof ProductPage) {
-                if ($this->excludedProductValidator->cartContainsExcludedProduct($page->getCart(), $pageLoadedEvent->getSalesChannelContext())) {
-                    return;
-                }
-
-                $availabilityContext = AvailabilityContextBuilder::buildFromCart($page->getCart(), $salesChannelContext);
-            }
-
-            if (!$this->shouldDisplayPayLaterBanner($page, $availabilityContext)) {
-                return;
-            }
-
-            $bannerData = $this->bannerDataService->getInstallmentBannerData($page, $salesChannelContext);
-
-            if ($page instanceof CheckoutCartPage) {
-                $productTableBannerData = clone $bannerData;
-                /** @deprecated tag:v11.0.0 - All setters will be removed */
-                $productTableBannerData->setLayout('flex');
-                $productTableBannerData->setColor('grey');
-                $productTableBannerData->setRatio('20x1');
-
-                $page->addExtension(self::PAYPAL_INSTALLMENT_BANNER_DATA_CART_PAGE_EXTENSION_ID, $productTableBannerData);
-            }
-
-            $page->addExtension(
-                self::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID,
-                $bannerData
-            );
-        });
+        $this->testModeScope->runForPage($pageLoadedEvent->getSalesChannelContext(), $pageLoadedEvent->getRequest(), fn () => $this->addBannerToPage($pageLoadedEvent));
     }
 
     public function addInstallmentBannerPagelet(PageletLoadedEvent $pageletLoadedEvent): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($pageletLoadedEvent->getSalesChannelContext(), $pageletLoadedEvent->getRequest(), function () use ($pageletLoadedEvent): void {
-            $salesChannelContext = $pageletLoadedEvent->getSalesChannelContext();
-            if (!$this->checkSettings($salesChannelContext)) {
+        $this->testModeScope->runForPage($pageletLoadedEvent->getSalesChannelContext(), $pageletLoadedEvent->getRequest(), fn () => $this->addBannerToPagelet($pageletLoadedEvent));
+    }
+
+    private function addBannerToPage(PageLoadedEvent $pageLoadedEvent): void
+    {
+        $salesChannelContext = $pageLoadedEvent->getSalesChannelContext();
+        if (!$this->checkSettings($salesChannelContext)) {
+            return;
+        }
+
+        /** @var CheckoutCartPage|CheckoutConfirmPage|CheckoutRegisterPage|OffcanvasCartPage|ProductPage $page */
+        $page = $pageLoadedEvent->getPage();
+
+        if ($page instanceof ProductPage) {
+            if ($this->excludedProductValidator->isProductExcluded($page->getProduct(), $pageLoadedEvent->getSalesChannelContext())) {
                 return;
             }
 
-            if ($pageletLoadedEvent instanceof QuickviewPageletLoadedEvent
-                && $this->excludedProductValidator->isProductExcluded($pageletLoadedEvent->getPagelet()->getProduct(), $pageletLoadedEvent->getSalesChannelContext())) {
+            $availabilityContext = AvailabilityContextBuilder::buildFromProduct($page->getProduct(), $salesChannelContext);
+        }
+
+        if (!$page instanceof ProductPage) {
+            if ($this->excludedProductValidator->cartContainsExcludedProduct($page->getCart(), $pageLoadedEvent->getSalesChannelContext())) {
                 return;
             }
 
-            /** @var FooterPagelet|QuickviewPagelet $pagelet */
-            $pagelet = $pageletLoadedEvent->getPagelet();
+            $availabilityContext = AvailabilityContextBuilder::buildFromCart($page->getCart(), $salesChannelContext);
+        }
 
-            $bannerData = $this->bannerDataService->getInstallmentBannerData($pagelet, $salesChannelContext);
+        if (!$this->shouldDisplayPayLaterBanner($page, $availabilityContext)) {
+            return;
+        }
 
-            $pagelet->addExtension(
-                self::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID,
-                $bannerData
-            );
-        });
+        $bannerData = $this->bannerDataService->getInstallmentBannerData($page, $salesChannelContext);
+
+        if ($page instanceof CheckoutCartPage) {
+            $productTableBannerData = clone $bannerData;
+            /** @deprecated tag:v11.0.0 - All setters will be removed */
+            $productTableBannerData->setLayout('flex');
+            $productTableBannerData->setColor('grey');
+            $productTableBannerData->setRatio('20x1');
+
+            $page->addExtension(self::PAYPAL_INSTALLMENT_BANNER_DATA_CART_PAGE_EXTENSION_ID, $productTableBannerData);
+        }
+
+        $page->addExtension(
+            self::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID,
+            $bannerData
+        );
+    }
+
+    private function addBannerToPagelet(PageletLoadedEvent $pageletLoadedEvent): void
+    {
+        $salesChannelContext = $pageletLoadedEvent->getSalesChannelContext();
+        if (!$this->checkSettings($salesChannelContext)) {
+            return;
+        }
+
+        if ($pageletLoadedEvent instanceof QuickviewPageletLoadedEvent
+            && $this->excludedProductValidator->isProductExcluded($pageletLoadedEvent->getPagelet()->getProduct(), $pageletLoadedEvent->getSalesChannelContext())) {
+            return;
+        }
+
+        /** @var FooterPagelet|QuickviewPagelet $pagelet */
+        $pagelet = $pageletLoadedEvent->getPagelet();
+
+        $bannerData = $this->bannerDataService->getInstallmentBannerData($pagelet, $salesChannelContext);
+
+        $pagelet->addExtension(
+            self::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID,
+            $bannerData
+        );
     }
 
     private function checkSettings(SalesChannelContext $salesChannelContext): bool
