@@ -173,7 +173,9 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
      */
     public function addExcludedProductsToSearchResult(SalesChannelEntitySearchResultLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext(), $event::class)) {
+        // not the credentials: a test session can show the sandbox buttons in a shop without live credentials
+        if (!$this->paymentMethodUtil->isPaymentMethodActive($event->getSalesChannelContext(), [PayPalMethodData::class])
+            || !$this->expressOptionForEventEnabled($event->getSalesChannelContext()->getSalesChannelId(), $event::class)) {
             return;
         }
 
