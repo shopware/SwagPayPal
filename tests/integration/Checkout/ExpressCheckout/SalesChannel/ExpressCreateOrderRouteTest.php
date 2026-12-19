@@ -42,8 +42,6 @@ use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
 use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -57,8 +55,9 @@ use Symfony\Component\HttpFoundation\Response;
 class ExpressCreateOrderRouteTest extends TestCase
 {
     use CheckoutRouteTrait;
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
+
+    private ?Order $createdOrder = null;
 
     public function testCreatePaymentWithZeroValueCart(): void
     {
@@ -73,7 +72,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $route = new ExpressCreateOrderRoute(
             $cartService,
             $this->getContainer()->get(PayPalOrderBuilder::class),
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $this->createOrderResource(),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(ShippingCallbackUrlGenerator::class),
@@ -94,10 +93,13 @@ class ExpressCreateOrderRouteTest extends TestCase
         $cartService = $this->createMock(CartService::class);
         $cartService->method('getCart')->willReturn($cart);
 
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->expects($this->never())->method('create');
+
         $route = new ExpressCreateOrderRoute(
             $cartService,
             $this->createMock(PayPalOrderBuilder::class),
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResource,
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(ShippingCallbackUrlGenerator::class),
@@ -107,8 +109,6 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::expectException(EmptyCartException::class);
 
         $route->createPayPalOrder(new Request(), $salesChannelContext);
-
-        static::assertNull($this->getClient()->getLast());
     }
 
     public function testCreatePayment(): void
@@ -120,10 +120,8 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
@@ -154,7 +152,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         $route = new ExpressCreateOrderRoute(
             $cartService,
             $paypalOrderBuilder,
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $this->createOrderResource(),
             $this->getContainer()->get(CartPriceService::class),
             $this->getContainer()->get(SystemConfigService::class),
             $this->createMock(ShippingCallbackUrlGenerator::class),
@@ -163,10 +161,8 @@ class ExpressCreateOrderRouteTest extends TestCase
 
         $route->createPayPalOrder(new Request(), $this->getSalesChannelContext());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $items = $order->getPurchaseUnits()->first()?->getItems();
         static::assertNotNull($items);
@@ -186,10 +182,8 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
@@ -206,10 +200,8 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
@@ -225,10 +217,8 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
@@ -251,10 +241,8 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
@@ -280,14 +268,24 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
+        $order = $this->createdOrder;
+        static::assertNotNull($order);
 
         $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
         static::assertNotNull($experienceContext->getOrderUpdateCallbackConfig());
+    }
+
+    private function createOrderResource(): OrderResource
+    {
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('create')->willReturnCallback(function (Order $order): Order {
+            $this->createdOrder = $order;
+
+            return (new Order())->assign(CreateOrderCapture::get());
+        });
+
+        return $orderResource;
     }
 
     /**
@@ -322,7 +320,7 @@ class ExpressCreateOrderRouteTest extends TestCase
         return new ExpressCreateOrderRoute(
             $this->getContainer()->get(CartService::class),
             $paypalOrderBuilder,
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $this->createOrderResource(),
             $this->getContainer()->get(CartPriceService::class),
             $systemConfig,
             $urlGenerator ?? $this->createMock(ShippingCallbackUrlGenerator::class),

@@ -45,8 +45,6 @@ use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
 use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -59,7 +57,6 @@ use Symfony\Component\HttpFoundation\Response;
 #[Package('checkout')]
 class CreateOrderRouteTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use PaymentTransactionTrait;
     use SalesChannelContextTrait;
@@ -73,6 +70,8 @@ class CreateOrderRouteTest extends TestCase
     private CreateOrderRoute $route;
 
     private MockObject&AbstractSetPaymentOrderRoute $paymentOrderRoute;
+
+    private ?Order $createdOrder = null;
 
     protected function setUp(): void
     {
@@ -122,6 +121,13 @@ class CreateOrderRouteTest extends TestCase
             $itemListProvider,
         );
 
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('create')->willReturnCallback(function (Order $order): Order {
+            $this->createdOrder = $order;
+
+            return (new Order())->assign(CreateOrderCapture::get());
+        });
+
         $this->route = new CreateOrderRoute(
             $this->getContainer()->get(CartService::class),
             $this->orderRepository,
@@ -130,7 +136,7 @@ class CreateOrderRouteTest extends TestCase
             $applePayOrderBuilder,
             $googlePayOrderBuilder,
             $venmoOrderBuilder,
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResource,
             new NullLogger(),
             new PaymentTransactionStructFactory(),
             $this->paymentOrderRoute = $this->createMock(AbstractSetPaymentOrderRoute::class),
@@ -174,11 +180,7 @@ class CreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
-        $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
+        $experienceContext = $this->createdOrder?->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
 
         static::assertSame('https://example.test/paypal/restore-context/token', $experienceContext->getReturnUrl());

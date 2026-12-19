@@ -49,7 +49,6 @@ use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Mock\CustomIdProviderMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -216,11 +215,11 @@ Subscription not found', '/') . '\z/');
         return VenmoHandler::class;
     }
 
-    protected function createPaymentHandler(array $settings = []): AbstractPaymentMethodHandler
+    protected function createPaymentHandler(array $settings = [], ?OrderResource $orderResource = null): AbstractPaymentMethodHandler
     {
         $systemConfig = self::createSystemConfigServiceMock($settings);
         $logger = $this->createPayPalLogger();
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), $logger);
+        $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 
         $handler = new VenmoHandler(

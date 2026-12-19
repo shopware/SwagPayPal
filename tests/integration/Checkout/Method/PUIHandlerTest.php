@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Integration\Checkout\Method;
 
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -25,6 +26,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
@@ -34,6 +36,7 @@ use Swag\PayPal\Checkout\PUI\Exception\MissingBirthdayException;
 use Swag\PayPal\Checkout\PUI\Service\PUICustomerDataService;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
+use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -45,11 +48,10 @@ use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderPUI;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
@@ -60,15 +62,11 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 class PUIHandlerTest extends TestCase
 {
     use FullCheckoutTrait;
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
     use PayPalLogTrait;
     use ServicesTrait;
     use StateMachineStateTrait;
-
-    public const PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED = 'payment_source_info_cannot_be_verified@example.com';
-    public const PAYMENT_SOURCE_DECLINED_BY_PROCESSOR = 'payment_source_declined_by_processor@example.com';
 
     private Session $session;
 
@@ -163,15 +161,16 @@ class PUIHandlerTest extends TestCase
         );
     }
 
-    public function testPayWithPaymentDeclinedByProcessor(): void
+    #[DataProvider('dataProviderRejectedPaymentSourceIssues')]
+    public function testPayWithRejectedPaymentSource(string $issue): void
     {
         $productId = $this->createProduct();
-        $context = $this->registerUser(self::PAYMENT_SOURCE_DECLINED_BY_PROCESSOR);
+        $context = $this->registerUser();
         $cart = $this->addToCart($productId, $context);
         $order = $this->placeOrder($cart, $context);
+        $exception = new PayPalApiException('UNPROCESSABLE_ENTITY', 'The payment source was rejected', Response::HTTP_UNPROCESSABLE_ENTITY, $issue);
 
-        static::expectExceptionMessageMatches('/\A' . \preg_quote('The error "UNPROCESSABLE_ENTITY" occurred with the following message: The requested action could not be performed, semantically incorrect, or failed business validation. | [PAYMENT_SOURCE_DECLINED_BY_PROCESSOR] The provided payment source is declined by the processor. Please try again with a different payment source by creating a new order.', '/') . '\z/');
-
+        $this->expectExceptionObject($exception);
         $this->processPayment(
             $order,
             [
@@ -180,35 +179,26 @@ class PUIHandlerTest extends TestCase
                 PUICustomerDataService::PUI_CUSTOMER_DATA_BIRTHDAY => ['year' => 1980, 'month' => 1, 'day' => 1],
             ],
             $context,
-            $this->getDefaultConfigData()
+            $this->getDefaultConfigData(),
+            $exception,
         );
     }
 
-    public function testPayWithPaymentInfoCannotBeVerified(): void
+    public static function dataProviderRejectedPaymentSourceIssues(): \Generator
     {
-        $productId = $this->createProduct();
-        $context = $this->registerUser(self::PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED);
-        $cart = $this->addToCart($productId, $context);
-        $order = $this->placeOrder($cart, $context);
-
-        static::expectExceptionMessageMatches('/\A' . \preg_quote('The error "UNPROCESSABLE_ENTITY" occurred with the following message: The requested action could not be performed, semantically incorrect, or failed business validation. | [PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED] The combination of the payment_source name, billing address, shipping name and shipping address could not be verified. Please correct this information and try again by creating a new order.', '/') . '\z/');
-
-        $this->processPayment(
-            $order,
-            [
-                PUIHandler::PUI_FRAUD_NET_SESSION_ID => Uuid::randomHex(),
-                PUICustomerDataService::PUI_CUSTOMER_DATA_PHONE_NUMBER => '+491234956789',
-                PUICustomerDataService::PUI_CUSTOMER_DATA_BIRTHDAY => ['year' => 1980, 'month' => 1, 'day' => 1],
-            ],
-            $context,
-            $this->getDefaultConfigData()
-        );
+        yield 'declined by processor' => ['PAYMENT_SOURCE_DECLINED_BY_PROCESSOR'];
+        yield 'info cannot be verified' => ['PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED'];
     }
 
-    private function processPayment(OrderEntity $order, array $requestData, SalesChannelContext $context, array $settings): void
+    private function processPayment(OrderEntity $order, array $requestData, SalesChannelContext $context, array $settings, ?PayPalApiException $createException = null): void
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
+        $orderResource = static::createStub(OrderResource::class);
+        if ($createException === null) {
+            $orderResource->method('create')->willReturn((new Order())->assign(CreateOrderPUI::get()));
+        } else {
+            $orderResource->method('create')->willThrowException($createException);
+        }
 
         $criteria = new Criteria([$order->getId()]);
         $criteria->getAssociation('transactions')->addSorting(new FieldSorting('createdAt'));
