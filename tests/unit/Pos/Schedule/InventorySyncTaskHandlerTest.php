@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
@@ -45,8 +46,11 @@ class InventorySyncTaskHandlerTest extends TestCase
                 return Uuid::randomHex();
             });
 
+        /** @var StaticEntityRepository<ScheduledTaskCollection> $scheduledTaskRepository */
+        $scheduledTaskRepository = new StaticEntityRepository([], new ScheduledTaskDefinition());
+
         $handler = new InventorySyncTaskHandler(
-            new StaticEntityRepository([], new ScheduledTaskDefinition()),
+            $scheduledTaskRepository,
             new NullLogger(),
             $this->createSalesChannelRepository($first, $second),
             $inventoryTask,

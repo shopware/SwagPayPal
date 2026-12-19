@@ -104,7 +104,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $resolver = new AgentRequestContextResolver(
             static::createStub(DataValidator::class),
-            new StaticEntityRepository([], new ProductExportDefinition()),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([]),
             static::createStub(SalesChannelContextService::class),
@@ -130,7 +130,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $resolver = new AgentRequestContextResolver(
             static::createStub(DataValidator::class),
-            new StaticEntityRepository([], new ProductExportDefinition()),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope(), $wrongScope]),
             static::createStub(SalesChannelContextService::class),
@@ -151,7 +151,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $resolver = new AgentRequestContextResolver(
             static::createStub(DataValidator::class),
-            new StaticEntityRepository([], new ProductExportDefinition()),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
             static::createStub(SalesChannelContextService::class),
@@ -183,6 +183,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
         $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $resolver = new AgentRequestContextResolver(
@@ -216,6 +217,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
         $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $salesChannelContext = Generator::generateSalesChannelContext();
@@ -366,7 +368,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
         $resolver = new AgentRequestContextResolver(
             static::createStub(DataValidator::class),
-            new StaticEntityRepository([], new ProductExportDefinition()),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
             static::createStub(SalesChannelContextService::class),
@@ -438,6 +440,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
         $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $resolver = new AgentRequestContextResolver(
@@ -547,6 +550,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
         $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $salesChannelContext = Generator::generateSalesChannelContext();
@@ -767,7 +771,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
     {
         return new AgentRequestContextResolver(
             new DataValidator(Validation::createValidator()),
-            new StaticEntityRepository([], new ProductExportDefinition()),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
             $this->createMock(SalesChannelContextService::class),
@@ -819,5 +823,16 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         ];
 
         return JWKCollection::fromArray($jwks);
+    }
+
+    /**
+     * @return StaticEntityRepository<ProductExportCollection>
+     */
+    private static function createEmptyProductExportRepository(): StaticEntityRepository
+    {
+        /** @var StaticEntityRepository<ProductExportCollection> $repository */
+        $repository = new StaticEntityRepository([], new ProductExportDefinition());
+
+        return $repository;
     }
 }

@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Integration\Checkout\Method;
 use Monolog\Level;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
@@ -32,6 +33,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
@@ -275,6 +277,12 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
         $handlerClass = $this->getPaymentHandlerClassName();
 
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+
         $handler = new $handlerClass(
             new SettingsValidationService($systemConfig, new NullLogger()),
             $this->stateMachineRegistry,
@@ -308,8 +316,8 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
             ),
             $orderResource,
             new VaultTokenService(
-                new StaticEntityRepository([], new VaultTokenDefinition()),
-                new StaticEntityRepository([], new CustomerDefinition()),
+                $vaultTokenRepository,
+                $customerRepository,
                 null,
             ),
             $this->orderTransactionRepo,

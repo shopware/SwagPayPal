@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\PUI\MessageQueue\PUIInstructionsFetchMessage;
@@ -56,8 +57,11 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
         $this->paymentMethodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
 
+        /** @var StaticEntityRepository<ScheduledTaskCollection> $scheduledTaskRepository */
+        $scheduledTaskRepository = new StaticEntityRepository([], new ScheduledTaskDefinition());
+
         $this->handler = new PUIInstructionsFetchTaskHandler(
-            new StaticEntityRepository([], new ScheduledTaskDefinition()),
+            $scheduledTaskRepository,
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,

@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -25,6 +26,7 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\Salutation\SalutationCollection;
 use Shopware\Core\System\Salutation\SalutationDefinition;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -70,10 +72,16 @@ class ShopwareCartTransformerTest extends TestCase
                 new EntitySearchResult(CountryDefinition::ENTITY_NAME, 1, new CountryCollection([$country2]), null, new Criteria(), Context::createDefaultContext())
             );
 
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([$idResult, $idResult], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([$idResult], new CustomerGroupDefinition());
+
         $transformer = new ShopwareCartTransformer(
             $salesChannelRepository,
-            new StaticEntityRepository([$idResult, $idResult], new SalutationDefinition()),
-            new StaticEntityRepository([$idResult], new CustomerGroupDefinition()),
+            $salutationRepository,
+            $customerGroupRepository,
             static::createStub(ProductLineItemFactory::class),
             static::createStub(PromotionLineItemFactory::class),
         );
@@ -119,10 +127,16 @@ class ShopwareCartTransformerTest extends TestCase
         $this->expectException($exception::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote($exception->getMessage(), '/') . '\z/');
 
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([[]], new CustomerGroupDefinition());
+
         $transformer = new ShopwareCartTransformer(
             static::createStub(SalesChannelRepository::class),
-            new StaticEntityRepository([], new SalutationDefinition()),
-            new StaticEntityRepository([[]], new CustomerGroupDefinition()),
+            $salutationRepository,
+            $customerGroupRepository,
             static::createStub(ProductLineItemFactory::class),
             static::createStub(PromotionLineItemFactory::class),
         );
@@ -152,10 +166,16 @@ class ShopwareCartTransformerTest extends TestCase
             ->with(['referencedId' => 'some-code'], $salesChannelContext)
             ->willReturn(new LineItem($promotionId, LineItem::PROMOTION_LINE_ITEM_TYPE, 'some-code'));
 
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([], new CustomerGroupDefinition());
+
         $transformer = new ShopwareCartTransformer(
             static::createStub(SalesChannelRepository::class),
-            new StaticEntityRepository([], new SalutationDefinition()),
-            new StaticEntityRepository([], new CustomerGroupDefinition()),
+            $salutationRepository,
+            $customerGroupRepository,
             $productFactory,
             $promotionFactory,
         );
