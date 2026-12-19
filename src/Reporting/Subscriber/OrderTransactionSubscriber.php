@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Event\StateMachineStateChangeEvent;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionReportCollection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -67,9 +68,12 @@ class OrderTransactionSubscriber implements EventSubscriberInterface
 
             $handlerId = $transaction->getPaymentMethod()?->getHandlerIdentifier();
             $isSandbox = (bool) $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX);
+            $order = $transaction->getOrder();
 
+            // a test order is no turnover, also when it was marked as paid without a PayPal payment, which leaves no sandbox stamp
             if (!\is_string($handlerId)
                 || $isSandbox
+                || ($order !== null && TestModeScope::isTestOrder($order))
                 || !\in_array($handlerId, $this->methodDataRegistry->getPaymentHandlers(), true)
             ) {
                 return;
