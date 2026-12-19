@@ -28,8 +28,11 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Pos\Api\Error\PosTokenError;
 use Swag\PayPal\Pos\Api\Exception\PosTokenException;
 use Swag\PayPal\Pos\Api\Service\ApiKeyDecoder;
+use Swag\PayPal\Pos\Client\TokenClient;
+use Swag\PayPal\Pos\Client\TokenClientFactory;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunCollection;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
 use Swag\PayPal\Pos\Exception\ExistingPosAccountException;
@@ -54,9 +57,9 @@ use Swag\PayPal\Pos\Setting\Struct\ProductCount;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Mock\CacheMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\FetchInformationResponseFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductCountFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Integration\Pos\Mock\Client\TokenClientFactoryMock;
 use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
 use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
 use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
@@ -87,8 +90,10 @@ class SettingsControllerTest extends TestCase
 
     public function testValidateCredentialsInvalid(): void
     {
+        $tokenError = (new PosTokenError())->assign(['error' => 'invalid_grant', 'error_description' => 'Invalid assertion JWT']);
+
         $this->expectException(PosTokenException::class);
-        $this->getSettingsController()->validateApiCredentials(new Request([], [
+        $this->getSettingsController(new PosTokenException($tokenError, 400))->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::INVALID_API_KEY,
         ]), Context::createDefaultContext());
     }
@@ -214,7 +219,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(\json_encode($expected), $response->getContent());
     }
 
-    private function getSettingsController(): SettingsController
+    private function getSettingsController(?PosTokenException $tokenError = null): SettingsController
     {
         /** @var EntityRepository $countryRepository */
         $countryRepository = $this->getContainer()->get('country.repository');
@@ -252,14 +257,14 @@ class SettingsControllerTest extends TestCase
             new ApiCredentialService(
                 new TokenResource(
                     new CacheMock(),
-                    new TokenClientFactoryMock(),
+                    self::createTokenClientFactory($tokenError),
                     new NativeClock()
                 ),
                 $salesChannelRepository,
                 new ApiKeyDecoder()
             ),
             new InformationFetchService(
-                new UserResource(new PosClientFactoryMock()),
+                new UserResource(PosClientFactoryMock::withResponses(FetchInformationResponseFixture::get())),
                 $countryRepository,
                 $currencyRepository,
                 $languageRepository
@@ -280,7 +285,7 @@ class SettingsControllerTest extends TestCase
                 $salesChannelRepository
             ),
             new ProductCountService(
-                new ProductResource(new PosClientFactoryMock()),
+                new ProductResource(PosClientFactoryMock::withResponses(GetProductCountFixture::get())),
                 new ProductSelection(
                     $salesChannelProductRepository,
                     $this->createMock(ProductStreamBuilder::class),
@@ -290,6 +295,21 @@ class SettingsControllerTest extends TestCase
                 $salesChannelRepository
             )
         );
+    }
+
+    private static function createTokenClientFactory(?PosTokenException $tokenError): TokenClientFactory
+    {
+        $tokenClient = static::createStub(TokenClient::class);
+        if ($tokenError === null) {
+            $tokenClient->method('getToken')->willReturn(['access_token' => 'testAccessToken', 'expires_in' => 7200]);
+        } else {
+            $tokenClient->method('getToken')->willThrowException($tokenError);
+        }
+
+        $tokenClientFactory = static::createStub(TokenClientFactory::class);
+        $tokenClientFactory->method('createTokenClient')->willReturn($tokenClient);
+
+        return $tokenClientFactory;
     }
 
     private function createPosSalesChannel(): string
