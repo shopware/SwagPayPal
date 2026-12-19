@@ -15,7 +15,11 @@ use Shopware\Core\Framework\Api\Exception\InvalidSalesChannelIdException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
 use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
 use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
@@ -28,8 +32,9 @@ use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
 use Swag\PayPal\Pos\Sync\ProductSelection;
+use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Pos\ConstantsForTesting;
 use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\Repositories\SalesChannelRepoMock;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -44,13 +49,16 @@ class PosSyncControllerTest extends TestCase
 
     private PosSyncController $posSyncController;
 
-    private SalesChannelRepoMock $salesChannelRepoMock;
+    /**
+     * @var StaticEntityRepository<SalesChannelCollection>
+     */
+    private StaticEntityRepository $salesChannelRepository;
 
     private MessageBusMock $messageBus;
 
     protected function setUp(): void
     {
-        $this->salesChannelRepoMock = new SalesChannelRepoMock();
+        $this->salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
         $this->messageBus = new MessageBusMock();
         $this->posSyncController = $this->createController();
     }
@@ -105,6 +113,7 @@ class PosSyncControllerTest extends TestCase
     public function testSyncWithInvalidId(string $syncFunction): void
     {
         $context = Context::createDefaultContext();
+        $this->salesChannelRepository->addSearch(new SalesChannelCollection());
         $this->expectException(InvalidSalesChannelIdException::class);
 
         // @phpstan-ignore method.dynamicName
@@ -115,10 +124,10 @@ class PosSyncControllerTest extends TestCase
     public function testSyncNormal(string $syncFunction, array $serviceCalls): void
     {
         $context = Context::createDefaultContext();
-        $salesChannelId = $this->salesChannelRepoMock->getMockEntity();
+        $salesChannel = $this->queuePosSalesChannel();
 
         // @phpstan-ignore method.dynamicName
-        $this->posSyncController->{$syncFunction}($salesChannelId->getId(), $context);
+        $this->posSyncController->{$syncFunction}($salesChannel->getId(), $context);
 
         $envelope = \current($this->messageBus->getEnvelopes());
         static::assertNotFalse($envelope);
@@ -139,18 +148,18 @@ class PosSyncControllerTest extends TestCase
     {
         $logCleaner = $this->createMock(LogCleaner::class);
         $logCleaner->expects($this->atLeastOnce())->method('clearLog');
-        $salesChannelId = $this->salesChannelRepoMock->getMockEntity();
+        $salesChannel = $this->queuePosSalesChannel();
 
-        $this->createController(logCleaner: $logCleaner)->cleanUpLog($salesChannelId->getId(), Context::createDefaultContext());
+        $this->createController(logCleaner: $logCleaner)->cleanUpLog($salesChannel->getId(), Context::createDefaultContext());
     }
 
     public function testResetSync(): void
     {
         $syncResetter = $this->createMock(SyncResetter::class);
         $syncResetter->expects($this->atLeastOnce())->method('resetSync');
-        $salesChannelId = $this->salesChannelRepoMock->getMockEntity();
+        $salesChannel = $this->queuePosSalesChannel();
 
-        $this->createController(syncResetter: $syncResetter)->resetSync($salesChannelId->getId(), Context::createDefaultContext());
+        $this->createController(syncResetter: $syncResetter)->resetSync($salesChannel->getId(), Context::createDefaultContext());
     }
 
     public function testProductLog(): void
@@ -161,9 +170,9 @@ class PosSyncControllerTest extends TestCase
             0,
             10
         );
-        $salesChannelId = $this->salesChannelRepoMock->getMockEntity();
+        $salesChannel = $this->queuePosSalesChannel();
 
-        $this->createController(productSelection: $productSelection)->getProductLog($salesChannelId->getId(), new Request(), Context::createDefaultContext());
+        $this->createController(productSelection: $productSelection)->getProductLog($salesChannel->getId(), new Request(), Context::createDefaultContext());
     }
 
     public function testProductLogPaginated(): void
@@ -174,9 +183,9 @@ class PosSyncControllerTest extends TestCase
             40,
             20
         );
-        $salesChannelId = $this->salesChannelRepoMock->getMockEntity();
+        $salesChannel = $this->queuePosSalesChannel();
 
-        $this->createController(productSelection: $productSelection)->getProductLog($salesChannelId->getId(), new Request(['limit' => 20, 'page' => 3]), Context::createDefaultContext());
+        $this->createController(productSelection: $productSelection)->getProductLog($salesChannel->getId(), new Request(['limit' => 20, 'page' => 3]), Context::createDefaultContext());
     }
 
     private function createController(
@@ -189,7 +198,7 @@ class PosSyncControllerTest extends TestCase
         $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
 
         return new PosSyncController(
-            $this->salesChannelRepoMock,
+            $this->salesChannelRepository,
             new CompleteTask($messageDispatcher, $runService),
             new ProductTask($messageDispatcher, $runService),
             new ImageTask($messageDispatcher, $runService),
@@ -199,5 +208,17 @@ class PosSyncControllerTest extends TestCase
             $syncResetter ?? static::createStub(SyncResetter::class),
             $productSelection ?? static::createStub(ProductSelection::class),
         );
+    }
+
+    private function queuePosSalesChannel(): SalesChannelEntity
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(Uuid::randomHex());
+        $salesChannel->setTypeId(SwagPayPal::SALES_CHANNEL_TYPE_POS);
+        $salesChannel->setActive(true);
+        $salesChannel->addExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, (new PosSalesChannelEntity())->assign(['apiKey' => ConstantsForTesting::VALID_API_KEY]));
+        $this->salesChannelRepository->addSearch(new SalesChannelCollection([$salesChannel]));
+
+        return $salesChannel;
     }
 }

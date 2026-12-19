@@ -8,6 +8,7 @@
 - Behebt ein Problem, bei dem einige Zahlungen fehlschlugen, wenn PayPal bereits eine Zahlung mit derselben Bestellnummer hatte
 - Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
 - Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+- SEPA-Lastschrift nutzt jetzt ebenfalls das PayPal JS SDK v6, wenn es aktiviert ist
 - Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
 
 # 10.10.1

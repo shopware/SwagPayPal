@@ -13,6 +13,7 @@
     &.shape-sharp {
         --paypal-button-border-radius: 0px;
         --venmo-button-border-radius: 0px;
+        --sepa-button-border-radius: 0px;
         --google-pay-button-border-radius: 0;
         --apple-pay-button-border-radius: 0;
     }
@@ -20,6 +21,7 @@
     &.shape-pill {
         --paypal-button-border-radius: 500px;
         --venmo-button-border-radius: 500px;
+        --sepa-button-border-radius: 500px;
         --google-pay-button-border-radius: 500;
         --apple-pay-button-border-radius: 500px;
     }
@@ -27,6 +29,7 @@
     &.shape-rect {
         --paypal-button-border-radius: 4px;
         --venmo-button-border-radius: 4px;
+        --sepa-button-border-radius: 4px;
         --google-pay-button-border-radius: 4;
         --apple-pay-button-border-radius: 4px;
     }
