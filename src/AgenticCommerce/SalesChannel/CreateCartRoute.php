@@ -65,7 +65,8 @@ class CreateCartRoute extends AbstractAgenticCommerceRoute
             throw AgentException::requiredFieldInvalid('cart.items', 'no valid item found');
         }
 
-        $orderId = $this->upsertPayPalOrder($payPalCart, $swCart, $request->request->all(), $salesChannelContext);
+        // a test session uses the sandbox
+        $orderId = $this->testModeScope->runForContext($salesChannelContext, fn () => $this->upsertPayPalOrder($payPalCart, $swCart, $request->request->all(), $salesChannelContext));
 
         $createdPayPalCart = $this->payPalCartTransformer->convertToPayPalCart($swCart, $salesChannelContext, $payPalCart);
 
@@ -91,26 +92,23 @@ class CreateCartRoute extends AbstractAgenticCommerceRoute
 
     private function upsertPayPalOrder(PayPalCart $payPalCart, Cart $swCart, array $requestData, SalesChannelContext $salesChannelContext): string
     {
-        // a test session uses the sandbox
-        return $this->testModeScope->runForContext($salesChannelContext, function () use ($payPalCart, $swCart, $requestData, $salesChannelContext): string {
-            $order = $this->orderBuilder->getOrderFromCart($swCart, $salesChannelContext, new RequestDataBag($requestData));
-            $orderId = $payPalCart->getPaymentMethod()?->getToken();
+        $order = $this->orderBuilder->getOrderFromCart($swCart, $salesChannelContext, new RequestDataBag($requestData));
+        $orderId = $payPalCart->getPaymentMethod()?->getToken();
 
-            if ($orderId) {
-                $purchaseUnit = $order->getPurchaseUnits()->first();
-                $purchaseUnitArray = \json_decode((string) \json_encode($purchaseUnit), true);
+        if ($orderId) {
+            $purchaseUnit = $order->getPurchaseUnits()->first();
+            $purchaseUnitArray = \json_decode((string) \json_encode($purchaseUnit), true);
 
-                $purchaseUnitPatch = new Patch();
-                $purchaseUnitPatch->setOp(Patch::OPERATION_REPLACE);
-                $purchaseUnitPatch->setPath('/purchase_units/@reference_id==\'default\'');
-                $purchaseUnitPatch->setValue($purchaseUnitArray);
+            $purchaseUnitPatch = new Patch();
+            $purchaseUnitPatch->setOp(Patch::OPERATION_REPLACE);
+            $purchaseUnitPatch->setPath('/purchase_units/@reference_id==\'default\'');
+            $purchaseUnitPatch->setValue($purchaseUnitArray);
 
-                $this->orderResource->update([$purchaseUnitPatch], $orderId, $salesChannelContext->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP);
-            } else {
-                $orderId = $this->orderResource->create($order, $salesChannelContext->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)->getId();
-            }
+            $this->orderResource->update([$purchaseUnitPatch], $orderId, $salesChannelContext->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP);
+        } else {
+            $orderId = $this->orderResource->create($order, $salesChannelContext->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)->getId();
+        }
 
-            return $orderId;
-        });
+        return $orderId;
     }
 }
