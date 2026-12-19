@@ -42,6 +42,13 @@ class OrderResourceTest extends TestCase
 {
     use PayPalLogTrait;
 
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = new TestClient();
+    }
+
     public function testGetCreated(): void
     {
         $orderId = GetOrderCapture::ID;
@@ -68,8 +75,10 @@ class OrderResourceTest extends TestCase
         $order = $this->createResource(GetRefundedOrderCapture::get())->get($orderId, TestDefaults::SALES_CHANNEL);
 
         static::assertSame($orderId, $order->getId());
-        static::assertSame(ConstantsV2::INTENT_CAPTURE, $order->getIntent());
-        static::assertSame('COMPLETED', $order->getStatus());
+        $payments = $order->getPurchaseUnits()->first()?->getPayments();
+        static::assertNotNull($payments);
+        static::assertSame('PARTIALLY_REFUNDED', $payments->getCaptures()?->first()?->getStatus());
+        static::assertCount(1, $payments->getRefunds() ?? []);
     }
 
     public function testCaptureReturnsTheOrderWithAFinalCaptureOnly(): void
@@ -86,6 +95,20 @@ class OrderResourceTest extends TestCase
         static::assertNull($payments->getAuthorizations());
     }
 
+    public function testCaptureAsksForTheFullOrderByDefault(): void
+    {
+        $this->createResource(CaptureOrderCapture::get())->capture('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('return=representation', $this->lastPreferHeader());
+    }
+
+    public function testCaptureAsksForAMinimalResponseOnRequest(): void
+    {
+        $this->createResource(CaptureOrderCapture::get())->capture('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, true);
+
+        static::assertSame('', $this->lastPreferHeader());
+    }
+
     public function testCreateReturnsTheIdOfTheCreatedOrder(): void
     {
         $order = new Order();
@@ -94,6 +117,20 @@ class OrderResourceTest extends TestCase
         $orderResponse = $this->createResource(CreateOrderCapture::get())->create($order, TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 
         static::assertSame(CreateOrderCapture::ID, $orderResponse->getId());
+    }
+
+    public function testCreateAsksForAMinimalResponseByDefault(): void
+    {
+        $this->createResource(CreateOrderCapture::get())->create(new Order(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('', $this->lastPreferHeader());
+    }
+
+    public function testCreateAsksForTheFullOrderOnRequest(): void
+    {
+        $this->createResource(CreateOrderCapture::get())->create(new Order(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, false);
+
+        static::assertSame('return=representation', $this->lastPreferHeader());
     }
 
     public function testCreateLogsTheCreatedOrder(): void
@@ -130,15 +167,38 @@ class OrderResourceTest extends TestCase
         static::assertNull($payments->getRefunds());
     }
 
+    public function testAuthorizeAsksForTheFullOrderByDefault(): void
+    {
+        $this->createResource(AuthorizeOrderAuthorization::get())->authorize('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('return=representation', $this->lastPreferHeader());
+    }
+
+    public function testAuthorizeAsksForAMinimalResponseOnRequest(): void
+    {
+        $this->createResource(AuthorizeOrderAuthorization::get())->authorize('orderId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, true);
+
+        static::assertSame('', $this->lastPreferHeader());
+    }
+
     /**
      * @param array<mixed> $response
      */
     private function createResource(array $response, LoggerInterface $logger = new NullLogger()): OrderResource
     {
         $contextFactory = new ApiContextFactoryMock();
-        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+        $this->client->addResponse(new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR)));
+        $gateways = new TestGateways($this->client, new RequestService());
         $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
 
         return new OrderResource($gateways->orderGateway(), $contextFactory, $logger);
+    }
+
+    private function lastPreferHeader(): string
+    {
+        $request = $this->client->getLast()?->getRequest();
+        static::assertNotNull($request);
+
+        return $request->getHeaderLine('Prefer');
     }
 }

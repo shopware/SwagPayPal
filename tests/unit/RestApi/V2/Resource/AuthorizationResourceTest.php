@@ -58,6 +58,20 @@ class AuthorizationResourceTest extends TestCase
         static::assertFalse($captureResponse->isFinalCapture());
     }
 
+    public function testCaptureAsksForAMinimalResponseByDefault(): void
+    {
+        $this->createResource(CaptureAuthorization::get())->capture('authorizationId', new Capture(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    public function testCaptureAsksForTheFullCaptureOnRequest(): void
+    {
+        $this->createResource(CaptureAuthorization::get())->capture('authorizationId', new Capture(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, false);
+
+        static::assertSame('return=representation', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
     public function testVoidPostsToTheVoidEndpointOfTheAuthorization(): void
     {
         $this->createResource([])->void('authorizationId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);

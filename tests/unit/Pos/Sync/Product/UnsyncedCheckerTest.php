@@ -24,6 +24,7 @@ use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Product\UnsyncedChecker;
 use Swag\PayPal\Test\Integration\Pos\Mock\ProductContextMock;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
+use Swag\PayPal\Util\Log\Log;
 
 /**
  * @internal
@@ -76,9 +77,41 @@ class UnsyncedCheckerTest extends TestCase
 
         $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
 
-        $this->productResource->expects($this->once())->method('deleteProducts');
-        $this->logger->expects($this->once())->method('info');
+        $this->productResource->expects($this->once())->method('deleteProducts')->with(
+            $this->productContext->getPosSalesChannel(),
+            [$this->posProduct->getUuid()],
+        );
+        $this->logger->expects($this->once())->method('info')->with(
+            static::anything(),
+            ['productIds' => $this->posProduct->getUuid()],
+        );
         $updater->checkForUnsynced([], $this->productContext);
+    }
+
+    public function testOnlyTheUnsyncedProductsAreDeleted(): void
+    {
+        $syncedProductId = Uuid::randomHex();
+        $firstUnsynced = $this->createPosProduct(Uuid::randomHex());
+        $secondUnsynced = $this->createPosProduct(Uuid::randomHex());
+        $this->productContext->getPosProductCollection()->add($this->posProductEntity);
+        $this->productResource->method('getProducts')->willReturn([
+            $this->createPosProduct($syncedProductId),
+            $firstUnsynced,
+            $this->posProduct,
+            $secondUnsynced,
+        ]);
+
+        $updater = new UnsyncedChecker($this->productResource, $this->logger, new UuidConverter());
+
+        $this->productResource->expects($this->once())->method('deleteProducts')->with(
+            $this->productContext->getPosSalesChannel(),
+            [$firstUnsynced->getUuid(), $secondUnsynced->getUuid()],
+        );
+        $this->logger->expects($this->once())->method('info')->with(
+            static::anything(),
+            ['productIds' => $firstUnsynced->getUuid() . ', ' . $secondUnsynced->getUuid()],
+        );
+        $updater->checkForUnsynced([$syncedProductId], $this->productContext);
     }
 
     public function testSyncedProductInSalesChannel(): void
@@ -123,11 +156,18 @@ class UnsyncedCheckerTest extends TestCase
         $error->assign([
             'developerMessage' => 'anyError',
             'violations' => [], ]);
-        $this->productResource->method('deleteProducts')->willThrowException(
-            new PosApiException($error)
-        );
+        $exception = new PosApiException($error);
+        $this->productResource->method('deleteProducts')->willThrowException($exception);
 
-        $this->logger->expects($this->once())->method('warning');
+        $this->logger->expects($this->once())->method('warning')->with(static::anything(), [Log::EXCEPTION => $exception]);
         $updater->checkForUnsynced([], $this->productContext);
+    }
+
+    private function createPosProduct(string $productId): Product
+    {
+        $posProduct = new Product();
+        $posProduct->setUuid((new UuidConverter())->convertUuidToV1($productId));
+
+        return $posProduct;
     }
 }
