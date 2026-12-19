@@ -17,7 +17,10 @@ use Shopware\PayPalSDK\Gateway\PaymentV1Gateway;
 use Shopware\PayPalSDK\Gateway\TokenGateway;
 use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Shopware\PayPalSDK\Test\Request\TestRequestContext;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CaptureAuthorizationResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CreateTokenResponseFixture;
@@ -58,6 +61,16 @@ class MockRequestHandler
 
     public const GET_WEBHOOK_URL = 'testWebhookUrl';
     public const TEST_WEBHOOK_ID = 'testWebhookId';
+
+    public static function createClient(): TestClient
+    {
+        return new TestClient(handler: (new self())->handle(...));
+    }
+
+    public static function createGateways(?TestClient $client = null): TestGateways
+    {
+        return new TestGateways($client ?? self::createClient(), new RequestService());
+    }
 
     public function handle(TestRequestContext $context): Response
     {

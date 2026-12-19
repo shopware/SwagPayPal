@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\V1\Resource\CaptureResource;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -22,8 +22,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public function testGet(): void
     {
         $captureResponse = $this->createCaptureResource()->get(
@@ -41,6 +39,6 @@ class CaptureResourceTest extends TestCase
 
     private function createCaptureResource(): CaptureResource
     {
-        return new CaptureResource(self::paymentV1Gateway(), new ApiContextFactoryMock());
+        return new CaptureResource(MockRequestHandler::createGateways()->paymentV1Gateway(), new ApiContextFactoryMock());
     }
 }

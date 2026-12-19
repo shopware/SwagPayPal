@@ -11,11 +11,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\PartnerId;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceMerchantIntegrations;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -24,18 +25,23 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(MerchantIntegrationsResource::class)]
 class MerchantIntegrationsResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = MockRequestHandler::createClient();
+    }
 
     public function testGet(): void
     {
-        $resource = new MerchantIntegrationsResource(self::customerGateway(), new ApiContextFactoryMock());
+        $resource = new MerchantIntegrationsResource(MockRequestHandler::createGateways($this->client)->customerGateway(), new ApiContextFactoryMock());
 
         $integrations = $resource->get('merchantId', TestDefaults::SALES_CHANNEL);
 
         static::assertSame(GetResourceMerchantIntegrations::LEGAL_NAME, $integrations->getLegalName());
         static::assertStringEndsWith(
             '/partners/' . PartnerId::SANDBOX . '/merchant-integrations/merchantId',
-            (string) self::getClient()->getLast()?->getRequest()->getUri()->getPath(),
+            (string) $this->client->getLast()?->getRequest()->getUri()->getPath(),
         );
     }
 }

@@ -12,11 +12,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\Disputes\Item;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\V1\Resource\DisputeResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDispute;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDisputesList;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -25,7 +26,12 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(DisputeResource::class)]
 class DisputeResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = MockRequestHandler::createClient();
+    }
 
     public function testList(): void
     {
@@ -43,7 +49,7 @@ class DisputeResourceTest extends TestCase
 
         static::assertSame(
             'dispute_state=' . Item::DISPUTE_STATE_RESOLVED,
-            self::getClient()->getLast()?->getRequest()->getUri()->getQuery(),
+            $this->client->getLast()?->getRequest()->getUri()->getQuery(),
         );
     }
 
@@ -56,6 +62,6 @@ class DisputeResourceTest extends TestCase
 
     private function createResource(): DisputeResource
     {
-        return new DisputeResource(self::customerGateway(), new ApiContextFactoryMock());
+        return new DisputeResource(MockRequestHandler::createGateways($this->client)->customerGateway(), new ApiContextFactoryMock());
     }
 }

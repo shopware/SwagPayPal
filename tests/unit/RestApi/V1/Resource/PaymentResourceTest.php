@@ -14,7 +14,7 @@ use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV1;
 use Swag\PayPal\RestApi\V1\Resource\PaymentResource;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -23,8 +23,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(PaymentResource::class)]
 class PaymentResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public const CAPTURED_ORDER_PAYMENT_ID = 'testCapturedOrderPaymentId';
     public const ORDER_PAYMENT_ID = 'testOrderPaymentId';
 
@@ -111,6 +109,6 @@ class PaymentResourceTest extends TestCase
 
     private function createPaymentResource(): PaymentResource
     {
-        return new PaymentResource(self::paymentV1Gateway(), new ApiContextFactoryMock());
+        return new PaymentResource(MockRequestHandler::createGateways()->paymentV1Gateway(), new ApiContextFactoryMock());
     }
 }

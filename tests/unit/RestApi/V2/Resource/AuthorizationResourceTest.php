@@ -12,12 +12,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -26,7 +27,12 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(AuthorizationResource::class)]
 class AuthorizationResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = MockRequestHandler::createClient();
+    }
 
     public function testGet(): void
     {
@@ -54,7 +60,7 @@ class AuthorizationResourceTest extends TestCase
     {
         $this->createResource()->void('authorizationId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 
-        $request = self::getClient()->getLast()?->getRequest();
+        $request = $this->client->getLast()?->getRequest();
         static::assertNotNull($request);
         static::assertSame('POST', $request->getMethod());
         static::assertStringEndsWith('/authorizations/authorizationId/void', $request->getUri()->getPath());
@@ -62,6 +68,6 @@ class AuthorizationResourceTest extends TestCase
 
     private function createResource(): AuthorizationResource
     {
-        return new AuthorizationResource(self::paymentGateway(), new ApiContextFactoryMock());
+        return new AuthorizationResource(MockRequestHandler::createGateways($this->client)->paymentGateway(), new ApiContextFactoryMock());
     }
 }

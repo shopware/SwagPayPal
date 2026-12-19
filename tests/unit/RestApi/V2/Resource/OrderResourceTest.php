@@ -25,7 +25,7 @@ use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefundedOrderCapture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -36,8 +36,6 @@ use Swag\PayPal\Util\Log\LogCode;
 #[CoversClass(OrderResource::class)]
 class OrderResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     use PayPalLogTrait;
 
     public function testGetCreated(): void
@@ -96,7 +94,7 @@ class OrderResourceTest extends TestCase
 
     public function testCreateLogsTheCreatedOrder(): void
     {
-        $resource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), $this->createPayPalLogger());
+        $resource = new OrderResource(MockRequestHandler::createGateways()->orderGateway(), new ApiContextFactoryMock(), $this->createPayPalLogger());
 
         $order = new Order();
         $order->setIntent(CreateOrderCapture::ID);
@@ -130,6 +128,6 @@ class OrderResourceTest extends TestCase
 
     private function createResource(): OrderResource
     {
-        return new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
+        return new OrderResource(MockRequestHandler::createGateways()->orderGateway(), new ApiContextFactoryMock(), new NullLogger());
     }
 }

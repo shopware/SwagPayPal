@@ -14,7 +14,7 @@ use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\V1\Resource\AuthorizationResource;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceAuthorizeResponseFixture;
 use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
  * @internal
@@ -23,8 +23,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(AuthorizationResource::class)]
 class AuthorizationResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public function testGet(): void
     {
         $authorizationResponse = $this->createAuthorizationResource()->get(
@@ -42,6 +40,6 @@ class AuthorizationResourceTest extends TestCase
 
     private function createAuthorizationResource(): AuthorizationResource
     {
-        return new AuthorizationResource(self::paymentV1Gateway(), new ApiContextFactoryMock());
+        return new AuthorizationResource(MockRequestHandler::createGateways()->paymentV1Gateway(), new ApiContextFactoryMock());
     }
 }

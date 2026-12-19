@@ -13,7 +13,6 @@ use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 
 /**
@@ -23,8 +22,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 #[CoversClass(ApiCredentialService::class)]
 class ApiCredentialServiceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     public function testValidApiCredentials(): void
     {
         $apiService = $this->createApiCredentialService();
@@ -71,9 +68,11 @@ class ApiCredentialServiceTest extends TestCase
 
     private function createApiCredentialService(): ApiCredentialService
     {
+        $gateways = MockRequestHandler::createGateways();
+
         return new ApiCredentialService(
-            self::tokenGateway(),
-            self::customerGateway(),
+            $gateways->tokenGateway(),
+            $gateways->customerGateway(),
         );
     }
 }
