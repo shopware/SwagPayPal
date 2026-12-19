@@ -75,6 +75,17 @@ class WebhookSubscriberTest extends TestCase
         $this->requestStack = new RequestStack();
     }
 
+    public function testRemoveWebhookAlsoRemovesTheSandboxWebhook(): void
+    {
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
+            ->method('deregisterSandboxWebhook')
+            ->with(TestDefaults::SALES_CHANNEL);
+
+        $this->createWebhookSubscriber(['' => null, TestDefaults::SALES_CHANNEL => self::WEBHOOK_ID])
+            ->removeSalesChannelWebhookConfiguration($this->createEvent());
+    }
+
     public function testRemoveWebhookWithInheritedConfiguration(): void
     {
         $this->createWebhookSubscriber(['' => self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL => null])
@@ -301,6 +312,8 @@ class WebhookSubscriberTest extends TestCase
                 $this->systemConfigService,
                 new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
                 $systemConfigRepository,
+                static::createStub(WebhookServiceInterface::class),
+                new TestModeScope(),
             ),
             $this->requestStack,
         );

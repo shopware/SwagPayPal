@@ -29,14 +29,19 @@ class WebhookRegistrationChecker
 
     /**
      * PayPal's errors, e.g. invalid credentials, aren't caught.
+     *
+     * @param string $webhookIdKey the settings of the webhook to check, the sandbox webhook of a live sales channel has its own
      */
-    public function check(?string $salesChannelId): WebhookRegistration
-    {
+    public function check(
+        ?string $salesChannelId,
+        string $webhookIdKey = Settings::WEBHOOK_ID,
+        string $executeTokenKey = Settings::WEBHOOK_EXECUTE_TOKEN,
+    ): WebhookRegistration {
         if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
             return new WebhookRegistration(WebhookRegistrationStatus::Disabled);
         }
 
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
+        $webhookId = $this->systemConfigService->getString($webhookIdKey, $salesChannelId);
         if ($webhookId === '') {
             return new WebhookRegistration(WebhookRegistrationStatus::Missing);
         }
@@ -47,7 +52,7 @@ class WebhookRegistrationChecker
             return new WebhookRegistration(WebhookRegistrationStatus::Missing);
         }
 
-        $expectedUrl = $this->buildExpectedUrl($salesChannelId);
+        $expectedUrl = $this->buildExpectedUrl($salesChannelId, $executeTokenKey);
         if ($registeredUrl === $expectedUrl) {
             return new WebhookRegistration(WebhookRegistrationStatus::Valid, $registeredUrl);
         }
@@ -59,9 +64,9 @@ class WebhookRegistrationChecker
         );
     }
 
-    private function buildExpectedUrl(?string $salesChannelId): ?string
+    private function buildExpectedUrl(?string $salesChannelId, string $executeTokenKey): ?string
     {
-        $token = $this->systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN, $salesChannelId);
+        $token = $this->systemConfigService->getString($executeTokenKey, $salesChannelId);
         if ($token === '') {
             return null;
         }

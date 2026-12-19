@@ -12,9 +12,11 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -37,6 +39,7 @@ class CaptureCompleted extends AbstractWebhookHandler
         private readonly PUIInstructionsFetchService $instructionsFetchService,
         private readonly TransactionDataService $transactionDataService,
         private readonly OrderResource $orderResource,
+        private readonly TestModeScope $testModeScope,
     ) {
         parent::__construct($orderTransactionRepository, $orderTransactionStateHandler);
     }
@@ -73,7 +76,8 @@ class CaptureCompleted extends AbstractWebhookHandler
         $paypalOrderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
         if ($paypalOrderId && \is_string($paypalOrderId)) {
             $salesChannelId = (string) $orderTransaction->getOrder()?->getSalesChannelId();
-            $paypalOrder = $this->orderResource->get($paypalOrderId, $salesChannelId);
+            // the PayPal order of a test order is in the sandbox
+            $paypalOrder = $this->testModeScope->runForTransaction($orderTransaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
 
             $this->transactionDataService->setResourceId($paypalOrder, $orderTransaction->getId(), $context);
         }
