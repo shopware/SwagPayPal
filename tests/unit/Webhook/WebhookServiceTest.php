@@ -12,8 +12,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
@@ -23,7 +26,6 @@ use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\Repositories\OrderTransactionRepoMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
 use Swag\PayPal\Util\Log\Log;
@@ -61,7 +63,10 @@ class WebhookServiceTest extends TestCase
     private const WEBHOOK_URL = 'testWebhookUrl';
     private const WEBHOOK_ID = 'testWebhookId';
 
-    private OrderTransactionRepoMock $orderTransactionRepo;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepo;
 
     private SystemConfigServiceMock $systemConfig;
 
@@ -76,7 +81,7 @@ class WebhookServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepo = new OrderTransactionRepoMock();
+        $this->orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
 
         $this->router = $this->createMock(RouterInterface::class);
@@ -469,11 +474,8 @@ class WebhookServiceTest extends TestCase
 
         $this->webhookService->executeWebhook($webhook, $context);
 
-        /** @var OrderTransactionRepoMock $orderTransactionRepo */
-        $orderTransactionRepo = $this->orderTransactionRepo;
-        $updatedTransaction = $orderTransactionRepo->getData();
-
-        static::assertTrue($updatedTransaction[DummyWebhook::ORDER_TRANSACTION_UPDATE_DATA_KEY]);
+        static::assertCount(1, $this->orderTransactionRepo->updates);
+        static::assertTrue($this->orderTransactionRepo->updates[0][0][DummyWebhook::ORDER_TRANSACTION_UPDATE_DATA_KEY]);
     }
 
     public function testDeregisterWebhookWithInvalidIdThrowsException(): void

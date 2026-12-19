@@ -9,7 +9,7 @@ export default class DependencyHelper {
     private static paypal: Promise<void>|null = null;
 
     /**
-     * @deprecated tag:v11.0.0 - sepa implementation should be replaced by v6
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 has no eligibility check for SEPA
      */
     private static paypalV5: Record<string, Promise<PayPalNamespace | null>> = {};
 
@@ -44,7 +44,7 @@ export default class DependencyHelper {
     }
 
     /**
-     * @deprecated tag:v11.0.0 - sepa implementation should be replaced by v6
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 has no eligibility check for SEPA
      */
     public static async loadPayPalV5ForEligibility(script: Pick<PayPalScriptOptions, 'clientId' | 'merchantId' | 'dataPartnerAttributionId' | 'locale' | 'currency' | 'intent'>): Promise<PayPalNamespace> {
         const options: PayPalScriptOptions = {
