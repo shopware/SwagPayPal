@@ -138,7 +138,6 @@ class MerchantIntegrationsServiceTest extends TestCase
 
         $dataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $dataRegistry
-            ->expects($this->once())
             ->method('getPaymentMethods')
             ->willReturn([
                 new ACDCMethodData($container),

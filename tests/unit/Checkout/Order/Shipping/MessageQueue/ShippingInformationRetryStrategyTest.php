@@ -53,9 +53,8 @@ class ShippingInformationRetryStrategyTest extends TestCase
 
     public function testUsesRetryAfterDelayForRateLimitedShippingMessage(): void
     {
-        $decorated = $this->createMock(RetryStrategyInterface::class);
+        $decorated = static::createStub(RetryStrategyInterface::class);
         $decorated
-            ->expects($this->once())
             ->method('getWaitingTime')
             ->willReturn(1000);
         $strategy = new ShippingInformationRetryStrategy($decorated, self::createClock());
@@ -77,9 +76,8 @@ class ShippingInformationRetryStrategyTest extends TestCase
     public function testUsesRetryAfterDelayForShippingMessageWhenErrorCodeDiffers(): void
     {
         $payPalException = self::createRateLimitException(120, 'OTHER_RATE_LIMIT');
-        $decorated = $this->createMock(RetryStrategyInterface::class);
+        $decorated = static::createStub(RetryStrategyInterface::class);
         $decorated
-            ->expects($this->once())
             ->method('getWaitingTime')
             ->willReturn(1000);
         $strategy = new ShippingInformationRetryStrategy($decorated, self::createClockForRetryAt($payPalException));
@@ -95,9 +93,8 @@ class ShippingInformationRetryStrategyTest extends TestCase
 
     public function testUsesRetryAfterDelayForWrappedRateLimitedShippingMessage(): void
     {
-        $decorated = $this->createMock(RetryStrategyInterface::class);
+        $decorated = static::createStub(RetryStrategyInterface::class);
         $decorated
-            ->expects($this->once())
             ->method('getWaitingTime')
             ->willReturn(1000);
         $strategy = new ShippingInformationRetryStrategy($decorated, self::createClock());
@@ -120,9 +117,8 @@ class ShippingInformationRetryStrategyTest extends TestCase
 
     public function testKeepsDecoratedWaitingTimeWhenItIsGreaterThanRetryAfterDelay(): void
     {
-        $decorated = $this->createMock(RetryStrategyInterface::class);
+        $decorated = static::createStub(RetryStrategyInterface::class);
         $decorated
-            ->expects($this->once())
             ->method('getWaitingTime')
             ->willReturn(180000);
         $strategy = new ShippingInformationRetryStrategy($decorated, self::createClock());

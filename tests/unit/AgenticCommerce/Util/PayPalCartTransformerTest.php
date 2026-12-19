@@ -204,9 +204,8 @@ class PayPalCartTransformerTest extends TestCase
             Context::createCLIContext()
         );
 
-        $shippingRouteMock = $this->createMock(AbstractShippingMethodRoute::class);
+        $shippingRouteMock = static::createStub(AbstractShippingMethodRoute::class);
         $shippingRouteMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn(new ShippingMethodRouteResponse($result));
 

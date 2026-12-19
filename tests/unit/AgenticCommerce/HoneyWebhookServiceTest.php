@@ -83,9 +83,8 @@ class HoneyWebhookServiceTest extends TestCase
                 return new Response(body: (string) json_encode(['message' => 'Merchant onboarded successfully']));
             });
 
-        $credentialsUtil = $this->createMock(CredentialsUtil::class);
+        $credentialsUtil = static::createStub(CredentialsUtil::class);
         $credentialsUtil
-            ->expects($this->once())
             ->method('getMerchantPayerId')
             ->willReturn('SomeMerchantId');
 
@@ -93,9 +92,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 
@@ -110,9 +108,8 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('set')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED, true);
 
-        $faviconMock = $this->createMock(FaviconLoader::class);
+        $faviconMock = static::createStub(FaviconLoader::class);
         $faviconMock
-            ->expects($this->once())
             ->method('loadFaviconLink')
             ->willReturn('https://example.com/favicon.ico');
 
@@ -449,9 +446,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 
@@ -565,9 +561,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 

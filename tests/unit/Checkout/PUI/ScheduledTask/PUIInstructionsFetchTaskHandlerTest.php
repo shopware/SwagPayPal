@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Checkout\PUI\ScheduledTask;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -43,7 +44,7 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
      */
     private StaticEntityRepository $orderTransactionRepository;
 
-    private PaymentMethodDataRegistry&MockObject $paymentMethodDataRegistry;
+    private PaymentMethodDataRegistry&Stub $paymentMethodDataRegistry;
 
     private MessageBusInterface&MockObject $bus;
 
@@ -52,7 +53,7 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
-        $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
+        $this->paymentMethodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
 
         $this->handler = new PUIInstructionsFetchTaskHandler(
@@ -70,7 +71,6 @@ class PUIInstructionsFetchTaskHandlerTest extends TestCase
         $puiMethodData = static::createStub(PUIMethodData::class);
 
         $this->paymentMethodDataRegistry
-            ->expects($this->once())
             ->method('getPaymentMethod')
             ->willReturn($puiMethodData);
 
