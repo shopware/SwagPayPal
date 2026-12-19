@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Shipping\Tracker\Item;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Shipping\Tracker\ItemCollection;
 use Shopware\PayPalSDK\Struct\V2\Order\Tracker;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
@@ -36,6 +37,7 @@ class ShippingInformationMessageHandler
         private readonly EntityRepository $orderDeliveryRepository,
         private readonly OrderResource $orderResource,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -48,6 +50,17 @@ class ShippingInformationMessageHandler
 
         /** @var OrderDeliveryEntity|null $orderDelivery */
         $orderDelivery = $this->orderDeliveryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
+        $order = $orderDelivery?->getOrder();
+        if ($order === null) {
+            return;
+        }
+
+        // the tracking codes of a test order go to the sandbox
+        $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery));
+    }
+
+    private function sendTrackingCodes(?OrderDeliveryEntity $orderDelivery): void
+    {
         $orderTransaction = $orderDelivery?->getOrder()?->getTransactions()?->last();
         $orderLineItems = $orderDelivery?->getOrder()?->getLineItems() ?? new OrderLineItemCollection();
         $salesChannelId = $orderDelivery?->getOrder()?->getSalesChannelId();

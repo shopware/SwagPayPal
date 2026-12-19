@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\SalesChannel\ShippingCostRoute;
 use Shopware\Core\Checkout\Shipping\SalesChannel\ShippingMethodRoute;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Administration\PayPalOrdersController;
 use Swag\PayPal\OrdersApi\Administration\Service\CaptureRefundCreator;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
@@ -62,6 +63,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentStatusUtilV2::class),
             service(CaptureRefundCreator::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
