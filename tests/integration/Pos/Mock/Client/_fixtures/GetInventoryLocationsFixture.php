@@ -5,10 +5,10 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Mock\Client\_fixtures;
+namespace Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures;
 
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 
 /**
  * @internal

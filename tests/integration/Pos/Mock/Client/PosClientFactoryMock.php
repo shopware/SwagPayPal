@@ -15,7 +15,6 @@ use Swag\PayPal\Pos\Client\PosClient;
 use Swag\PayPal\Pos\Client\PosClientFactory;
 use Swag\PayPal\Pos\Resource\TokenResource;
 use Swag\PayPal\Test\Integration\Mock\CacheMock;
-use Swag\PayPal\Test\Pos\Mock\Client\TokenClientFactoryMock;
 use Symfony\Component\Clock\NativeClock;
 
 /**

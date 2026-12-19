@@ -14,6 +14,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
 use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
 use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
@@ -23,7 +24,6 @@ use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
@@ -38,7 +38,7 @@ use Symfony\Component\Clock\NativeClock;
 #[CoversClass(ProductTask::class)]
 class RunTaskTest extends TestCase
 {
-    private MessageBusMock $messageBus;
+    private CollectingMessageBus $messageBus;
 
     private MockObject $runService;
 
@@ -49,7 +49,7 @@ class RunTaskTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->messageBus = new MessageBusMock();
+        $this->messageBus = new CollectingMessageBus();
         $this->runService = $this->createMock(RunService::class);
 
         $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
@@ -134,7 +134,7 @@ class RunTaskTest extends TestCase
 
         $task->execute($salesChannel, $context);
 
-        $envelope = \current($this->messageBus->getEnvelopes());
+        $envelope = \current($this->messageBus->getMessages());
         static::assertNotFalse($envelope);
         $message = $envelope->getMessage();
         static::assertInstanceOf(SyncManagerMessage::class, $message);

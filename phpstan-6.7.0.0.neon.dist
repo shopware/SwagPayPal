@@ -36,7 +36,7 @@ parameters:
             - tests/unit/AgenticCommerce/SalesChannel/CheckoutRouteTest.php
 
         - identifier: symplify.noDynamicName
-          path: tests/Pos/Mock/MessageBusMock.php
+          path: tests/integration/Pos/Mock/MessageBusMock.php
 
         - identifier: symplify.noDynamicName
           paths:

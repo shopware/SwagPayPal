@@ -54,12 +54,12 @@ use Swag\PayPal\Pos\Setting\Struct\ProductCount;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Mock\CacheMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductCountFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetProductCountFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\TokenClientFactoryMock;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\TokenClientFactoryMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 

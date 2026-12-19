@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Pos\Mock\Client;
+namespace Swag\PayPal\Test\Integration\Pos\Mock\Client;
 
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
@@ -19,20 +19,20 @@ use Psr\Http\Message\UriInterface;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Common\PosStruct;
 use Swag\PayPal\Pos\Api\PosRequestUri;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateProductFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateTokenResponseFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\FetchInformationResponseFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetInventoryFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetInventoryLocationsFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetProductCountFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetProductsFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\UpdateProductFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookRegisterFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUnregisterFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\CreateProductFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\CreateTokenResponseFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\FetchInformationResponseFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryLocationsFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductCountFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductsFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\UpdateProductFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\WebhookRegisterFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\WebhookUnregisterFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 

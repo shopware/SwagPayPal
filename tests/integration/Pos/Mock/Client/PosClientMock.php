@@ -12,7 +12,6 @@ use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Authentication\OAuthCredentials;
 use Swag\PayPal\Pos\Client\PosClient;
 use Swag\PayPal\Pos\Resource\TokenResource;
-use Swag\PayPal\Test\Pos\Mock\Client\GuzzleClientMock;
 
 /**
  * @internal
