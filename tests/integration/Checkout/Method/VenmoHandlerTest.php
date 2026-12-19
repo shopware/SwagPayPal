@@ -48,7 +48,6 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -237,7 +236,7 @@ Subscription not found', '/') . '\z/');
                     new PurchaseUnitProvider(
                         new AmountProvider(new PriceFormatter()),
                         new AddressProvider(),
-                        new CustomIdProviderMock(),
+                        $this->createCustomIdProvider(),
                         $systemConfig
                     ),
                     new ItemListProvider(

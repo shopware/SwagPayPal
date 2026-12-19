@@ -17,8 +17,10 @@ use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\PluginCollection;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Patch as PatchV2;
@@ -32,6 +34,7 @@ use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
@@ -46,7 +49,6 @@ use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
 use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderAuthorization;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderDenied;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
@@ -254,6 +256,14 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
      */
     abstract protected function getPaymentHandlerClassName(): string;
 
+    protected function createCustomIdProvider(): CustomIdProvider
+    {
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection()]);
+
+        return new CustomIdProvider($pluginRepository, 'shopwareVersion');
+    }
+
     protected function createPaymentHandler(array $settings = [], ?OrderResource $orderResource = null): AbstractPaymentMethodHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
@@ -278,7 +288,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                     new PurchaseUnitProvider(
                         new AmountProvider(new PriceFormatter()),
                         new AddressProvider(),
-                        new CustomIdProviderMock(),
+                        $this->createCustomIdProvider(),
                         $systemConfig
                     ),
                     new ItemListProvider(
