@@ -55,28 +55,22 @@ class FundingSubscriber implements EventSubscriberInterface
      */
     public function addFundingAvailabilityDataToFooter(FooterPageletLoadedEvent $event): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
-            $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
-            if ($data === null) {
-                return;
-            }
+        $data = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getFundingEligiblityData($event->getSalesChannelContext()));
+        if ($data === null) {
+            return;
+        }
 
-            $event->getPagelet()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
-        });
+        $event->getPagelet()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
     }
 
     public function addFundingAvailabilityDataToPage(GenericPageLoadedEvent $event): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
-            $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
-            if ($data === null) {
-                return;
-            }
+        $data = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getFundingEligiblityData($event->getSalesChannelContext()));
+        if ($data === null) {
+            return;
+        }
 
-            $event->getPage()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
-        });
+        $event->getPage()->addExtension(self::FUNDING_ELIGIBILITY_EXTENSION, $data);
     }
 
     public function removeFundingAvailabilityDataFromPage(CheckoutConfirmPageLoadedEvent|CheckoutRegisterPageLoadedEvent|AccountEditOrderPageLoadedEvent $event): void

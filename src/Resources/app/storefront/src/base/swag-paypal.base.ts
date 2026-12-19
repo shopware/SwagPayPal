@@ -108,7 +108,7 @@ export default abstract class SwagPaypalBase extends Plugin {
 
     protected async setupFlow(): Promise<void> {
         try {
-            if (!await this.applyScriptConfig()) {
+            if (!await TestSessionHelper.applyScriptConfig(this.options)) {
                 return;
             }
 
@@ -118,28 +118,6 @@ export default abstract class SwagPaypalBase extends Plugin {
         } catch (error) {
             await this.handleError(PayPalPluginError.setupFlow(PayPalPluginError.CODE_GENERIC, error));
         }
-    }
-
-    /**
-     * Applies the values of a test session, as cacheable pages carry those of the configured environment.
-     * Resolves to false if PayPal is not available in the test session.
-     */
-    protected async applyScriptConfig(): Promise<boolean> {
-        const config = await TestSessionHelper.loadScriptConfig(this.options.scriptConfigUrl);
-        if (config === null) {
-            return true;
-        }
-
-        if (!config.available) {
-            return false;
-        }
-
-        this.options.clientId = config.clientId;
-        this.options.merchantPayerId = config.merchantPayerId;
-        this.options.environment = config.environment;
-        this.options.partnerAttributionId = config.partnerAttributionId;
-
-        return true;
     }
 
     /**

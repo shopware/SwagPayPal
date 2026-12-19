@@ -43,28 +43,29 @@ class VaultSubscriber implements EventSubscriberInterface
 
     public function addVaultData(PageLoadedEvent $event): void
     {
-        $addVaultData = function () use ($event): void {
-            try {
-                $this->settingsValidationService->validate($event->getSalesChannelContext()->getSalesChannelId());
-            } catch (PayPalSettingsInvalidException) {
-                return;
-            }
-
-            $data = $this->vaultDataService->buildData($event->getSalesChannelContext());
-            if ($data === null) {
-                return;
-            }
-
-            $event->getPage()->addExtension(self::VAULT_EXTENSION, $data);
-        };
-
         // the saved payment methods are live ones: an existing order decides itself, other pages a test session
         if ($event instanceof AccountEditOrderPageLoadedEvent) {
-            $this->testModeScope->runForOrder($event->getPage()->getOrder(), $addVaultData);
+            $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addVaultDataToPage($event));
 
             return;
         }
 
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), $addVaultData);
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->addVaultDataToPage($event));
+    }
+
+    private function addVaultDataToPage(PageLoadedEvent $event): void
+    {
+        try {
+            $this->settingsValidationService->validate($event->getSalesChannelContext()->getSalesChannelId());
+        } catch (PayPalSettingsInvalidException) {
+            return;
+        }
+
+        $data = $this->vaultDataService->buildData($event->getSalesChannelContext());
+        if ($data === null) {
+            return;
+        }
+
+        $event->getPage()->addExtension(self::VAULT_EXTENSION, $data);
     }
 }

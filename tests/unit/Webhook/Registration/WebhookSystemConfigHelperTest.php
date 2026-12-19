@@ -14,6 +14,8 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigEntity;
@@ -77,6 +79,8 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private SystemConfigCollection $ownWebhooks;
 
+    private SystemConfigCollection $ownSandboxWebhooks;
+
     /**
      * @var list<?string>
      */
@@ -90,7 +94,14 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->testModeScope->method('supportsTestOrders')->willReturnCallback(fn (): bool => $this->supportsTestOrders);
 
         $this->ownWebhooks = new SystemConfigCollection();
-        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks]);
+        $this->ownSandboxWebhooks = new SystemConfigCollection();
+        $searchOwnWebhooks = function (Criteria $criteria): SystemConfigCollection {
+            $keyFilter = $criteria->getFilters()[0];
+            static::assertInstanceOf(EqualsFilter::class, $keyFilter);
+
+            return $keyFilter->getValue() === Settings::WEBHOOK_ID_SANDBOX ? $this->ownSandboxWebhooks : $this->ownWebhooks;
+        };
+        $this->systemConfigRepository = new StaticEntityRepository([$searchOwnWebhooks, $searchOwnWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
             new NullLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
@@ -459,6 +470,23 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         $this->webhookService->expects($this->never())->method('deregisterWebhook');
         $this->recordRegistrations();
+
+        static::assertSame([], $this->helper->checkWebhookAfter([null]));
+        static::assertSame([null, 'sc-moved'], $this->registered);
+    }
+
+    public function testChecksTheSalesChannelsWithAnOwnSandboxWebhookWhenTheRootIsProcessed(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret']);
+        $this->systemConfigService->setMultiple([Settings::CLIENT_ID_SANDBOX => 'own-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'own-sandbox-client-secret'], 'sc-moved');
+        $this->ownSandboxWebhooks = new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID_SANDBOX, 'own-sandbox-id', 'sc-moved'),
+        ]);
+        $this->sandboxWebhookService->method('registerWebhook')->willReturnCallback(function (?string $salesChannelId): string {
+            $this->registered[] = $salesChannelId;
+
+            return 'registered';
+        });
 
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
         static::assertSame([null, 'sc-moved'], $this->registered);

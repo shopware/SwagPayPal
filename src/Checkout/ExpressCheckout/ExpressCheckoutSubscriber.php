@@ -109,75 +109,63 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
      */
     public function addExpressCheckoutDataToPage(PageLoadedEvent $event): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
-            $addProductToCart = $event instanceof ProductPageLoadedEvent
-                || $event instanceof NavigationPageLoadedEvent
-                || $event instanceof SearchPageLoadedEvent;
+        $addProductToCart = $event instanceof ProductPageLoadedEvent
+            || $event instanceof NavigationPageLoadedEvent
+            || $event instanceof SearchPageLoadedEvent;
 
-            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData(
-                $event,
-                $addProductToCart
-            );
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event, $addProductToCart));
 
-            if ($expressCheckoutButtonData === null) {
-                return;
-            }
+        if ($expressCheckoutButtonData === null) {
+            return;
+        }
 
-            if ($event instanceof ProductPageLoadedEvent
-                && $this->excludedProductValidator->isProductExcluded($event->getPage()->getProduct(), $event->getSalesChannelContext())) {
-                return;
-            }
+        if ($event instanceof ProductPageLoadedEvent
+            && $this->excludedProductValidator->isProductExcluded($event->getPage()->getProduct(), $event->getSalesChannelContext())) {
+            return;
+        }
 
-            if (!$addProductToCart
-                && $this->excludedProductValidator->cartContainsExcludedProduct($event->getPage()->getCart(), $event->getSalesChannelContext())) {
-                return;
-            }
+        if (!$addProductToCart
+            && $this->excludedProductValidator->cartContainsExcludedProduct($event->getPage()->getCart(), $event->getSalesChannelContext())) {
+            return;
+        }
 
-            $event->getPage()->addExtension(
-                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-                $expressCheckoutButtonData
-            );
-        });
+        $event->getPage()->addExtension(
+            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+            $expressCheckoutButtonData
+        );
     }
 
     public function addExpressCheckoutDataToPagelet(PageletLoadedEvent $event): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
-            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event, true);
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event, true));
 
-            if ($expressCheckoutButtonData === null) {
-                return;
-            }
+        if ($expressCheckoutButtonData === null) {
+            return;
+        }
 
-            if ($event instanceof QuickviewPageletLoadedEvent
-                && $this->excludedProductValidator->isProductExcluded($event->getPagelet()->getProduct(), $event->getSalesChannelContext())) {
-                return;
-            }
+        if ($event instanceof QuickviewPageletLoadedEvent
+            && $this->excludedProductValidator->isProductExcluded($event->getPagelet()->getProduct(), $event->getSalesChannelContext())) {
+            return;
+        }
 
-            $event->getPagelet()->addExtension(
-                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-                $expressCheckoutButtonData
-            );
-        });
+        $event->getPagelet()->addExtension(
+            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+            $expressCheckoutButtonData
+        );
     }
 
     public function addExpressCheckoutDataToBuyBoxSwitch(SwitchBuyBoxVariantEvent $event): void
     {
-        // cacheable output uses the configured environment, see TestModeScope::runForPage()
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), function () use ($event): void {
-            $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event);
+        $expressCheckoutButtonData = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getExpressCheckoutButtonData($event));
 
-            if ($expressCheckoutButtonData === null) {
-                return;
-            }
+        if ($expressCheckoutButtonData === null) {
+            return;
+        }
 
-            $event->getProduct()->addExtension(
-                self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
-                $expressCheckoutButtonData
-            );
-        });
+        $event->getProduct()->addExtension(
+            self::PAYPAL_EXPRESS_CHECKOUT_BUTTON_DATA_EXTENSION_ID,
+            $expressCheckoutButtonData
+        );
     }
 
     /**
@@ -185,7 +173,9 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
      */
     public function addExcludedProductsToSearchResult(SalesChannelEntitySearchResultLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext(), $event::class)) {
+        // not the credentials: a test session can show the sandbox buttons in a shop without live credentials
+        if (!$this->paymentMethodUtil->isPaymentMethodActive($event->getSalesChannelContext(), [PayPalMethodData::class])
+            || !$this->expressOptionForEventEnabled($event->getSalesChannelContext()->getSalesChannelId(), $event::class)) {
             return;
         }
 

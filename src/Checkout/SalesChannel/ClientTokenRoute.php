@@ -62,10 +62,8 @@ class ClientTokenRoute extends AbstractClientTokenRoute
     #[Route(path: '/store-api/paypal/client-token', name: 'store-api.paypal.client-token', methods: ['POST'], defaults: ['_loginRequired' => false])]
     public function getClientToken(Request $request, SalesChannelContext $salesChannelContext): Response
     {
-        $getClientToken = fn (): string => $this->tokenResource->getClientToken($salesChannelContext)->getAccessToken();
         $order = $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $salesChannelContext);
-
-        $clientToken = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, $getClientToken);
+        $clientToken = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, fn () => $this->tokenResource->getClientToken($salesChannelContext)->getAccessToken());
 
         return new TokenResponse($clientToken);
     }

@@ -20,7 +20,6 @@ use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookSignatureFixture;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
@@ -46,41 +45,23 @@ class WebhookControllerEnvironmentTest extends TestCase
 
     private ?WebhookEnvironment $environment = null;
 
-    public function testEventOfTheSandboxWebhookOfALiveSalesChannel(): void
+    #[DataProvider('environmentProvider')]
+    public function testEventGetsTheEnvironmentOfItsWebhook(string $tokenKey, ?string $salesChannelId, string $webhookId, bool $sandbox, WebhookEnvironment $expected): void
     {
-        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sales-channel-id', self::SANDBOX_WEBHOOK_ID);
+        $response = $this->executeWebhook($tokenKey, $salesChannelId, $webhookId, $sandbox);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-
-        $environment = $this->environment;
-        static::assertNotNull($environment);
-        static::assertTrue($environment->isSandbox());
-        static::assertTrue($environment->accepts(TestOrderFactory::createOrder()));
-        static::assertFalse($environment->accepts(TestOrderFactory::createOrder(false)));
+        static::assertEquals($expected, $this->environment);
     }
 
-    public function testEventOfTheWebhookOfASandboxSalesChannel(): void
+    /**
+     * @return iterable<string, array{string, ?string, string, bool, WebhookEnvironment}>
+     */
+    public static function environmentProvider(): iterable
     {
-        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, 'sales-channel-id', self::WEBHOOK_ID, sandbox: true);
-
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-
-        $environment = $this->environment;
-        static::assertNotNull($environment);
-        static::assertTrue($environment->isSandbox());
-        static::assertTrue($environment->accepts(TestOrderFactory::createOrder(false)));
-    }
-
-    public function testEventOfTheWebhookOfALiveSalesChannel(): void
-    {
-        $response = $this->executeWebhook(Settings::WEBHOOK_EXECUTE_TOKEN, null, self::WEBHOOK_ID);
-
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-
-        $environment = $this->environment;
-        static::assertNotNull($environment);
-        static::assertFalse($environment->isSandbox());
-        static::assertFalse($environment->accepts(TestOrderFactory::createOrder()));
+        yield 'sandbox webhook of a live sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sales-channel-id', self::SANDBOX_WEBHOOK_ID, false, new WebhookEnvironment(true, true)];
+        yield 'webhook of a sandbox sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN, 'sales-channel-id', self::WEBHOOK_ID, true, new WebhookEnvironment(true, false)];
+        yield 'webhook of a live sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN, null, self::WEBHOOK_ID, false, new WebhookEnvironment(false, false)];
     }
 
     #[DataProvider('foreignSignatureProvider')]
