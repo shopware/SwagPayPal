@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
+namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory\_fixtures;
 
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -23,10 +23,18 @@ use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
  * @internal
  */
 #[Package('checkout')]
-trait UpdaterTrait
+final class InventoryFixture
 {
-    use InventoryTrait;
+    public const LOCATIONS = [
+        'STORE' => 'storeUuid',
+        'BIN' => 'binUuid',
+        'SUPPLIER' => 'supplierUuid',
+        'SOLD' => 'soldUuid',
+    ];
 
+    /**
+     * @return list<array{int, int, int}>
+     */
     public static function dataProviderInventoryUpdate(): array
     {
         return [
@@ -37,7 +45,30 @@ trait UpdaterTrait
         ];
     }
 
-    private function getParentProduct(): SalesChannelProductEntity
+    public static function getVariantProduct(): SalesChannelProductEntity
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId('4191c1b4c6af4f5782a7604aa9ae3222');
+        $product->setVersionId('7c1da595-2b4c-4c25-afa7-8dcf5d3adca0');
+        $product->setParentId('3f5fa7e700714b2082e6c63ab14206da');
+        $product->setStock(1);
+        $product->setAvailableStock(1);
+
+        return $product;
+    }
+
+    public static function getSingleProduct(): SalesChannelProductEntity
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId('1846c887e4174fde9009d9d7d6eae238');
+        $product->setVersionId('7c1da595-2b4c-4c25-afa7-8dcf5d3adca0');
+        $product->setStock(3);
+        $product->setAvailableStock(2);
+
+        return $product;
+    }
+
+    public static function getParentProduct(): SalesChannelProductEntity
     {
         $product = new SalesChannelProductEntity();
         $product->setId('4191c1b4c6af4f5782a7604aa9ae3222');
@@ -49,7 +80,7 @@ trait UpdaterTrait
         return $product;
     }
 
-    private function createInventoryContext(SalesChannelProductEntity $product, int $localStock, int $posStock): InventoryContext
+    public static function createInventoryContext(SalesChannelProductEntity $product, int $localStock, int $posStock): InventoryContext
     {
         $localInventory = new PosSalesChannelInventoryEntity();
         $localInventory->setSalesChannelId(TestDefaults::SALES_CHANNEL);
@@ -74,10 +105,10 @@ trait UpdaterTrait
         $status->addVariant($variant);
 
         $context = new InventoryContext(
-            $this->locations['STORE'],
-            $this->locations['SUPPLIER'],
-            $this->locations['BIN'],
-            $this->locations['SOLD'],
+            self::LOCATIONS['STORE'],
+            self::LOCATIONS['SUPPLIER'],
+            self::LOCATIONS['BIN'],
+            self::LOCATIONS['SOLD'],
             $status,
         );
         $context->setSalesChannel(PosSalesChannelFactory::create());

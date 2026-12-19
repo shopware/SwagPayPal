@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -25,8 +26,6 @@ use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\SPBCheckoutDataService;
-use Swag\PayPal\Test\Helper\CartTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
@@ -41,9 +40,6 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(SPBCheckoutDataService::class)]
 class SPBCheckoutDataServiceTest extends TestCase
 {
-    use CartTrait;
-    use ServicesTrait;
-
     protected SPBCheckoutDataService $checkoutDataService;
 
     protected SystemConfigServiceMock $systemConfigService;
@@ -54,7 +50,7 @@ class SPBCheckoutDataServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->systemConfigService = $this->createSystemConfigServiceMock([
+        $this->systemConfigService = new SystemConfigServiceMock([
             Settings::VAULTING_ENABLED_WALLET => false,
         ]);
 
@@ -99,7 +95,7 @@ class SPBCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertSame($expected, $data?->getUserIdToken());
@@ -111,7 +107,7 @@ class SPBCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertFalse($data?->getAppSwitchEnabled());
@@ -119,7 +115,7 @@ class SPBCheckoutDataServiceTest extends TestCase
         $this->systemConfigService->set(Settings::SPB_APP_SWITCH_ENABLED, true);
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertTrue($data?->getAppSwitchEnabled());

@@ -21,7 +21,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\_fixtures\OrderFixture;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -31,8 +31,6 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(PayPalOrderBuilder::class)]
 class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
 {
-    use VaultableOrderBuildTrait;
-
     public function testGetOrderFromCartAddsAppSwitchContext(): void
     {
         $this->systemConfig->set(Settings::SPB_APP_SWITCH_ENABLED, true);
@@ -89,12 +87,12 @@ class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
     public function testGetOrderAddsAppSwitchContext(): void
     {
         $this->systemConfig->set(Settings::SPB_APP_SWITCH_ENABLED, true);
-        $orderTransaction = $this->createOrderTransaction();
+        $orderTransaction = OrderFixture::createOrderTransaction();
 
         $order = $this->getBuilder()->getOrder(
             new PaymentTransactionStruct($orderTransaction->getId()),
             $orderTransaction,
-            $this->createOrder(),
+            OrderFixture::createOrder(),
             Context::createDefaultContext(),
             new Request([], [
                 'product' => 'spb',
@@ -132,14 +130,14 @@ class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
             ->expects($this->once())
             ->method('requestVaulting');
 
-        $orderTransaction = $this->createOrderTransaction();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $confirmationRequest = new Request([], [VaultTokenService::REQUEST_CREATE_VAULT => true]);
         $confirmationRequest->attributes->set(AbstractOrderBuilder::PRELIMINARY_ATTRIBUTE, true);
 
         $order = $this->getBuilder()->getOrder(
             new PaymentTransactionStruct($orderTransaction->getId(), 'https://example.test/payment/finalize-transaction?_sw_payment_token=token'),
             $orderTransaction,
-            $this->createOrder(),
+            OrderFixture::createOrder(),
             Context::createDefaultContext(),
             $confirmationRequest,
         );
@@ -157,14 +155,14 @@ class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
         // the confirmation must stay an interactive consent, so the token is never even looked up
         $this->vaultTokenService->expects($this->never())->method('getTokenForPayment');
 
-        $orderTransaction = $this->createOrderTransaction();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $confirmationRequest = new Request();
         $confirmationRequest->attributes->set(AbstractOrderBuilder::PRELIMINARY_ATTRIBUTE, true);
 
         $order = $this->getBuilder()->getOrder(
             new PaymentTransactionStruct($orderTransaction->getId(), 'https://example.test/payment/finalize-transaction?_sw_payment_token=token'),
             $orderTransaction,
-            $this->createOrder(),
+            OrderFixture::createOrder(),
             Context::createDefaultContext(),
             $confirmationRequest,
         );
@@ -199,11 +197,11 @@ class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
 
     public function testGetOrderUsesRequestReturnUrls(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $order = $this->getBuilder()->getOrder(
             new PaymentTransactionStruct($orderTransaction->getId()),
             $orderTransaction,
-            $this->createOrder(),
+            OrderFixture::createOrder(),
             Context::createDefaultContext(),
             new Request([], [
                 CreateOrderRoute::RETURN_URL => 'https://example.test/paypal/restore-context/token',
@@ -220,8 +218,8 @@ class PayPalOrderBuilderTest extends AbstractOrderBuilderTestCase
 
     public function testGetOrderNoBillingAddress(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order->assign(['billingAddress' => null]);

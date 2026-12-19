@@ -44,11 +44,9 @@ use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
 use Swag\PayPal\Test\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\_fixtures\OrderFixture;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -61,14 +59,6 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(AbstractAPMOrderBuilder::class)]
 class APMOrderBuilderTest extends TestCase
 {
-    use PaymentTransactionTrait;
-    use ServicesTrait;
-
-    private const TEST_FIRST_NAME = 'FirstName';
-    private const TEST_LAST_NAME = 'LastName';
-    private const STATE_SHORT_CODE = 'NRW';
-    private const ADDRESS_LINE_1 = 'Test address line 1';
-
     /**
      * @param class-string<AbstractAPMOrderBuilder> $orderBuilderClass
      * @param class-string<AbstractAPMPaymentSource> $structClass
@@ -77,8 +67,8 @@ class APMOrderBuilderTest extends TestCase
     public function testGetOrder(string $orderBuilderClass, array $requestData, string $structClass, array $expectedStructData): void
     {
         $orderBuilder = $this->createOrderBuilder($orderBuilderClass);
-        $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order = $orderBuilder->getOrder(
@@ -92,11 +82,11 @@ class APMOrderBuilderTest extends TestCase
         static::assertSame(Order::PROCESSING_INSTRUCTION_COMPLETE_ON_APPROVAL, $order->getProcessingInstruction());
         $shipping = $order->getPurchaseUnits()->first()?->getShipping();
         static::assertSame(
-            \sprintf('%s %s', self::TEST_FIRST_NAME, self::TEST_LAST_NAME),
+            \sprintf('%s %s', OrderFixture::TEST_FIRST_NAME, OrderFixture::TEST_LAST_NAME),
             $shipping?->getName()->getFullName()
         );
-        static::assertSame(self::ADDRESS_LINE_1, $shipping->getAddress()->getAddressLine2());
-        static::assertSame(self::STATE_SHORT_CODE, $shipping->getAddress()->getAdminArea1());
+        static::assertSame(OrderFixture::ADDRESS_LINE_1, $shipping->getAddress()->getAddressLine2());
+        static::assertSame(OrderFixture::STATE_SHORT_CODE, $shipping->getAddress()->getAdminArea1());
         $paymentSource = $order->getPaymentSource();
         static::assertNotNull($paymentSource);
         $getter = 'get' . $this->getPropertyName($structClass);
@@ -119,8 +109,8 @@ class APMOrderBuilderTest extends TestCase
     public function testGetOrderNoBillingAddress(string $orderBuilderClass, array $requestData, string $_structClass, array $_expectedStructData): void
     {
         $orderBuilder = $this->createOrderBuilder($orderBuilderClass);
-        $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order->assign(['billingAddress' => null]);
@@ -143,8 +133,8 @@ class APMOrderBuilderTest extends TestCase
     public function testGetOrderNoShippingAddress(string $orderBuilderClass, array $requestData, string $structClass, array $_expectedStructData): void
     {
         $orderBuilder = $this->createOrderBuilder($orderBuilderClass);
-        $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
         $order->getDeliveries()?->clear();
 
@@ -174,8 +164,8 @@ class APMOrderBuilderTest extends TestCase
     public function testGetOrderUsesRequestReturnUrls(string $orderBuilderClass, array $_requestData, string $structClass, array $_expectedStructData): void
     {
         $orderBuilder = $this->createOrderBuilder($orderBuilderClass);
-        $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order = $orderBuilder->getOrder(
@@ -210,8 +200,8 @@ class APMOrderBuilderTest extends TestCase
     #[DataProvider('dataProviderAPM')]
     public function testGetOrderPrefix(string $orderBuilderClass, array $requestData, string $_structClass, array $_expectedStructData): void
     {
-        $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $settings = SystemConfigServiceMock::createWithoutCredentials();
@@ -252,7 +242,7 @@ class APMOrderBuilderTest extends TestCase
      */
     private function createOrderBuilder(string $orderBuilderClass, ?SystemConfigService $systemConfig = null): AbstractAPMOrderBuilder
     {
-        $systemConfig = $systemConfig ?? $this->createDefaultSystemConfig();
+        $systemConfig = $systemConfig ?? SystemConfigServiceMock::createWithCredentials();
 
         $priceFormatter = new PriceFormatter();
         $amountProvider = new AmountProvider($priceFormatter);

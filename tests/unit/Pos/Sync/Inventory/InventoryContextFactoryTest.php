@@ -25,6 +25,7 @@ use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryEntity;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Sync\Context\InventoryContextFactory;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
+use Swag\PayPal\Test\Unit\Pos\Sync\Inventory\_fixtures\InventoryFixture;
 
 /**
  * @internal
@@ -33,8 +34,6 @@ use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 #[CoversClass(InventoryContextFactory::class)]
 class InventoryContextFactoryTest extends TestCase
 {
-    use InventoryTrait;
-
     private InventoryContextFactory $inventoryContextFactory;
 
     /**
@@ -66,17 +65,17 @@ class InventoryContextFactoryTest extends TestCase
     {
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
 
-        static::assertSame($this->locations['STORE'], $inventoryContext->getStoreUuid());
-        static::assertSame($this->locations['BIN'], $inventoryContext->getBinUuid());
-        static::assertSame($this->locations['SUPPLIER'], $inventoryContext->getSupplierUuid());
-        static::assertSame($this->locations['SOLD'], $inventoryContext->getSoldUuid());
+        static::assertSame(InventoryFixture::LOCATIONS['STORE'], $inventoryContext->getStoreUuid());
+        static::assertSame(InventoryFixture::LOCATIONS['BIN'], $inventoryContext->getBinUuid());
+        static::assertSame(InventoryFixture::LOCATIONS['SUPPLIER'], $inventoryContext->getSupplierUuid());
+        static::assertSame(InventoryFixture::LOCATIONS['SOLD'], $inventoryContext->getSoldUuid());
     }
 
     public function testPosInventoryVariant(): void
     {
         $uuidConverter = new UuidConverter();
         $status = new Status();
-        $product = $this->getVariantProduct();
+        $product = InventoryFixture::getVariantProduct();
         $variant = new Variant();
         $variant->assign([
             'productUuid' => $uuidConverter->convertUuidToV1((string) $product->getParentId()),
@@ -97,7 +96,7 @@ class InventoryContextFactoryTest extends TestCase
     {
         $uuidConverter = new UuidConverter();
         $status = new Status();
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $variant = new Variant();
         $variant->assign([
             'productUuid' => $uuidConverter->convertUuidToV1($product->getId()),
@@ -118,7 +117,7 @@ class InventoryContextFactoryTest extends TestCase
     {
         $uuidConverter = new UuidConverter();
         $status = new Status();
-        $product = $this->getVariantProduct();
+        $product = InventoryFixture::getVariantProduct();
         $status->assign(['trackedProducts' => [], 'variants' => [
             [
                 'productUuid' => $uuidConverter->convertUuidToV1((string) $product->getParentId()),
@@ -136,8 +135,8 @@ class InventoryContextFactoryTest extends TestCase
 
     public function testLocalInventory(): void
     {
-        $singleProduct = $this->getSingleProduct();
-        $variantProduct = $this->getVariantProduct();
+        $singleProduct = InventoryFixture::getSingleProduct();
+        $variantProduct = InventoryFixture::getVariantProduct();
         $this->inventoryRepository->addSearch(new PosSalesChannelInventoryCollection([
             $this->createInventory($singleProduct, (int) $singleProduct->getAvailableStock()),
             $this->createInventory($variantProduct, (int) $variantProduct->getAvailableStock() + 2),
@@ -152,7 +151,7 @@ class InventoryContextFactoryTest extends TestCase
 
     public function testLocalInventoryEmpty(): void
     {
-        $singleProduct = $this->getSingleProduct();
+        $singleProduct = InventoryFixture::getSingleProduct();
 
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
 
@@ -161,7 +160,7 @@ class InventoryContextFactoryTest extends TestCase
 
     public function testLocalInventoryRefresh(): void
     {
-        $singleProduct = $this->getSingleProduct();
+        $singleProduct = InventoryFixture::getSingleProduct();
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
         static::assertNull($inventoryContext->getLocalInventory($singleProduct));
 
@@ -187,7 +186,7 @@ class InventoryContextFactoryTest extends TestCase
     private function getPosLocations(): array
     {
         $locations = [];
-        foreach ($this->locations as $name => $uuid) {
+        foreach (InventoryFixture::LOCATIONS as $name => $uuid) {
             $location = new Location();
             $location->assign([
                 'name' => $name,
