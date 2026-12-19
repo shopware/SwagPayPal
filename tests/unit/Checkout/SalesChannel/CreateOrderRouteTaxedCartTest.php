@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Checkout\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\AbstractCartPersister;
@@ -38,6 +39,7 @@ use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -112,20 +114,6 @@ class CreateOrderRouteTaxedCartTest extends TestCase
     public function testProductSelectsOrderBuilderAndPartnerAttribution(string $product, string $expectedBuilder, string $expectedAttributionId): void
     {
         $salesChannelContext = $this->createSalesChannelContextWithCustomer('customer-id');
-        $builders = [];
-        foreach (['paypal', 'acdc', 'applepay', 'googlepay', 'venmo'] as $name) {
-            $builders[$name] = $this->createMock(match ($name) {
-                'paypal' => PayPalOrderBuilder::class,
-                'acdc' => ACDCOrderBuilder::class,
-                'applepay' => ApplePayOrderBuilder::class,
-                'googlepay' => GooglePayOrderBuilder::class,
-                'venmo' => VenmoOrderBuilder::class,
-            });
-            $builders[$name]->expects($name === $expectedBuilder ? $this->once() : $this->never())
-                ->method('getOrderFromCart')
-                ->willReturn(new Order());
-        }
-
         $orderResource = $this->createMock(OrderResource::class);
         $orderResource->expects($this->once())
             ->method('create')
@@ -135,11 +123,11 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         $route = new CreateOrderRoute(
             $this->createTaxedCartService(new Cart($salesChannelContext->getToken()), $salesChannelContext),
             static::createStub(EntityRepository::class),
-            $builders['paypal'],
-            $builders['acdc'],
-            $builders['applepay'],
-            $builders['googlepay'],
-            $builders['venmo'],
+            $this->createOrderBuilder(PayPalOrderBuilder::class, $expectedBuilder === 'paypal'),
+            $this->createOrderBuilder(ACDCOrderBuilder::class, $expectedBuilder === 'acdc'),
+            $this->createOrderBuilder(ApplePayOrderBuilder::class, $expectedBuilder === 'applepay'),
+            $this->createOrderBuilder(GooglePayOrderBuilder::class, $expectedBuilder === 'googlepay'),
+            $this->createOrderBuilder(VenmoOrderBuilder::class, $expectedBuilder === 'venmo'),
             $orderResource,
             new NullLogger(),
             static::createStub(AbstractPaymentTransactionStructFactory::class),
@@ -270,5 +258,22 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
         );
+    }
+
+    /**
+     * @template T of AbstractOrderBuilder
+     *
+     * @param class-string<T> $class
+     *
+     * @return T&MockObject
+     */
+    private function createOrderBuilder(string $class, bool $isSelected): MockObject
+    {
+        $builder = $this->createMock($class);
+        $builder->expects($isSelected ? $this->once() : $this->never())
+            ->method('getOrderFromCart')
+            ->willReturn(new Order());
+
+        return $builder;
     }
 }
