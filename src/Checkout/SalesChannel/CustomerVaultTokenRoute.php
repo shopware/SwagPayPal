@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Checkout\SalesChannel;
 
 use OpenApi\Attributes as OA;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -103,29 +104,30 @@ class CustomerVaultTokenRoute
             throw CustomerException::customerNotLoggedIn();
         }
 
-        $getVaultToken = function () use ($context, $customer): TokenResponse {
-            $criteria = new Criteria();
-            $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
-            $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
-
-            // test mode never uses the live saved payment methods of the customer
-            /** @var VaultTokenEntity|null $vault */
-            $vault = $this->testModeScope->isActive() ? null : $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
-
-            $token = $this->tokenResource->getUserIdToken($context->getSalesChannelId(), $vault?->getTokenCustomer())->getIdToken();
-
-            if ($token === null) {
-                throw new MissingCustomerVaultTokenException($customer->getId());
-            }
-
-            return new TokenResponse($token);
-        };
-
         // paying a placed order again (its ID in the query) follows that order. Otherwise the scope a caller already
         // opened decides, else a test session.
         $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
         $order = $this->customerOrderLoader->load($orderId, $context);
 
-        return $this->testModeScope->runForOrderOrContext($order, $context, $getVaultToken);
+        return $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->fetchVaultToken($context, $customer));
+    }
+
+    private function fetchVaultToken(SalesChannelContext $context, CustomerEntity $customer): TokenResponse
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
+        $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
+
+        // test orders and test sessions never use the live saved payment methods of the customer
+        /** @var VaultTokenEntity|null $vault */
+        $vault = $this->testModeScope->isActive() ? null : $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
+
+        $token = $this->tokenResource->getUserIdToken($context->getSalesChannelId(), $vault?->getTokenCustomer())->getIdToken();
+
+        if ($token === null) {
+            throw new MissingCustomerVaultTokenException($customer->getId());
+        }
+
+        return new TokenResponse($token);
     }
 }

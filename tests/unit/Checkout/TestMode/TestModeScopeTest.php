@@ -38,7 +38,7 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         static::assertFalse($this->scope->isTestContext($context));
 
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         static::assertTrue($this->scope->isTestContext($context));
     }
 
@@ -99,14 +99,14 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->isActive()));
 
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
         static::assertTrue($this->scope->runForContext($context, fn () => $this->scope->isActive()));
     }
 
     public function testRunForContextKeepsAnOuterScope(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
 
         // e.g. the vault token route called for the page of a live order in a test session
         static::assertFalse($this->scope->runForOrder(
@@ -122,7 +122,7 @@ class TestModeScopeTest extends TestCase
     public function testRunForOrderIgnoresTheSession(): void
     {
         $context = Generator::generateSalesChannelContext();
-        $context->addState('test-mode');
+        $context->addState(TestModeScope::CONTEXT_STATE);
 
         $active = $this->scope->runForContext($context, fn () => $this->scope->runForOrder(
             TestOrderFactory::createOrder(false),

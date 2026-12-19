@@ -81,9 +81,9 @@ class ClientTokenRouteTest extends TestCase
         $orderRepository = new StaticEntityRepository([new OrderCollection()]);
         $route = $this->createRoute($orderRepository);
 
-        $route->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $this->createContext(testSession: false));
+        $route->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $this->createContext(testSession: true));
 
-        static::assertFalse($this->testModeOfToken);
+        static::assertTrue($this->testModeOfToken);
     }
 
     public function testInvalidOrderIdIsIgnored(): void
