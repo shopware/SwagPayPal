@@ -33,7 +33,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 #[Package('checkout')]
 #[CoversClass(ACDCOrderBuilder::class)]
-class ACDCOrderBuilderTest extends AbstractOrderBuilderTestCase
+class ACDCOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
 {
     public function testGetOrderUsesScaWhenRequiredByDefault(): void
     {

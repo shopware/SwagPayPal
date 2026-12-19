@@ -19,7 +19,7 @@ use Swag\PayPal\OrdersApi\Builder\VenmoOrderBuilder;
  */
 #[Package('checkout')]
 #[CoversClass(VenmoOrderBuilder::class)]
-class VenmoOrderBuilderTest extends AbstractOrderBuilderTestCase
+class VenmoOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
 {
     protected function getBuilder(): AbstractOrderBuilder
     {
