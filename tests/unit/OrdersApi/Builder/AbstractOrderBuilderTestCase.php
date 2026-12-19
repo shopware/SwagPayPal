@@ -45,11 +45,11 @@ use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Unit\Mock\CustomIdProviderMock;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\OrdersApi\Builder\_fixtures\OrderFixture;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -77,7 +77,7 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
     {
         $priceFormatter = new PriceFormatter();
         $amountProvider = new AmountProvider($priceFormatter);
-        $customIdProvider = new CustomIdProviderMock();
+        $customIdProvider = static::createStub(CustomIdProvider::class);
 
         $addressProvider = new AddressProvider();
         $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
