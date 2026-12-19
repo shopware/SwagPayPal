@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Integration\Checkout\TestMode;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -25,12 +26,12 @@ class TestModeScopeWiringTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testTheCredentialsShareTheScope(): void
+    public function testTheCredentialsAndTheHandlersShareTheScope(): void
     {
         $container = static::getContainer();
         $scope = $container->get(TestModeScope::class);
 
-        foreach ([CredentialsUtil::class, SettingsValidationService::class, ApiContextFactoryInterface::class] as $serviceId) {
+        foreach ([CredentialsUtil::class, SettingsValidationService::class, ApiContextFactoryInterface::class, PayPalPaymentHandler::class] as $serviceId) {
             static::assertSame($scope, $this->getScope($container->get($serviceId)), $serviceId);
         }
     }

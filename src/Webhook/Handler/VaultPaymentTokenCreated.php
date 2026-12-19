@@ -8,7 +8,9 @@
 namespace Swag\PayPal\Webhook\Handler;
 
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -22,6 +24,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\Vault;
 use Shopware\PayPalSDK\Struct\V3\PaymentToken;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Webhook\Exception\WebhookException;
@@ -41,6 +44,7 @@ class VaultPaymentTokenCreated extends AbstractWebhookHandler
         private readonly VaultTokenService $vaultTokenService,
         private readonly AbstractPaymentTransactionStructFactory $paymentTransactionStructFactory,
         private readonly OrderResource $orderResource,
+        private readonly TestModeScope $testModeScope,
     ) {
         parent::__construct($orderTransactionRepository, $orderTransactionStateHandler);
     }
@@ -79,6 +83,12 @@ class VaultPaymentTokenCreated extends AbstractWebhookHandler
             return;
         }
 
+        // the vault token of a test order is a sandbox token, kept away from the customer's live ones
+        $this->testModeScope->runForOrder($order, fn () => $this->saveVaultToken($orderTransaction, $order, $orderId, $resource, $customerId, $context));
+    }
+
+    private function saveVaultToken(OrderTransactionEntity $orderTransaction, OrderEntity $order, string $orderId, PaymentToken $resource, string $customerId, Context $context): void
+    {
         $struct = $this->paymentTransactionStructFactory->build($orderTransaction->getId(), $context);
 
         $paymentSource = $this->orderResource->get($orderId, $order->getSalesChannelId())->getPaymentSource()?->first(VaultablePaymentSourceInterface::class);

@@ -30,6 +30,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
@@ -72,6 +73,7 @@ class GooglePayHandlerTest extends TestCase
             $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepo,
             new NullLogger(),
+            new TestModeScope(),
             $this->createMock(AbstractOrderBuilder::class),
             $this->cardValidator,
         );

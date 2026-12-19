@@ -80,9 +80,11 @@ class PUIPaymentInstructionsRouteTest extends TestCase
         $this->orderTransactionRepository
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria) use ($searchResult) {
+            ->willReturnCallback(static function (Criteria $criteria) use ($searchResult): EntitySearchResult {
                 static::assertSame(['test-id'], $criteria->getIds());
                 static::assertTrue($criteria->hasAssociation('stateMachineState'));
+                // the instructions of a test order come from the sandbox, which only the order tells
+                static::assertTrue($criteria->hasAssociation('order'));
                 static::assertEquals([
                     new EqualsFilter('order.orderCustomer.customerId', Generator::CUSTOMER),
                     new EqualsFilter('order.salesChannelId', TestDefaults::SALES_CHANNEL),

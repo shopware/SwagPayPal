@@ -767,6 +767,7 @@ class PayPalPaymentHandlerTest extends TestCase
             $this->createMock(VaultTokenService::class),
             $this->createMock(EntityRepository::class),
             new NullLogger(),
+            new TestModeScope(),
             $orderBuilder ?? $this->createMock(AbstractOrderBuilder::class),
         ];
     }
@@ -824,6 +825,7 @@ class PayPalPaymentHandlerTest extends TestCase
             $vaultTokenService ?? $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createOrderBuilder($systemConfig),
         );
 

@@ -73,6 +73,7 @@ class PUIPaymentInstructionsRoute extends AbstractPUIPaymentInstructionsRoute
         $puiHandlerIdentifier = $this->methodDataRegistry->getPaymentMethod(PUIMethodData::class)->getHandler();
         $criteria = (new Criteria([$transactionId]))
             ->addAssociation('stateMachineState')
+            ->addAssociation('order')
             ->addFilter(
                 new EqualsFilter('order.orderCustomer.customerId', $customerId),
                 new EqualsFilter('order.salesChannelId', $salesChannelContext->getSalesChannel()->getId()),

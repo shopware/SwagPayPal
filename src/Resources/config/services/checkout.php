@@ -187,6 +187,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(VaultTokenService::class),
             service('order_transaction.repository'),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ]);
 
     $services->set(ACDCHandler::class)
@@ -274,6 +275,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('swag_paypal_vault_token.repository'),
             service('customer.repository'),
             service('subscription.repository')->nullOnInvalid(),
+            service(TestModeScope::class),
         ]);
 
     $services->set(ClearVaultRoute::class)
@@ -315,6 +317,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(OrderResource::class),
             service(TransactionDataService::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ])
         ->tag('messenger.message_handler');
 };

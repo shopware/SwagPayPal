@@ -162,6 +162,7 @@ class APMHandlerTest extends TestCase
             $this->getContainer()->get(VaultTokenService::class),
             $this->getContainer()->get('order_transaction.repository'),
             $logger,
+            new TestModeScope(),
             $orderBuilder,
         );
     }

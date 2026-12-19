@@ -93,6 +93,7 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
             $this->vaultTokenService = $this->createMock(VaultTokenService::class),
             $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
+            new TestModeScope(),
             $this->orderBuilder = $this->createMock(VenmoOrderBuilder::class),
         );
     }
@@ -260,9 +261,11 @@ Subscription not found', '/') . '\z/');
                 $this->createMock(EntityRepository::class),
                 $this->createMock(EntityRepository::class),
                 null,
+                new TestModeScope(),
             ),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createMock(VenmoOrderBuilder::class),
         );
 
