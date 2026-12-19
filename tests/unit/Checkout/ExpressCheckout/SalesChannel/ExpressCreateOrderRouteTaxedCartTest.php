@@ -26,6 +26,7 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Exception\OrderZeroValueException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
@@ -44,10 +45,7 @@ class ExpressCreateOrderRouteTaxedCartTest extends TestCase
 {
     public function testCreatePaymentLoadsTaxedCartThroughCartLoadRoute(): void
     {
-        $salesChannelContext = static::createStub(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getToken')
-            ->willReturn('express-token');
+        $salesChannelContext = Generator::generateSalesChannelContext(token: 'express-token');
 
         $cart = new Cart('express-token');
         $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));

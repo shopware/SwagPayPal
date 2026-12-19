@@ -62,13 +62,10 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         $customer = new CustomerEntity();
         $customer->setId('customer-id');
 
-        $salesChannelContext = static::createStub(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getCustomer')
-            ->willReturn($customer);
-        $salesChannelContext
-            ->method('getToken')
-            ->willReturn('create-order-token');
+        $salesChannelContext = Generator::generateSalesChannelContext(
+            token: 'create-order-token',
+            customer: $customer,
+        );
 
         $cart = new Cart('create-order-token');
 

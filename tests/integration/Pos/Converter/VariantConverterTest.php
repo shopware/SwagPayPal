@@ -26,6 +26,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product\Variant;
 use Swag\PayPal\Pos\Api\Product\Variant\CostPrice;
 use Swag\PayPal\Pos\Api\Product\Variant\Option;
@@ -34,6 +36,8 @@ use Swag\PayPal\Pos\Api\Service\Converter\PresentationConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\PriceConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\VariantConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductCollection;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 
 /**
@@ -66,7 +70,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             null,
-            static::createStub(ProductContext::class)
+            $this->createProductContext()
         );
 
         $variant = $this->createVariant();
@@ -86,7 +90,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             null,
-            static::createStub(ProductContext::class)
+            $this->createProductContext()
         );
 
         $variant = $this->createVariant();
@@ -120,7 +124,7 @@ class VariantConverterTest extends TestCase
         $converted = $this->createVariantConverter()->convert(
             $productEntity,
             $currency,
-            static::createStub(ProductContext::class)
+            $this->createProductContext()
         );
 
         $variant = $this->createVariant();
@@ -222,5 +226,18 @@ class VariantConverterTest extends TestCase
         $collection->add($option);
 
         return $collection;
+    }
+
+    private function createProductContext(): ProductContext
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(TestDefaults::SALES_CHANNEL);
+
+        return new ProductContext(
+            $salesChannel,
+            new PosSalesChannelProductCollection(),
+            new PosSalesChannelMediaCollection(),
+            Context::createDefaultContext(),
+        );
     }
 }
