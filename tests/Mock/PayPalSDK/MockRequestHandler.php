@@ -19,7 +19,6 @@ use Shopware\PayPalSDK\Gateway\WebhookGateway;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V2\Order;
-use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Shopware\PayPalSDK\Test\Request\TestRequestContext;
 use Swag\PayPal\Test\Helper\ConstantsForTesting;
 use Swag\PayPal\Test\Integration\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRouteTest;
@@ -321,10 +320,6 @@ class MockRequestHandler
                 return $this->createOAuthException(SymResponse::HTTP_UNAUTHORIZED);
             }
 
-            if (($context->getContext()->getOAuthContext()->getBody()['response_type'] ?? null) === 'client_token') {
-                return $this->createResponse(SymResponse::HTTP_OK, CreateTokenResponseFixture::getClientToken());
-            }
-
             return $this->createResponse(SymResponse::HTTP_OK, CreateTokenResponseFixture::get());
         }
 
@@ -449,28 +444,7 @@ class MockRequestHandler
         }
 
         if (\mb_strpos($resourceUri, PaymentGateway::GATEWAY_URL . '/captures') !== false) {
-            $refundedCapture = RefundCapture::get();
-
-            if ($refund = $context->getRequestBody()) {
-                $refund = (new Refund())->assign($refund);
-
-                $amount = $refund->getAmount();
-                if ($amount !== null) {
-                    $refundedCapture['seller_payable_breakdown']['total_refunded_amount']['value'] = $amount->getValue();
-                }
-
-                $refundedCapture['invoice_id'] = null;
-                if ($refund->getInvoiceId() !== null) {
-                    $refundedCapture['invoice_id'] = $refund->getInvoiceId();
-                }
-
-                $refundedCapture['note_to_payer'] = null;
-                if ($refund->getNoteToPayer() !== null) {
-                    $refundedCapture['note_to_payer'] = $refund->getNoteToPayer();
-                }
-            }
-
-            return $this->createResponse(SymResponse::HTTP_OK, $refundedCapture);
+            return $this->createResponse(SymResponse::HTTP_OK, RefundCapture::get());
         }
 
         if (\mb_strpos($resourceUri, PaymentGateway::GATEWAY_URL . '/authorizations') !== false) {

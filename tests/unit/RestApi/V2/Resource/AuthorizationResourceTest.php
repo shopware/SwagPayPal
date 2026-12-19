@@ -50,6 +50,16 @@ class AuthorizationResourceTest extends TestCase
         static::assertFalse($captureResponse->isFinalCapture());
     }
 
+    public function testVoid(): void
+    {
+        $this->createResource()->void('authorizationId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        $request = self::getClient()->getLast()?->getRequest();
+        static::assertNotNull($request);
+        static::assertSame('POST', $request->getMethod());
+        static::assertStringEndsWith('/authorizations/authorizationId/void', $request->getUri()->getPath());
+    }
+
     private function createResource(): AuthorizationResource
     {
         return new AuthorizationResource(self::paymentGateway(), new ApiContextFactoryMock());

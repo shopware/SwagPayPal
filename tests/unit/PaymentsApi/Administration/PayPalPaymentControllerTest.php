@@ -17,7 +17,12 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\PayPalSDK\Struct\V1\Capture;
+use Shopware\PayPalSDK\Struct\V1\Payment;
 use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource;
+use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource\Authorization;
+use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource\Order;
+use Shopware\PayPalSDK\Struct\V1\Payment\Transaction\RelatedResource\Sale;
 use Swag\PayPal\PaymentsApi\Administration\Exception\RequiredParameterInvalidException;
 use Swag\PayPal\PaymentsApi\Administration\PayPalPaymentController;
 use Swag\PayPal\RestApi\V1\Resource\AuthorizationResource;
@@ -25,12 +30,11 @@ use Swag\PayPal\RestApi\V1\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V1\Resource\OrdersResource;
 use Swag\PayPal\RestApi\V1\Resource\PaymentResource;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
+use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\CaptureAuthorizationResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetPaymentSaleResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceAuthorizeResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceOrderResponseFixture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceSaleResponseFixture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 
 /**
  * @internal
@@ -39,8 +43,6 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(PayPalPaymentController::class)]
 class PayPalPaymentControllerTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
     private const KEY_TO_TEST = 'keyToTest';
     private const VALUE_TO_TEST = 'valueToTest';
 
@@ -55,12 +57,23 @@ class PayPalPaymentControllerTest extends TestCase
     {
         $this->orderRepository = new StaticEntityRepository([]);
 
+        $paymentResource = static::createStub(PaymentResource::class);
+        $paymentResource->method('get')->willReturn((new Payment())->assign(GetPaymentSaleResponseFixture::get()));
+        $saleResource = static::createStub(SaleResource::class);
+        $saleResource->method('get')->willReturn((new Sale())->assign(GetResourceSaleResponseFixture::get()));
+        $authorizationResource = static::createStub(AuthorizationResource::class);
+        $authorizationResource->method('get')->willReturn((new Authorization())->assign(GetResourceAuthorizeResponseFixture::get()));
+        $ordersResource = static::createStub(OrdersResource::class);
+        $ordersResource->method('get')->willReturn((new Order())->assign(GetResourceOrderResponseFixture::get()));
+        $captureResource = static::createStub(CaptureResource::class);
+        $captureResource->method('get')->willReturn((new Capture())->assign(CaptureAuthorizationResponseFixture::get()));
+
         $this->controller = new PayPalPaymentController(
-            new PaymentResource(self::paymentV1Gateway(), new ApiContextFactoryMock()),
-            new SaleResource(self::paymentV1Gateway(), new ApiContextFactoryMock()),
-            new AuthorizationResource(self::paymentV1Gateway(), new ApiContextFactoryMock()),
-            new OrdersResource(self::paymentV1Gateway(), new ApiContextFactoryMock()),
-            new CaptureResource(self::paymentV1Gateway(), new ApiContextFactoryMock()),
+            $paymentResource,
+            $saleResource,
+            $authorizationResource,
+            $ordersResource,
+            $captureResource,
             $this->orderRepository,
         );
     }

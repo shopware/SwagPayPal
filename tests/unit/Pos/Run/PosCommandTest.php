@@ -7,7 +7,6 @@
 
 namespace Swag\PayPal\Test\Unit\Pos\Run;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -25,20 +24,15 @@ use Swag\PayPal\Pos\Command\PosProductSyncCommand;
 use Swag\PayPal\Pos\Command\PosSyncCommand;
 use Swag\PayPal\Pos\Command\PosSyncResetCommand;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
-use Swag\PayPal\Pos\MessageQueue\Handler\SyncManagerHandler;
-use Swag\PayPal\Pos\MessageQueue\Message\SyncManagerMessage;
-use Swag\PayPal\Pos\MessageQueue\MessageDispatcher;
 use Swag\PayPal\Pos\Run\Administration\LogCleaner;
 use Swag\PayPal\Pos\Run\Administration\SyncResetter;
-use Swag\PayPal\Pos\Run\RunService;
+use Swag\PayPal\Pos\Run\Task\AbstractTask;
 use Swag\PayPal\Pos\Run\Task\CompleteTask;
 use Swag\PayPal\Pos\Run\Task\ImageTask;
 use Swag\PayPal\Pos\Run\Task\InventoryTask;
 use Swag\PayPal\Pos\Run\Task\ProductTask;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -61,60 +55,22 @@ class PosCommandTest extends TestCase
      */
     private array $commands;
 
-    private MessageBusMock $messageBus;
-
     protected function setUp(): void
     {
         $this->salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
-        $this->messageBus = new MessageBusMock();
-        $runService = static::createStub(RunService::class);
-
-        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
-        $productTask = new ProductTask($messageDispatcher, $runService);
-        $imageTask = new ImageTask($messageDispatcher, $runService);
-        $inventoryTask = new InventoryTask($messageDispatcher, $runService);
-        $completeTask = new CompleteTask($messageDispatcher, $runService);
-
-        $this->commands = [
-            PosSyncCommand::class => new PosSyncCommand($this->salesChannelRepository, $completeTask),
-            PosImageSyncCommand::class => new PosImageSyncCommand($this->salesChannelRepository, $imageTask),
-            PosInventorySyncCommand::class => new PosInventorySyncCommand($this->salesChannelRepository, $inventoryTask),
-            PosProductSyncCommand::class => new PosProductSyncCommand($this->salesChannelRepository, $productTask),
-            PosLogCleanupCommand::class => new PosLogCleanupCommand($this->salesChannelRepository, static::createStub(LogCleaner::class)),
-            PosSyncResetCommand::class => new PosSyncResetCommand($this->salesChannelRepository, static::createStub(SyncResetter::class)),
-        ];
+        $this->commands = $this->createCommands();
     }
 
+    /**
+     * @return list<array{class-string<AbstractPosCommand>, class-string<AbstractTask>}>
+     */
     public static function dataProviderSyncFunctions(): array
     {
         return [
-            [
-                PosSyncCommand::class,
-                [
-                    SyncManagerHandler::SYNC_PRODUCT,
-                    SyncManagerHandler::SYNC_IMAGE,
-                    SyncManagerHandler::SYNC_PRODUCT,
-                    SyncManagerHandler::SYNC_INVENTORY,
-                ],
-            ],
-            [
-                PosInventorySyncCommand::class,
-                [
-                    SyncManagerHandler::SYNC_INVENTORY,
-                ],
-            ],
-            [
-                PosProductSyncCommand::class,
-                [
-                    SyncManagerHandler::SYNC_PRODUCT,
-                ],
-            ],
-            [
-                PosImageSyncCommand::class,
-                [
-                    SyncManagerHandler::SYNC_IMAGE,
-                ],
-            ],
+            [PosSyncCommand::class, CompleteTask::class],
+            [PosInventorySyncCommand::class, InventoryTask::class],
+            [PosProductSyncCommand::class, ProductTask::class],
+            [PosImageSyncCommand::class, ImageTask::class],
         ];
     }
 
@@ -148,19 +104,18 @@ class PosCommandTest extends TestCase
         static::assertSame(0, $this->commands[$commandClassName]->run($input, new NullOutput()));
     }
 
+    /**
+     * @param class-string<AbstractTask> $taskClass
+     */
     #[DataProvider('dataProviderSyncFunctions')]
-    public function testSyncNormal(string $commandClassName, array $serviceCalls): void
+    public function testSyncNormal(string $commandClassName, string $taskClass): void
     {
-        $this->salesChannelRepository->addSearch(new SalesChannelCollection([$this->createPosSalesChannel()]));
-        $input = new ArrayInput([]);
+        $salesChannel = $this->createPosSalesChannel();
+        $this->salesChannelRepository->addSearch(new SalesChannelCollection([$salesChannel]));
+        $task = $this->createMock($taskClass);
+        $task->expects($this->once())->method('execute')->with($salesChannel);
 
-        static::assertSame(0, $this->commands[$commandClassName]->run($input, new NullOutput()));
-
-        $envelope = \current($this->messageBus->getEnvelopes());
-        static::assertNotFalse($envelope);
-        /** @var SyncManagerMessage $message */
-        $message = $envelope->getMessage();
-        static::assertSame($serviceCalls, $message->getSteps());
+        static::assertSame(0, $this->createCommands($task)[$commandClassName]->run(new ArrayInput([]), new NullOutput()));
     }
 
     public function testLogCleanup(): void
@@ -205,6 +160,21 @@ class PosCommandTest extends TestCase
         $command = new PosSyncResetCommand($this->salesChannelRepository, $syncResetter);
 
         static::assertSame(0, $command->run(new ArrayInput(['salesChannelId' => $salesChannelId]), new NullOutput()));
+    }
+
+    /**
+     * @return array<class-string<AbstractPosCommand>, AbstractPosCommand>
+     */
+    private function createCommands(?AbstractTask $task = null): array
+    {
+        return [
+            PosSyncCommand::class => new PosSyncCommand($this->salesChannelRepository, $task instanceof CompleteTask ? $task : static::createStub(CompleteTask::class)),
+            PosImageSyncCommand::class => new PosImageSyncCommand($this->salesChannelRepository, $task instanceof ImageTask ? $task : static::createStub(ImageTask::class)),
+            PosInventorySyncCommand::class => new PosInventorySyncCommand($this->salesChannelRepository, $task instanceof InventoryTask ? $task : static::createStub(InventoryTask::class)),
+            PosProductSyncCommand::class => new PosProductSyncCommand($this->salesChannelRepository, $task instanceof ProductTask ? $task : static::createStub(ProductTask::class)),
+            PosLogCleanupCommand::class => new PosLogCleanupCommand($this->salesChannelRepository, static::createStub(LogCleaner::class)),
+            PosSyncResetCommand::class => new PosSyncResetCommand($this->salesChannelRepository, static::createStub(SyncResetter::class)),
+        ];
     }
 
     private function createPosSalesChannel(?string $id = null): SalesChannelEntity
