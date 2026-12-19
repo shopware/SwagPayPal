@@ -101,6 +101,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExcludedProductValidator::class),
             service(AvailabilityService::class),
             service(MethodEligibilityStateService::class),
+            service(TestModeScope::class),
         ])
         ->tag('shopware.cart.validator')
         ->tag('subscription.cart.validator');
@@ -171,6 +172,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AvailabilityService::class),
             service('order.repository'),
             service(MethodEligibilityStateService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(AbstractCardValidator::class)
