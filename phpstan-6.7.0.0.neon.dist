@@ -109,6 +109,9 @@ parameters:
             - src/Pos/Sync/ProductSelection.php
             - tests/unit/Pos/Sync/ProductSelectionTest.php
 
+        - message: '#Trying to mock an undefined method enrichCriteria\(\) on class Shopware\\Core\\Content\\ProductStream\\Service\\ProductStreamBuilder#'
+          path: tests/unit/Pos/Sync/ProductSelectionTest.php
+
         - message: '#Shopware\\Core\\Content\\Cookie\\Event\\CookieGroupCollectEvent#'
           paths:
             - src/Storefront/Framework/Cookie/CookieProviderSubscriber.php
