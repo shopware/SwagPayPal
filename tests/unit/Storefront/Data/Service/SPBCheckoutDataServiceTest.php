@@ -147,6 +147,24 @@ class SPBCheckoutDataServiceTest extends TestCase
         static::assertSame('frontend.paypal.client_token?orderId=' . $order->getId(), $data?->getClientTokenUrl());
     }
 
+    public function testCheckoutPagesHaveNoScriptConfigUrl(): void
+    {
+        $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, $this->createCart(Uuid::randomHex()));
+        static::assertNotNull($data);
+        static::assertNull($data->getScriptConfigUrl());
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setAmountTotal(100.0);
+        $order->setCurrency($this->createCurrency());
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
+        static::assertNotNull($data);
+        static::assertNull($data->getScriptConfigUrl());
+    }
+
     public static function providerTestSetUserIdToken(): \Generator
     {
         yield 'non-guest, setting enabled' => ['user-id-token', false, true];

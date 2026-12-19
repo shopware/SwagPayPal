@@ -42,6 +42,12 @@ class AbstractScriptData extends Struct
 
     protected string $clientTokenUrl;
 
+    /**
+     * Where the scripts of a test session fetch the values that depend on the PayPal environment, as the HTTP cache
+     * shares pages between test sessions and other visitors
+     */
+    protected ?string $scriptConfigUrl = null;
+
     protected string $environment;
 
     protected ?string $pageType = null;
@@ -132,6 +138,16 @@ class AbstractScriptData extends Struct
     public function setClientTokenUrl(string $clientTokenUrl): void
     {
         $this->clientTokenUrl = $clientTokenUrl;
+    }
+
+    public function getScriptConfigUrl(): ?string
+    {
+        return $this->scriptConfigUrl;
+    }
+
+    public function setScriptConfigUrl(?string $scriptConfigUrl): void
+    {
+        $this->scriptConfigUrl = $scriptConfigUrl;
     }
 
     public function getEnvironment(): string

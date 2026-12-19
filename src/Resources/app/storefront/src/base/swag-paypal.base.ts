@@ -1,6 +1,7 @@
 import DependencyHelper from '../helper/dependency.helper';
 import PayPalPluginError from './paypal-plugin.error';
 import { RequestHelper } from '../helper/request.helper';
+import { TestSessionHelper } from '../helper/test-session.helper';
 
 const Plugin = window.PluginBaseClass;
 
@@ -9,6 +10,7 @@ export interface SwagPaypalBaseOptions {
     merchantPayerId: string | null;
     clientToken: string | null;
     clientTokenUrl: string;
+    scriptConfigUrl: string | null;
     environment: 'production' | 'sandbox';
     pageType?: PayPalCoreJS.PageTypes;
     partnerAttributionId: string;
@@ -49,6 +51,11 @@ export default abstract class SwagPaypalBase extends Plugin {
          * {@link clientToken} or {@link clientId} and {@link merchantPayerId} are not provided
          */
         clientTokenUrl: '',
+
+        /**
+         * This option holds the url to fetch the values that depend on the PayPal environment in a test session
+         */
+        scriptConfigUrl: null,
 
         /**
          * This option holds the client token required for field rendering
@@ -101,6 +108,10 @@ export default abstract class SwagPaypalBase extends Plugin {
 
     protected async setupFlow(): Promise<void> {
         try {
+            if (!await TestSessionHelper.applyScriptConfig(this.options)) {
+                return;
+            }
+
             await this.beforeSetup();
             await this.setup();
             await this.afterSetup();

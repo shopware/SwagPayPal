@@ -31,23 +31,40 @@ abstract class AbstractScriptDataService
     ) {
     }
 
+    /**
+     * The values that depend on the PayPal environment. Cacheable pages carry those of the configured environment, so
+     * {@see \Swag\PayPal\Storefront\Controller\ScriptConfigController} serves them to the scripts of a test session.
+     *
+     * @internal
+     *
+     * @return array{clientId: string, environment: string, merchantPayerId: string, partnerAttributionId: string}
+     */
+    public static function getEnvironmentData(CredentialsUtilInterface $credentialsUtil, string $salesChannelId): array
+    {
+        $merchantPayerId = $credentialsUtil->getMerchantPayerId($salesChannelId);
+
+        return [
+            'clientId' => $credentialsUtil->getClientId($salesChannelId),
+            'environment' => $credentialsUtil->isSandbox($salesChannelId) ? 'sandbox' : 'production',
+            'merchantPayerId' => $merchantPayerId,
+            'partnerAttributionId' => $merchantPayerId ? PartnerAttributionId::PAYPAL_PPCP : PartnerAttributionId::PAYPAL_CLASSIC,
+        ];
+    }
+
     protected function getBaseData(SalesChannelContext $context, ?OrderEntity $order = null): array
     {
         $salesChannelId = $context->getSalesChannelId();
-        $merchantPayerId = $this->credentialsUtil->getMerchantPayerId($salesChannelId);
         // the client token of an existing order follows the order, like its payment
         $orderParameters = $order !== null ? ['orderId' => $order->getId()] : [];
 
         return [
             '_v6Enabled' => $this->systemConfigService->getBool(Settings::SDK_V6_ENABLED, $salesChannelId),
-            'clientId' => $this->credentialsUtil->getClientId($salesChannelId),
+            ...self::getEnvironmentData($this->credentialsUtil, $salesChannelId),
             'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token', $orderParameters),
-            'environment' => $this->credentialsUtil->isSandbox($salesChannelId) ? 'sandbox' : 'production',
-            'merchantPayerId' => $merchantPayerId,
+            'scriptConfigUrl' => $this->router->generate('frontend.paypal.script_config'),
             'languageIso' => $this->getButtonLanguage($context),
             'currency' => $context->getCurrency()->getIsoCode(),
             'intent' => \mb_strtolower($this->systemConfigService->getString(Settings::INTENT, $salesChannelId)),
-            'partnerAttributionId' => $merchantPayerId ? PartnerAttributionId::PAYPAL_PPCP : PartnerAttributionId::PAYPAL_CLASSIC,
         ];
     }
 
