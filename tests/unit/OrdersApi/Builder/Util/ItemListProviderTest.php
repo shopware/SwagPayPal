@@ -62,9 +62,11 @@ class ItemListProviderTest extends TestCase
 
         $lineItem = $order->getLineItems()?->first();
         if ($lineItem) {
-            /** @deprecated tag:v11.0.0 - state will be removed without replacement */
-            /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
-            $lineItem->setStates([State::IS_DOWNLOAD]);
+            if (!Feature::isActive('v6.8.0.0')) {
+                /** @deprecated tag:v11.0.0 - state will be removed without replacement */
+                /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
+                $lineItem->setStates([State::IS_DOWNLOAD]);
+            }
 
             if (\defined(ProductDefinition::class . '::TYPE_DIGITAL') && method_exists($lineItem, 'setPayloadValue')) {
                 $lineItem->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
@@ -89,6 +91,48 @@ class ItemListProviderTest extends TestCase
         $itemList = $this->createItemListProvider()->getItemList($this->createCurrency(), $order);
         static::assertCount(1, $itemList);
         static::assertSame(Item::CATEGORY_DIGITAL_GOODS, $itemList->first()?->getCategory());
+    }
+
+    public function testDigitalProductOfAnOrderIsRecognisedByItsProductTypeWithTheNextMajor(): void
+    {
+        $order = $this->createOrder('Test Product Name', 10);
+        $lineItem = $order->getLineItems()?->first();
+        static::assertNotNull($lineItem);
+        if (!\defined(ProductDefinition::class . '::TYPE_DIGITAL') || !method_exists($lineItem, 'setPayloadValue')) {
+            static::markTestSkipped('The product type does not exist in this Shopware version');
+        }
+        $lineItem->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemList($this->createCurrency(), $order));
+
+        static::assertSame(Item::CATEGORY_DIGITAL_GOODS, $itemList->first()?->getCategory());
+    }
+
+    public function testPhysicalProductOfAnOrderIsRecognisedWithTheNextMajor(): void
+    {
+        $order = $this->createOrder('Test Product Name', 10);
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemList($this->createCurrency(), $order));
+
+        static::assertSame(Item::CATEGORY_PHYSICAL_GOODS, $itemList->first()?->getCategory());
+    }
+
+    public function testDigitalProductOfACartIsRecognisedByItsProductTypeWithTheNextMajor(): void
+    {
+        if (!\defined(ProductDefinition::class . '::TYPE_DIGITAL')) {
+            static::markTestSkipped('The product type does not exist in this Shopware version');
+        }
+        $digital = $this->createCartLineItem('digital', 10.00);
+        $digital->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
+        $cart = new Cart(Uuid::randomHex());
+        $cart->setLineItems(new LineItemCollection([$digital, $this->createCartLineItem('physical', 10.00)]));
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemListFromCart($this->createCurrency(), $cart));
+
+        static::assertSame(
+            [Item::CATEGORY_DIGITAL_GOODS, Item::CATEGORY_PHYSICAL_GOODS],
+            \array_values($itemList->map(static fn (Item $item) => $item->getCategory())),
+        );
     }
 
     #[DataProvider('dataProviderTaxConstellation')]
