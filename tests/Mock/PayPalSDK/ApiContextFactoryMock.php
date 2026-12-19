@@ -12,7 +12,7 @@ use Shopware\PayPalSDK\Context\ApiContext;
 use Shopware\PayPalSDK\Context\CredentialsOAuthContext;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\RestApi\PartnerAttributionId;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\_fixtures\ConstantsForTesting;
 
 /**
  * @internal

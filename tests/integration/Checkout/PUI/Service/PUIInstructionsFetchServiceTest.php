@@ -33,8 +33,6 @@ use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
 use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIApproved;
@@ -53,8 +51,6 @@ class PUIInstructionsFetchServiceTest extends TestCase
 {
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
-    use ServicesTrait;
-    use StateMachineStateTrait;
 
     private EntityRepository $orderTransactionRepository;
 

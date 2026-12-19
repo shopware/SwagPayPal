@@ -5,7 +5,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Swag\PayPal\Test\Helper;
+namespace Swag\PayPal\Test\Integration\Helper;
 
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -30,6 +30,7 @@ use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Test\Unit\_fixtures\ConstantsForTesting;
 
 /**
  * @internal
@@ -37,8 +38,6 @@ use Shopware\Core\Test\TestDefaults;
 #[Package('checkout')]
 trait PaymentTransactionTrait
 {
-    use StateMachineStateTrait;
-
     protected function createOrderTransaction(?string $transactionId = null): OrderTransactionEntity
     {
         $orderTransaction = new OrderTransactionEntity();

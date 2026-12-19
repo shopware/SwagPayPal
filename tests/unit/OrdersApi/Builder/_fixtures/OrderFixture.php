@@ -29,7 +29,7 @@ use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\_fixtures\ConstantsForTesting;
 
 /**
  * @internal
