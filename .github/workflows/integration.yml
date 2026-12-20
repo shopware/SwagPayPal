@@ -184,8 +184,8 @@ jobs:
           install-commercial: true
           install-admin: true
           install-storefront: true
-          mysql-version: "mysql:8.0"
-          php-version: "8.4"
+          mysql-version: "mysql:8.4"
+          php-version: "8.5"
           shopware-version: trunk
 
       - name: Run unit tests
