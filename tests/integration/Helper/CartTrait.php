@@ -35,7 +35,8 @@ trait CartTrait
                     new CalculatedTaxCollection(),
                     new TaxRuleCollection()
                 ),
-                $paymentMethodId
+                $paymentMethodId,
+                Uuid::randomHex(),
             );
             $cart->setTransactions(new TransactionCollection([$transaction]));
         }

@@ -226,7 +226,8 @@ class PayPalCartTransformerTest extends TestCase
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
 
         $delivery1->setShippingMethod($shippingMethod1);
@@ -664,14 +665,16 @@ class PayPalCartTransformerTest extends TestCase
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
         $delivery2 = new Delivery(
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
 
         $deliveries = new DeliveryCollection();

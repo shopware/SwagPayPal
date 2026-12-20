@@ -90,9 +90,11 @@ class PaymentMethodInstallerTest extends TestCase
 
         /** @var PaymentMethodCollection $paymentMethods */
         $paymentMethods = $this->paymentMethodRepository->search(new Criteria(), $context)->getEntities();
-        $savedHandlers = \array_map(static function (PaymentMethodEntity $paymentMethod) {
-            return $paymentMethod->getHandlerIdentifier();
-        }, $paymentMethods->getElements());
+        $savedHandlers = \array_filter(
+            \array_map(static fn (PaymentMethodEntity $paymentMethod) => $paymentMethod->getHandlerIdentifier(), $paymentMethods->getElements()),
+            static fn (string $handler) => \str_starts_with($handler, 'Swag\\PayPal\\'),
+        );
+        static::assertNotSame([], $savedHandlers);
 
         $registry = $this->getContainer()->get(PaymentHandlerRegistry::class);
 
@@ -104,7 +106,7 @@ class PaymentMethodInstallerTest extends TestCase
         $registeredHandlers = $reflectionProperty->getValue($registry);
 
         foreach (\array_keys($registeredHandlers) as $serviceId) {
-            if (\mb_strpos($serviceId, '\\Swag\\PayPal') === false) {
+            if (!\str_starts_with($serviceId, 'Swag\\PayPal\\')) {
                 continue;
             }
 
