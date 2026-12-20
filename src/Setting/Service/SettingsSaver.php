@@ -88,7 +88,7 @@ class SettingsSaver implements SettingsSaverInterface
                 $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
             );
         } elseif (\array_intersect($changedKeys, [Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT]) !== []) {
-            // the sandbox webhook for test orders exists only while the sales channel is live, see WebhookSystemConfigHelper::checkSandboxWebhook()
+            // the sandbox webhook for test orders exists only while the sales channel is live
             $webhookErrors = $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
         }
 

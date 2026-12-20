@@ -18,8 +18,7 @@ use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 
 /**
- * The webhook of a live sales channel's sandbox account. Test orders are paid in the sandbox, and PayPal sends their
- * events only to webhooks of the sandbox account.
+ * The webhook of a live sales channel's sandbox account, where PayPal sends the events of its test orders
  *
  * @internal
  */

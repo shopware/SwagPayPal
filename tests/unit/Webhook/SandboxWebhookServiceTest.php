@@ -43,7 +43,7 @@ class SandboxWebhookServiceTest extends TestCase
             ->expects($this->once())
             ->method('createWebhook')
             ->willReturnCallback(static function (string $url, Webhook $webhook, ?string $salesChannelId) use ($testModeScope): string {
-                // the credentials follow the scope, see CredentialsUtil::isSandbox()
+                // the credentials follow the scope
                 static::assertTrue($testModeScope->isActive());
                 static::assertStringNotContainsString('live-token', $url);
 

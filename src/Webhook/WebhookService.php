@@ -159,17 +159,11 @@ class WebhookService implements WebhookServiceInterface
         return $deleted ? WebhookService::WEBHOOK_DELETED : WebhookService::NO_WEBHOOK_ACTION_REQUIRED;
     }
 
-    /**
-     * The setting that holds the ID of the webhook at PayPal
-     */
     protected function getWebhookIdKey(): string
     {
         return Settings::WEBHOOK_ID;
     }
 
-    /**
-     * The setting that holds the token in the webhook's URL, which authenticates its events
-     */
     protected function getExecuteTokenKey(): string
     {
         return Settings::WEBHOOK_EXECUTE_TOKEN;

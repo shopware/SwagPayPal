@@ -38,8 +38,7 @@ final class WebhookEnvironment extends Struct
     }
 
     /**
-     * Whether the event may change the order: test orders are paid in the sandbox, so only sandbox events concern them,
-     * and events for the sandbox account of a live sales channel concern only its test orders
+     * Test orders take only sandbox events, other orders none from the sandbox webhook of a live sales channel
      */
     public function accepts(OrderEntity $order): bool
     {
