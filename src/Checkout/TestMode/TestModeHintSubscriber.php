@@ -19,9 +19,7 @@ use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Tells the merchant why PayPal is missing from the payment methods of a test order. Only test sessions show it, on the
- * confirm page and when a test order is paid again, as the storefront shows no test markers outside of them. Their payment
- * pages are never cached.
+ * Tells the merchant in a test session why PayPal is hidden, on pages that are never cached.
  *
  * @internal
  */
@@ -55,8 +53,7 @@ class TestModeHintSubscriber implements EventSubscriberInterface
 
     public function addHintToEditOrderPage(AccountEditOrderPageLoadedEvent $event): void
     {
-        // paying a placed order again follows the order, but a customer of a test order created in the Administration
-        // sees the page outside a test session
+        // customers pay test orders created in the Administration outside a test session
         if (TestModeScope::isTestOrder($event->getPage()->getOrder())
             && $this->testModeScope->isTestContext($event->getSalesChannelContext())) {
             $this->addHint($event->getPage(), $event->getSalesChannelContext());
