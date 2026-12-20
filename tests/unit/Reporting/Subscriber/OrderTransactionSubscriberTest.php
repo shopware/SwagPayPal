@@ -136,7 +136,7 @@ class OrderTransactionSubscriberTest extends TestCase
 
     public function testOnTransactionStateChangeWithTestOrderMarkedAsPaidWithoutPayPalPayment(): void
     {
-        // e.g. marked as paid in the Administration, so no PayPal payment stamped the transaction as sandbox
+        // e.g. marked as paid in the Administration
         $transaction = $this->createTransaction('transaction-id');
         $transaction->setOrder(TestOrderFactory::createOrder()->assign([
             'currency' => (new CurrencyEntity())->assign(['isoCode' => 'EUR']),
