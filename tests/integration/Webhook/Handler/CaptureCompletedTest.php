@@ -37,7 +37,7 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_CAPTURE_COMPLETED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeMarksTheTransactionAsPaid(): void
     {
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_CAPTURE);
         $this->assertInvoke(OrderTransactionStates::STATE_PAID, $webhook);

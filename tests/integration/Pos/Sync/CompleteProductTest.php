@@ -92,7 +92,7 @@ class CompleteProductTest extends TestCase
     private const MEDIA_A_ID = 'd7f9cc539a9c463ab95f15884872aad7';
     private const MEDIA_B_ID = '42e1a918149e4f599e16ca672e0f39e8';
 
-    public function testProductSync(): void
+    public function testProductSyncCreatesUpdatesAndRemovesProductsAndUploadsMedia(): void
     {
         $posClientFactory = new PosClientFactoryMock(static fn (RequestInterface $request): PromiseInterface => Create::promiseFor(
             $request->getMethod() === 'GET' ? new Response(200, [], \json_encode(GetProductsFixture::get(), \JSON_THROW_ON_ERROR)) : new Response()

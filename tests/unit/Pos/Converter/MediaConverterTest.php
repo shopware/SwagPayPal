@@ -27,7 +27,7 @@ class MediaConverterTest extends TestCase
     private const DOMAIN_URL = 'https://via.placeholder.com';
     private const LOOKUP_KEY = 'existingLookupKey';
 
-    public function testConvert(): void
+    public function testConvertCreatesAnImageWithoutLookupKey(): void
     {
         $shopwareMedia = $this->getMedia();
 
@@ -47,7 +47,7 @@ class MediaConverterTest extends TestCase
         (new MediaConverter())->convert(self::DOMAIN_URL, $shopwareMedia);
     }
 
-    public function testConvertExisting(): void
+    public function testConvertKeepsTheGivenLookupKey(): void
     {
         $shopwareMedia = $this->getMedia();
 

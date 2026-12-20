@@ -33,7 +33,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ZugferdSubscriberTest extends TestCase
 {
     #[DataProvider('dataProviderTransaction')]
-    public function testTest(?OrderTransactionEntity $transaction, array $expected): void
+    public function testPaymentMeansAreAddedOnlyForTransactionsWithAPayPalPaymentMethod(?OrderTransactionEntity $transaction, array $expected): void
     {
         // return last snippet path
         $translator = static::createStub(TranslatorInterface::class);

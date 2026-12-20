@@ -31,7 +31,7 @@ class Migration1706111604AddCustomerIdToVaultTest extends TestCase
     /**
      * @throws Exception
      */
-    public function testMigration(): void
+    public function testMigrationAddsTheTokenCustomerColumnAndCanRunTwice(): void
     {
         $connection = $this->getContainer()->get(Connection::class);
         $connection->rollBack();

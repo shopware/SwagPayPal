@@ -95,7 +95,7 @@ class WebhookDiagnosticsTest extends TestCase
      * @param list<WebhookFindingType> $findings
      */
     #[DataProvider('registrationProvider')]
-    public function testRegistration(WebhookRegistrationStatus $status, array $findings, bool $hasUrls): void
+    public function testFindingsFollowTheRegistrationStatus(WebhookRegistrationStatus $status, array $findings, bool $hasUrls): void
     {
         $result = $this->createDiagnostics($this->createChecker($status))
             ->check($this->salesChannelId, Context::createDefaultContext());

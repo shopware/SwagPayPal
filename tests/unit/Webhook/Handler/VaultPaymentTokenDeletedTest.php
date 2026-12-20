@@ -39,7 +39,7 @@ class VaultPaymentTokenDeletedTest extends TestCase
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_DELETED, $handler->getEventType());
     }
 
-    public function testInvoke(): void
+    public function testInvokeDeletesTheVaultTokenOfTheWebhookResource(): void
     {
         $context = Context::createDefaultContext();
 

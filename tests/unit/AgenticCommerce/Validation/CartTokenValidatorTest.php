@@ -22,7 +22,7 @@ use Swag\PayPal\AgenticCommerce\Validation\CartTokenValidator;
 class CartTokenValidatorTest extends TestCase
 {
     #[DataProvider('dataProviderCartToken')]
-    public function testCartToken(string $token, ?string $id): void
+    public function testCartTokenIsExtractedOrRejectedByItsFormat(string $token, ?string $id): void
     {
         if (!$id) {
             $this->expectException(AgentException::class);

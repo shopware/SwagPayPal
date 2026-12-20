@@ -56,7 +56,7 @@ class ItemListProviderTest extends TestCase
         static::assertCount(1, $itemList);
     }
 
-    public function testDigitalProduct(): void
+    public function testDigitalProductHasTheDigitalGoodsCategory(): void
     {
         $order = $this->createOrder('Test Product Name', 10);
 
@@ -136,7 +136,7 @@ class ItemListProviderTest extends TestCase
     }
 
     #[DataProvider('dataProviderTaxConstellation')]
-    public function testTaxes(bool $hasTaxes): void
+    public function testOrderLineItemTaxFollowsTheTaxStatus(bool $hasTaxes): void
     {
         $lineItem = $this->createOrderLineItem('test', 10.00, null, $hasTaxes);
         $lineItems = new OrderLineItemCollection([$lineItem]);
@@ -153,7 +153,7 @@ class ItemListProviderTest extends TestCase
     }
 
     #[DataProvider('dataProviderTaxConstellation')]
-    public function testTaxesCart(bool $hasTaxes): void
+    public function testCartLineItemTaxFollowsTheTaxStatus(bool $hasTaxes): void
     {
         $lineItem = $this->createCartLineItem('test', 10.00, null, $hasTaxes);
         $lineItems = new LineItemCollection([$lineItem]);
@@ -170,7 +170,7 @@ class ItemListProviderTest extends TestCase
     }
 
     #[DataProvider('dataProviderQuantityConstellation')]
-    public function testRoundingError(float $productPrice, int $quantity, string $title, int $expectedQuantity, string $expectedUnitPrice, string $expectedTaxValue, bool $hasTaxes): void
+    public function testOrderLineItemsAreFoldedIntoOneItemWhenRoundingBreaksTheTotal(float $productPrice, int $quantity, string $title, int $expectedQuantity, string $expectedUnitPrice, string $expectedTaxValue, bool $hasTaxes): void
     {
         $lineItem = $this->createOrderLineItem('test', $productPrice, null, $hasTaxes, $quantity);
         $lineItems = new OrderLineItemCollection([$lineItem]);

@@ -48,7 +48,7 @@ class PUIOrderBuilderTest extends TestCase
     private const STATE_SHORT_CODE = 'NRW';
     private const ADDRESS_LINE_1 = 'Test address line 1';
 
-    public function testGetOrder(): void
+    public function testGetOrderBuildsTheShippingAndPayUponInvoiceSource(): void
     {
         $orderBuilder = $this->createPUIOrderBuilder();
         $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);

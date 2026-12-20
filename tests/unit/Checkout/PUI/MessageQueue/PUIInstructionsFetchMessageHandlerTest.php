@@ -51,7 +51,7 @@ class PUIInstructionsFetchMessageHandlerTest extends TestCase
         );
     }
 
-    public function testInvoke(): void
+    public function testInvokeFetchesInstructionsOfAnAuthorizedOrInProgressTransaction(): void
     {
         $message = new PUIInstructionsFetchMessage('test-id');
 

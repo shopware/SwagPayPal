@@ -23,7 +23,7 @@ use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
 #[CoversClass(ProductGrouping::class)]
 class ProductGroupingTest extends TestCase
 {
-    public function testAddProduct(): void
+    public function testAddProductPrefersTheParentAsIdentifyingEntityAndKeepsVariants(): void
     {
         $parentProduct = $this->createProduct();
         $grouping = new ProductGrouping($parentProduct);
@@ -47,7 +47,7 @@ class ProductGroupingTest extends TestCase
         static::assertNotContains($parentProduct, $grouping->getVariantEntities());
     }
 
-    public function testCollection(): void
+    public function testCollectionGroupsVariantsByTheirParentId(): void
     {
         $parentProduct = $this->createProduct();
         $childProductOne = $this->createProduct($parentProduct->getId());

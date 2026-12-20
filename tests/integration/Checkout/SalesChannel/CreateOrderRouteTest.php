@@ -144,7 +144,7 @@ class CreateOrderRouteTest extends TestCase
     }
 
     #[DataProvider('dataProviderTestCreatePayment')]
-    public function testCreatePayment(bool $withCartLineItems): void
+    public function testCreatePaymentReturnsTheTokenOfTheCreatedPayPalOrder(bool $withCartLineItems): void
     {
         $salesChannelContext = $this->createSalesChannelContext(
             $this->getContainer(),

@@ -214,7 +214,7 @@ class WebhookSystemConfigHelperTest extends TestCase
      * @param array<string, mixed> $config
      */
     #[DataProvider('providerNeedsCheck')]
-    public function testNeedsCheck(bool $expected, array $config): void
+    public function testNeedsCheckOnlyForConfigKeysThatAffectTheWebhook(bool $expected, array $config): void
     {
         static::assertSame($expected, $this->helper->needsCheck($config));
     }

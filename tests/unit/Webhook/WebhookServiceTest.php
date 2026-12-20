@@ -460,7 +460,7 @@ class WebhookServiceTest extends TestCase
         static::assertSame(WebhookService::NO_WEBHOOK_ACTION_REQUIRED, $result);
     }
 
-    public function testExecuteWebhook(): void
+    public function testExecuteWebhookPassesTheEventToTheHandlerOnce(): void
     {
         $context = Context::createDefaultContext();
 

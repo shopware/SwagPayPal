@@ -141,7 +141,7 @@ class PayPalPaymentControllerTest extends TestCase
     }
 
     #[DataProvider('dataProviderTestResourceDetails')]
-    public function testResourceDetails(string $resourceType, array $assertions): void
+    public function testResourceDetailsReturnTheRequestedResourceOfEachType(string $resourceType, array $assertions): void
     {
         $context = Context::createDefaultContext();
         $order = new OrderEntity();

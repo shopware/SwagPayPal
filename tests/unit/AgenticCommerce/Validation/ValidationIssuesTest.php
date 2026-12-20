@@ -64,7 +64,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
 class ValidationIssuesTest extends TestCase
 {
     #[DataProvider('dataProviderOutOfStock')]
-    public function testInsufficientInventory(int $stock, bool $isRestock): void
+    public function testOutOfStockIssueOffersRemovalAndWaitingForRestock(int $stock, bool $isRestock): void
     {
         $translator = static::createStub(AbstractTranslator::class);
         $translator
@@ -143,7 +143,7 @@ class ValidationIssuesTest extends TestCase
      * @param numeric-string $initPrice
      */
     #[DataProvider('dataProviderChangedPrice')]
-    public function testChangedPrice(string $initPrice, bool $exception): void
+    public function testChangedPriceIssueOffersAcceptingOrRemovingAndRequiresAnIncrease(string $initPrice, bool $exception): void
     {
         if ($exception) {
             // TODO: create real exception
@@ -215,7 +215,7 @@ class ValidationIssuesTest extends TestCase
     }
 
     #[DataProvider('dataProviderCartError')]
-    public function testCartError(Error $error, string $code): void
+    public function testCartErrorIsMappedToTheMatchingIssueCode(Error $error, string $code): void
     {
         $translator = static::createStub(AbstractTranslator::class);
         $translator

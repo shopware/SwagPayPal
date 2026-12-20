@@ -53,7 +53,7 @@ class CheckoutSubscriberTest extends TestCase
         );
     }
 
-    public function testEvents(): void
+    public function testSubscribesToExactlyOneEvent(): void
     {
         $events = CheckoutSubscriber::getSubscribedEvents();
         static::assertCount(1, $events);

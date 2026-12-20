@@ -20,7 +20,7 @@ use Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
 #[CoversClass(PosStruct::class)]
 class PosStructTest extends TestCase
 {
-    public function testAssign(): void
+    public function testAssignHydratesNestedStructsAndMapsKeysToCamelCase(): void
     {
         $data = [
             'id' => 'testId',

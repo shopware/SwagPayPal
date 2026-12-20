@@ -344,7 +344,7 @@ class PayPalCartTransformerTest extends TestCase
         static::assertNull($converted->getPhone());
     }
 
-    public function testCreateTotals(): void
+    public function testCreateTotalsContainsTaxShippingSubtotalDiscountAndTotal(): void
     {
         $transformer = new PayPalCartTransformer(
             self::createEmptyProductRepository(),
@@ -404,7 +404,7 @@ class PayPalCartTransformerTest extends TestCase
         static::assertNull($transformer->convertAddress(null, ShippingAddress::class, Context::createCLIContext()));
     }
 
-    public function testConvertAddress(): void
+    public function testConvertAddressMapsTheCustomerAddressToShippingAndBilling(): void
     {
         $entity = new PartialEntity();
         $entity->setUniqueIdentifier(Uuid::randomHex());

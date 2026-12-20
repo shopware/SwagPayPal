@@ -80,7 +80,7 @@ class WebhookRegistrationCheckerTest extends TestCase
         static::assertEquals(new WebhookRegistration(WebhookRegistrationStatus::Missing), $registration);
     }
 
-    public function testValid(): void
+    public function testValidWhenTheWebhookIsRegisteredForTheOwnUrl(): void
     {
         $this->webhookResource->expects($this->once())->method('getWebhookUrl')->with(self::WEBHOOK_ID, null)->willReturn(self::URL);
 
@@ -89,7 +89,7 @@ class WebhookRegistrationCheckerTest extends TestCase
         static::assertEquals(new WebhookRegistration(WebhookRegistrationStatus::Valid, self::URL), $registration);
     }
 
-    public function testInvalid(): void
+    public function testInvalidWhenTheWebhookIsRegisteredForAnotherShopUrl(): void
     {
         $registeredUrl = 'https://old-shop.example/api/_action/paypal/webhook/execute?sw-token=' . self::TOKEN;
         $this->webhookResource->expects($this->once())->method('getWebhookUrl')->willReturn($registeredUrl);

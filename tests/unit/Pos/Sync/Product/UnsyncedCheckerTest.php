@@ -70,7 +70,7 @@ class UnsyncedCheckerTest extends TestCase
         $this->logger = $this->createMock(LoggerInterface::class);
     }
 
-    public function testUnsyncedProduct(): void
+    public function testUnsyncedProductAtPosIsDeleted(): void
     {
         $this->productResource->method('getProducts')->willReturn([$this->posProduct]);
 

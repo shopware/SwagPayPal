@@ -63,7 +63,7 @@ class ProductConverterTest extends TestCase
     private const PRODUCT_PRICE = 11.11;
     private const TRANSLATION_MARK = '_t';
 
-    public function testConvertMinimal(): void
+    public function testConvertProductWithOnlyRequiredFields(): void
     {
         $productEntity = $this->createProductEntity();
 
@@ -81,7 +81,7 @@ class ProductConverterTest extends TestCase
         static::assertEquals($product, $convertedGrouping->getProduct());
     }
 
-    public function testConvertMaximal(): void
+    public function testConvertProductWithTranslationsAndCategory(): void
     {
         $productEntity = $this->createProductEntity();
         $productEntity->addTranslated('name', self::PRODUCT_NAME . self::TRANSLATION_MARK);

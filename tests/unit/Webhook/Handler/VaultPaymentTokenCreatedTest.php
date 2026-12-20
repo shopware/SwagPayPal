@@ -55,7 +55,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_CREATED, $handler->getEventType());
     }
 
-    public function testInvoke(): void
+    public function testInvokeSavesTheVaultTokenOfTheCardOfThePayPalOrder(): void
     {
         $context = Context::createDefaultContext();
 

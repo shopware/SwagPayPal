@@ -29,7 +29,7 @@ class PUIMethodDataTest extends TestCase
      * @param array<string, mixed> $data
      */
     #[DataProvider('provideValidateCapability')]
-    public function testValidateCapability(array $data, string $expected): void
+    public function testValidateCapabilityDependsOnVettingStatusAndCapability(array $data, string $expected): void
     {
         $merchantIntegrations = (new MerchantIntegrations())->assign($data);
 

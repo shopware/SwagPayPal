@@ -99,7 +99,7 @@ class WebhookControllerTest extends TestCase
         $this->controller = $this->createController(WebhookSignatureFixture::createCertificateRetriever());
     }
 
-    public function testStatusWebhook(): void
+    public function testStatusWebhookReturnsValidWithoutUrlSourcesByDefault(): void
     {
         $jsonResponse = $this->controller->statusWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -159,7 +159,7 @@ class WebhookControllerTest extends TestCase
         static::assertStringNotContainsString('sw-token', (string) $controller->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent());
     }
 
-    public function testRegisterWebhook(): void
+    public function testRegisterWebhookReturnsTheCreatedResult(): void
     {
         $jsonResponse = $this->controller->registerWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -170,7 +170,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(['result' => WebhookService::WEBHOOK_CREATED], $result);
     }
 
-    public function testDeregisterWebhook(): void
+    public function testDeregisterWebhookDoesNothingWithoutARegisteredWebhookId(): void
     {
         $jsonResponse = $this->controller->deregisterWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -182,7 +182,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED], $result);
     }
 
-    public function testExecuteWebhook(): void
+    public function testExecuteWebhookRespondsOkAndLogsTheProcessedEventWithoutItsPayload(): void
     {
         $context = Context::createDefaultContext();
         $request = $this->createRequestWithWebhookData();

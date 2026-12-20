@@ -25,7 +25,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(TokenResource::class)]
 class TokenResourceTest extends TestCase
 {
-    public function testGetToken(): void
+    public function testGetTokenReturnsATokenWhichExpiresInTheFuture(): void
     {
         $token = $this->getTokenResource(CreateTokenResponseFixture::get())->getToken('salesChannelId');
 

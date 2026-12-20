@@ -183,7 +183,7 @@ class SettingsControllerTest extends TestCase
         yield 'empty sales channel' => [new Request(['salesChannelId' => '']), null];
     }
 
-    public function testSaveSettings(): void
+    public function testSaveSettingsValidatesOnceAndSavesEverySalesChannelSeparately(): void
     {
         $context = Context::createDefaultContext();
         $global = new SettingsInformationStruct();

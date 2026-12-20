@@ -64,7 +64,7 @@ class APMOrderBuilderTest extends TestCase
      * @param class-string<AbstractAPMPaymentSource> $structClass
      */
     #[DataProvider('dataProviderAPM')]
-    public function testGetOrder(string $orderBuilderClass, array $requestData, string $structClass, array $expectedStructData): void
+    public function testGetOrderBuildsShippingAndPaymentSourceOfTheApm(string $orderBuilderClass, array $requestData, string $structClass, array $expectedStructData): void
     {
         $orderBuilder = $this->createOrderBuilder($orderBuilderClass);
         $order = OrderFixture::createOrder();
