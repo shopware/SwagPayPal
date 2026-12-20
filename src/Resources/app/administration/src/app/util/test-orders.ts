@@ -1,6 +1,5 @@
 /**
- * Whether this Shopware version has test orders, which are paid with the sandbox account of their sales channel.
- * Versions before them have no `order.isTest`, and their settings behave as before.
+ * Shopware versions before test orders have no `order.isTest`.
  *
  * @private
  */

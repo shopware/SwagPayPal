@@ -74,9 +74,7 @@ export default Shopware.Component.wrapComponentConfig({
             return supportsTestOrders();
         },
 
-        /**
-         * Test orders are paid with the sandbox account, without it PayPal is hidden in test sessions
-         */
+        // without sandbox credentials, PayPal is hidden in test sessions
         showTestOrderNotice(): boolean {
             return this.supportsTestOrders
                 && !this.settingsStore.isLoading
