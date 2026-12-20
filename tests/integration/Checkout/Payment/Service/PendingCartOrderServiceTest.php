@@ -88,23 +88,23 @@ class PendingCartOrderServiceTest extends TestCase
         ], $due[0]);
     }
 
-    public function testApprovedOrdersComeFirst(): void
+    public function testLongestDueOrdersComeFirst(): void
     {
         $this->remember(self::FIRST);
         $this->remember(self::SECOND);
-        $this->service->markApproved(self::SECOND, 300);
+        $this->service->markApproved(self::FIRST, 300);
 
         $this->clock->sleep(299);
-        static::assertSame([self::FIRST], $this->getDueIds());
+        static::assertSame([self::SECOND], $this->getDueIds());
 
         $this->clock->sleep(1);
-        static::assertSame([self::SECOND, self::FIRST], $this->getDueIds());
+        static::assertSame([self::SECOND, self::FIRST], $this->getDueIds(), 'approved orders that are postponed again and again must not block the others');
 
         $this->service->postpone(self::SECOND, 600);
         static::assertSame([self::FIRST], $this->getDueIds());
 
         $this->clock->sleep(600);
-        static::assertSame([self::SECOND, self::FIRST], $this->getDueIds(), 'postponing keeps the approval');
+        static::assertSame([self::FIRST, self::SECOND], $this->getDueIds());
     }
 
     public function testOnlyOneWorkerGetsTheClaim(): void

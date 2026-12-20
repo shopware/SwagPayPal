@@ -106,7 +106,7 @@ class PendingCartOrderService
     }
 
     /**
-     * Approved PayPal orders come first, as most others are abandoned
+     * The longest due come first, so the ones that are postponed again and again don't block the others
      *
      * @return list<PendingCartOrder>
      */
@@ -129,7 +129,7 @@ class PendingCartOrderService
                     `created_at` AS `createdAt`
              FROM `swag_paypal_pending_cart_order`
              WHERE `next_check_at` <= :now AND `claimed_at` IS NULL
-             ORDER BY `approved_at` IS NULL, `next_check_at`
+             ORDER BY `next_check_at`
              LIMIT ' . self::BATCH_SIZE,
             ['now' => $this->formatTimeIn(0)],
         );

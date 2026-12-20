@@ -264,7 +264,8 @@ class PendingCartOrderTest extends TestCase
 
     public function testCompletesOnlyTheNewestOfTwoApprovedPayPalOrders(): void
     {
-        [$context, $handler] = $this->prepareTwoPayPalOrders(ConstantsV2::ORDER_APPROVED);
+        // the approval of the older one is seen first, so it is due first
+        [$context, $handler] = $this->prepareTwoPayPalOrders(ConstantsV2::ORDER_APPROVED, 121);
 
         $this->runTaskUntilCompletion($handler);
         static::assertTrue($this->isRemembered());
