@@ -10,19 +10,22 @@ namespace Swag\PayPal\Test\Integration\Checkout\Method;
 use Monolog\Level;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
-use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\PluginCollection;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Patch as PatchV2;
-use Shopware\PayPalSDK\Struct\V2\PatchCollection;
 use Swag\PayPal\Checkout\CheckoutException;
 use Swag\PayPal\Checkout\Exception\OrderFailedException;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
@@ -31,39 +34,40 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\OrdersApi\Patch\PurchaseUnitPatchBuilder;
+use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Integration\Checkout\Payment\PayPalPaymentHandlerTest;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\AuthorizeOrderDenied;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderDeclined;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
+use Swag\PayPal\Test\Unit\_fixtures\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\AuthorizeOrderAuthorization;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\AuthorizeOrderDenied;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderDeclined;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetAuthorization;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAuthorization;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -72,10 +76,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[Package('checkout')]
 abstract class AbstractTestSyncAPMHandler extends TestCase
 {
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
-    use PaymentTransactionTrait;
     use PayPalLogTrait;
     use SalesChannelContextTrait;
     use ServicesTrait;
@@ -83,6 +85,11 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
     protected EntityRepository $orderTransactionRepo;
 
     protected StateMachineRegistry $stateMachineRegistry;
+
+    /**
+     * @var list<array<mixed>>
+     */
+    private array $sentPatches = [];
 
     protected function setUp(): void
     {
@@ -92,7 +99,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayCapture(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $handler = $this->createPaymentHandler($this->getDefaultConfigData(), $this->createOrderResource(GetOrderCapture::get(), CaptureOrderCapture::get()));
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
@@ -114,7 +121,10 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayCaptureDeclined(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $handler = $this->createPaymentHandler(
+            $this->getDefaultConfigData(),
+            $this->createOrderResource([...GetOrderCapture::get(), 'id' => CaptureOrderDeclined::ID], CaptureOrderDeclined::get()),
+        );
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
@@ -138,7 +148,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayAuthorize(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $handler = $this->createPaymentHandler($this->getDefaultConfigData(), $this->createOrderResource(GetOrderAuthorization::get(), AuthorizeOrderAuthorization::get()));
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
@@ -152,7 +162,10 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayAuthorizeDenied(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $handler = $this->createPaymentHandler(
+            $this->getDefaultConfigData(),
+            $this->createOrderResource([...GetOrderAuthorization::get(), 'id' => AuthorizeOrderDenied::ID], AuthorizeOrderDenied::get()),
+        );
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
@@ -170,15 +183,15 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayWithExceptionDuringPayPalCommunication(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $exception = new PayPalApiException('UNPROCESSABLE_ENTITY', 'The instrument was declined', Response::HTTP_UNPROCESSABLE_ENTITY, 'INSTRUMENT_DECLINED');
+        $handler = $this->createPaymentHandler($this->getDefaultConfigData(), $this->createOrderResource(GetOrderCapture::get(), $exception));
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
 
-        $this->expectException(PaymentException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The error "UNPROCESSABLE_ENTITY" occurred with the following message: The requested action could not be completed, was semantically incorrect, or failed business validation. | [INSTRUMENT_DECLINED] The instrument presented was either declined by the processor or bank, or it can\'t be used for this payment.', '/') . '\z/');
+        $this->expectExceptionObject($exception);
         try {
-            $handler->pay($this->createRequest(PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_INSTRUMENT_DECLINED), $paymentTransaction, Context::createDefaultContext(), null);
+            $handler->pay($this->createRequest(GetOrderCapture::ID), $paymentTransaction, Context::createDefaultContext(), null);
         } finally {
             $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_DECLINED, Level::Notice, [Log::ORDER_TRANSACTION_ID => $transactionId]);
             $this->assertPayPalNotLogged(LogCode::CHECKOUT_PAYMENT_FAILED);
@@ -208,27 +221,28 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
 
     public function testPayWithDuplicateTransaction(): void
     {
-        $handler = $this->createPaymentHandler($this->getDefaultConfigData());
+        $handler = $this->createPaymentHandler($this->getDefaultConfigData(), $this->createOrderResource(
+            GetOrderCapture::get(),
+            new PayPalApiException('UNPROCESSABLE_ENTITY', 'Duplicate invoice ID', Response::HTTP_UNPROCESSABLE_ENTITY, PayPalApiException::ISSUE_DUPLICATE_INVOICE_ID),
+            CaptureOrderCapture::get(),
+        ));
 
         $transactionId = $this->getTransactionId(Context::createDefaultContext(), $this->getContainer());
         $paymentTransaction = new PaymentTransactionStruct($transactionId);
-        CaptureOrderCapture::setDuplicateOrderNumber(true);
 
-        $handler->pay($this->createRequest(PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_DUPLICATE_ORDER_NUMBER), $paymentTransaction, Context::createDefaultContext(), null);
+        $handler->pay($this->createRequest(GetOrderCapture::ID), $paymentTransaction, Context::createDefaultContext(), null);
 
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_PAID, $transactionId, Context::createDefaultContext());
-        $this->assertCustomFields($transactionId, Context::createDefaultContext(), PayPalPaymentHandlerTest::PAYPAL_ORDER_ID_DUPLICATE_ORDER_NUMBER, PartnerAttributionId::PAYPAL_PPCP, CaptureOrderCapture::CAPTURE_ID);
+        $this->assertCustomFields($transactionId, Context::createDefaultContext(), GetOrderCapture::ID, PartnerAttributionId::PAYPAL_PPCP, CaptureOrderCapture::CAPTURE_ID);
         $this->assertPatchData($transactionId, true);
     }
 
     public function assertPatchData(string $orderTransactionId, bool $isDuplicateTransaction = false): void
     {
-        $body = self::getClient()->getLastWhere(static fn ($context) => $context->getRequest()->getMethod() === 'PATCH')?->getRequestBody();
-        static::assertIsArray($body);
-        $patches = PatchCollection::createFromAssociative($body);
+        $patches = \end($this->sentPatches);
+        static::assertIsArray($patches);
         static::assertCount(1, $patches);
-        $patch = $patches->getAt(0);
-        static::assertNotNull($patch);
+        $patch = $patches[0];
 
         static::assertInstanceOf(PatchV2::class, $patch);
         if ($isDuplicateTransaction && $patch->getPath() === '/purchase_units/@reference_id==\'default\'/invoice_id') {
@@ -247,14 +261,28 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
      */
     abstract protected function getPaymentHandlerClassName(): string;
 
-    protected function createPaymentHandler(array $settings = []): AbstractPaymentMethodHandler
+    protected function createCustomIdProvider(): CustomIdProvider
+    {
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection()]);
+
+        return new CustomIdProvider($pluginRepository, 'shopwareVersion');
+    }
+
+    protected function createPaymentHandler(array $settings = [], ?OrderResource $orderResource = null): AbstractPaymentMethodHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
         $logger = $this->createPayPalLogger();
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), $logger);
+        $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
 
         $handlerClass = $this->getPaymentHandlerClassName();
+
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
         $handler = new $handlerClass(
             new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
@@ -271,12 +299,12 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                     new PurchaseUnitProvider(
                         new AmountProvider(new PriceFormatter()),
                         new AddressProvider(),
-                        new CustomIdProviderMock(),
+                        $this->createCustomIdProvider(),
                         $systemConfig
                     ),
                     new ItemListProvider(
                         new PriceFormatter(),
-                        $this->createMock(EventDispatcherInterface::class),
+                        static::createStub(EventDispatcherInterface::class),
                         new NullLogger(),
                     ),
                 ),
@@ -285,17 +313,17 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
             new TransactionDataService(
                 $this->orderTransactionRepo,
                 new CredentialsUtil($systemConfig, new TestModeScope()),
-                $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
+                static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
             new VaultTokenService(
-                $this->createMock(EntityRepository::class),
-                $this->createMock(EntityRepository::class),
+                $vaultTokenRepository,
+                $customerRepository,
                 null,
             ),
             $this->orderTransactionRepo,
             $logger,
-            $this->createMock(AbstractOrderBuilder::class),
+            static::createStub(AbstractOrderBuilder::class),
         );
 
         return $handler;
@@ -315,5 +343,35 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
         static::assertSame($orderId, $transaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID));
         static::assertSame($attributionId, $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID));
         static::assertSame($resourceId, $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_RESOURCE_ID));
+    }
+
+    /**
+     * @param array<string, mixed> $paypalOrder
+     * @param array<string, mixed>|PayPalApiException ...$executions the responses to the capture or authorize calls, in order
+     */
+    private function createOrderResource(array $paypalOrder, array|PayPalApiException ...$executions): OrderResource
+    {
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrder): Order {
+            static::assertSame($paypalOrder['id'], $orderId);
+
+            return (new Order())->assign($paypalOrder);
+        });
+        $orderResource->method('update')->willReturnCallback(function (array $patches): void {
+            $this->sentPatches[] = $patches;
+        });
+        $execute = static function () use (&$executions): Order {
+            $execution = \array_shift($executions);
+            static::assertNotNull($execution, 'PayPal order executed more often than expected');
+            if ($execution instanceof PayPalApiException) {
+                throw $execution;
+            }
+
+            return (new Order())->assign($execution);
+        };
+        $orderResource->method('capture')->willReturnCallback($execute);
+        $orderResource->method('authorize')->willReturnCallback($execute);
+
+        return $orderResource;
     }
 }

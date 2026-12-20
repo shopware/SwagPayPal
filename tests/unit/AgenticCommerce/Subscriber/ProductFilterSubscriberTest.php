@@ -16,7 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 use Swag\PayPal\AgenticCommerce\Subscriber\ProductFilterSubscriber;
 
@@ -29,10 +29,7 @@ class ProductFilterSubscriberTest extends TestCase
 {
     public function testNoAgentSource(): void
     {
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext());
+        $salesChannelContext = Generator::generateSalesChannelContext(baseContext: Context::createCLIContext());
 
         $criteria = new Criteria();
         $event = new ProductGatewayCriteriaEvent([], $criteria, $salesChannelContext);
@@ -47,10 +44,7 @@ class ProductFilterSubscriberTest extends TestCase
         $source = new AgentSource('merchantId', new \DateTime(), new \DateTime(), [], Uuid::randomHex());
         $source->setStreamId(Uuid::randomHex());
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext($source));
+        $salesChannelContext = Generator::generateSalesChannelContext(baseContext: Context::createCLIContext($source));
 
         $criteria = new Criteria();
         $event = new ProductGatewayCriteriaEvent([], $criteria, $salesChannelContext);
@@ -71,10 +65,7 @@ class ProductFilterSubscriberTest extends TestCase
         $originalSource->setStreamId(Uuid::randomHex());
         $source = new AdminSalesChannelApiSource(Uuid::randomHex(), Context::createCLIContext($originalSource));
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext($source));
+        $salesChannelContext = Generator::generateSalesChannelContext(baseContext: Context::createCLIContext($source));
 
         $criteria = new Criteria();
         $event = new ProductGatewayCriteriaEvent([], $criteria, $salesChannelContext);

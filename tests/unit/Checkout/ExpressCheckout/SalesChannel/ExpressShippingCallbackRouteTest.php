@@ -21,7 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\OrderShippingCallback;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressShippingCallbackException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressShippingCallbackRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressShippingCallbackService;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,7 +48,7 @@ class ExpressShippingCallbackRouteTest extends TestCase
         );
     }
 
-    public function testHandleCallback(): void
+    public function testHandleCallbackRespondsWithTheRecalculatedOrder(): void
     {
         $payload = [
             'id' => 'paypal-order-id',

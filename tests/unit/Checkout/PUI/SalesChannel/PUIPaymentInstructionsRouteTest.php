@@ -10,16 +10,15 @@ namespace Swag\PayPal\Test\Unit\Checkout\PUI\SalesChannel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderException;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\PUI\SalesChannel\PUIPaymentInstructionsRoute;
@@ -35,7 +34,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[CoversClass(PUIPaymentInstructionsRoute::class)]
 class PUIPaymentInstructionsRouteTest extends TestCase
 {
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private PUIInstructionsFetchService&MockObject $instructionsService;
 
@@ -45,7 +47,7 @@ class PUIPaymentInstructionsRouteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->instructionsService = $this->createMock(PUIInstructionsFetchService::class);
         $this->methodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
 
@@ -62,35 +64,23 @@ class PUIPaymentInstructionsRouteTest extends TestCase
             'id' => 'test-id',
         ]);
 
-        $searchResult = new EntitySearchResult(
-            'order_transaction',
-            1,
-            new EntityCollection([$orderTransaction]),
-            null,
-            new Criteria(),
-            Context::createDefaultContext()
-        );
-
         $this->methodDataRegistry
             ->expects($this->once())
             ->method('getPaymentMethod')
             ->with(PUIMethodData::class)
             ->willReturn(new PUIMethodData(static::createStub(ContainerInterface::class)));
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria) use ($searchResult) {
-                static::assertSame(['test-id'], $criteria->getIds());
-                static::assertTrue($criteria->hasAssociation('stateMachineState'));
-                static::assertEquals([
-                    new EqualsFilter('order.orderCustomer.customerId', Generator::CUSTOMER),
-                    new EqualsFilter('order.salesChannelId', TestDefaults::SALES_CHANNEL),
-                    new EqualsFilter('paymentMethod.handlerIdentifier', PUIHandler::class),
-                ], $criteria->getFilters());
+        $this->orderTransactionRepository->addSearch(static function (Criteria $criteria) use ($orderTransaction) {
+            static::assertSame(['test-id'], $criteria->getIds());
+            static::assertTrue($criteria->hasAssociation('stateMachineState'));
+            static::assertEquals([
+                new EqualsFilter('order.orderCustomer.customerId', Generator::CUSTOMER),
+                new EqualsFilter('order.salesChannelId', TestDefaults::SALES_CHANNEL),
+                new EqualsFilter('paymentMethod.handlerIdentifier', PUIHandler::class),
+            ], $criteria->getFilters());
 
-                return $searchResult;
-            });
+            return new OrderTransactionCollection([$orderTransaction]);
+        });
 
         $this->instructionsService
             ->expects($this->once())
@@ -102,25 +92,13 @@ class PUIPaymentInstructionsRouteTest extends TestCase
 
     public function testGetPaymentInstructionsWithoutTransaction(): void
     {
-        $searchResult = new EntitySearchResult(
-            'order_transaction',
-            0,
-            new EntityCollection([]),
-            null,
-            new Criteria(),
-            Context::createDefaultContext()
-        );
-
         $this->methodDataRegistry
             ->expects($this->once())
             ->method('getPaymentMethod')
             ->with(PUIMethodData::class)
             ->willReturn(new PUIMethodData(static::createStub(ContainerInterface::class)));
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn($searchResult);
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection());
 
         $this->instructionsService
             ->expects($this->never())
@@ -137,10 +115,6 @@ class PUIPaymentInstructionsRouteTest extends TestCase
         $this->methodDataRegistry
             ->expects($this->never())
             ->method('getPaymentMethod');
-
-        $this->orderTransactionRepository
-            ->expects($this->never())
-            ->method('search');
 
         $this->instructionsService
             ->expects($this->never())

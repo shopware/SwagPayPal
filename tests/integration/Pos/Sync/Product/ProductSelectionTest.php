@@ -50,7 +50,7 @@ class ProductSelectionTest extends TestCase
         $this->salesChannel = PosSalesChannelFactory::create();
 
         $productContext = new ProductContextMock($this->salesChannel, $context);
-        $productContextFactory = $this->createMock(ProductContextFactory::class);
+        $productContextFactory = static::createStub(ProductContextFactory::class);
         $productContextFactory->method('getContext')->willReturn($productContext);
 
         $productStreamBuilder = static::createStub(ProductStreamBuilder::class);
@@ -77,7 +77,7 @@ class ProductSelectionTest extends TestCase
         ];
     }
 
-    public function testProductLog(): void
+    public function testProductLogCollectionContainsTheLogsOfTheProduct(): void
     {
         $context = Context::createDefaultContext();
         $productId = Uuid::randomHex();
@@ -114,5 +114,77 @@ class ProductSelectionTest extends TestCase
         $logs = $product->getExtension(SwagPayPal::PRODUCT_LOG_POS_EXTENSION);
         static::assertInstanceOf(PosSalesChannelRunLogCollection::class, $logs);
         static::assertSame([$logId], \array_values($logs->getIds()));
+    }
+
+    public function testProductStreamRestrictsSelectedProducts(): void
+    {
+        $context = Context::createDefaultContext();
+        $streamProductIds = [$this->createProduct('in-stream-1'), $this->createProduct('in-stream-2')];
+        $outsideProductId = $this->createProduct('outside');
+        $this->setProductStream($this->createProductStream('in-stream'));
+
+        $selection = new ProductSelection(
+            $this->getContainer()->get('sales_channel.product.repository'),
+            $this->getContainer()->get(ProductStreamBuilder::class),
+            $this->getContainer()->get(SalesChannelContextFactory::class)
+        );
+
+        $selectedIds = $selection->getProductIds($this->salesChannel, $context);
+        \sort($streamProductIds);
+        \sort($selectedIds);
+        static::assertSame($streamProductIds, $selectedIds);
+        static::assertNotContains($outsideProductId, $selectedIds);
+
+        $logProducts = $selection->getProductLogCollection($this->salesChannel, 0, 10, $context)->getEntities();
+        static::assertEqualsCanonicalizing($streamProductIds, \array_values($logProducts->getIds()));
+    }
+
+    public function testWithoutProductStreamAllProductsAreSelected(): void
+    {
+        $productIds = [$this->createProduct('in-stream-1'), $this->createProduct('outside')];
+
+        $selectedIds = $this->productSelection->getProductIds($this->salesChannel, Context::createDefaultContext());
+
+        foreach ($productIds as $productId) {
+            static::assertContains($productId, $selectedIds);
+        }
+    }
+
+    private function createProduct(string $productNumber): string
+    {
+        $productId = Uuid::randomHex();
+
+        $this->getContainer()->get('product.repository')->create([[
+            'id' => $productId,
+            'productNumber' => $productNumber,
+            'name' => $productNumber,
+            'stock' => 1,
+            'active' => true,
+            'tax' => ['name' => 'tax', 'taxRate' => 19],
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10.0, 'net' => 10.0, 'linked' => false]],
+            'visibilities' => [['salesChannelId' => TestDefaults::SALES_CHANNEL, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+        ]], Context::createDefaultContext());
+
+        return $productId;
+    }
+
+    private function createProductStream(string $productNumberPart): string
+    {
+        $streamId = Uuid::randomHex();
+
+        $this->getContainer()->get('product_stream.repository')->create([[
+            'id' => $streamId,
+            'name' => 'POS stream',
+            'filters' => [['type' => 'contains', 'field' => 'productNumber', 'value' => $productNumberPart]],
+        ]], Context::createDefaultContext());
+
+        return $streamId;
+    }
+
+    private function setProductStream(string $streamId): void
+    {
+        $posSalesChannel = $this->salesChannel->getExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION);
+        static::assertInstanceOf(PosSalesChannelEntity::class, $posSalesChannel);
+        $posSalesChannel->setProductStreamId($streamId);
     }
 }

@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -25,9 +26,7 @@ use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\VenmoCheckoutDataService;
-use Swag\PayPal\Test\Helper\CartTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\VenmoMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -41,9 +40,6 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(VenmoCheckoutDataService::class)]
 class VenmoCheckoutDataServiceTest extends TestCase
 {
-    use CartTrait;
-    use ServicesTrait;
-
     protected VenmoCheckoutDataService $checkoutDataService;
 
     protected SystemConfigServiceMock $systemConfigService;
@@ -54,14 +50,14 @@ class VenmoCheckoutDataServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->systemConfigService = $this->createSystemConfigServiceMock([
+        $this->systemConfigService = new SystemConfigServiceMock([
             Settings::VAULTING_ENABLED_VENMO => false,
         ]);
 
         $this->customerVaultTokenRoute = $this->createMock(CustomerVaultTokenRoute::class);
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
 
-        $container = $this->createMock(Container::class);
+        $container = static::createStub(Container::class);
         $container
             ->method('get')
             ->willReturnCallback(function (string $service): mixed {
@@ -79,10 +75,10 @@ class VenmoCheckoutDataServiceTest extends TestCase
 
         $this->checkoutDataService = new VenmoCheckoutDataService(
             $this->paymentMethodDataRegistry,
-            $this->createMock(LocaleCodeProvider::class),
-            $this->createMock(RouterInterface::class),
+            static::createStub(LocaleCodeProvider::class),
+            static::createStub(RouterInterface::class),
             $this->systemConfigService,
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(CredentialsUtilInterface::class),
             $this->customerVaultTokenRoute,
         );
     }
@@ -99,7 +95,7 @@ class VenmoCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertSame($expected, $data?->getUserIdToken());

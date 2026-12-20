@@ -19,7 +19,7 @@ use Swag\PayPal\SecurityAdvisories;
 #[CoversClass(SecurityAdvisories::class)]
 class SecurityAdvisoriesTest extends TestCase
 {
-    public function testIsFixed(): void
+    public function testIsFixedMatchesTheAdvisoryIdCaseInsensitively(): void
     {
         static::assertTrue(SecurityAdvisories::isFixed('GHSA-mwvm-68w4-32gq'));
         static::assertTrue(SecurityAdvisories::isFixed('ghsa-mwvm-68w4-32gq'));

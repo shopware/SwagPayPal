@@ -23,6 +23,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Method\APMHandler;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
@@ -45,13 +46,11 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderAPM;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CreateOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -62,11 +61,9 @@ use Symfony\Component\HttpFoundation\Request;
 class APMHandlerTest extends TestCase
 {
     use FullCheckoutTrait;
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
     use ServicesTrait;
-    use StateMachineStateTrait;
 
     #[DataProvider('dataProviderOrderBuilder')]
     public function testPayAndFinalize(AbstractAPMOrderBuilder $orderBuilder): void
@@ -144,7 +141,13 @@ class APMHandlerTest extends TestCase
     private function getPaymentHandler(AbstractAPMOrderBuilder $orderBuilder, array $settings): APMHandler
     {
         $systemConfig = $this->createSystemConfigServiceMock($settings);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('create')->willReturn((new Order())->assign(CreateOrderAPM::get()));
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId): Order {
+            static::assertSame(GetOrderAPM::ID, $orderId);
+
+            return (new Order())->assign(GetOrderAPM::get());
+        });
         $logger = new NullLogger();
 
         return new APMHandler(

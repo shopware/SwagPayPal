@@ -33,7 +33,7 @@ class Migration1795187213PayPalLogTest extends TestCase
     /**
      * @throws Exception
      */
-    public function testMigration(): void
+    public function testMigrationCreatesTheLogTableWithGeneratedColumnsAndCanRunTwice(): void
     {
         $connection = $this->getContainer()->get(Connection::class);
         $connection->rollBack();
@@ -54,7 +54,7 @@ class Migration1795187213PayPalLogTest extends TestCase
         );
         static::assertEqualsCanonicalizing(
             ['primary', 'idx.swag_paypal_log.created_at', 'idx.swag_paypal_log.code', 'idx.swag_paypal_log.sales_channel_id.created_at', 'idx.swag_paypal_log.uid'],
-            \array_keys($this->getTableIndexes($manager, 'swag_paypal_log')),
+            $this->getTableIndexNames($manager, 'swag_paypal_log'),
         );
 
         $generated = $connection->fetchFirstColumn(

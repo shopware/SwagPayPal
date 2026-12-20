@@ -38,8 +38,8 @@ use Swag\PayPal\Diagnostics\Webhook\WebhookFinding;
 use Swag\PayPal\Diagnostics\Webhook\WebhookFindingType;
 use Swag\PayPal\Diagnostics\Webhook\WebhookTestTarget;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistration;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
@@ -95,7 +95,7 @@ class WebhookDiagnosticsTest extends TestCase
      * @param list<WebhookFindingType> $findings
      */
     #[DataProvider('registrationProvider')]
-    public function testRegistration(WebhookRegistrationStatus $status, array $findings, bool $hasUrls): void
+    public function testFindingsFollowTheRegistrationStatus(WebhookRegistrationStatus $status, array $findings, bool $hasUrls): void
     {
         $result = $this->createDiagnostics($this->createChecker($status))
             ->check($this->salesChannelId, Context::createDefaultContext());
@@ -132,7 +132,7 @@ class WebhookDiagnosticsTest extends TestCase
 
     public function testPayPalErrorsOfTheRegistrationCheckPassThrough(): void
     {
-        $checker = $this->createMock(WebhookRegistrationChecker::class);
+        $checker = static::createStub(WebhookRegistrationChecker::class);
         $checker->method('check')->willThrowException(new \RuntimeException('Invalid credentials'));
 
         $this->expectExceptionObject(new \RuntimeException('Invalid credentials'));
@@ -481,12 +481,12 @@ class WebhookDiagnosticsTest extends TestCase
 
     public function testNoTestWebhookArrivedWithoutToken(): void
     {
-        static::assertFalse($this->createDiagnostics($this->createMock(WebhookRegistrationChecker::class), settings: [])->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
+        static::assertFalse($this->createDiagnostics(static::createStub(WebhookRegistrationChecker::class), settings: [])->hasTestWebhookArrived($this->salesChannelId, Context::createDefaultContext()));
     }
 
     public function testThrowsForAnUnknownSalesChannel(): void
     {
-        $diagnostics = $this->createDiagnostics($this->createMock(WebhookRegistrationChecker::class), salesChannelExists: false);
+        $diagnostics = $this->createDiagnostics(static::createStub(WebhookRegistrationChecker::class), salesChannelExists: false);
 
         /** @var list<\Closure(): mixed> $calls */
         $calls = [
@@ -523,12 +523,12 @@ class WebhookDiagnosticsTest extends TestCase
 
     private function createChecker(WebhookRegistrationStatus $status, bool $outdated = false): WebhookRegistrationChecker
     {
-        $checker = $this->createMock(WebhookRegistrationChecker::class);
-        $checker->method('check')->with($this->salesChannelId)->willReturn(new WebhookRegistration(
+        $checker = static::createStub(WebhookRegistrationChecker::class);
+        $checker->method('check')->willReturnMap([[$this->salesChannelId, new WebhookRegistration(
             $status,
             $status === WebhookRegistrationStatus::Invalid ? self::REGISTERED_URL : null,
             $outdated,
-        ));
+        )]]);
 
         return $checker;
     }

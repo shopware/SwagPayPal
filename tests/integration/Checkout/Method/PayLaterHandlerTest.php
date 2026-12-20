@@ -13,7 +13,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStat
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\PayPalSDK\Test\Request\TestRequestContext;
+use Shopware\PayPalSDK\Struct\ConstantsV2;
+use Shopware\PayPalSDK\Struct\V2\Order;
+use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource;
+use Swag\PayPal\Checkout\Payment\Exception\PayerActionRequiredException;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
 use Swag\PayPal\Checkout\Payment\Method\PayLaterHandler;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
@@ -25,14 +28,15 @@ use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\OrdersApi\Patch\PurchaseUnitPatchBuilder;
+use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @internal
@@ -43,7 +47,28 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
     public function testPayWithPayerActionRequiredConfirmsPaymentSourceAndRedirects(): void
     {
         $systemConfig = $this->createDefaultSystemConfig([Settings::SPB_APP_SWITCH_ENABLED => true]);
-        $orderResource = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
+        $approvalUrl = 'https://www.sandbox.paypal.com/checkoutnow?token=' . GetOrderCapture::ID;
+        $confirmedPaymentSource = null;
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId): Order {
+            static::assertSame(GetOrderCapture::ID, $orderId);
+
+            return (new Order())->assign(GetOrderCapture::get());
+        });
+        $orderResource->expects($this->once())->method('capture')->willThrowException(
+            new PayPalApiException('UNPROCESSABLE_ENTITY', 'Payer action required', Response::HTTP_UNPROCESSABLE_ENTITY, PayerActionRequiredException::ISSUE_PAYER_ACTION_REQUIRED),
+        );
+        $orderResource->expects($this->once())->method('confirm')
+            ->with(GetOrderCapture::ID)
+            ->willReturnCallback(static function (string $orderId, PaymentSource $paymentSource) use (&$confirmedPaymentSource, $approvalUrl): Order {
+                $confirmedPaymentSource = $paymentSource;
+
+                return (new Order())->assign([
+                    'id' => $orderId,
+                    'status' => ConstantsV2::ORDER_PAYER_ACTION_REQUIRED,
+                    'links' => [['href' => $approvalUrl, 'rel' => 'payer-action', 'method' => 'GET']],
+                ]);
+            });
         $handler = new PayLaterHandler(
             new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
@@ -70,28 +95,16 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
         $returnUrl = 'https://example.com/payment/finalize-transaction?_sw_payment_token=testToken';
 
         $response = $handler->pay(new Request([], [
-            AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => MockRequestHandler::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED,
+            AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => GetOrderCapture::ID,
             'product' => 'spb',
             CreateOrderRoute::PAYPAL_BUYER_USER_AGENT => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
         ]), new PaymentTransactionStruct($transactionId, $returnUrl), $context, null);
 
         static::assertNotNull($response);
-        static::assertSame(MockRequestHandler::CONFIRMED_PAYER_ACTION_URL, $response->getTargetUrl());
+        static::assertSame($approvalUrl, $response->getTargetUrl());
 
-        $postRequests = \array_values(\array_filter(
-            self::getClient()->getAll(),
-            static fn (TestRequestContext $request) => $request->getRequest()->getMethod() === 'POST' && $request->getGatewayMethod() !== 'getToken',
-        ));
-        static::assertSame(['captureOrder', 'confirmPaymentSource'], \array_map(
-            static fn (TestRequestContext $request) => $request->getGatewayMethod(),
-            $postRequests,
-        ));
-        static::assertStringEndsWith(
-            '/' . MockRequestHandler::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED . '/confirm-payment-source',
-            (string) $postRequests[1]->getRequest()->getUri(),
-        );
-
-        $paypalSource = $postRequests[1]->getRequestBody()['payment_source']['paypal'] ?? null;
+        static::assertInstanceOf(PaymentSource::class, $confirmedPaymentSource);
+        $paypalSource = \json_decode((string) \json_encode($confirmedPaymentSource), true)['paypal'] ?? null;
         static::assertIsArray($paypalSource);
         static::assertSame($returnUrl, $paypalSource['experience_context']['return_url'] ?? null);
         static::assertSame($returnUrl . '&cancel=1', $paypalSource['experience_context']['cancel_url'] ?? null);
@@ -103,7 +116,7 @@ class PayLaterHandlerTest extends AbstractTestSyncAPMHandler
         $transaction = $this->getTransaction($transactionId, $this->getContainer(), $context);
         static::assertNotNull($transaction);
         static::assertSame(
-            MockRequestHandler::PAYPAL_ORDER_ID_PAYER_ACTION_REQUIRED,
+            GetOrderCapture::ID,
             $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID),
         );
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_UNCONFIRMED, $transactionId, $context);

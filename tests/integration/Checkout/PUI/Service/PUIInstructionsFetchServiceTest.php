@@ -8,7 +8,6 @@
 namespace Swag\PayPal\Test\Integration\Checkout\PUI\Service;
 
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -27,23 +26,20 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
 use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIApproved;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUICompleted;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIPending;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderPUIVoided;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefundedOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIApproved;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUICompleted;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIPending;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIVoided;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetRefundedOrderCapture;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PUIMethodData;
 
@@ -53,34 +49,23 @@ use Swag\PayPal\Util\Lifecycle\Method\PUIMethodData;
 #[Package('checkout')]
 class PUIInstructionsFetchServiceTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
-    use ServicesTrait;
-    use StateMachineStateTrait;
 
     private EntityRepository $orderTransactionRepository;
-
-    private PUIInstructionsFetchService $service;
 
     protected function setUp(): void
     {
         $this->orderTransactionRepository = $this->getContainer()->get('order_transaction.repository');
-
-        $this->service = new PUIInstructionsFetchService(
-            $this->orderTransactionRepository,
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
-            $this->getContainer()->get(OrderTransactionStateHandler::class),
-            $this->getContainer()->get(TransactionDataService::class)
-        );
     }
 
     public function testFetchPUIInstructionsPending(): void
     {
         $transaction = $this->createOrderTransaction(GetOrderPUIPending::ID);
+        $service = $this->createService(GetOrderPUIPending::ID, GetOrderPUIPending::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (PaymentInstructionsNotReadyException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
         }
@@ -89,9 +74,10 @@ class PUIInstructionsFetchServiceTest extends TestCase
     public function testFetchPUIInstructionsApproved(): void
     {
         $transaction = $this->createOrderTransaction(GetOrderPUIApproved::ID);
+        $service = $this->createService(GetOrderPUIApproved::ID, GetOrderPUIApproved::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (PaymentInstructionsNotReadyException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_AUTHORIZED, $transaction->getId(), Context::createDefaultContext());
         }
@@ -100,15 +86,16 @@ class PUIInstructionsFetchServiceTest extends TestCase
     public function testFetchPUIInstructionsDuplicateApproved(): void
     {
         $transaction = $this->createOrderTransaction(GetOrderPUIApproved::ID);
+        $service = $this->createService(GetOrderPUIApproved::ID, GetOrderPUIApproved::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (PaymentInstructionsNotReadyException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_AUTHORIZED, $transaction->getId(), Context::createDefaultContext());
         }
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (PaymentInstructionsNotReadyException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_AUTHORIZED, $transaction->getId(), Context::createDefaultContext());
         }
@@ -117,8 +104,9 @@ class PUIInstructionsFetchServiceTest extends TestCase
     public function testFetchPUIInstructionsCompleted(): void
     {
         $transaction = $this->createOrderTransaction(GetOrderPUICompleted::ID);
+        $service = $this->createService(GetOrderPUICompleted::ID, GetOrderPUICompleted::get());
 
-        $response = $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+        $response = $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_PAID, $transaction->getId(), Context::createDefaultContext());
         static::assertSame(GetOrderPUICompleted::BANK_IBAN, $response->getDepositBankDetails()->getIban());
 
@@ -132,17 +120,19 @@ class PUIInstructionsFetchServiceTest extends TestCase
     public function testFetchPUIInstructionsExisting(): void
     {
         $transactionId = $this->createOrderTransaction(GetOrderPUIPending::ID, ['deposit_bank_details' => ['iban' => GetOrderPUICompleted::BANK_IBAN]]);
+        $service = $this->createService(GetOrderPUIPending::ID, GetOrderPUIPending::get());
 
-        $response = $this->service->fetchPUIInstructions($transactionId, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+        $response = $service->fetchPUIInstructions($transactionId, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         static::assertSame(GetOrderPUICompleted::BANK_IBAN, $response->getDepositBankDetails()->getIban());
     }
 
     public function testFetchPUIInstructionsInvalidOrder(): void
     {
         $transaction = $this->createOrderTransaction(GetRefundedOrderCapture::ID);
+        $service = $this->createService(GetRefundedOrderCapture::ID, GetRefundedOrderCapture::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (MissingPaymentInstructionsException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
         }
@@ -152,9 +142,10 @@ class PUIInstructionsFetchServiceTest extends TestCase
     {
         // a PayPal order the buyer approved elsewhere and passed with the PUI checkout
         $transaction = $this->createOrderTransaction(GetOrderCapture::ID);
+        $service = $this->createService(GetOrderCapture::ID, GetOrderCapture::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
             static::fail('Payment instructions of a non PUI order were returned');
         } catch (MissingPaymentInstructionsException) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_IN_PROGRESS, $transaction->getId(), Context::createDefaultContext());
@@ -164,12 +155,33 @@ class PUIInstructionsFetchServiceTest extends TestCase
     public function testFetchPUIInstructionsVoided(): void
     {
         $transaction = $this->createOrderTransaction(GetOrderPUIVoided::ID);
+        $service = $this->createService(GetOrderPUIVoided::ID, GetOrderPUIVoided::get());
 
         try {
-            $this->service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+            $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
         } catch (PaymentInstructionsNotReadyException $e) {
             $this->assertOrderTransactionState(OrderTransactionStates::STATE_FAILED, $transaction->getId(), Context::createDefaultContext());
         }
+    }
+
+    /**
+     * @param array<string, mixed> $paypalOrder
+     */
+    private function createService(string $paypalOrderId, array $paypalOrder): PUIInstructionsFetchService
+    {
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrderId, $paypalOrder): Order {
+            static::assertSame($paypalOrderId, $orderId);
+
+            return (new Order())->assign($paypalOrder);
+        });
+
+        return new PUIInstructionsFetchService(
+            $this->orderTransactionRepository,
+            $orderResource,
+            $this->getContainer()->get(OrderTransactionStateHandler::class),
+            $this->getContainer()->get(TransactionDataService::class)
+        );
     }
 
     private function createOrderTransaction(string $paypalOrderId, ?array $instructions = null): OrderTransactionEntity

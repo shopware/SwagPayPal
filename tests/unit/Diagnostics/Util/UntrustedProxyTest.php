@@ -25,7 +25,7 @@ class UntrustedProxyTest extends TestCase
      * @param array<string, string> $headers
      */
     #[DataProvider('proxyProvider')]
-    public function testIsBehind(string $url, array $headers, bool $untrusted): void
+    public function testDetectsAnHttpsProxyThatSymfonyDoesNotTrust(string $url, array $headers, bool $untrusted): void
     {
         $request = Request::create($url, server: ['REMOTE_ADDR' => '203.0.113.10']);
         $request->headers->add($headers);
