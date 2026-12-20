@@ -12,9 +12,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -23,6 +26,7 @@ use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
@@ -47,9 +51,15 @@ class UpdateCartRouteTest extends TestCase
 
     private MockObject&CreateCartRoute $createCartRoute;
 
-    private MockObject&EntityRepository $customerRepository;
+    /**
+     * @var StaticEntityRepository<CustomerCollection>
+     */
+    private StaticEntityRepository $customerRepository;
 
-    private MockObject&EntityRepository $customerAddressRepository;
+    /**
+     * @var StaticEntityRepository<CustomerAddressCollection>
+     */
+    private StaticEntityRepository $customerAddressRepository;
 
     private MockObject&CartService $cartService;
 
@@ -62,8 +72,8 @@ class UpdateCartRouteTest extends TestCase
         $this->contextService = static::createStub(SalesChannelContextService::class);
         $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
         $this->createCartRoute = $this->createMock(CreateCartRoute::class);
-        $this->customerRepository = $this->createMock(EntityRepository::class);
-        $this->customerAddressRepository = $this->createMock(EntityRepository::class);
+        $this->customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        $this->customerAddressRepository = new StaticEntityRepository([], new CustomerAddressDefinition());
         $this->cartService = $this->createMock(CartService::class);
         $this->contextSwitchRoute = $this->createMock(ContextSwitchRoute::class);
         $this->salesChannelContext = Generator::generateSalesChannelContext();
@@ -98,11 +108,6 @@ class UpdateCartRouteTest extends TestCase
 
         $this->salesChannelContext->assign(['customer' => $customer]);
 
-        $this->customerRepository
-            ->expects($this->once())
-            ->method('delete')
-            ->with([['id' => $customer->getId()]]);
-
         $this->cartService
             ->expects($this->once())
             ->method('deleteCart');
@@ -120,6 +125,7 @@ class UpdateCartRouteTest extends TestCase
 
         static::assertSame(200, $response->getStatusCode());
         static::assertSame(PayPalCart::STATUS__READY, $response->getObject()->offsetGet('validation_status'));
+        static::assertSame([[['id' => $customer->getId()]]], $this->customerRepository->deletes);
     }
 
     public function testUpsertAddresses(): void
@@ -133,10 +139,6 @@ class UpdateCartRouteTest extends TestCase
         $customer->setDefaultBillingAddressId(Uuid::randomHex());
 
         $this->salesChannelContext->assign(['customer' => $customer]);
-
-        $this->customerAddressRepository
-            ->expects($this->never())
-            ->method('delete');
 
         $this->cartService
             ->expects($this->once())
@@ -165,14 +167,6 @@ class UpdateCartRouteTest extends TestCase
             ],
         ];
 
-        $this->customerRepository
-            ->expects($this->never())
-            ->method('delete');
-        $this->customerRepository
-            ->expects($this->once())
-            ->method('update')
-            ->with([$upsertData]);
-
         $this->shopwareCartTransformer
             ->expects($this->once())
             ->method('extractCustomerData')
@@ -191,6 +185,9 @@ class UpdateCartRouteTest extends TestCase
 
         static::assertSame(200, $response->getStatusCode());
         static::assertSame(PayPalCart::STATUS__READY, $response->getObject()->offsetGet('validation_status'));
+        static::assertSame([], $this->customerAddressRepository->deletes);
+        static::assertSame([], $this->customerRepository->deletes);
+        static::assertEquals([[$upsertData]], $this->customerRepository->updates);
     }
 
     public function testDeleteBillingAddress(): void
@@ -204,11 +201,6 @@ class UpdateCartRouteTest extends TestCase
         $customer->setDefaultBillingAddressId(Uuid::randomHex());
 
         $this->salesChannelContext->assign(['customer' => $customer]);
-
-        $this->customerAddressRepository
-            ->expects($this->once())
-            ->method('delete')
-            ->with([['id' => $customer->getDefaultBillingAddressId()]]);
 
         $this->cartService
             ->expects($this->once())
@@ -231,14 +223,6 @@ class UpdateCartRouteTest extends TestCase
             'defaultBillingAddressId' => $customer->getDefaultShippingAddressId(),
         ];
 
-        $this->customerRepository
-            ->expects($this->never())
-            ->method('delete');
-        $this->customerRepository
-            ->expects($this->once())
-            ->method('update')
-            ->with([$upsertData]);
-
         $this->shopwareCartTransformer
             ->method('extractCustomerData')
             ->willReturn($customerData);
@@ -256,6 +240,9 @@ class UpdateCartRouteTest extends TestCase
 
         static::assertSame(200, $response->getStatusCode());
         static::assertSame(PayPalCart::STATUS__READY, $response->getObject()->offsetGet('validation_status'));
+        static::assertSame([[['id' => $customer->getDefaultBillingAddressId()]]], $this->customerAddressRepository->deletes);
+        static::assertSame([], $this->customerRepository->deletes);
+        static::assertEquals([[$upsertData]], $this->customerRepository->updates);
     }
 
     public function testChangeShippingMethod(): void

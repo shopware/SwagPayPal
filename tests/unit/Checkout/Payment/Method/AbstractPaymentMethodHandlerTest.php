@@ -16,11 +16,11 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -549,7 +549,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::createStub(TransactionDataService::class),
             $orderResource ?? static::createStub(OrderResource::class),
             static::createStub(VaultTokenService::class),
-            static::createStub(EntityRepository::class),
+            new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
             $orderBuilder ?? static::createStub(AbstractOrderBuilder::class),
         ];

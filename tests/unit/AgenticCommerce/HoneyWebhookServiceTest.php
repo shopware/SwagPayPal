@@ -19,7 +19,6 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\JWT\JWTDecoder;
@@ -31,8 +30,10 @@ use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
 use Swag\PayPal\AgenticCommerce\HoneyWebhookService;
 use Swag\PayPal\AgenticCommerce\Util\FaviconLoader;
@@ -59,11 +60,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -170,9 +168,12 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('delete')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED);
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            static::createStub(EntityRepository::class),
+            $salesChannelRepository,
             static::createStub(CredentialsUtil::class),
             static::createStub(RouterInterface::class),
             $configServiceMock,
@@ -192,11 +193,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -268,11 +266,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -352,9 +347,12 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('delete')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED);
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            static::createStub(EntityRepository::class),
+            $salesChannelRepository,
             static::createStub(CredentialsUtil::class),
             static::createStub(RouterInterface::class),
             $configServiceMock,
@@ -378,11 +376,8 @@ class HoneyWebhookServiceTest extends TestCase
 
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn($searchResult);
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([$searchResult], new SalesChannelDefinition());
 
         $routeMock = static::createStub(RouterInterface::class);
         $routeMock
@@ -443,11 +438,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -537,9 +529,12 @@ class HoneyWebhookServiceTest extends TestCase
             ->expects($this->never())
             ->method('set');
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            static::createStub(EntityRepository::class),
+            $salesChannelRepository,
             static::createStub(CredentialsUtil::class),
             static::createStub(RouterInterface::class),
             $configServiceMock,
@@ -569,11 +564,8 @@ class HoneyWebhookServiceTest extends TestCase
 
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
