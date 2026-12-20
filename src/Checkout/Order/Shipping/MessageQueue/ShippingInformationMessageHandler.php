@@ -55,7 +55,6 @@ class ShippingInformationMessageHandler
             return;
         }
 
-        // the tracking codes of a test order go to the sandbox
         $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery));
     }
 
