@@ -103,11 +103,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT, $context);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            static::createStub(EntityRepository::class),
             new JWTDecoder(),
             new RouteScopeRegistry([]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -123,17 +123,17 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, ['wrong-scope']);
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
-        $wrongScope = $this->createMock(RouteScope::class);
+        $wrongScope = static::createStub(RouteScope::class);
         $wrongScope
             ->method('getId')
             ->willReturn('wrong-scope');
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            static::createStub(EntityRepository::class),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope(), $wrongScope]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -150,11 +150,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            static::createStub(EntityRepository::class),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -190,11 +190,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             ->willReturn(self::createSearchResult($export));
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(self::createJwks('wrong-key')),
             $this->createCredentialsUtil(),
         );
@@ -247,7 +247,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             });
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -288,7 +288,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport($salesChannelId)),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $jwksProvider,
             $this->createCredentialsUtil(),
         );
@@ -323,7 +323,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport(Uuid::randomHex())),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $jwksProvider,
             $this->createCredentialsUtil(),
         );
@@ -359,7 +359,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport($salesChannelId)),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -374,11 +374,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            static::createStub(EntityRepository::class),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -454,11 +454,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             ->willReturn(self::createSearchResult($export));
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -528,7 +528,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             );
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $repo,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -573,7 +573,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             ->willReturn($salesChannelContext);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -793,7 +793,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
     private function createJwksProvider(?JWKCollection $jwks = null): AbstractPayPalJwksProvider
     {
-        $provider = $this->createMock(AbstractPayPalJwksProvider::class);
+        $provider = static::createStub(AbstractPayPalJwksProvider::class);
         $provider
             ->method('getJwks')
             ->willReturn($jwks ?? self::createJwks());
@@ -806,7 +806,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
      */
     private function createCredentialsUtil(array $merchantPayerIds = []): CredentialsUtil
     {
-        $credentialsUtil = $this->createMock(CredentialsUtil::class);
+        $credentialsUtil = static::createStub(CredentialsUtil::class);
         $credentialsUtil
             ->method('getMerchantPayerId')
             ->willReturnCallback(static fn (string $salesChannelId): string => $merchantPayerIds[$salesChannelId] ?? 'MERCHANT_ID');

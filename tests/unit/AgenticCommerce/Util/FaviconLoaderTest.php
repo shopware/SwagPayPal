@@ -39,8 +39,8 @@ class FaviconLoaderTest extends TestCase
 
         $faviconLoader = new FaviconLoader(
             $themeProviderMock,
-            $this->createMock(AbstractResolvedConfigLoader::class),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(AbstractResolvedConfigLoader::class),
+            static::createStub(SalesChannelContextService::class),
         );
 
         $faviconLoader->loadFaviconLink(Uuid::randomHex(), Context::createCLIContext());
@@ -58,7 +58,7 @@ class FaviconLoaderTest extends TestCase
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = $this->createMock(SalesChannelContext::class);
+        $salesChannelMock = static::createStub(SalesChannelContext::class);
 
         $contextServiceMock = $this->createMock(SalesChannelContextService::class);
         $contextServiceMock
@@ -96,7 +96,7 @@ class FaviconLoaderTest extends TestCase
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = $this->createMock(SalesChannelContext::class);
+        $salesChannelMock = static::createStub(SalesChannelContext::class);
 
         $contextServiceMock = $this->createMock(SalesChannelContextService::class);
         $contextServiceMock

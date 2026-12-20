@@ -145,7 +145,7 @@ class WebhookControllerTest extends TestCase
 
     public function testStatusWebhookTakesTheStatusFromTheService(): void
     {
-        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService = static::createStub(WebhookServiceInterface::class);
         $webhookService->method('getStatus')->willReturn('managed');
 
         $result = \json_decode((string) $this->createControllerWithAppUrl('', $webhookService)->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent(), true);
@@ -209,11 +209,11 @@ class WebhookControllerTest extends TestCase
         $controller = new WebhookControllerSubclass(
             $this->createPayPalLogger(),
             new WebhookServiceMock($systemConfig),
-            $this->createMock(EntityRepository::class),
+            static::createStub(EntityRepository::class),
             $this->systemConfigService,
-            $this->createMock(WebhookSignatureValidator::class),
+            static::createStub(WebhookSignatureValidator::class),
             $this->webhookStorage,
-            new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $systemConfig, ''),
+            new WebhookUrlBuilder(static::createStub(Router::class), new RequestStack(), $systemConfig, ''),
         );
 
         try {

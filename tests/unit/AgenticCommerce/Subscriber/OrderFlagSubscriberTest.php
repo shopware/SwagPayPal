@@ -95,7 +95,7 @@ class OrderFlagSubscriberTest extends TestCase
      */
     private function createEvent(ContextSource $source, array $convertedCart = []): CartConvertedEvent
     {
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getContext')
             ->willReturn(Context::createCLIContext($source));

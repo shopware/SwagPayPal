@@ -261,7 +261,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
         $productPage = new ProductPage();
         $productPage->setProduct($product);
 
-        $payLaterMethodData = $this->createMock(PayLaterMethodData::class);
+        $payLaterMethodData = static::createStub(PayLaterMethodData::class);
         $payLaterMethodData->method('isAvailable')
             ->willReturn($payLaterAvailable);
 

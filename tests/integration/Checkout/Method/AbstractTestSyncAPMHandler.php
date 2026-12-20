@@ -293,7 +293,7 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                     ),
                     new ItemListProvider(
                         new PriceFormatter(),
-                        $this->createMock(EventDispatcherInterface::class),
+                        static::createStub(EventDispatcherInterface::class),
                         new NullLogger(),
                     ),
                 ),
@@ -302,17 +302,17 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
             new TransactionDataService(
                 $this->orderTransactionRepo,
                 new CredentialsUtil($systemConfig),
-                $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
+                static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
             new VaultTokenService(
-                $this->createMock(EntityRepository::class),
-                $this->createMock(EntityRepository::class),
+                static::createStub(EntityRepository::class),
+                static::createStub(EntityRepository::class),
                 null,
             ),
             $this->orderTransactionRepo,
             $logger,
-            $this->createMock(AbstractOrderBuilder::class),
+            static::createStub(AbstractOrderBuilder::class),
         );
 
         return $handler;

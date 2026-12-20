@@ -54,7 +54,7 @@ class PayPalPaymentMethodControllerTest extends TestCase
             new PaymentMethodUtil(
                 $this->connection = $this->createMock(Connection::class),
                 $this->salesChannelRepo = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition()),
-                $this->createMock(PaymentMethodDataRegistry::class),
+                static::createStub(PaymentMethodDataRegistry::class),
             ),
         );
     }

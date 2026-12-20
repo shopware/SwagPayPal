@@ -26,7 +26,7 @@ class P24MethodDataTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->p24MethodData = new P24MethodData($this->createMock(ContainerInterface::class));
+        $this->p24MethodData = new P24MethodData(static::createStub(ContainerInterface::class));
     }
 
     #[DataProvider('availabilityProvider')]

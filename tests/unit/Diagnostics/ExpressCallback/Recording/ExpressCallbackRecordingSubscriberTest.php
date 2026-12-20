@@ -119,6 +119,6 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
             $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->context);
         }
 
-        $this->subscriber->record(new ResponseEvent($this->createMock(HttpKernelInterface::class), $request, $type, $response));
+        $this->subscriber->record(new ResponseEvent(static::createStub(HttpKernelInterface::class), $request, $type, $response));
     }
 }

@@ -66,7 +66,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         $convertedGrouping = $converted->first();
 
@@ -87,7 +87,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         $convertedGrouping = $converted->first();
 
@@ -204,7 +204,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             $products,
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         static::assertNull($converted->first());
     }
@@ -251,7 +251,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$parent, $variant1, $variant2]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
 
         static::assertNull($converted->first());
@@ -268,7 +268,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntityParent, $productEntityChild1, $productEntityChild2]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         $convertedGrouping = $converted->first();
 
@@ -282,7 +282,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             null,
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         $convertedGrouping = $converted->first();
 
@@ -302,7 +302,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
         $convertedGrouping = $converted->first();
 
@@ -360,7 +360,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             $products,
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            static::createStub(ProductContext::class)
         );
 
         return $converted->first()?->getProduct();

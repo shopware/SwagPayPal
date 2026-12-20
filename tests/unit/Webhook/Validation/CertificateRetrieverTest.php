@@ -235,7 +235,7 @@ class CertificateRetrieverTest extends TestCase
         $item = $this->createMock(ItemInterface::class);
         $item->expects($this->once())->method('expiresAfter')->with($expectedLifetime);
 
-        $cache = $this->createMock(CacheInterface::class);
+        $cache = static::createStub(CacheInterface::class);
         $cache->method('get')->willReturnCallback(static fn (string $key, callable $callback): mixed => $callback($item));
 
         $retriever = new CertificateRetriever(

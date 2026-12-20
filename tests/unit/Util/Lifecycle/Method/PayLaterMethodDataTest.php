@@ -92,7 +92,7 @@ class PayLaterMethodDataTest extends TestCase
 
     public function testGetCheckoutDataService(): void
     {
-        $payLaterCheckoutDataService = $this->createMock(PayLaterCheckoutDataService::class);
+        $payLaterCheckoutDataService = static::createStub(PayLaterCheckoutDataService::class);
         $this->container->expects($this->once())
             ->method('get')
             ->with(PayLaterCheckoutDataService::class)
@@ -108,7 +108,7 @@ class PayLaterMethodDataTest extends TestCase
 
     public function testValidateCapability(): void
     {
-        $merchantIntegrations = $this->createMock(MerchantIntegrations::class);
+        $merchantIntegrations = static::createStub(MerchantIntegrations::class);
 
         static::assertSame('active', $this->payLaterMethodData->validateCapability($merchantIntegrations));
     }

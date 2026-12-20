@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -41,7 +41,7 @@ class InventoryContextFactoryTest extends TestCase
      */
     private StaticEntityRepository $inventoryRepository;
 
-    private MockObject $inventoryResource;
+    private Stub $inventoryResource;
 
     private SalesChannelEntity $salesChannel;
 
@@ -51,7 +51,7 @@ class InventoryContextFactoryTest extends TestCase
 
         $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
 
-        $this->inventoryResource = $this->createMock(InventoryResource::class);
+        $this->inventoryResource = static::createStub(InventoryResource::class);
         $this->inventoryResource->method('getLocations')->willReturn($this->getPosLocations());
 
         $this->inventoryContextFactory = new InventoryContextFactory(

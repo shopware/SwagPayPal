@@ -29,7 +29,7 @@ class ProductFilterSubscriberTest extends TestCase
 {
     public function testNoAgentSource(): void
     {
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getContext')
             ->willReturn(Context::createCLIContext());
@@ -47,7 +47,7 @@ class ProductFilterSubscriberTest extends TestCase
         $source = new AgentSource('merchantId', new \DateTime(), new \DateTime(), [], Uuid::randomHex());
         $source->setStreamId(Uuid::randomHex());
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getContext')
             ->willReturn(Context::createCLIContext($source));
@@ -71,7 +71,7 @@ class ProductFilterSubscriberTest extends TestCase
         $originalSource->setStreamId(Uuid::randomHex());
         $source = new AdminSalesChannelApiSource(Uuid::randomHex(), Context::createCLIContext($originalSource));
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
             ->method('getContext')
             ->willReturn(Context::createCLIContext($source));

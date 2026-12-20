@@ -39,11 +39,11 @@ class CheckoutRouteTest extends TestCase
     public function testCheckoutWithInvalidCartToken(): void
     {
         $route = new CheckoutRoute(
-            $this->createMock(AbstractCartOrderRoute::class),
-            $this->createMock(CartService::class),
-            $this->createMock(OrderResource::class),
-            $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            static::createStub(AbstractCartOrderRoute::class),
+            static::createStub(CartService::class),
+            static::createStub(OrderResource::class),
+            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(PayPalCartTransformer::class)
         );
 
         $this->expectExceptionObject(AgentException::invalidCartId());
@@ -63,11 +63,11 @@ class CheckoutRouteTest extends TestCase
             ->willReturn(new Cart('TOKEN'));
 
         $route = new CheckoutRoute(
-            $this->createMock(AbstractCartOrderRoute::class),
+            static::createStub(AbstractCartOrderRoute::class),
             $cartService,
-            $this->createMock(OrderResource::class),
-            $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            static::createStub(OrderResource::class),
+            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(PayPalCartTransformer::class)
         );
 
         $this->expectExceptionObject(AgentException::cartNotFound($token));
@@ -100,9 +100,9 @@ class CheckoutRouteTest extends TestCase
         $route = new CheckoutRoute(
             $orderRoute,
             $cartService,
-            $this->createMock(OrderResource::class),
-            $this->createMock(PayPalPaymentHandler::class),
-            $this->createMock(PayPalCartTransformer::class)
+            static::createStub(OrderResource::class),
+            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(PayPalCartTransformer::class)
         );
 
         $this->expectExceptionObject(AgentException::orderSystemError());

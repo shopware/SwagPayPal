@@ -97,7 +97,7 @@ class InventoryChangedTest extends TestCase
             new RunServiceMock(
                 new StaticEntityRepository([], new PosSalesChannelRunDefinition()),
                 new StaticEntityRepository([], new PosSalesChannelRunLogDefinition()),
-                $this->createMock(Connection::class),
+                static::createStub(Connection::class),
                 new Logger('test'),
                 new NativeClock()
             ),
@@ -106,7 +106,7 @@ class InventoryChangedTest extends TestCase
             new InventorySyncer(
                 $inventoryContextFactory,
                 $localUpdater,
-                $this->createMock(RemoteUpdater::class),
+                static::createStub(RemoteUpdater::class),
                 $inventoryRepository
             ),
             $inventoryContextFactory,
@@ -176,8 +176,8 @@ class InventoryChangedTest extends TestCase
 
         $inventoryChangedHandler = new InventoryChangedHandler(
             $apiKeyDecoder,
-            $this->createMock(RunServiceMock::class),
-            $this->createMock(LocalWebhookCalculator::class),
+            static::createStub(RunServiceMock::class),
+            static::createStub(LocalWebhookCalculator::class),
             $localUpdater,
             $inventorySyncer,
             $inventoryContextFactory,

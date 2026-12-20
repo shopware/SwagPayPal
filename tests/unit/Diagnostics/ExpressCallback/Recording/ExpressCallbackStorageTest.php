@@ -78,7 +78,7 @@ class ExpressCallbackStorageTest extends TestCase
 
     public function testRecordingNeverBreaksTheCallback(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
         (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordCallback(self::SALES_CHANNEL_ID, 'https://shop.example');

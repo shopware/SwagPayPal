@@ -9,7 +9,7 @@ namespace Swag\PayPal\Test\Unit\Installment\Banner\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
@@ -42,31 +42,31 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(BannerDataService::class)]
 class BannerDataServiceTest extends TestCase
 {
-    private MockObject&LocaleCodeProvider $localeCodeProvider;
+    private Stub&LocaleCodeProvider $localeCodeProvider;
 
-    private MockObject&PaymentMethodUtil $paymentMethodUtil;
+    private Stub&PaymentMethodUtil $paymentMethodUtil;
 
     private SystemConfigServiceMock $systemConfigService;
 
-    private MockObject&EntityRepository $languageRepository;
+    private Stub&EntityRepository $languageRepository;
 
     private BannerDataService $bannerDataService;
 
     protected function setUp(): void
     {
-        $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
+        $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $this->systemConfigService = SystemConfigServiceMock::createWithCredentials([
             Settings::CROSS_BORDER_MESSAGING_ENABLED => true,
             Settings::SDK_V6_ENABLED => true,
         ]);
-        $this->paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
-        $this->languageRepository = $this->createMock(EntityRepository::class);
+        $this->paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
+        $this->languageRepository = static::createStub(EntityRepository::class);
 
         $this->bannerDataService = new BannerDataService(
             $this->localeCodeProvider,
             $this->systemConfigService,
             new CredentialsUtil($this->systemConfigService),
-            $this->createMock(RouterInterface::class),
+            static::createStub(RouterInterface::class),
             $this->paymentMethodUtil,
             $this->languageRepository
         );
