@@ -32,9 +32,6 @@ abstract class AbstractScriptDataService
     }
 
     /**
-     * The values that depend on the PayPal environment. Cacheable pages carry those of the configured environment, so
-     * {@see \Swag\PayPal\Storefront\Controller\ScriptConfigController} serves them to the scripts of a test session.
-     *
      * @internal
      *
      * @return array{clientId: string, environment: string, merchantPayerId: string, partnerAttributionId: string}
