@@ -9,23 +9,12 @@ namespace Swag\PayPal\Test\Integration\Checkout\Payment;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Cart\LineItem\LineItem;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
-use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Integration\Helper\FullCheckoutTrait;
-use Swag\PayPal\Test\Integration\Helper\PayPalApiTrait;
+use Swag\PayPal\Test\Integration\Helper\StoreApiCheckoutTrait;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderCapture;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderDeclined;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CreateOrderAPM;
@@ -34,9 +23,7 @@ use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
 use Swag\PayPal\Util\Lifecycle\Method\BancontactMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
-use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -46,53 +33,12 @@ use Symfony\Component\HttpFoundation\Response;
 #[Package('checkout')]
 class PaymentFlowTest extends TestCase
 {
-    use FullCheckoutTrait;
     use IntegrationTestBehaviour;
-    use PayPalApiTrait;
-    use SalesChannelApiTestBehaviour;
-
-    private const FINISH_URL = 'https://shop.example/checkout/finish';
-    private const ERROR_URL = 'https://shop.example/account/order/edit';
-
-    private KernelBrowser $browser;
-
-    private string $salesChannelId;
-
-    private string $customerId;
-
-    /**
-     * @var array<class-string, string>
-     */
-    private array $paymentMethodIds;
+    use StoreApiCheckoutTrait;
 
     protected function setUp(): void
     {
-        $registry = static::getContainer()->get(PaymentMethodDataRegistry::class);
-        $context = Context::createDefaultContext();
-        $this->paymentMethodIds = [
-            PayPalMethodData::class => (string) $registry->getEntityIdFromData($registry->getPaymentMethod(PayPalMethodData::class), $context),
-            PayLaterMethodData::class => (string) $registry->getEntityIdFromData($registry->getPaymentMethod(PayLaterMethodData::class), $context),
-            BancontactMethodData::class => (string) $registry->getEntityIdFromData($registry->getPaymentMethod(BancontactMethodData::class), $context),
-        ];
-
-        $this->salesChannelId = Uuid::randomHex();
-        // Shopware 6.7.0.0 assigns neither its default shipping method nor the customer's country to the sales channel
-        $shippingMethodId = $this->getAvailableShippingMethod()->getId();
-        $countryIds = \array_values(\array_unique([$this->getValidCountryId(null), $this->getValidCountryId()]));
-        $this->browser = $this->createCustomSalesChannelBrowser([
-            'id' => $this->salesChannelId,
-            'shippingMethodId' => $shippingMethodId,
-            'shippingMethods' => [['id' => $shippingMethodId]],
-            'countries' => \array_map(static fn (string $id) => ['id' => $id], $countryIds),
-            'paymentMethodId' => $this->paymentMethodIds[PayPalMethodData::class],
-            'paymentMethods' => \array_map(static fn (string $id) => ['id' => $id, 'active' => true, 'availabilityRuleId' => null], \array_values($this->paymentMethodIds)),
-        ]);
-        $this->customerId = $this->login($this->browser);
-
-        $systemConfig = static::getContainer()->get(SystemConfigService::class);
-        $systemConfig->set(Settings::CLIENT_ID, 'TestClientId');
-        $systemConfig->set(Settings::CLIENT_SECRET, 'TestClientSecret');
-        $systemConfig->set(Settings::MERCHANT_PAYER_ID, 'TestMerchantPayerId');
+        $this->startCheckout(PayPalMethodData::class, PayLaterMethodData::class, BancontactMethodData::class);
     }
 
     public function testPayerIsSentToPayPalAndTheOrderIsPaidOnReturn(): void
@@ -276,58 +222,12 @@ class PaymentFlowTest extends TestCase
         ], $this->sentPayPalRequests());
     }
 
-    /**
-     * @param array<string, string> $paymentDetails
-     *
-     * @return array<string, mixed>
-     */
-    private function handlePayment(string $orderId, array $paymentDetails = []): array
-    {
-        return $this->storeApi('/store-api/handle-payment', [
-            'orderId' => $orderId,
-            'finishUrl' => self::FINISH_URL,
-            'errorUrl' => self::ERROR_URL,
-            ...$paymentDetails,
-        ]);
-    }
-
     private function redirectTarget(): string
     {
         $response = $this->browser->getResponse();
         static::assertSame(Response::HTTP_FOUND, $response->getStatusCode(), (string) $response->getContent());
 
         return (string) $response->headers->get('Location');
-    }
-
-    /**
-     * @param class-string $methodDataClass
-     *
-     * @return array<string, mixed>
-     */
-    private function placeOrderOverStoreApi(string $methodDataClass = PayPalMethodData::class): array
-    {
-        $this->selectPaymentMethod($methodDataClass);
-        $this->addProductToCart();
-
-        return $this->storeApi('/store-api/checkout/order');
-    }
-
-    /**
-     * @param class-string $methodDataClass
-     */
-    private function selectPaymentMethod(string $methodDataClass): void
-    {
-        $this->browser->request(Request::METHOD_PATCH, '/store-api/context', [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode(['paymentMethodId' => $this->paymentMethodIds[$methodDataClass]], \JSON_THROW_ON_ERROR));
-        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode(), (string) $this->browser->getResponse()->getContent());
-    }
-
-    private function addProductToCart(): void
-    {
-        $productId = $this->createProduct(['visibilities' => [['salesChannelId' => $this->salesChannelId, 'visibility' => 30]]]);
-
-        $this->storeApi('/store-api/checkout/cart/line-item', [
-            'items' => [['type' => LineItem::PRODUCT_LINE_ITEM_TYPE, 'referencedId' => $productId, 'quantity' => 2]],
-        ]);
     }
 
     private function moveBillingAddressTo(string $countryIso): void
@@ -352,33 +252,5 @@ class PaymentFlowTest extends TestCase
                 'countryId' => $countryId,
             ],
         ]], Context::createDefaultContext());
-    }
-
-    /**
-     * @param array<string, mixed> $body
-     *
-     * @return array<string, mixed>
-     */
-    private function storeApi(string $path, array $body = [], int $expectedStatus = Response::HTTP_OK): array
-    {
-        $this->browser->request(Request::METHOD_POST, $path, [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode($body, \JSON_THROW_ON_ERROR));
-        $content = (string) $this->browser->getResponse()->getContent();
-        static::assertSame($expectedStatus, $this->browser->getResponse()->getStatusCode(), $content);
-
-        $content = \json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
-        static::assertIsArray($content);
-
-        return $content;
-    }
-
-    private function fetchTransaction(string $orderId): OrderTransactionEntity
-    {
-        /** @var EntityRepository<OrderTransactionCollection> $repository */
-        $repository = static::getContainer()->get('order_transaction.repository');
-        $criteria = (new Criteria())->addFilter(new EqualsFilter('orderId', $orderId))->addAssociation('stateMachineState');
-        $transaction = $repository->search($criteria, Context::createDefaultContext())->getEntities()->first();
-        static::assertNotNull($transaction);
-
-        return $transaction;
     }
 }
