@@ -29,6 +29,8 @@ trait PayPalApiTrait
      */
     private array $payPalResponses = [];
 
+    private bool $payPalRejectsCredentials = false;
+
     private \Closure $originalPayPalHandler;
 
     #[Before]
@@ -39,11 +41,16 @@ trait PayPalApiTrait
         $client->resetRequests();
         $this->payPalApi = $client;
         $this->payPalResponses = [];
+        $this->payPalRejectsCredentials = false;
 
         $handler = new \ReflectionProperty(TestClient::class, 'handler');
         $this->originalPayPalHandler = $handler->getValue($client);
         $handler->setValue($client, function (TestRequestContext $context): ?Response {
             if ($context->getRequest()->getUri()->getPath() === '/v1/oauth2/token') {
+                if ($this->payPalRejectsCredentials) {
+                    return new Response(401, [], \json_encode(['error' => 'invalid_client', 'error_description' => 'Client Authentication failed'], \JSON_THROW_ON_ERROR));
+                }
+
                 return new Response(200, [], \json_encode(['access_token' => 'ACCESS-TOKEN', 'token_type' => 'Bearer', 'expires_in' => 36000], \JSON_THROW_ON_ERROR));
             }
 
