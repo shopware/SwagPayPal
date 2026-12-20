@@ -57,6 +57,15 @@ trait StoreApiCheckoutTrait
      */
     private function startCheckout(string ...$methodDataClasses): void
     {
+        $this->startGuestCheckout(...$methodDataClasses);
+        $this->customerId = $this->login($this->browser);
+    }
+
+    /**
+     * @param class-string<AbstractMethodData> ...$methodDataClasses the first one is the default of the sales channel
+     */
+    private function startGuestCheckout(string ...$methodDataClasses): void
+    {
         $registry = static::getContainer()->get(PaymentMethodDataRegistry::class);
         $context = Context::createDefaultContext();
         $this->paymentMethodIds = [];
@@ -76,8 +85,6 @@ trait StoreApiCheckoutTrait
             'paymentMethodId' => \array_values($this->paymentMethodIds)[0],
             'paymentMethods' => \array_map(static fn (string $id) => ['id' => $id, 'active' => true, 'availabilityRuleId' => null], \array_values($this->paymentMethodIds)),
         ]);
-        $this->customerId = $this->login($this->browser);
-
         $systemConfig = static::getContainer()->get(SystemConfigService::class);
         $systemConfig->set(Settings::CLIENT_ID, 'TestClientId');
         $systemConfig->set(Settings::CLIENT_SECRET, 'TestClientSecret');

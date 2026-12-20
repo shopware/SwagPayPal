@@ -94,11 +94,21 @@ trait PayPalApiTrait
      */
     private function sentPayPalRequestBody(string $method, string $path): array
     {
+        return $this->sentPayPalRequest($method, $path)->getRequestBody() ?? [];
+    }
+
+    private function sentPayPalRequestHeader(string $method, string $path, string $header): string
+    {
+        return $this->sentPayPalRequest($method, $path)->getRequest()->getHeaderLine($header);
+    }
+
+    private function sentPayPalRequest(string $method, string $path): TestRequestContext
+    {
         $context = $this->payPalApi->getLastWhere(
             static fn (TestRequestContext $context) => $context->getRequest()->getMethod() === $method && $context->getRequest()->getUri()->getPath() === $path,
         );
         static::assertNotNull($context, \sprintf('No request "%s %s" was sent to PayPal', $method, $path));
 
-        return $context->getRequestBody() ?? [];
+        return $context;
     }
 }
