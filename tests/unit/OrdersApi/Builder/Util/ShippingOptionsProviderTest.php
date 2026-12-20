@@ -271,6 +271,7 @@ class ShippingOptionsProviderTest extends TestCase
                 new ShippingMethodEntity(),
                 ShippingLocation::createFromCountry($country),
                 $shippingCosts,
+                Uuid::randomHex(),
             ),
         ]));
 
