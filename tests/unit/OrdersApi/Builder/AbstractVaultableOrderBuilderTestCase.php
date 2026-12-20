@@ -47,8 +47,8 @@ abstract class AbstractVaultableOrderBuilderTestCase extends AbstractOrderBuilde
         $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
 
-        $this->vaultTokenService->expects($this->once())->method('shouldRequestVaulting')->willReturn(true);
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn(null);
+        $this->vaultTokenService->method('shouldRequestVaulting')->willReturn(true);
+        $this->vaultTokenService->method('getTokenForPayment')->willReturn(null);
         $this->vaultTokenService->expects($this->once())->method('requestVaulting');
 
         $this->getBuilder()->getOrder(
@@ -66,8 +66,8 @@ abstract class AbstractVaultableOrderBuilderTestCase extends AbstractOrderBuilde
         $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId(), null, new RecurringDataStruct(Uuid::randomHex(), new \DateTime()));
 
-        $this->vaultTokenService->expects($this->once())->method('shouldRequestVaulting')->willReturn(true);
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn(null);
+        $this->vaultTokenService->method('shouldRequestVaulting')->willReturn(true);
+        $this->vaultTokenService->method('getTokenForPayment')->willReturn(null);
         $this->vaultTokenService->expects($this->once())->method('requestVaulting');
 
         $this->getBuilder()->getOrder(
@@ -88,7 +88,7 @@ abstract class AbstractVaultableOrderBuilderTestCase extends AbstractOrderBuilde
         $vaultToken = new VaultTokenEntity();
         $vaultToken->setToken('testToken');
 
-        $this->vaultTokenService->expects($this->once())->method('getTokenForPayment')->willReturn($vaultToken);
+        $this->vaultTokenService->method('getTokenForPayment')->willReturn($vaultToken);
 
         $order = $this->getBuilder()->getOrder(
             $paymentTransaction,

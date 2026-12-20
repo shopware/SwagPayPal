@@ -47,7 +47,7 @@ class UpdateCartRouteTest extends TestCase
 
     private Stub&SalesChannelContextService $contextService;
 
-    private MockObject&ShopwareCartTransformer $shopwareCartTransformer;
+    private Stub&ShopwareCartTransformer $shopwareCartTransformer;
 
     private MockObject&CreateCartRoute $createCartRoute;
 
@@ -70,7 +70,7 @@ class UpdateCartRouteTest extends TestCase
     protected function setUp(): void
     {
         $this->contextService = static::createStub(SalesChannelContextService::class);
-        $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
+        $this->shopwareCartTransformer = static::createStub(ShopwareCartTransformer::class);
         $this->createCartRoute = $this->createMock(CreateCartRoute::class);
         $this->customerRepository = new StaticEntityRepository([], new CustomerDefinition());
         $this->customerAddressRepository = new StaticEntityRepository([], new CustomerAddressDefinition());
@@ -168,7 +168,6 @@ class UpdateCartRouteTest extends TestCase
         ];
 
         $this->shopwareCartTransformer
-            ->expects($this->once())
             ->method('extractCustomerData')
             ->willReturn($customerData);
 

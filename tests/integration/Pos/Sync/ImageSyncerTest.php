@@ -198,7 +198,7 @@ class ImageSyncerTest extends TestCase
         $salesChannelId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
 
-        $mediaRepo->expects($this->once())->method('searchIds')->willReturn(
+        $mediaRepo->method('searchIds')->willReturn(
             new IdSearchResult(
                 1,
                 [

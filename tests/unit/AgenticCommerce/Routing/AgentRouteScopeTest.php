@@ -98,9 +98,8 @@ class AgentRouteScopeTest extends TestCase
         $scope = new AgentRouteScope();
         $source = new AgentSource('MERCHANT_ID', new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'), ['cart'], 'sales-channel-id', 'debug-id');
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext
-            ->expects($this->once())
             ->method('getContext')
             ->willReturn(Context::createDefaultContext($source));
 

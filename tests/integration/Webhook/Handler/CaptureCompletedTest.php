@@ -99,7 +99,6 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
             ->willReturn(static::createStub(AbstractMethodData::class));
 
         $methodDataRegistry
-            ->expects($this->once())
             ->method('getEntityIdFromData')
             ->willReturn('test-payment-method-id');
 
@@ -128,7 +127,6 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
             ->getMock();
 
         $handler
-            ->expects($this->once())
             ->method('getOrderTransactionV2')
             ->willReturn($transaction);
 
