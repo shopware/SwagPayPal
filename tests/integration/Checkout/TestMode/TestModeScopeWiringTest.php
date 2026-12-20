@@ -25,7 +25,7 @@ class TestModeScopeWiringTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testTheCredentialsShareTheScope(): void
+    public function testTheServicesShareTheScope(): void
     {
         $container = static::getContainer();
         $scope = $container->get(TestModeScope::class);

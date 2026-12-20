@@ -35,8 +35,6 @@ class SettingsValidationService implements SettingsValidationServiceInterface
     }
 
     /**
-     * Test orders and test sessions need complete sandbox credentials, whatever the sandbox setting says
-     *
      * @throws PayPalSettingsInvalidException
      */
     public function validate(?string $salesChannelId = null): void
