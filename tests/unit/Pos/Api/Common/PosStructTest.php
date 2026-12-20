@@ -33,11 +33,21 @@ class PosStructTest extends TestCase
                     'fooBoo' => 'fooBooTest',
                 ],
                 null,
+                [
+                    'foo-baz' => 'secondFooBaz',
+                    'fooBoo' => 'secondFooBoo',
+                ],
+            ],
+            'foos' => [
+                [
+                    'fooBaz' => 'pluralFooBaz',
+                    'fooBoo' => 'pluralFooBoo',
+                ],
             ],
         ];
 
         $testStruct = new TestStruct();
-        $testStruct->assign($data);
+        static::assertSame($testStruct, $testStruct->assign($data));
 
         $testJsonString = \json_encode($testStruct);
         static::assertNotFalse($testJsonString);
@@ -51,6 +61,16 @@ class PosStructTest extends TestCase
                 [
                     'fooBaz' => 'fooBazTest',
                     'fooBoo' => 'fooBooTest',
+                ],
+                [
+                    'fooBaz' => 'secondFooBaz',
+                    'fooBoo' => 'secondFooBoo',
+                ],
+            ],
+            'foos' => [
+                [
+                    'fooBaz' => 'pluralFooBaz',
+                    'fooBoo' => 'pluralFooBoo',
                 ],
             ],
             'notExistingClass' => null,
@@ -71,6 +91,7 @@ class PosStructTest extends TestCase
                 ],
                 null,
             ],
+            'id' => 'testId',
         ];
 
         $paypalStruct = new TestStruct();
@@ -83,7 +104,7 @@ class PosStructTest extends TestCase
 
         unset($data['not_existing_collection_class'][1]);
 
-        static::assertNull($posStructArray['id']);
+        static::assertSame('testId', $posStructArray['id']);
         static::assertNull($posStructArray['bar']);
         static::assertNull($posStructArray['foo']);
         static::assertNull($posStructArray['notExistingClass']);
