@@ -25,6 +25,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Item;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\ItemCollection;
 use Swag\PayPal\OrdersApi\Builder\Event\PayPalV2ItemFromCartEvent;
 use Swag\PayPal\OrdersApi\Builder\Event\PayPalV2ItemFromOrderEvent;
+use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -60,15 +61,16 @@ class ItemListProvider
             $this->setName($lineItem, $item);
             $this->setSku($lineItem, $item);
 
-            /** @deprecated tag:v11.0.0 - state will be removed without replacement */
-            /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
-            $category = \in_array(State::IS_DOWNLOAD, $lineItem->getStates(), true) ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
             if (
                 Feature::isActive('v6.8.0.0')
                 && \defined(ProductDefinition::class . '::TYPE_DIGITAL')
                 && \method_exists($lineItem, 'getPayloadValue') // @phpstan-ignore function.alreadyNarrowedType
             ) {
                 $category = $lineItem->getPayloadValue('productType') === ProductDefinition::TYPE_DIGITAL ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
+            } else {
+                /** @deprecated tag:v11.0.0 - state will be removed without replacement */
+                /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
+                $category = \in_array(State::IS_DOWNLOAD, $lineItem->getStates(), true) ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
             }
 
             $item->setCategory($category);
@@ -94,12 +96,13 @@ class ItemListProvider
             $this->setName($lineItem, $item);
             $this->setSku($lineItem, $item);
 
-            /** @deprecated tag:v11.0.0 - state will be removed without replacement */
-            /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
-            $category = \in_array(State::IS_DOWNLOAD, $lineItem->getStates(), true) ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
             if (Feature::isActive('v6.8.0.0') && \defined(ProductDefinition::class . '::TYPE_DIGITAL')) {
                 /** @deprecated tag:v11.0.0 - reason:return-type-change - will use "strong" return type `mixed` */
                 $category = $lineItem->getPayloadValue('productType') === ProductDefinition::TYPE_DIGITAL ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
+            } else {
+                /** @deprecated tag:v11.0.0 - state will be removed without replacement */
+                /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
+                $category = \in_array(State::IS_DOWNLOAD, $lineItem->getStates(), true) ? Item::CATEGORY_DIGITAL_GOODS : Item::CATEGORY_PHYSICAL_GOODS;
             }
 
             $item->setCategory($category);
@@ -122,7 +125,7 @@ class ItemListProvider
         try {
             $item->setName($label);
         } catch (\LengthException $e) {
-            $this->logger->warning($e->getMessage(), ['lineItem' => $lineItem]);
+            $this->logger->debug('Shortened the item name of line item {lineItemId} to PayPal\'s maximum length', Log::context(lineItemId: $lineItem->getId()));
             $item->setName(\mb_substr($label, 0, Item::MAX_LENGTH_NAME));
         }
     }
@@ -139,7 +142,7 @@ class ItemListProvider
         try {
             $item->setSku($productNumber);
         } catch (\LengthException $e) {
-            $this->logger->warning($e->getMessage(), ['lineItem' => $lineItem]);
+            $this->logger->debug('Shortened the SKU of line item {lineItemId} to PayPal\'s maximum length', Log::context(lineItemId: $lineItem->getId()));
             $item->setSku(\mb_substr($productNumber, 0, Item::MAX_LENGTH_SKU));
         }
     }

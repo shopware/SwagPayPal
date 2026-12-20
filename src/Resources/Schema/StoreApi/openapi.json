@@ -3626,6 +3626,54 @@
                 },
                 "type": "object"
             },
+            "paypal_v1_webhook_simulate_event": {
+                "description": "PayPal requires either the webhook ID or the URL.",
+                "required": [
+                    "eventType"
+                ],
+                "properties": {
+                    "webhook_id": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "event_type": {
+                        "type": "string"
+                    },
+                    "resource_version": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "paypal_v1_webhook_event_list": {
+                "required": [
+                    "events",
+                    "count",
+                    "links"
+                ],
+                "properties": {
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_webhook_event"
+                        },
+                        "nullable": true
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/paypal_v1_common_link"
+                        },
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
             "paypal_v1_webhook_list": {
                 "required": [
                     "webhooks"

@@ -9,8 +9,9 @@ export default Shopware.Mixin.register('swag-paypal-notification', Shopware.Comp
         /**
          * Creates a message from a http error.
          * Can handle axios responses, plain object containing errors or an array of errors.
+         * The default separator is a line break in notifications, which render HTML.
          */
-        createMessageFromError(httpError: PayPal.ServiceError | { errors?: PayPal.HttpError[] }): string {
+        createMessageFromError(httpError: PayPal.ServiceError | { errors?: PayPal.HttpError[] }, separator = '<br>'): string {
             const errors = (httpError as { errors?: PayPal.HttpError[] }).errors
                 ?? (httpError as PayPal.ServiceError)?.response?.data?.errors
                 ?? [];
@@ -26,7 +27,7 @@ export default Shopware.Mixin.register('swag-paypal-notification', Shopware.Comp
                 return snippet !== translation ? translation : message;
             });
 
-            return messages.join('<br>');
+            return messages.join(separator);
         },
     },
 }));

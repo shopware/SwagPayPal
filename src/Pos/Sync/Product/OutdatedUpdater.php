@@ -14,6 +14,8 @@ use Swag\PayPal\Pos\Api\Exception\PosApiException;
 use Swag\PayPal\Pos\Resource\ProductResource;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\Pos\Sync\Product\Util\ProductGroupingCollection;
+use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
+use Swag\PayPal\Util\Log\Log;
 
 #[Package('checkout')]
 class OutdatedUpdater
@@ -22,15 +24,19 @@ class OutdatedUpdater
 
     private LoggerInterface $logger;
 
+    private VariantInventoryCleaner $inventoryCleaner;
+
     /**
      * @internal
      */
     public function __construct(
         ProductResource $productResource,
         LoggerInterface $logger,
+        VariantInventoryCleaner $inventoryCleaner,
     ) {
         $this->productResource = $productResource;
         $this->logger = $logger;
+        $this->inventoryCleaner = $inventoryCleaner;
     }
 
     public function update(ProductGroupingCollection $productGroupings, ProductContext $productContext): void
@@ -45,13 +51,14 @@ class OutdatedUpdater
                 try {
                     $this->productResource->updateProduct($productContext->getPosSalesChannel(), $product);
                     $productContext->changeProduct($shopwareProduct, $product);
+                    $this->inventoryCleaner->removeVariantsLeftOut($productGrouping, $productContext);
                     $this->logger->info('Product updated', ['product' => $shopwareProduct]);
                 } catch (PosApiException $e) {
                     if ($e->getApiError()->getErrorType() === PosApiError::ERROR_TYPE_ENTITY_NOT_FOUND) {
                         $productContext->removeProduct($shopwareProduct);
-                        $this->logger->notice('The product was marked as synced, but could not be found at Zettle. It will be recreated with the next sync.', ['product' => $shopwareProduct]);
+                        $this->logger->notice('The product was marked as synced but is missing at PayPal POS, the next sync recreates it', ['product' => $shopwareProduct]);
                     } else {
-                        $this->logger->error('Product update error: ' . $e->getMessage(), ['product' => $shopwareProduct, 'error' => $e]);
+                        $this->logger->error('Could not update the product at PayPal POS', ['product' => $shopwareProduct, Log::EXCEPTION => $e]);
                     }
                 }
             }

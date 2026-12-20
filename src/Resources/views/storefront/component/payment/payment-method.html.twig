@@ -11,25 +11,17 @@
     {% set subscriptionContext = context.extensions.subscription is defined or (context.extensions.subscriptionManagedContexts.all|length > 0) or (page.order.extensions.initialSubscriptions|length > 0) %}
 
     {% if payment.id is same as(context.paymentMethod.id) and payPalVaultData is not null %}
+        {# @diagnostics vault #}
         {% block component_payment_method_description_paypal_vault %}
         {% if payPalVaultData.identifier %}
-            {# keeps the parameters of the current route, e.g. the subscription token of the subscription checkout #}
-            {% set payPalVaultClearRedirectParameters = (app.request.attributes.get('_route_params') ?? {})|merge(page.order.id ? { orderId: page.order.id } : {}) %}
-            {% set payPalVaultClearParameters = { redirectTo: activeRoute, redirectParameters: payPalVaultClearRedirectParameters|json_encode } %}
-            {# the separate subscription checkout has its own context and payment method, which only the subscription route resolves. Mixed carts use the main context #}
-            {% if context.extensions.subscription is defined %}
-                {% set payPalVaultClearUrl = path('frontend.subscription.paypal.vault.clear', payPalVaultClearParameters|merge({ subscriptionToken: context.extension('subscription').subscriptionToken })) %}
-            {% else %}
-                {% set payPalVaultClearUrl = path('frontend.paypal.vault.clear', payPalVaultClearParameters) %}
-            {% endif %}
-
             {% if payPalVaultData.savedPaymentMethod %}
                 {% sw_include '@SwagPayPal/storefront/paypal/saved-payment-method.html.twig' %}
             {% else %}
                 <div>{{ payPalVaultData.identifier }}</div>
-                <a href="{{ payPalVaultClearUrl }}">
+                {# submits the form after the payment method form, see `component_payment_form_paypal_vault_clear` #}
+                <button type="submit" form="swagPayPalVaultClearForm" class="btn btn-link p-0">
                     {{ ("paypal.vault." ~ payPalVaultData.snippetType ~ ".clear")|trans }}
-                </a>
+                </button>
             {% endif %}
         {% elseif not subscriptionContext %}
             <div class="form-check">
@@ -44,6 +36,7 @@
 {% endblock %}
 
 
+{# @diagnostics card_fields #}
 {% block component_payment_method_label %}
     {{ parent() }}
 
@@ -58,6 +51,7 @@
             {% sw_include '@SwagPayPal/storefront/paypal/card-fields-form.html.twig' %}
         {% else %}
             {# @deprecated tag:v11.0.0 - Will be removed and is replaced by `@SwagPayPal/storefront/paypal/card-fields-form.html.twig` #}
+            {# @diagnostics card_fields #}
             {% block swag_paypal_acdc_form %}
                 <div id="swag-paypal-acdc-form" class="mt-2 d-none">
                     <div class="row mb-1">
@@ -99,6 +93,7 @@
 
     {% elseif puiFraudnetData and puiFraudnetData.paymentMethodId is same as(payment.id) and puiFraudnetData.paymentMethodId is same as(context.paymentMethod.id) %}
 
+        {# @diagnostics pui_fields #}
         {% block swag_paypal_pui_customer_data_form %}
             {% set birthdayName = constant('Swag\\PayPal\\Checkout\\PUI\\Service\\PUICustomerDataService::PUI_CUSTOMER_DATA_BIRTHDAY') %}
             {% set phoneNumberName = constant('Swag\\PayPal\\Checkout\\PUI\\Service\\PUICustomerDataService::PUI_CUSTOMER_DATA_PHONE_NUMBER') %}

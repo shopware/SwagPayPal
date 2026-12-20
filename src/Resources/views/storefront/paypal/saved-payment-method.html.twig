@@ -31,9 +31,10 @@
 
     {% block swag_paypal_saved_payment_method_actions %}
         <div>
-            <a href="{{ payPalVaultClearUrl }}">
+            {# submits the form after the payment method form, see `component_payment_form_paypal_vault_clear` #}
+            <button type="submit" form="swagPayPalVaultClearForm" class="btn btn-link p-0">
                 {{ "paypal.vault.account.clear"|trans|sw_sanitize }}
-            </a>
+            </button>
         </div>
     {% endblock %}
 </div>

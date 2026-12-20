@@ -6,6 +6,7 @@
  */
 
 use GuzzleHttp\Client;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartOrderRoute;
@@ -67,6 +68,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(HttpClientInterface::class),
             service('cache.app'),
+            service(ClockInterface::class),
         ]);
 
     $services->set(AgentRequestContextResolver::class)
@@ -204,7 +206,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CredentialsUtil::class),
             service('router'),
             service(SystemConfigService::class),
-            service('logger'),
+            service('monolog.logger.paypal'),
             service(FaviconLoader::class),
         ]);
 

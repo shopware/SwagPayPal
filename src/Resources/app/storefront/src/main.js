@@ -82,7 +82,6 @@ PluginManager.register(
     () => import('./payment/swag-paypal.checkout.apple-pay'),
     '[data-swag-paypal-checkout-apple-pay]',
 );
-
 PluginManager.register(
     'SwagPaypalCheckoutCardFields',
     () => import('./payment/swag-paypal.checkout.card-fields'),
@@ -92,6 +91,11 @@ PluginManager.register(
     'SwagPaypalCheckoutSavedPaymentMethod',
     () => import('./payment/swag-paypal.checkout.saved-payment-method'),
     '[data-swag-paypal-checkout-saved-payment-method]',
+);
+PluginManager.register(
+    'SwagPaypalCheckoutSepa',
+    () => import('./payment/swag-paypal.checkout.sepa'),
+    '[data-swag-paypal-checkout-sepa]',
 );
 
 

@@ -76,12 +76,12 @@
         },
         "vault": {
             "account": {
-                "clear": "Konto entfernen",
+                "clear": "Nicht für zukünftige Käufe verwenden",
                 "create": "Konto für zukünftige Käufe speichern",
                 "edited": "Für diese Bestellung haben Sie in PayPal eine andere Zahlungsmethode gewählt."
             },
             "card": {
-                "clear": "Karte entfernen",
+                "clear": "Nicht für zukünftige Käufe verwenden",
                 "create": "Karte für zukünftige Käufe speichern"
             }
         },
