@@ -19,7 +19,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 use Swag\PayPal\AgenticCommerce\Subscriber\OrderFlagSubscriber;
 use Swag\PayPal\SwagPayPal;
@@ -95,10 +95,7 @@ class OrderFlagSubscriberTest extends TestCase
      */
     private function createEvent(ContextSource $source, array $convertedCart = []): CartConvertedEvent
     {
-        $salesChannelContext = static::createStub(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext($source));
+        $salesChannelContext = Generator::generateSalesChannelContext(baseContext: Context::createCLIContext($source));
 
         return new CartConvertedEvent(new Cart('token'), $convertedCart, $salesChannelContext, new OrderConversionContext());
     }

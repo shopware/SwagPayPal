@@ -33,6 +33,7 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannel\AbstractContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\V2\Common\Address;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit;
@@ -129,18 +130,11 @@ class ExpressShippingCallbackServiceTaxedCartTest extends TestCase
         $shippingMethod->setId('shipping-method-id');
         $shippingMethod->setName('Standard');
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getToken')
-            ->willReturn('shipping-token');
-        $salesChannelContext
-            ->method('getShippingLocation')
-            ->willReturn(ShippingLocation::createFromAddress($address));
-        $salesChannelContext
-            ->method('getShippingMethod')
-            ->willReturn($shippingMethod);
-
-        return $salesChannelContext;
+        return Generator::generateSalesChannelContext(
+            token: 'shipping-token',
+            shippingMethod: $shippingMethod,
+            shippingLocation: ShippingLocation::createFromAddress($address),
+        );
     }
 
     private function createCallback(): OrderShippingCallback

@@ -18,7 +18,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\AbstractRegisterRoute;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
@@ -76,10 +76,8 @@ class CreateCartRouteTest extends TestCase
     {
         $cartData = array_merge(self::createItems(), self::createCustomer());
 
-        $salesChannelContext = static::createStub(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getCustomer')
-            ->willReturn(null);
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->assign(['customer' => null]);
 
         $this->shopwareCartTransformer
             ->expects($this->once())

@@ -14,7 +14,7 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\ValidationIssue;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\ValidationIssueCollection;
@@ -39,7 +39,7 @@ class GetCartRouteTest extends TestCase
             static::createStub(PayPalCartTransformer::class)
         );
 
-        $getCartRoute->getCart('invalid-token', static::createStub(SalesChannelContext::class));
+        $getCartRoute->getCart('invalid-token', Generator::generateSalesChannelContext());
     }
 
     public function testEmptyCart(): void
@@ -59,7 +59,7 @@ class GetCartRouteTest extends TestCase
             static::createStub(PayPalCartTransformer::class)
         );
 
-        $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
+        $getCartRoute->getCart($token, Generator::generateSalesChannelContext());
     }
 
     public function testCartWithValidationIssues(): void
@@ -85,7 +85,7 @@ class GetCartRouteTest extends TestCase
 
         $getCartRoute = new GetCartRoute($cartService, $cartTransformer);
 
-        $response = $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
+        $response = $getCartRoute->getCart($token, Generator::generateSalesChannelContext());
 
         static::assertSame(PayPalCart::STATUS__INCOMPLETE, $response->getCart()->getStatus());
     }
@@ -112,7 +112,7 @@ class GetCartRouteTest extends TestCase
 
         $getCartRoute = new GetCartRoute($cartService, $cartTransformer);
 
-        $response = $getCartRoute->getCart($token, static::createStub(SalesChannelContext::class));
+        $response = $getCartRoute->getCart($token, Generator::generateSalesChannelContext());
 
         static::assertSame(PayPalCart::STATUS__READY, $response->getCart()->getStatus());
     }

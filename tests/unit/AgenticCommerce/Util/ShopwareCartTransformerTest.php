@@ -25,7 +25,7 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Coupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
@@ -81,7 +81,7 @@ class ShopwareCartTransformerTest extends TestCase
             static::createStub(PromotionLineItemFactory::class),
         );
 
-        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, static::createStub(SalesChannelContext::class));
+        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, Generator::generateSalesChannelContext());
 
         static::assertSame('John', $customerData['firstName']);
         static::assertSame('Smith', $customerData['lastName']);
@@ -130,12 +130,12 @@ class ShopwareCartTransformerTest extends TestCase
             static::createStub(PromotionLineItemFactory::class),
         );
 
-        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), static::createStub(SalesChannelContext::class));
+        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), Generator::generateSalesChannelContext());
     }
 
     public function testGetLineItems(): void
     {
-        $salesChannelContext = static::createStub(SalesChannelContext::class);
+        $salesChannelContext = Generator::generateSalesChannelContext();
 
         $itemId = Uuid::randomHex();
         $productFactory = static::createStub(ProductLineItemFactory::class);
