@@ -539,7 +539,6 @@ class ExpressCheckoutSubscriberTest extends TestCase
             $this->createSalesChannelContext(),
         );
 
-        // a test session can show the sandbox buttons without live credentials
         $this->getExpressCheckoutSubscriber(true, false, false, $excludedProductId, false)->addExcludedProductsToSearchResult($event);
 
         static::assertTrue($excludedProduct->hasExtension(ExcludedProductValidator::PRODUCT_EXCLUDED_FOR_PAYPAL));

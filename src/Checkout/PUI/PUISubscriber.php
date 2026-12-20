@@ -57,19 +57,16 @@ class PUISubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
-        // an existing order decides itself, a test order is paid in the sandbox
         $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addFraudNetDataToEditOrderPage($event));
     }
 
     public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
     {
-        // a test session pays in the sandbox
         $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->addFraudNetDataToConfirmPage($event));
     }
 
     public function onCheckoutFinishLoaded(CheckoutFinishPageLoadedEvent $event): void
     {
-        // the instructions of a test order come from the sandbox
         $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addPaymentInstructionsToFinishPage($event));
     }
 

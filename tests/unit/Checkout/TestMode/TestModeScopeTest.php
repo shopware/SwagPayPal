@@ -186,7 +186,6 @@ class TestModeScopeTest extends TestCase
     {
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
-        // the app script may enable the HTTP cache after the page was loaded
         $request = new Request(attributes: ['_route' => 'frontend.script_endpoint']);
 
         static::assertFalse($this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));

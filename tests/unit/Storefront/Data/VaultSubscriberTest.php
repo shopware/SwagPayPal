@@ -56,7 +56,6 @@ class VaultSubscriberTest extends TestCase
 
         $this->createSubscriber()->addVaultData(new AccountEditOrderPageLoadedEvent($page, $this->createTestSessionContext(), new Request()));
 
-        // the order decides, not the session
         static::assertFalse($this->testModeOfVaultData);
         static::assertTrue($page->hasExtension(VaultSubscriber::VAULT_EXTENSION));
     }

@@ -73,8 +73,7 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for storefront output before an order exists. The HTTP cache shares cacheable output between
-     * all visitors, test session or not, so it always uses the configured environment.
+     * Runs the callback for a page: cacheable output is shared by all visitors, so it uses the configured environment.
      *
      * @template T
      *
