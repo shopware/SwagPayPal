@@ -59,11 +59,15 @@ class SettingsSaver implements SettingsSaverInterface
             );
         }
 
-        if ($information->getLiveCredentialsValid() || $information->getSandboxCredentialsValid()) {
+        $changedKeys = $this->getChangedKeys($settings, $salesChannelId);
+        $checkWebhook = $information->getLiveCredentialsValid()
+            || $information->getSandboxCredentialsValid()
+            || ($salesChannelId === null && \in_array(Settings::WEBHOOK_URL_SOURCE, $changedKeys, true));
+
+        $webhookErrors = [];
+        if ($checkWebhook) {
             $webhookErrors = $this->webhookSystemConfigHelper->checkWebhookBefore([($salesChannelId ?? '') => $settings]);
         }
-
-        $changedKeys = $this->getChangedKeys($settings, $salesChannelId);
 
         $this->systemConfigService->setMultiple($settings, $salesChannelId);
 
@@ -78,14 +82,14 @@ class SettingsSaver implements SettingsSaverInterface
             ));
         }
 
-        if ($information->getLiveCredentialsValid() || $information->getSandboxCredentialsValid()) {
+        if ($checkWebhook) {
             $webhookErrors = \array_merge(
-                $webhookErrors ?? [],
+                $webhookErrors,
                 $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
             );
         }
 
-        $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors ?? []));
+        $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors));
 
         return $information;
     }
@@ -133,9 +137,9 @@ class SettingsSaver implements SettingsSaverInterface
 
         // Inherit potentially missing credentials
         if ($salesChannelId) {
-            $credentials[Settings::CLIENT_ID] ??= $this->systemConfigService->get(Settings::CLIENT_ID);
-            $credentials[Settings::CLIENT_SECRET] ??= $this->systemConfigService->get(Settings::CLIENT_SECRET);
-            $credentials[Settings::MERCHANT_PAYER_ID] ??= $this->systemConfigService->get(Settings::MERCHANT_PAYER_ID);
+            $credentials[Settings::CLIENT_ID] ??= $this->systemConfigService->getString(Settings::CLIENT_ID);
+            $credentials[Settings::CLIENT_SECRET] ??= $this->systemConfigService->getString(Settings::CLIENT_SECRET);
+            $credentials[Settings::MERCHANT_PAYER_ID] ??= $this->systemConfigService->getString(Settings::MERCHANT_PAYER_ID);
         }
 
         return $this->testCredentials(
@@ -156,9 +160,9 @@ class SettingsSaver implements SettingsSaverInterface
 
         // Inherit potentially missing credentials
         if ($salesChannelId) {
-            $credentials[Settings::CLIENT_ID_SANDBOX] ??= $this->systemConfigService->get(Settings::CLIENT_ID_SANDBOX);
-            $credentials[Settings::CLIENT_SECRET_SANDBOX] ??= $this->systemConfigService->get(Settings::CLIENT_SECRET_SANDBOX);
-            $credentials[Settings::MERCHANT_PAYER_ID_SANDBOX] ??= $this->systemConfigService->get(Settings::MERCHANT_PAYER_ID_SANDBOX);
+            $credentials[Settings::CLIENT_ID_SANDBOX] ??= $this->systemConfigService->getString(Settings::CLIENT_ID_SANDBOX);
+            $credentials[Settings::CLIENT_SECRET_SANDBOX] ??= $this->systemConfigService->getString(Settings::CLIENT_SECRET_SANDBOX);
+            $credentials[Settings::MERCHANT_PAYER_ID_SANDBOX] ??= $this->systemConfigService->getString(Settings::MERCHANT_PAYER_ID_SANDBOX);
         }
 
         return $this->testCredentials(
