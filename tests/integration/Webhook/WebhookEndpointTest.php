@@ -10,11 +10,16 @@ namespace Swag\PayPal\Test\Integration\Webhook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Helper\StoreApiCheckoutTrait;
@@ -120,6 +125,35 @@ class WebhookEndpointTest extends TestCase
     {
         yield 'the whole order amount' => ['200.00', OrderTransactionStates::STATE_REFUNDED];
         yield 'a part of the order amount' => ['50.00', OrderTransactionStates::STATE_PARTIALLY_REFUNDED];
+    }
+
+    public function testPayPalAccountSavedAtPayPalIsStoredAndForgottenWhenPayPalRemovesIt(): void
+    {
+        $this->payWithoutReturning();
+        $paypalOrder = GetCapturedOrderCapture::get();
+        $paypalOrder['payment_source'] = ['paypal' => ['email_address' => 'payer@example.com']];
+        $token = [
+            'id' => 'WH-' . Uuid::randomHex(),
+            'event_type' => 'VAULT.PAYMENT-TOKEN.CREATED',
+            'resource_type' => 'payment_token',
+            'resource_version' => '3.0',
+            'resource' => [
+                'id' => '8kk845d9ax5hk',
+                'customer' => ['id' => 'paypalCustomerId'],
+                'metadata' => ['order_id' => CreateOrderCapture::ID],
+            ],
+        ];
+
+        $this->queuePayPalResponses($paypalOrder);
+        $response = $this->deliver($token);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame(['8kk845d9ax5hk' => 'payer@example.com'], $this->savedPayPalAccounts());
+
+        $response = $this->deliver([...$token, 'event_type' => 'VAULT.PAYMENT-TOKEN.DELETED']);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame([], $this->savedPayPalAccounts());
     }
 
     public function testDeliveryWithAnotherTokenIsRejected(): void
@@ -231,6 +265,18 @@ class WebhookEndpointTest extends TestCase
         $browser->request(Request::METHOD_POST, '/api/_action/paypal/webhook/execute?' . WebhookService::PAYPAL_WEBHOOK_TOKEN_NAME . '=' . $token, [], [], $server, $body);
 
         return $browser->getResponse();
+    }
+
+    /**
+     * @return array<string, string> the payer's PayPal account by PayPal's token
+     */
+    private function savedPayPalAccounts(): array
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('mainMapping.customerId', $this->customerId));
+        /** @var VaultTokenCollection $tokens */
+        $tokens = static::getContainer()->get('swag_paypal_vault_token.repository')->search($criteria, Context::createDefaultContext())->getEntities();
+
+        return \array_column(\array_map(static fn (VaultTokenEntity $token) => [$token->getToken(), $token->getIdentifier()], \array_values($tokens->getElements())), 1, 0);
     }
 
     private function certificateClient(): MockHttpClient
