@@ -860,7 +860,7 @@ class VaultTokenServiceTest extends TestCase
         $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
         $transaction = $this->createOrderTransaction(null);
 
-        // the saved payment methods of the customer are live ones
+        // saved payment methods may be live tokens
         static::assertNull($testModeScope->run(true, fn () => $vaultTokenService->getTokenForPayment(
             new PaymentTransactionStruct($transaction->getId()),
             $transaction,
@@ -901,7 +901,7 @@ class VaultTokenServiceTest extends TestCase
             Context::createDefaultContext(),
         ));
 
-        // the token exists for the test subscriptions of the order, but never replaces a live saved payment method
+        // the token row is for the test subscriptions of the order
         static::assertSame('sandbox-vault-id', $vaultTokenRepository->upserts[0][0]['token']);
         static::assertSame([], $customerRepository->upserts);
     }
@@ -949,7 +949,6 @@ class VaultTokenServiceTest extends TestCase
         $paymentSource->setEmailAddress('test@example.com');
         $paymentSource->setAttributes($attributes);
 
-        // a test subscription keeps vaulting and paying with its own sandbox token
         $testModeScope->run(true, static function () use ($vaultTokenService, $struct, $transaction, $order, $subscriptionToken, $paymentSource): void {
             static::assertSame($subscriptionToken, $vaultTokenService->getTokenForPayment($struct, $transaction, $order, Context::createDefaultContext(), true));
             static::assertTrue($vaultTokenService->shouldRequestVaulting(paymentTransaction: $struct));

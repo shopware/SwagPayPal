@@ -81,7 +81,7 @@ class VaultTokenService
         }
 
         if (!$criteria->getIds()) {
-            // the saved payment methods of the customer are live ones, a test order only uses tokens of its test subscriptions
+            // saved payment methods may be live tokens
             if ($this->testModeScope->isActive()) {
                 return null;
             }
@@ -105,7 +105,7 @@ class VaultTokenService
             return $this->getAvailableToken($struct, $orderTransaction, $order, $context);
         }
 
-        // the saved payment methods of the customer are live ones
+        // saved payment methods may be live tokens
         if ($this->testModeScope->isActive()) {
             return null;
         }
@@ -143,7 +143,7 @@ class VaultTokenService
             ], $context);
         }
 
-        // a sandbox token of a test order must not replace a live saved payment method, only its test subscriptions use it
+        // a test order's sandbox token must not replace a saved payment method
         if (!$this->testModeScope->isActive()) {
             $this->saveTokenToCustomer($tokenId, $orderTransaction->getPaymentMethodId(), $customerId, $context);
         }
