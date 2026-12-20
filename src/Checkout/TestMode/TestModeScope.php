@@ -16,14 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Carries whether the current PayPal work belongs to a test order or a test session, so that every PayPal call made
- * within uses the sandbox (see {@see \Swag\PayPal\Setting\Service\CredentialsUtil::isSandbox()}).
- *
- * Before an order exists, the test-mode state of the sales channel context decides. Once it exists, only the order
- * decides, never the session it is handled in. On core versions without test orders, nothing is a test and the
- * configured environment applies as before.
- *
- * Outside a scope, the configured environment applies, so cacheable output never depends on a test session.
+ * Makes the PayPal calls of a test order or a test session use the sandbox.
  */
 #[Package('checkout')]
 class TestModeScope implements ResetInterface
