@@ -6,13 +6,17 @@
   "license": "MIT",
   "scripts": {
     "lint": "eslint src",
-    "lint-fix": "eslint src --fix"
+    "lint-fix": "eslint src --fix",
+    "unit": "jest --ci"
   },
   "dependencies": {
     "@google-pay/button-element": "^4.1.0"
   },
   "devDependencies": {
+    "@babel/plugin-transform-modules-commonjs": "^7.29.17",
+    "@babel/preset-typescript": "^7.29.17",
     "@eslint/js": "^10.0.1",
+    "@jest/globals": "^30.5.2",
     "@paypal/paypal-js": "^11.3.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/applepayjs": "^14.0.9",
@@ -20,6 +24,7 @@
     "eslint": "^10.17.0",
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-import-x": "^4.20.3",
+    "jest": "^30.5.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0"
   }

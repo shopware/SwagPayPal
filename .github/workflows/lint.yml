@@ -24,6 +24,7 @@ jobs:
         - admin-eslint
         - admin-jest
         - storefront-eslint
+        - storefront-jest
         - acceptance-eslint
       runs-on: ubuntu-latest
       steps:
@@ -238,6 +239,24 @@ jobs:
           STOREFRONT_PATH: ${{ github.workspace }}/src/Storefront/Resources/app/storefront
         working-directory: custom/plugins/SwagPayPal
         run: composer lint:storefront:ci
+
+  storefront-jest:
+    runs-on: ${{ github.event.repository.private && format('runs-on={0}/runner=sw-amd64', github.run_id) || 'ubuntu-latest' }}
+    steps:
+      - uses: runs-on/action@dfae4d98c5537a0dc7bbb7e6b9211f30ba240f6d # v2.4.0
+      - name: Checkout SwagPayPal
+        uses: actions/checkout@v4
+        with:
+          path: custom/plugins/SwagPayPal
+
+      - name: Setup SwagPayPal
+        uses: ./custom/plugins/SwagPayPal/.github/actions/setup-paypal
+        with:
+          install-storefront: true
+
+      - name: Run Jest
+        working-directory: custom/plugins/SwagPayPal
+        run: composer jest:storefront
 
   acceptance-eslint:
     runs-on: ${{ github.event.repository.private && format('runs-on={0}/runner=sw-amd64', github.run_id) || 'ubuntu-latest' }}
