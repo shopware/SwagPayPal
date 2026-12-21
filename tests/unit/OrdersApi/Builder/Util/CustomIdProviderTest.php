@@ -11,15 +11,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Commercial\SwagCommercial;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
-use Shopware\Core\Checkout\Payment\PaymentMethodDefinition;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\PluginCollection;
+use Shopware\Core\Framework\Plugin\PluginDefinition;
 use Shopware\Core\Framework\Plugin\PluginEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\SwagPayPal;
 
@@ -30,23 +28,14 @@ use Swag\PayPal\SwagPayPal;
 #[CoversClass(CustomIdProvider::class)]
 class CustomIdProviderTest extends TestCase
 {
-    public function testCustomId(): void
+    public function testCustomIdContainsTransactionPluginAndShopwareVersion(): void
     {
-        $pluginRepository = $this->createMock(EntityRepository::class);
         $plugin = new PluginEntity();
         $plugin->setId(Uuid::randomHex());
         $plugin->setVersion('7.1.0');
         $plugin->setBaseClass(SwagPayPal::class);
-        $pluginRepository->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                PaymentMethodDefinition::ENTITY_NAME,
-                1,
-                new PluginCollection([$plugin]),
-                null,
-                new Criteria(),
-                Context::createDefaultContext(),
-            ));
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection([$plugin])], new PluginDefinition());
         $provider = new CustomIdProvider($pluginRepository, '6.5.0.0');
         $transaction = new OrderTransactionEntity();
         $transaction->setId(Uuid::randomHex());
@@ -63,7 +52,6 @@ class CustomIdProviderTest extends TestCase
 
     public function testCustomIdWithCommercial(): void
     {
-        $pluginRepository = $this->createMock(EntityRepository::class);
         $plugin = new PluginEntity();
         $plugin->setId(Uuid::randomHex());
         $plugin->setVersion('9.4.0');
@@ -73,16 +61,8 @@ class CustomIdProviderTest extends TestCase
         $commercial->setVersion('6.6.0');
         $commercial->setBaseClass(SwagCommercial::class);
         $commercial->setActive(true);
-        $pluginRepository->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                PaymentMethodDefinition::ENTITY_NAME,
-                2,
-                new PluginCollection([$plugin, $commercial]),
-                null,
-                new Criteria(),
-                Context::createDefaultContext(),
-            ));
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection([$plugin, $commercial])], new PluginDefinition());
         $provider = new CustomIdProvider($pluginRepository, '6.5.0.0');
         $transaction = new OrderTransactionEntity();
         $transaction->setId(Uuid::randomHex());
@@ -99,21 +79,12 @@ class CustomIdProviderTest extends TestCase
 
     public function testCustomIdWithInvalidVersion(): void
     {
-        $pluginRepository = $this->createMock(EntityRepository::class);
         $plugin = new PluginEntity();
         $plugin->setId(Uuid::randomHex());
         $plugin->setVersion('this-may-be-a-custom-branch-name');
         $plugin->setBaseClass(SwagPayPal::class);
-        $pluginRepository->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                PaymentMethodDefinition::ENTITY_NAME,
-                1,
-                new PluginCollection([$plugin]),
-                null,
-                new Criteria(),
-                Context::createDefaultContext(),
-            ));
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection([$plugin])], new PluginDefinition());
         $provider = new CustomIdProvider($pluginRepository, '6.5.0.0');
         $transaction = new OrderTransactionEntity();
         $transaction->setId(Uuid::randomHex());
@@ -130,17 +101,8 @@ class CustomIdProviderTest extends TestCase
 
     public function testCustomIdWithoutPlugin(): void
     {
-        $pluginRepository = $this->createMock(EntityRepository::class);
-        $pluginRepository->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                PaymentMethodDefinition::ENTITY_NAME,
-                0,
-                new PluginCollection(),
-                null,
-                new Criteria(),
-                Context::createDefaultContext(),
-            ));
+        /** @var StaticEntityRepository<PluginCollection> $pluginRepository */
+        $pluginRepository = new StaticEntityRepository([new PluginCollection()], new PluginDefinition());
 
         $provider = new CustomIdProvider($pluginRepository, '6.5.0.0');
         $transaction = new OrderTransactionEntity();

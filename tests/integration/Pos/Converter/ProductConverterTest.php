@@ -31,6 +31,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyEntity;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Category;
 use Swag\PayPal\Pos\Api\Product\Variant;
@@ -42,6 +44,8 @@ use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Api\Service\Converter\VariantConverter;
 use Swag\PayPal\Pos\Api\Service\MetadataGenerator;
 use Swag\PayPal\Pos\Api\Service\ProductConverter;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelMediaCollection;
+use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelProductCollection;
 use Swag\PayPal\Pos\Sync\Context\ProductContext;
 use Swag\PayPal\SwagPayPal;
 
@@ -59,14 +63,14 @@ class ProductConverterTest extends TestCase
     private const PRODUCT_PRICE = 11.11;
     private const TRANSLATION_MARK = '_t';
 
-    public function testConvertMinimal(): void
+    public function testConvertProductWithOnlyRequiredFields(): void
     {
         $productEntity = $this->createProductEntity();
 
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         $convertedGrouping = $converted->first();
 
@@ -77,7 +81,7 @@ class ProductConverterTest extends TestCase
         static::assertEquals($product, $convertedGrouping->getProduct());
     }
 
-    public function testConvertMaximal(): void
+    public function testConvertProductWithTranslationsAndCategory(): void
     {
         $productEntity = $this->createProductEntity();
         $productEntity->addTranslated('name', self::PRODUCT_NAME . self::TRANSLATION_MARK);
@@ -87,7 +91,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         $convertedGrouping = $converted->first();
 
@@ -204,7 +208,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             $products,
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         static::assertNull($converted->first());
     }
@@ -251,7 +255,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$parent, $variant1, $variant2]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
 
         static::assertNull($converted->first());
@@ -268,7 +272,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntityParent, $productEntityChild1, $productEntityChild2]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         $convertedGrouping = $converted->first();
 
@@ -282,7 +286,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             null,
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         $convertedGrouping = $converted->first();
 
@@ -302,7 +306,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             new ProductCollection([$productEntity]),
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
         $convertedGrouping = $converted->first();
 
@@ -360,7 +364,7 @@ class ProductConverterTest extends TestCase
         $converted = $this->createProductConverter()->convertShopwareProducts(
             $products,
             $this->getCurrency(),
-            $this->createMock(ProductContext::class)
+            $this->createProductContext()
         );
 
         return $converted->first()?->getProduct();
@@ -512,5 +516,18 @@ class ProductConverterTest extends TestCase
         static::assertNotNull($category);
 
         return $category;
+    }
+
+    private function createProductContext(): ProductContext
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId(TestDefaults::SALES_CHANNEL);
+
+        return new ProductContext(
+            $salesChannel,
+            new PosSalesChannelProductCollection(),
+            new PosSalesChannelMediaCollection(),
+            Context::createDefaultContext(),
+        );
     }
 }

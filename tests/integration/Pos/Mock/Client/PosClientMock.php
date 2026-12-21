@@ -7,12 +7,10 @@
 
 namespace Swag\PayPal\Test\Integration\Pos\Mock\Client;
 
-use Psr\Log\LoggerInterface;
+use GuzzleHttp\ClientInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Pos\Api\Authentication\OAuthCredentials;
 use Swag\PayPal\Pos\Client\PosClient;
-use Swag\PayPal\Pos\Resource\TokenResource;
-use Swag\PayPal\Test\Pos\Mock\Client\GuzzleClientMock;
 
 /**
  * @internal
@@ -20,15 +18,9 @@ use Swag\PayPal\Test\Pos\Mock\Client\GuzzleClientMock;
 #[Package('checkout')]
 class PosClientMock extends PosClient
 {
-    public function __construct(
-        string $baseUri,
-        TokenResource $tokenResource,
-        OAuthCredentials $credentials,
-        LoggerInterface $logger,
-    ) {
-        parent::__construct($baseUri, $tokenResource, $credentials, $logger);
-        $this->client = new GuzzleClientMock([
-            'base_uri' => $baseUri,
-        ]);
+    public function __construct(ClientInterface $client)
+    {
+        $this->client = $client;
+        $this->logger = new NullLogger();
     }
 }

@@ -34,9 +34,8 @@ class VaultDataServiceTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelContext->getCustomer()?->setGuest(false);
 
-        $method = $this->createMock(AbstractMethodData::class);
+        $method = static::createStub(AbstractMethodData::class);
         $method
-            ->expects($this->once())
             ->method('isVaultable')
             ->willReturn(false);
         $paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
@@ -62,7 +61,7 @@ class VaultDataServiceTest extends TestCase
 
         $service = new VaultDataService(
             new StaticEntityRepository([]),
-            $this->createMock(PaymentMethodDataRegistry::class),
+            static::createStub(PaymentMethodDataRegistry::class),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -76,7 +75,7 @@ class VaultDataServiceTest extends TestCase
 
         $service = new VaultDataService(
             new StaticEntityRepository([]),
-            $this->createMock(PaymentMethodDataRegistry::class),
+            static::createStub(PaymentMethodDataRegistry::class),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -88,9 +87,8 @@ class VaultDataServiceTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelContext->getCustomer()?->setGuest(false);
 
-        $method = $this->createMock(AbstractMethodData::class);
+        $method = static::createStub(AbstractMethodData::class);
         $method
-            ->expects($this->once())
             ->method('isVaultable')
             ->willReturn(true);
         $paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
@@ -116,9 +114,8 @@ class VaultDataServiceTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelContext->getCustomer()?->setGuest(false);
 
-        $method = $this->createMock(ACDCMethodData::class);
+        $method = static::createStub(ACDCMethodData::class);
         $method
-            ->expects($this->once())
             ->method('isVaultable')
             ->willReturn(true);
         $paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);

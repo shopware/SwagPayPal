@@ -101,7 +101,7 @@ class OpenAPISchemaTest extends TestCase
         static::assertCount(0, $failures, \implode(\PHP_EOL, $failures));
     }
 
-    public function testRouteSchemas(): void
+    public function testSchemaMethodAndPathMatchTheRoute(): void
     {
         $failures = [];
 

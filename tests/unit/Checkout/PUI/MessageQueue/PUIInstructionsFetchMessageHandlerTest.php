@@ -10,17 +10,16 @@ namespace Swag\PayPal\Test\Unit\Checkout\PUI\MessageQueue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\PUI\MessageQueue\PUIInstructionsFetchMessage;
 use Swag\PayPal\Checkout\PUI\MessageQueue\PUIInstructionsFetchMessageHandler;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
@@ -32,7 +31,10 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 #[CoversClass(PUIInstructionsFetchMessageHandler::class)]
 class PUIInstructionsFetchMessageHandlerTest extends TestCase
 {
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private PUIInstructionsFetchService&MockObject $instructionsService;
 
@@ -40,7 +42,7 @@ class PUIInstructionsFetchMessageHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->instructionsService = $this->createMock(PUIInstructionsFetchService::class);
 
         $this->handler = new PUIInstructionsFetchMessageHandler(
@@ -49,7 +51,7 @@ class PUIInstructionsFetchMessageHandlerTest extends TestCase
         );
     }
 
-    public function testInvoke(): void
+    public function testInvokeFetchesInstructionsOfAnAuthorizedOrInProgressTransaction(): void
     {
         $message = new PUIInstructionsFetchMessage('test-id');
 
@@ -62,23 +64,11 @@ class PUIInstructionsFetchMessageHandlerTest extends TestCase
 
         $criteria = new Criteria();
 
-        $searchResult = new EntitySearchResult(
-            'order_transaction',
-            1,
-            new EntityCollection([$orderTransaction]),
-            null,
-            $criteria,
-            Context::createDefaultContext()
-        );
+        $this->orderTransactionRepository->addSearch(static function ($newCriteria) use (&$criteria, $orderTransaction) {
+            $criteria = $newCriteria;
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function ($newCriteria) use (&$criteria, $searchResult) {
-                $criteria = $newCriteria;
-
-                return $searchResult;
-            });
+            return new OrderTransactionCollection([$orderTransaction]);
+        });
 
         $this->instructionsService
             ->expects($this->once())
@@ -94,19 +84,7 @@ class PUIInstructionsFetchMessageHandlerTest extends TestCase
     {
         $message = new PUIInstructionsFetchMessage('test-id');
 
-        $searchResult = new EntitySearchResult(
-            'order_transaction',
-            0,
-            new EntityCollection([]),
-            null,
-            new Criteria(),
-            Context::createDefaultContext()
-        );
-
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn($searchResult);
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection());
 
         $this->instructionsService
             ->expects($this->never())

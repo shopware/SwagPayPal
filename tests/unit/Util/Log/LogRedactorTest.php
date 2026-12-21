@@ -189,7 +189,7 @@ class LogRedactorTest extends TestCase
         static::assertSame($event, LogRedactor::redactBody($event));
     }
 
-    public function testRedactPath(): void
+    public function testRedactPathRedactsTheIdOfVaultTokensOnly(): void
     {
         static::assertSame('/v3/vault/payment-tokens/<redacted>', self::redactPath('/v3/vault/payment-tokens/abc123'));
         static::assertSame('/v3/vault/setup-tokens/<redacted>/confirm', self::redactPath('/v3/vault/setup-tokens/abc/confirm'));

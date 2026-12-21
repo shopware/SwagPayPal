@@ -51,9 +51,8 @@ class OrderTransactionServiceTest extends TestCase
         $this->connection
             ->expects($this->once())
             ->method('insert')
-            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+            ->willThrowException(static::createStub(UniqueConstraintViolationException::class));
         $this->connection
-            ->expects($this->once())
             ->method('fetchOne')
             ->willReturn(false);
 
@@ -65,9 +64,8 @@ class OrderTransactionServiceTest extends TestCase
         $this->connection
             ->expects($this->once())
             ->method('insert')
-            ->willThrowException($this->createMock(UniqueConstraintViolationException::class));
+            ->willThrowException(static::createStub(UniqueConstraintViolationException::class));
         $this->connection
-            ->expects($this->once())
             ->method('fetchOne')
             ->willReturn(1);
 
@@ -77,7 +75,7 @@ class OrderTransactionServiceTest extends TestCase
     }
 
     #[DataProvider('isReservedProvider')]
-    public function testIsReserved(int|false $storedReservation, bool $expected): void
+    public function testPayPalOrderIdIsReservedOnlyWithAStoredTransaction(int|false $storedReservation, bool $expected): void
     {
         $this->connection
             ->method('fetchOne')

@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\AgenticCommerce\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
@@ -17,7 +18,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\AbstractRegisterRoute;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
@@ -34,17 +35,17 @@ use Symfony\Component\HttpFoundation\Request;
 #[Package('checkout')]
 class CreateCartRouteTest extends TestCase
 {
-    private SalesChannelContextService&MockObject $contextService;
+    private SalesChannelContextService&Stub $contextService;
 
     private CartService&MockObject $cartService;
 
-    private PayPalCartTransformer&MockObject $payPalCartTransformer;
+    private PayPalCartTransformer&Stub $payPalCartTransformer;
 
-    private ShopwareCartTransformer&MockObject $shopwareCartTransformer;
+    private ShopwareCartTransformer&Stub $shopwareCartTransformer;
 
     private AbstractRegisterRoute&MockObject $registerRoute;
 
-    private AbstractOrderBuilder&MockObject $orderBuilder;
+    private AbstractOrderBuilder&Stub $orderBuilder;
 
     private OrderResource&MockObject $orderResource;
 
@@ -52,12 +53,12 @@ class CreateCartRouteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->contextService = $this->createMock(SalesChannelContextService::class);
+        $this->contextService = static::createStub(SalesChannelContextService::class);
         $this->cartService = $this->createMock(CartService::class);
-        $this->payPalCartTransformer = $this->createMock(PayPalCartTransformer::class);
-        $this->shopwareCartTransformer = $this->createMock(ShopwareCartTransformer::class);
+        $this->payPalCartTransformer = static::createStub(PayPalCartTransformer::class);
+        $this->shopwareCartTransformer = static::createStub(ShopwareCartTransformer::class);
         $this->registerRoute = $this->createMock(AbstractRegisterRoute::class);
-        $this->orderBuilder = $this->createMock(AbstractOrderBuilder::class);
+        $this->orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $this->orderResource = $this->createMock(OrderResource::class);
 
         $this->createCartRoute = new CreateCartRoute(
@@ -75,13 +76,10 @@ class CreateCartRouteTest extends TestCase
     {
         $cartData = array_merge(self::createItems(), self::createCustomer());
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getCustomer')
-            ->willReturn(null);
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->assign(['customer' => null]);
 
         $this->shopwareCartTransformer
-            ->expects($this->once())
             ->method('extractCustomerData')
             ->willReturn(['valid-data']);
 
@@ -106,7 +104,6 @@ class CreateCartRouteTest extends TestCase
             ->willReturn($cart);
 
         $this->shopwareCartTransformer
-            ->expects($this->once())
             ->method('getLineItems')
             ->willReturn([]);
 
@@ -114,7 +111,6 @@ class CreateCartRouteTest extends TestCase
         $order->setId('some-order-id');
 
         $this->orderBuilder
-            ->expects($this->once())
             ->method('getOrderFromCart')
             ->willReturn($order);
 
@@ -127,7 +123,6 @@ class CreateCartRouteTest extends TestCase
         $payPalCart->setValidationStatus(PayPalCart::VALIDATION_STATUS__VALID);
 
         $this->payPalCartTransformer
-            ->expects($this->once())
             ->method('convertToPayPalCart')
             ->willReturn($payPalCart);
 

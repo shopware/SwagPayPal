@@ -37,7 +37,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Reporting\ScheduledTask\TurnoverReportingTaskHandler;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 
@@ -64,7 +64,7 @@ class TurnoverReportingTaskHandlerTest extends TestCase
         $this->getContainer()->get(Connection::class)->executeStatement('TRUNCATE TABLE `swag_paypal_transaction_report`');
     }
 
-    public function testRun(): void
+    public function testRunSendsTheTurnoverPerCurrencyAndDeletesTheReports(): void
     {
         $this->transactionReportRepository->upsert([
             $this->createTransactionReport($this->createTransaction($this->createOrder())),

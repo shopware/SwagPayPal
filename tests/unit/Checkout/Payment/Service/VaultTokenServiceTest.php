@@ -26,6 +26,7 @@ use Shopware\Core\Checkout\Payment\Cart\Recurring\RecurringDataStruct;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -351,7 +352,7 @@ class VaultTokenServiceTest extends TestCase
         ));
     }
 
-    public function testRequestVaulting(): void
+    public function testRequestVaultingStoresOnSuccessForMerchantUsage(): void
     {
         $paymentSource = new Paypal();
 
@@ -374,7 +375,7 @@ class VaultTokenServiceTest extends TestCase
         static::assertSame('MERCHANT', $paymentSource->getAttributes()->getVault()->getUsageType());
     }
 
-    public function testGetSubscription(): void
+    public function testGetSubscriptionsReturnsTheSubscriptionsOfARecurringTransaction(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');
@@ -804,10 +805,12 @@ class VaultTokenServiceTest extends TestCase
         }
 
         /** @deprecated tag:v11.0.0 - Will be removed in v6.8.0 */
-        yield 'payment transaction struct deprecated' => [
-            ['paymentTransaction' => new PaymentTransactionStruct('id', recurring: new SubscriptionRecurringDataStruct($subscription))],
-            true,
-        ];
+        if (!Feature::isActive('v6.8.0.0')) {
+            yield 'payment transaction struct deprecated' => [
+                ['paymentTransaction' => new PaymentTransactionStruct('id', recurring: new SubscriptionRecurringDataStruct($subscription))],
+                true,
+            ];
+        }
     }
 
     #[DataProvider('isSubscriptionContextDataProvider')]
@@ -860,7 +863,7 @@ class VaultTokenServiceTest extends TestCase
         $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
         $transaction = $this->createOrderTransaction(null);
 
-        // the saved payment methods of the customer are live ones
+        // saved payment methods may be live tokens
         static::assertNull($testModeScope->run(true, fn () => $vaultTokenService->getTokenForPayment(
             new PaymentTransactionStruct($transaction->getId()),
             $transaction,
@@ -901,7 +904,7 @@ class VaultTokenServiceTest extends TestCase
             Context::createDefaultContext(),
         ));
 
-        // the token exists for the test subscriptions of the order, but never replaces a live saved payment method
+        // the token row is for the test subscriptions of the order
         static::assertSame('sandbox-vault-id', $vaultTokenRepository->upserts[0][0]['token']);
         static::assertSame([], $customerRepository->upserts);
     }
@@ -949,7 +952,6 @@ class VaultTokenServiceTest extends TestCase
         $paymentSource->setEmailAddress('test@example.com');
         $paymentSource->setAttributes($attributes);
 
-        // a test subscription keeps vaulting and paying with its own sandbox token
         $testModeScope->run(true, static function () use ($vaultTokenService, $struct, $transaction, $order, $subscriptionToken, $paymentSource): void {
             static::assertSame($subscriptionToken, $vaultTokenService->getTokenForPayment($struct, $transaction, $order, Context::createDefaultContext(), true));
             static::assertTrue($vaultTokenService->shouldRequestVaulting(paymentTransaction: $struct));

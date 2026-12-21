@@ -89,7 +89,7 @@ class IntrospectionProcessorTest extends TestCase
     private RequestStack $requestStack;
 
     #[DataProvider('invokeDataProvider')]
-    public function testInvoke(array $backtrace, array $expected): void
+    public function testInvokeAddsTheCallSiteOfTheLoggingPayPalCodeToTheRecord(array $backtrace, array $expected): void
     {
         $logRecord = new LogRecord(new \DateTimeImmutable(), 'paypal', Level::Error, 'test');
 
@@ -99,7 +99,6 @@ class IntrospectionProcessorTest extends TestCase
             ->getMock();
 
         $processor
-            ->expects($this->once())
             ->method('getBacktrace')
             ->willReturn(\array_merge([self::TRACE_MONOLOG], $backtrace));
 

@@ -31,7 +31,7 @@ class AuthorizationVoidedV2Test extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_AUTHORIZATION_VOIDED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeCancelsTheTransaction(): void
     {
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_AUTHORIZATION);
         $this->assertInvoke(OrderTransactionStates::STATE_CANCELLED, $webhook);

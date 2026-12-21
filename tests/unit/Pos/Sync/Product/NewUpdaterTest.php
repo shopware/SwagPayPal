@@ -77,7 +77,7 @@ class NewUpdaterTest extends TestCase
         $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
-    public function testNewProduct(): void
+    public function testNewProductIsCreatedAtPos(): void
     {
         $updater = new NewUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_NEW);

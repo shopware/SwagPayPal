@@ -12,11 +12,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\Webhook;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
@@ -25,9 +22,8 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
-use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
@@ -35,6 +31,7 @@ use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
+use Swag\PayPal\Webhook\WebhookHandler;
 use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,11 +59,9 @@ class WebhookServiceTest extends TestCase
 
     private const WEBHOOK_URL = 'testWebhookUrl';
     private const WEBHOOK_ID = 'testWebhookId';
+    private const WEBHOOK_EVENT_TYPE = 'PAYPAL_TEST_WEBHOOK';
 
-    /**
-     * @var StaticEntityRepository<OrderTransactionCollection>
-     */
-    private StaticEntityRepository $orderTransactionRepo;
+    private WebhookHandler&MockObject $webhookHandler;
 
     private SystemConfigServiceMock $systemConfig;
 
@@ -81,7 +76,8 @@ class WebhookServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
+        $this->webhookHandler = $this->createMock(WebhookHandler::class);
+        $this->webhookHandler->method('getEventType')->willReturn(self::WEBHOOK_EVENT_TYPE);
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
 
         $this->router = $this->createMock(RouterInterface::class);
@@ -91,7 +87,7 @@ class WebhookServiceTest extends TestCase
         $urlBuilder = new WebhookUrlBuilder($this->router, new RequestStack(), $this->systemConfig, '');
         $this->webhookService = new WebhookService(
             $this->webhookResource,
-            new WebhookRegistry([new DummyWebhook($this->orderTransactionRepo)]),
+            new WebhookRegistry([$this->webhookHandler]),
             $this->systemConfig,
             new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
             $urlBuilder,
@@ -465,17 +461,16 @@ class WebhookServiceTest extends TestCase
         static::assertSame(WebhookService::NO_WEBHOOK_ACTION_REQUIRED, $result);
     }
 
-    public function testExecuteWebhook(): void
+    public function testExecuteWebhookPassesTheEventToTheHandlerOnce(): void
     {
         $context = Context::createDefaultContext();
 
         $webhook = new Event();
-        $webhook->assign(['event_type' => DummyWebhook::EVENT_TYPE]);
+        $webhook->assign(['event_type' => self::WEBHOOK_EVENT_TYPE]);
+
+        $this->webhookHandler->expects($this->once())->method('invoke')->with($webhook, $context);
 
         $this->webhookService->executeWebhook($webhook, $context);
-
-        static::assertCount(1, $this->orderTransactionRepo->updates);
-        static::assertTrue($this->orderTransactionRepo->updates[0][0][DummyWebhook::ORDER_TRANSACTION_UPDATE_DATA_KEY]);
     }
 
     public function testDeregisterWebhookWithInvalidIdThrowsException(): void
@@ -521,7 +516,7 @@ class WebhookServiceTest extends TestCase
         return [
             new WebhookService(
                 $this->webhookResource,
-                new WebhookRegistry([new DummyWebhook($this->orderTransactionRepo)]),
+                new WebhookRegistry([$this->webhookHandler]),
                 $this->systemConfig,
                 new WebhookRegistrationChecker($this->webhookResource, $this->systemConfig, $urlBuilder),
                 $urlBuilder,
