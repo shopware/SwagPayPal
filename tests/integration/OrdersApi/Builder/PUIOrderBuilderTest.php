@@ -22,13 +22,13 @@ use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\OrdersApi\Builder\PUIOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Integration\Helper\PaymentTransactionTrait;
+use Swag\PayPal\Test\Unit\_fixtures\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -48,7 +48,7 @@ class PUIOrderBuilderTest extends TestCase
     private const STATE_SHORT_CODE = 'NRW';
     private const ADDRESS_LINE_1 = 'Test address line 1';
 
-    public function testGetOrder(): void
+    public function testGetOrderBuildsTheShippingAndPayUponInvoiceSource(): void
     {
         $orderBuilder = $this->createPUIOrderBuilder();
         $order = $this->createOrderEntity(ConstantsForTesting::VALID_ORDER_ID);
@@ -199,7 +199,7 @@ class PUIOrderBuilderTest extends TestCase
         $priceFormatter = new PriceFormatter();
         $amountProvider = new AmountProvider($priceFormatter);
         $addressProvider = new AddressProvider();
-        $customIdProvider = new CustomIdProviderMock();
+        $customIdProvider = static::createStub(CustomIdProvider::class);
 
         return new PUIOrderBuilder(
             $systemConfig,

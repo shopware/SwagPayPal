@@ -15,7 +15,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Card\AuthenticationResult;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Card\AuthenticationResult\ThreeDSecure;
 use Swag\PayPal\Checkout\Card\CardValidatorInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 
 /**
  * @internal

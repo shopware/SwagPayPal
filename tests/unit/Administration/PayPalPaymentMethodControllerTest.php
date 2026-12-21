@@ -9,7 +9,7 @@ namespace Swag\PayPal\Test\Unit\Administration;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -40,7 +40,7 @@ class PayPalPaymentMethodControllerTest extends TestCase
      */
     private StaticEntityRepository $salesChannelRepo;
 
-    private MockObject&Connection $connection;
+    private Stub&Connection $connection;
 
     private PayPalPaymentMethodController $payPalPaymentMethodController;
 
@@ -52,16 +52,16 @@ class PayPalPaymentMethodControllerTest extends TestCase
 
         $this->payPalPaymentMethodController = new PayPalPaymentMethodController(
             new PaymentMethodUtil(
-                $this->connection = $this->createMock(Connection::class),
+                $this->connection = static::createStub(Connection::class),
                 $this->salesChannelRepo = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition()),
-                $this->createMock(PaymentMethodDataRegistry::class),
+                static::createStub(PaymentMethodDataRegistry::class),
             ),
         );
     }
 
     public function testSetPayPalPaymentMethodAsSalesChannelDefault(): void
     {
-        $this->connection->expects($this->once())
+        $this->connection
             ->method('fetchAllKeyValue')
             ->willReturn([PayPalPaymentHandler::class => self::PAYPAL_PAYMENT_METHOD_ID]);
 

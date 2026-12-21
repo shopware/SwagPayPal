@@ -13,7 +13,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 
 /**
  * @internal

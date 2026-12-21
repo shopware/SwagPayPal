@@ -70,7 +70,7 @@ class SettingsInstaller
 
     private function validSettingsExists(): bool
     {
-        // since we don't have access to the regular service, we create it, the installer never runs for a test order
+        // since we don't have access to the regular service, we create it
         $validation = new SettingsValidationService($this->systemConfig, new NullLogger(), new TestModeScope());
 
         try {

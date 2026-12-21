@@ -77,7 +77,7 @@ class OutdatedUpdaterTest extends TestCase
         $this->inventoryCleaner = $this->createMock(VariantInventoryCleaner::class);
     }
 
-    public function testOutdatedProduct(): void
+    public function testOutdatedProductIsUpdatedAtPos(): void
     {
         $updater = new OutdatedUpdater($this->productResource, $this->logger, $this->inventoryCleaner);
         $this->productContext->setUpdateStatus(ProductContext::PRODUCT_OUTDATED);

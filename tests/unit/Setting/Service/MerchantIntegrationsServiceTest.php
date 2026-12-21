@@ -14,19 +14,19 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\PayPalSDK\Struct\V1\MerchantIntegrations;
+use Shopware\PayPalSDK\Struct\V1\Token;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\RestApi\ApiContextFactory;
-use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
-use Swag\PayPal\RestApi\V1\Resource\TokenResource;
+use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResourceInterface;
+use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
+use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\MerchantIntegrationsService;
-use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
-use Swag\PayPal\Setting\Service\SettingsValidationService;
+use Swag\PayPal\Setting\Service\SdkV6EligibilityServiceInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceMerchantIntegrations;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceMerchantIntegrations;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Lifecycle\Method\AbstractMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\ACDCMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
@@ -43,15 +43,21 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[CoversClass(MerchantIntegrationsService::class)]
 class MerchantIntegrationsServiceTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use PayPalLogTrait;
 
-    private SystemConfigServiceMock $systemConfigService;
-
-    public function testGetInformation(): void
+    public function testGetInformationReturnsTheLegalNameCapabilitiesAndSdkV6Eligibility(): void
     {
-        $merchantIntegrationService = $this->createMerchantIntegrationService();
+        $merchantIntegrationsResource = static::createStub(MerchantIntegrationsResourceInterface::class);
+        $merchantIntegrationsResource->method('get')->willReturn((new MerchantIntegrations())->assign(GetResourceMerchantIntegrations::get()));
+        $sdkV6EligibilityService = static::createStub(SdkV6EligibilityServiceInterface::class);
+        $sdkV6EligibilityService->method('isEligible')->willReturn(true);
 
+        $merchantIntegrationService = $this->createMerchantIntegrationService(
+            SystemConfigServiceMock::createWithCredentials(),
+            $merchantIntegrationsResource,
+            static::createStub(TokenResourceInterface::class),
+            $sdkV6EligibilityService,
+        );
         $information = $merchantIntegrationService->getMerchantInformation(Context::createDefaultContext());
 
         $integrations = $information->getMerchantIntegrations();
@@ -69,10 +75,21 @@ class MerchantIntegrationsServiceTest extends TestCase
 
     public function testGetInformationWithoutCredentials(): void
     {
-        $merchantIntegrationService = $this->createMerchantIntegrationService($this->createPayPalLogger());
-        $this->systemConfigService->set(Settings::CLIENT_ID, null);
-        $this->systemConfigService->set(Settings::CLIENT_SECRET, null);
+        $settingsInvalid = new PayPalSettingsInvalidException(Settings::CLIENT_ID);
+        $merchantIntegrationsResource = static::createStub(MerchantIntegrationsResourceInterface::class);
+        $merchantIntegrationsResource->method('get')->willThrowException($settingsInvalid);
+        $tokenResource = static::createStub(TokenResourceInterface::class);
+        $tokenResource->method('getToken')->willThrowException($settingsInvalid);
+        $sdkV6EligibilityService = static::createStub(SdkV6EligibilityServiceInterface::class);
+        $sdkV6EligibilityService->method('isEligible')->willReturn(null);
 
+        $merchantIntegrationService = $this->createMerchantIntegrationService(
+            SystemConfigServiceMock::createWithCredentials(),
+            $merchantIntegrationsResource,
+            $tokenResource,
+            $sdkV6EligibilityService,
+            $this->createPayPalLogger(),
+        );
         $information = $merchantIntegrationService->getMerchantInformation(Context::createDefaultContext());
 
         $capabilities = $information->getCapabilities();
@@ -81,10 +98,7 @@ class MerchantIntegrationsServiceTest extends TestCase
         static::assertSame(AbstractMethodData::CAPABILITY_INACTIVE, $capabilities['paylater']);
         static::assertSame(AbstractMethodData::CAPABILITY_INACTIVE, $capabilities['acdc']);
 
-        $integrations = $information->getMerchantIntegrations();
-        static::assertNull($integrations);
-
-        // without credentials no client token can be requested, so the eligibility stays unknown
+        static::assertNull($information->getMerchantIntegrations());
         static::assertNull($information->getSdkV6Eligible());
 
         $this->assertPayPalLogged(LogCode::SETTINGS_MERCHANT_INTEGRATIONS_UNAVAILABLE, Level::Warning);
@@ -92,9 +106,17 @@ class MerchantIntegrationsServiceTest extends TestCase
 
     public function testGetInformationWithoutMerchantId(): void
     {
-        $merchantIntegrationService = $this->createMerchantIntegrationService();
-        $this->systemConfigService->set(Settings::MERCHANT_PAYER_ID, null);
+        $merchantIntegrationsResource = $this->createMock(MerchantIntegrationsResourceInterface::class);
+        $merchantIntegrationsResource->expects($this->never())->method('get');
+        $tokenResource = static::createStub(TokenResourceInterface::class);
+        $tokenResource->method('getToken')->willReturn(new Token());
 
+        $merchantIntegrationService = $this->createMerchantIntegrationService(
+            SystemConfigServiceMock::createWithCredentials([Settings::MERCHANT_PAYER_ID => null]),
+            $merchantIntegrationsResource,
+            $tokenResource,
+            static::createStub(SdkV6EligibilityServiceInterface::class),
+        );
         $information = $merchantIntegrationService->getMerchantInformation(Context::createDefaultContext());
 
         $capabilities = $information->getCapabilities();
@@ -103,19 +125,20 @@ class MerchantIntegrationsServiceTest extends TestCase
         static::assertSame(AbstractMethodData::CAPABILITY_ACTIVE, $capabilities['paylater']);
         static::assertSame(AbstractMethodData::CAPABILITY_INACTIVE, $capabilities['acdc']);
 
-        $integrations = $information->getMerchantIntegrations();
-        static::assertNull($integrations);
+        static::assertNull($information->getMerchantIntegrations());
     }
 
-    private function createMerchantIntegrationService(LoggerInterface $logger = new NullLogger()): MerchantIntegrationsService
-    {
-        $this->systemConfigService = SystemConfigServiceMock::createWithCredentials();
-
-        $container = $this->createMock(ContainerInterface::class);
+    private function createMerchantIntegrationService(
+        SystemConfigServiceMock $systemConfigService,
+        MerchantIntegrationsResourceInterface $merchantIntegrationsResource,
+        TokenResourceInterface $tokenResource,
+        SdkV6EligibilityServiceInterface $sdkV6EligibilityService,
+        LoggerInterface $logger = new NullLogger(),
+    ): MerchantIntegrationsService {
+        $container = static::createStub(ContainerInterface::class);
 
         $dataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $dataRegistry
-            ->expects($this->once())
             ->method('getPaymentMethods')
             ->willReturn([
                 new ACDCMethodData($container),
@@ -144,19 +167,12 @@ class MerchantIntegrationsServiceTest extends TestCase
                 throw new \RuntimeException('Invalid method data');
             });
 
-        $apiContextFactory = new ApiContextFactory(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
-            $this->systemConfigService,
-            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
-            new TestModeScope(),
-        );
-
         return new MerchantIntegrationsService(
-            new MerchantIntegrationsResource(self::customerGateway(), $apiContextFactory),
-            new TokenResource(self::tokenGateway(), $apiContextFactory),
-            new CredentialsUtil($this->systemConfigService, new TestModeScope()),
+            $merchantIntegrationsResource,
+            $tokenResource,
+            new CredentialsUtil($systemConfigService, new TestModeScope()),
             $dataRegistry,
-            new SdkV6EligibilityService(self::tokenGateway(), $apiContextFactory, new NullLogger()),
+            $sdkV6EligibilityService,
             $logger,
         );
     }

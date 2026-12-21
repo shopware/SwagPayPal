@@ -11,7 +11,7 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
-use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
@@ -43,7 +43,7 @@ trait CompatSchemaTrait
 
         $byName = [];
         foreach ($columns as $column) {
-            $byName[$column->getObjectName()->toString()] = $column;
+            $byName[$column->getObjectName()->getIdentifier()->getValue()] = $column;
         }
 
         return $byName;
@@ -55,25 +55,27 @@ trait CompatSchemaTrait
      *
      * @throws Exception
      *
-     * @return array<string, Index>
+     * @return list<string>
      */
-    protected function getTableIndexes(AbstractSchemaManager $manager, string $table): array
+    protected function getTableIndexNames(AbstractSchemaManager $manager, string $table): array
     {
         if (
             !Feature::isActive('v6.8.0.0')
             || !\method_exists($manager, 'introspectTableIndexesByUnquotedName') // @phpstan-ignore function.alreadyNarrowedType
         ) {
             /** @phpstan-ignore method.deprecated */
-            return $manager->listTableIndexes($table);
+            return \array_keys($manager->listTableIndexes($table));
         }
 
-        $indexes = $manager->introspectTableIndexesByUnquotedName($table);
-
-        $byName = [];
-        foreach ($indexes as $index) {
-            $byName[$index->getObjectName()->toString()] = $index;
+        $names = [];
+        foreach ($manager->introspectTableIndexesByUnquotedName($table) as $index) {
+            $names[] = $index->getObjectName()->getIdentifier()->getValue();
         }
 
-        return $byName;
+        if ($manager->introspectTablePrimaryKeyConstraint(OptionallyQualifiedName::unquoted($table)) !== null) {
+            $names[] = 'primary';
+        }
+
+        return $names;
     }
 }

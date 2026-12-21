@@ -160,6 +160,47 @@ jobs:
         working-directory: custom/plugins/SwagPayPal
         run: composer phpunit:integration -- --coverage-cobertura cobertura.xml --coverage-text --only-summary-for-coverage-text
 
+  # Shopware removes with 6.8 what this feature flag already switches off, so this job shows early what the plugin still relies on.
+  # Not part of `check`: a change in Shopware's trunk must not block unrelated pull requests.
+  phpunit-next-major:
+    runs-on: ${{ github.event.repository.private && format('runs-on={0}/runner=sw-amd64', github.run_id) || 'ubuntu-latest' }}
+    env:
+      REDIS_URL: redis://localhost:6379
+    services:
+      redis:
+        image: redis:alpine
+        ports:
+          - "6379:6379"
+    steps:
+      - uses: runs-on/action@dfae4d98c5537a0dc7bbb7e6b9211f30ba240f6d # v2.4.0
+      - name: Checkout SwagPayPal
+        uses: actions/checkout@v4
+        with:
+          path: custom/plugins/SwagPayPal
+
+      - name: Setup SwagPayPal
+        uses: ./custom/plugins/SwagPayPal/.github/actions/setup-paypal
+        with:
+          install-commercial: true
+          install-admin: true
+          install-storefront: true
+          mysql-version: "mysql:8.4"
+          php-version: "8.5"
+          shopware-version: trunk
+
+      - name: Run unit tests
+        working-directory: custom/plugins/SwagPayPal
+        env:
+          V6_8_0_0: 1
+        run: composer phpunit:unit
+
+      - name: Run integration tests
+        if: ${{ !cancelled() }}
+        working-directory: custom/plugins/SwagPayPal
+        env:
+          V6_8_0_0: 1
+        run: composer phpunit:integration
+
   acceptance:
     needs: test-install-zip
     # The PayPal sandbox credentials only exist in the public repository's environment

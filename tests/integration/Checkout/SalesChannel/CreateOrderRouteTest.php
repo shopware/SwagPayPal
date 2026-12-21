@@ -35,18 +35,16 @@ use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\OrdersApi\Builder\VenmoOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
+use Swag\PayPal\Test\Integration\Helper\PaymentTransactionTrait;
 use Swag\PayPal\Test\Integration\Helper\SalesChannelContextTrait;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CreateOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CreateOrderCapture;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -59,7 +57,6 @@ use Symfony\Component\HttpFoundation\Response;
 #[Package('checkout')]
 class CreateOrderRouteTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use PaymentTransactionTrait;
     use SalesChannelContextTrait;
@@ -74,6 +71,8 @@ class CreateOrderRouteTest extends TestCase
 
     private MockObject&AbstractSetPaymentOrderRoute $paymentOrderRoute;
 
+    private ?Order $createdOrder = null;
+
     protected function setUp(): void
     {
         $this->orderRepository = new StaticEntityRepository([]);
@@ -85,32 +84,32 @@ class CreateOrderRouteTest extends TestCase
         $priceFormatter = new PriceFormatter();
         $amountProvider = new AmountProvider($priceFormatter);
         $addressProvider = new AddressProvider();
-        $customIdProvider = new CustomIdProviderMock();
-        $itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
+        $customIdProvider = static::createStub(CustomIdProvider::class);
+        $itemListProvider = new ItemListProvider($priceFormatter, static::createStub(EventDispatcherInterface::class), new NullLogger());
 
         $acdcOrderBuilder = new ACDCOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
         );
 
         $venmoOrderBuilder = new VenmoOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
         );
 
         $applePayOrderBuilder = new ApplePayOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider
         );
 
@@ -118,9 +117,16 @@ class CreateOrderRouteTest extends TestCase
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
         );
+
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('create')->willReturnCallback(function (Order $order): Order {
+            $this->createdOrder = $order;
+
+            return (new Order())->assign(CreateOrderCapture::get());
+        });
 
         $this->route = new CreateOrderRoute(
             $this->getContainer()->get(CartService::class),
@@ -130,7 +136,7 @@ class CreateOrderRouteTest extends TestCase
             $applePayOrderBuilder,
             $googlePayOrderBuilder,
             $venmoOrderBuilder,
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResource,
             new NullLogger(),
             new PaymentTransactionStructFactory(),
             $this->paymentOrderRoute = $this->createMock(AbstractSetPaymentOrderRoute::class),
@@ -138,7 +144,7 @@ class CreateOrderRouteTest extends TestCase
     }
 
     #[DataProvider('dataProviderTestCreatePayment')]
-    public function testCreatePayment(bool $withCartLineItems): void
+    public function testCreatePaymentReturnsTheTokenOfTheCreatedPayPalOrder(bool $withCartLineItems): void
     {
         $salesChannelContext = $this->createSalesChannelContext(
             $this->getContainer(),
@@ -174,11 +180,7 @@ class CreateOrderRouteTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(CreateOrderCapture::ID, $response->getToken());
 
-        $request = $this->getClient()->getLast();
-        static::assertNotNull($request);
-
-        $order = (new Order())->assign($request->getRequestBody() ?? []);
-        $experienceContext = $order->getPaymentSource()?->getPaypal()?->getExperienceContext();
+        $experienceContext = $this->createdOrder?->getPaymentSource()?->getPaypal()?->getExperienceContext();
         static::assertNotNull($experienceContext);
 
         static::assertSame('https://example.test/paypal/restore-context/token', $experienceContext->getReturnUrl());

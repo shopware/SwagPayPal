@@ -26,6 +26,7 @@ use Shopware\Core\Checkout\Payment\Cart\Recurring\RecurringDataStruct;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -351,7 +352,7 @@ class VaultTokenServiceTest extends TestCase
         ));
     }
 
-    public function testRequestVaulting(): void
+    public function testRequestVaultingStoresOnSuccessForMerchantUsage(): void
     {
         $paymentSource = new Paypal();
 
@@ -374,7 +375,7 @@ class VaultTokenServiceTest extends TestCase
         static::assertSame('MERCHANT', $paymentSource->getAttributes()->getVault()->getUsageType());
     }
 
-    public function testGetSubscription(): void
+    public function testGetSubscriptionsReturnsTheSubscriptionsOfARecurringTransaction(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');
@@ -804,10 +805,12 @@ class VaultTokenServiceTest extends TestCase
         }
 
         /** @deprecated tag:v11.0.0 - Will be removed in v6.8.0 */
-        yield 'payment transaction struct deprecated' => [
-            ['paymentTransaction' => new PaymentTransactionStruct('id', recurring: new SubscriptionRecurringDataStruct($subscription))],
-            true,
-        ];
+        if (!Feature::isActive('v6.8.0.0')) {
+            yield 'payment transaction struct deprecated' => [
+                ['paymentTransaction' => new PaymentTransactionStruct('id', recurring: new SubscriptionRecurringDataStruct($subscription))],
+                true,
+            ];
+        }
     }
 
     #[DataProvider('isSubscriptionContextDataProvider')]

@@ -31,8 +31,8 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund\SellerPayableBreakdown;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\RefundCollection;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
-use Swag\PayPal\Test\Helper\StateMachineStateTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
+use Swag\PayPal\Test\Integration\Helper\StateMachineStateTrait;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Util\PriceFormatter;
 

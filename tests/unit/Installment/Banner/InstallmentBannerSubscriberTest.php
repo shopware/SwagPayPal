@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Installment\Banner;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -23,13 +23,15 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPage;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
@@ -52,7 +54,7 @@ use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -71,27 +73,30 @@ class InstallmentBannerSubscriberTest extends TestCase
     private const PRODUCT_PRICE = 678.9;
     private const ADVANCED_PRODUCT_PRICE = 111.22;
 
-    private MockObject&PaymentMethodUtil $paymentMethodUtil;
+    private Stub&PaymentMethodUtil $paymentMethodUtil;
 
     private string $payPalPaymentMethodId;
 
-    private MockObject&ExcludedProductValidator $excludedProductValidator;
+    private Stub&ExcludedProductValidator $excludedProductValidator;
 
-    private MockObject&EntityRepository $languageRepository;
+    /**
+     * @var StaticEntityRepository<LanguageCollection>
+     */
+    private StaticEntityRepository $languageRepository;
 
-    private MockObject&LocaleCodeProvider $localeCodeProvider;
+    private Stub&LocaleCodeProvider $localeCodeProvider;
 
     private PayLaterMethodData $payLaterMethodData;
 
     protected function setUp(): void
     {
         $this->payPalPaymentMethodId = Uuid::randomHex();
-        $this->paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
+        $this->paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $this->paymentMethodUtil->method('getPayPalPaymentMethodId')->willReturn($this->payPalPaymentMethodId);
-        $this->excludedProductValidator = $this->createMock(ExcludedProductValidator::class);
-        $this->languageRepository = $this->createMock(EntityRepository::class);
-        $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
-        $this->payLaterMethodData = new PayLaterMethodData($this->createMock(ContainerInterface::class));
+        $this->excludedProductValidator = static::createStub(ExcludedProductValidator::class);
+        $this->languageRepository = new StaticEntityRepository([], new LanguageDefinition());
+        $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
+        $this->payLaterMethodData = new PayLaterMethodData(static::createStub(ContainerInterface::class));
     }
 
     public function testGetSubscribedEvents(): void
@@ -113,7 +118,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerPayPalNotInSalesChannel(): void
     {
         $event = $this->createCheckoutCartPageLoadedEvent(false);
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(false);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(false);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -123,7 +128,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerInvalidSettings(): void
     {
         $event = $this->createCheckoutCartPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::CLIENT_ID => null,
@@ -136,7 +141,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerCheckoutCartDisabled(): void
     {
         $event = $this->createCheckoutCartPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::INSTALLMENT_BANNER_CART_ENABLED => false,
@@ -151,7 +156,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerCheckoutCart(): void
     {
         $event = $this->createCheckoutCartPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -174,8 +179,8 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerCheckoutCartExcludedProduct(): void
     {
         $event = $this->createCheckoutCartPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
-        $this->excludedProductValidator->expects($this->once())->method('cartContainsExcludedProduct')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
+        $this->excludedProductValidator->method('cartContainsExcludedProduct')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -185,7 +190,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerOffCanvasCartDisabled(): void
     {
         $event = $this->createOffCanvasCartPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::INSTALLMENT_BANNER_OFF_CANVAS_CART_ENABLED => false,
@@ -200,7 +205,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerProductPage(): void
     {
         $event = $this->createProductPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -214,7 +219,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerProductPageDisabled(): void
     {
         $event = $this->createProductPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::INSTALLMENT_BANNER_DETAIL_PAGE_ENABLED => false,
@@ -229,8 +234,8 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerProductPageExcludedProduct(): void
     {
         $event = $this->createProductPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
-        $this->excludedProductValidator->expects($this->once())->method('isProductExcluded')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
+        $this->excludedProductValidator->method('isProductExcluded')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -240,7 +245,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerProductPageWithAdvancedPrices(): void
     {
         $event = $this->createProductPageLoadedEvent(true);
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBanner($event);
 
@@ -254,7 +259,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerFooterPayPalNotInSalesChannel(): void
     {
         $event = $this->createFooterPageletLoadedEvent(false);
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(false);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(false);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBannerPagelet($event);
 
@@ -264,7 +269,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerFooterInvalidSettings(): void
     {
         $event = $this->createFooterPageletLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::CLIENT_ID => null,
@@ -277,7 +282,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerFooterDisabled(): void
     {
         $event = $this->createFooterPageletLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::INSTALLMENT_BANNER_FOOTER_ENABLED => false,
@@ -292,7 +297,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerFooterPagelet(): void
     {
         $event = $this->createFooterPageletLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber()->addInstallmentBannerPagelet($event);
 
@@ -306,7 +311,7 @@ class InstallmentBannerSubscriberTest extends TestCase
     public function testAddInstallmentBannerAccountLoginPageDisabled(): void
     {
         $event = $this->createCheckoutRegisterPageLoadedEvent();
-        $this->paymentMethodUtil->expects($this->once())->method('isPaymentMethodActive')->willReturn(true);
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
 
         $this->createInstallmentBannerSubscriber([
             Settings::INSTALLMENT_BANNER_LOGIN_PAGE_ENABLED => false,

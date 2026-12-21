@@ -26,7 +26,12 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Pos\Api\Inventory\BulkChanges;
+use Swag\PayPal\Pos\Api\Inventory\BulkChanges\ProductChange;
+use Swag\PayPal\Pos\Api\Inventory\BulkChanges\ProductChange\VariantChange;
 use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelInventoryCollection;
 use Swag\PayPal\Pos\MessageQueue\Handler\Sync\InventorySyncHandler;
@@ -41,11 +46,13 @@ use Swag\PayPal\Pos\Sync\Inventory\LocalUpdater;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 use Swag\PayPal\Pos\Sync\InventorySyncer;
 use Swag\PayPal\Pos\Sync\ProductSelection;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryLocationsFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\ChangeBulkInventoryFixture;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
@@ -58,7 +65,7 @@ class CompleteInventoryTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
-    public function testInventorySync(): void
+    public function testInventorySyncReconcilesLocalAndRemoteStock(): void
     {
         $context = Context::createDefaultContext();
         /** @var EntityRepository<PosSalesChannelInventoryCollection> $inventoryRepository */
@@ -66,7 +73,14 @@ class CompleteInventoryTest extends TestCase
         /** @var EntityRepository<ProductCollection> $productRepository */
         $productRepository = $this->getContainer()->get('product.repository');
         $salesChannelProductRepository = $this->getContainer()->get('sales_channel.product.repository');
-        $inventoryResource = new InventoryResource(new PosClientFactoryMock());
+        $posClientFactory = PosClientFactoryMock::withResponses(
+            GetInventoryLocationsFixture::get(),
+            GetInventoryFixture::get(),
+            GetInventoryLocationsFixture::get(),
+            GetInventoryFixture::get(),
+            ChangeBulkInventoryFixture::get(),
+        );
+        $inventoryResource = new InventoryResource($posClientFactory);
 
         $inventoryContextFactory = new InventoryContextFactory(
             $inventoryResource,
@@ -75,14 +89,14 @@ class CompleteInventoryTest extends TestCase
         );
 
         $messageBus = new MessageBusMock();
-        $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
+        $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), new StaticEntityRepository([], new SalesChannelDefinition()));
 
         $inventorySyncManager = new InventorySyncManager(
             $messageDispatcher,
             new ProductSelection(
                 $salesChannelProductRepository,
-                $this->createMock(ProductStreamBuilder::class),
+                static::createStub(ProductStreamBuilder::class),
                 $this->getContainer()->get(SalesChannelContextFactory::class)
             ),
             $salesChannelProductRepository,
@@ -93,7 +107,7 @@ class CompleteInventoryTest extends TestCase
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -199,12 +213,17 @@ class CompleteInventoryTest extends TestCase
         ], $productStocks);
 
         // inventory updated online
-        static::assertTrue(ChangeBulkInventoryFixture::$called);
+        $bulkChanges = $posClientFactory->getJsonBodies('POST');
+        static::assertCount(1, $bulkChanges);
+        $changes = (new BulkChanges())->assign($bulkChanges[0]);
+        $expected = self::createExpectedBulkChanges();
+        static::assertSame($expected->getReturnBalanceForLocationUuid(), $changes->getReturnBalanceForLocationUuid());
+        static::assertEqualsCanonicalizing(\array_values($expected->getProductChanges()), \array_values($changes->getProductChanges()));
     }
 
     public function testDisabledInventoryStockManagement(): void
     {
-        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), static::createStub(Connection::class), new NativeClock());
 
         $productSelection = $this->createMock(ProductSelection::class);
         $productSelection->expects($this->never())->method('getSalesChannelContext');
@@ -262,5 +281,57 @@ class CompleteInventoryTest extends TestCase
             'productVersionId' => Defaults::LIVE_VERSION,
             'stock' => $stock,
         ];
+    }
+
+    private static function createExpectedBulkChanges(): BulkChanges
+    {
+        $expected = new BulkChanges();
+        $expected->setReturnBalanceForLocationUuid(ConstantsForTesting::LOCATION_STORE);
+        $variantChange = new VariantChange();
+        $variantChange->setProductUuid(ConstantsForTesting::PRODUCT_B_ID_CONVERTED);
+        $variantChange->setVariantUuid(ConstantsForTesting::PRODUCT_B_ID_VARIANT);
+        $variantChange->setFromLocationUuid(ConstantsForTesting::LOCATION_SUPPLIER);
+        $variantChange->setToLocationUuid(ConstantsForTesting::LOCATION_STORE);
+        $variantChange->setChange(2);
+        $productChange = new ProductChange();
+        $productChange->setTrackingStatusChange(ProductChange::TRACKING_START);
+        $productChange->setProductUuid(ConstantsForTesting::PRODUCT_B_ID_CONVERTED);
+        $productChange->setVariantChanges([$variantChange]);
+        $expected->addProductChange($productChange);
+        $variantChange = new VariantChange();
+        $variantChange->setProductUuid(ConstantsForTesting::PRODUCT_D_ID_CONVERTED);
+        $variantChange->setVariantUuid(ConstantsForTesting::PRODUCT_D_ID_VARIANT);
+        $variantChange->setFromLocationUuid(ConstantsForTesting::LOCATION_STORE);
+        $variantChange->setToLocationUuid(ConstantsForTesting::LOCATION_BIN);
+        $variantChange->setChange(1);
+        $productChange = new ProductChange();
+        $productChange->setTrackingStatusChange(ProductChange::TRACKING_NOCHANGE);
+        $productChange->setProductUuid(ConstantsForTesting::PRODUCT_D_ID_CONVERTED);
+        $productChange->setVariantChanges([$variantChange]);
+        $expected->addProductChange($productChange);
+        $variantChange = new VariantChange();
+        $variantChange->setProductUuid(ConstantsForTesting::PRODUCT_E_ID_CONVERTED);
+        $variantChange->setVariantUuid(ConstantsForTesting::PRODUCT_E_ID_VARIANT);
+        $variantChange->setFromLocationUuid(ConstantsForTesting::LOCATION_STORE);
+        $variantChange->setToLocationUuid(ConstantsForTesting::LOCATION_BIN);
+        $variantChange->setChange(1);
+        $productChange = new ProductChange();
+        $productChange->setTrackingStatusChange(ProductChange::TRACKING_NOCHANGE);
+        $productChange->setProductUuid(ConstantsForTesting::PRODUCT_E_ID_CONVERTED);
+        $productChange->setVariantChanges([$variantChange]);
+        $expected->addProductChange($productChange);
+        $variantChange = new VariantChange();
+        $variantChange->setProductUuid(ConstantsForTesting::PRODUCT_G_ID_CONVERTED);
+        $variantChange->setVariantUuid(ConstantsForTesting::PRODUCT_G_ID_VARIANT);
+        $variantChange->setFromLocationUuid(ConstantsForTesting::LOCATION_SUPPLIER);
+        $variantChange->setToLocationUuid(ConstantsForTesting::LOCATION_STORE);
+        $variantChange->setChange(2);
+        $productChange = new ProductChange();
+        $productChange->setTrackingStatusChange(ProductChange::TRACKING_START);
+        $productChange->setProductUuid(ConstantsForTesting::PRODUCT_G_ID_CONVERTED);
+        $productChange->setVariantChanges([$variantChange]);
+        $expected->addProductChange($productChange);
+
+        return $expected;
     }
 }

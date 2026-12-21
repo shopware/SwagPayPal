@@ -8,14 +8,13 @@
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
-use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
@@ -23,14 +22,6 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Cart\Transaction\Struct\TransactionCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
-use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
-use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
-use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Defaults;
@@ -38,28 +29,23 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
-use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
-use Shopware\Core\System\Country\CountryEntity;
-use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Generator;
-use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\AbstractPaymentSource;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\ExperienceContext;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
+use Swag\PayPal\OrdersApi\Builder\Util\CustomIdProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\PurchaseUnitProvider;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\ConstantsForTesting;
-use Swag\PayPal\Test\Mock\CustomIdProviderMock;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\OrdersApi\Builder\_fixtures\OrderFixture;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PriceFormatter;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -71,16 +57,11 @@ use Symfony\Component\HttpFoundation\Request;
 #[Package('checkout')]
 abstract class AbstractOrderBuilderTestCase extends TestCase
 {
-    protected const TEST_FIRST_NAME = 'FirstName';
-    protected const TEST_LAST_NAME = 'LastName';
-    protected const STATE_SHORT_CODE = 'NRW';
-    protected const ADDRESS_LINE_1 = 'Test address line 1';
-
     protected SystemConfigServiceMock $systemConfig;
 
     protected PurchaseUnitProvider $purchaseUnitProvider;
 
-    protected LocaleCodeProvider&MockObject $localeCodeProvider;
+    protected LocaleCodeProvider&Stub $localeCodeProvider;
 
     protected ItemListProvider $itemListProvider;
 
@@ -88,19 +69,19 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
     {
         $priceFormatter = new PriceFormatter();
         $amountProvider = new AmountProvider($priceFormatter);
-        $customIdProvider = new CustomIdProviderMock();
+        $customIdProvider = static::createStub(CustomIdProvider::class);
 
         $addressProvider = new AddressProvider();
-        $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
+        $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
         $this->purchaseUnitProvider = new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $this->systemConfig);
-        $this->itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
+        $this->itemListProvider = new ItemListProvider($priceFormatter, static::createStub(EventDispatcherInterface::class), new NullLogger());
     }
 
     public function testGetOrderHasShippingAddressName(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order = $this->getBuilder()->getOrder(
@@ -113,17 +94,17 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
         $shipping = $order->getPurchaseUnits()->first()?->getShipping();
         static::assertSame(
-            \sprintf('%s %s', self::TEST_FIRST_NAME, self::TEST_LAST_NAME),
+            \sprintf('%s %s', OrderFixture::TEST_FIRST_NAME, OrderFixture::TEST_LAST_NAME),
             $shipping?->getName()->getFullName()
         );
-        static::assertSame(self::ADDRESS_LINE_1, $shipping->getAddress()->getAddressLine2());
-        static::assertSame(self::STATE_SHORT_CODE, $shipping->getAddress()->getAdminArea1());
+        static::assertSame(OrderFixture::ADDRESS_LINE_1, $shipping->getAddress()->getAddressLine2());
+        static::assertSame(OrderFixture::STATE_SHORT_CODE, $shipping->getAddress()->getAdminArea1());
     }
 
     public function testGetOrderNoShippingAddress(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $order->getDeliveries()?->clear();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
@@ -140,8 +121,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
     public function testGetOrderPrefix(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $this->systemConfig->set(Settings::ORDER_NUMBER_PREFIX, 'foo');
@@ -207,8 +188,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
     public function testGetOrderUsesRequestReturnUrls(): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $paymentTransaction = new PaymentTransactionStruct($orderTransaction->getId());
 
         $order = $this->getBuilder()->getOrder(
@@ -252,8 +233,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
     #[DataProvider('dataProviderFallbackUrl')]
     public function testGetOrderUsesSalesChannelDomainAsFallbackUrl(array $domainUrls, string $expectedUrl): void
     {
-        $orderTransaction = $this->createOrderTransaction();
-        $order = $this->createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
+        $order = OrderFixture::createOrder();
         $order->getSalesChannel()?->setDomains($this->createDomains($domainUrls));
 
         $payPalOrder = $this->getBuilder()->getOrder(
@@ -379,8 +360,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
         // The order total (860.00) reflects the tax provider adjustment, but the order transaction was
         // persisted with the pre-adjustment amount. PayPal must be charged the order total, not the transaction.
-        $order = $this->createOrder();
-        $orderTransaction = $this->createOrderTransaction();
+        $order = OrderFixture::createOrder();
+        $orderTransaction = OrderFixture::createOrderTransaction();
         $orderTransaction->setAmount(new CalculatedPrice(
             700.0,
             800.0,
@@ -515,131 +496,6 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
      */
     abstract protected function getPaymentSourceClass(): string;
 
-    protected function createOrderTransaction(?string $transactionId = null): OrderTransactionEntity
-    {
-        $orderTransaction = new OrderTransactionEntity();
-        $orderTransaction->setOrderId(ConstantsForTesting::TEST_ORDER_ID);
-
-        if ($transactionId === null) {
-            $transactionId = Uuid::randomHex();
-        }
-        $orderTransaction->setId($transactionId);
-
-        $amount = new CalculatedPrice(
-            722.69,
-            860.0,
-            new CalculatedTaxCollection([
-                new CalculatedTax(
-                    137.31,
-                    19.0,
-                    722.69
-                ),
-            ]),
-            new TaxRuleCollection([
-                new TaxRule(
-                    19.0,
-                    100.0
-                ),
-            ]),
-            1
-        );
-        $orderTransaction->setAmount($amount);
-
-        return $orderTransaction;
-    }
-
-    protected function createOrder(): OrderEntity
-    {
-        $orderNumber = ConstantsForTesting::TEST_ORDER_NUMBER_WITHOUT_PREFIX;
-        $order = new OrderEntity();
-        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
-        $order->setShippingCosts(new CalculatedPrice(4.99, 4.99, new CalculatedTaxCollection(), new TaxRuleCollection()));
-        $order->setId(Uuid::randomHex());
-        $salesChannel = new SalesChannelEntity();
-        $salesChannel->setId(TestDefaults::SALES_CHANNEL);
-        $order->setSalesChannel($salesChannel);
-        $currency = new CurrencyEntity();
-        $currency->setId(Uuid::randomHex());
-        $currency->setIsoCode('EUR');
-        $order->setCurrency($currency);
-        $order->setOrderNumber($orderNumber);
-        $order->setPrice(new CartPrice(
-            722.69,
-            860.0,
-            722.69,
-            new CalculatedTaxCollection([
-                new CalculatedTax(
-                    137.31,
-                    19.0,
-                    722.6890756302521
-                ),
-            ]),
-            new TaxRuleCollection([
-                new TaxRule(
-                    19.0,
-                    100.0
-                ),
-            ]),
-            CartPrice::TAX_STATE_NET
-        ));
-        $order->setAmountNet(722.69);
-        $order->setAmountTotal(860.0);
-        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
-        $lineItem = new OrderLineItemEntity();
-        $lineItem->setId(Uuid::randomHex());
-        $lineItem->setType('product');
-        $lineItem->setIdentifier('test');
-        $lineItem->setQuantity(1);
-        $lineItem->setLabel('test');
-        $lineItem->setUnitPrice(5.0);
-        $lineItem->setTotalPrice(5.0);
-        $lineItem->setPrice(new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()));
-        $lineItem->setPriceDefinition(new QuantityPriceDefinition(10, new TaxRuleCollection()));
-        $lineItem->setGood(true);
-        $order->setLineItems(new OrderLineItemCollection([$lineItem]));
-
-        $country = new CountryEntity();
-        $country->setIso('DE');
-        $state = new CountryStateEntity();
-        $state->setShortCode(self::STATE_SHORT_CODE);
-        $address = new OrderAddressEntity();
-        $address->setFirstName('Some');
-        $address->setLastName('One');
-        $address->setStreet('Street 1');
-        $address->setZipcode('12345');
-        $address->setCity('City');
-        $address->setPhoneNumber('+41 (0123) 49567-89'); // extra weird for filter testing
-        $address->setId(Uuid::randomHex());
-        $address->setCountry($country);
-        $address->setCountryState($state);
-        $order->setBillingAddress($address);
-        $order->setBillingAddressId($address->getId());
-
-        $delivery = new OrderDeliveryEntity();
-        $delivery->setId(Uuid::randomHex());
-        $address = new OrderAddressEntity();
-        $address->setFirstName(self::TEST_FIRST_NAME);
-        $address->setLastName(self::TEST_LAST_NAME);
-        $address->setStreet('Street 1');
-        $address->setAdditionalAddressLine1(self::ADDRESS_LINE_1);
-        $address->setZipcode('12345');
-        $address->setCity('City');
-        $address->setPhoneNumber('+41 (0123) 49567-89'); // extra weird for filter testing
-        $address->setId(Uuid::randomHex());
-        $address->setCountry($country);
-        $address->setCountryState($state);
-        $delivery->setShippingOrderAddress($address);
-        $order->setDeliveries(new OrderDeliveryCollection([$delivery]));
-
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setFirstName('Test');
-        $orderCustomer->setLastName('Customer');
-        $orderCustomer->setEmail('test@test.com');
-        $order->setOrderCustomer($orderCustomer);
-
-        return $order;
-    }
-
     protected function createCart(string $paymentMethodId, bool $withTransaction = true, float $netPrice = 9.0, float $totalPrice = 10.9): Cart
     {
         $cart = new Cart(Uuid::randomHex());
@@ -651,7 +507,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
                     new CalculatedTaxCollection(),
                     new TaxRuleCollection()
                 ),
-                $paymentMethodId
+                $paymentMethodId,
+                Uuid::randomHex(),
             );
             $cart->setTransactions(new TransactionCollection([$transaction]));
         }
