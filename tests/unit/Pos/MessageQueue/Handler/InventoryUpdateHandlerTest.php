@@ -9,14 +9,12 @@ namespace Swag\PayPal\Test\Unit\Pos\MessageQueue\Handler;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Pos\MessageQueue\Handler\InventoryUpdateHandler;
 use Swag\PayPal\Pos\MessageQueue\Manager\InventorySyncManager;
 use Swag\PayPal\Pos\MessageQueue\Message\InventoryUpdateMessage;
@@ -30,22 +28,13 @@ use Swag\PayPal\Pos\Run\RunService;
 #[CoversClass(InventoryUpdateHandler::class)]
 class InventoryUpdateHandlerTest extends TestCase
 {
-    public function testTest(): void
+    public function testInvokeDispatchesTheMessagesCreatedByTheInventorySync(): void
     {
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId(Uuid::randomHex());
 
-        $repositoryMock = $this->createMock(EntityRepository::class);
-        $repositoryMock
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                'sales_channel',
-                1,
-                new SalesChannelCollection([$salesChannel]),
-                null,
-                new Criteria(),
-                Context::createDefaultContext()
-            ));
+        /** @var StaticEntityRepository<SalesChannelCollection> $repositoryMock */
+        $repositoryMock = new StaticEntityRepository([new SalesChannelCollection([$salesChannel])], new SalesChannelDefinition());
 
         $mockResult = [
             'random',
@@ -53,18 +42,19 @@ class InventoryUpdateHandlerTest extends TestCase
             'values',
         ];
 
-        $inventorySyncMock = $this->createMock(InventorySyncManager::class);
+        $inventorySyncMock = static::createStub(InventorySyncManager::class);
         $inventorySyncMock
             ->method('createMessages')
             ->willReturn($mockResult);
 
         $dispatcherMock = $this->createMock(MessageDispatcher::class);
         $dispatcherMock
+            ->expects($this->once())
             ->method('bulkDispatch')
             ->with($mockResult);
 
         (new InventoryUpdateHandler(
-            $this->createMock(RunService::class),
+            static::createStub(RunService::class),
             $repositoryMock,
             $inventorySyncMock,
             $dispatcherMock,

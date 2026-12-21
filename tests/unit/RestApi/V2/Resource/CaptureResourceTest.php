@@ -29,7 +29,14 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    public function testGet(): void
+    private TestClient $client;
+
+    protected function setUp(): void
+    {
+        $this->client = new TestClient();
+    }
+
+    public function testGetReturnsTheCaptureWhichIsNotFinal(): void
     {
         $captureId = GetCapture::ID;
         $capture = $this->createResource(GetCapture::get())->get($captureId, TestDefaults::SALES_CHANNEL);
@@ -38,7 +45,7 @@ class CaptureResourceTest extends TestCase
         static::assertFalse($capture->isFinalCapture());
     }
 
-    public function testRefund(): void
+    public function testRefundReturnsTheTotalRefundedAmount(): void
     {
         $refund = new Refund();
         $refund = $this->createResource(RefundCapture::get())->refund(
@@ -52,13 +59,28 @@ class CaptureResourceTest extends TestCase
         static::assertSame(RefundCapture::TOTAL_REFUNDED_AMOUNT_VALUE, $refund->getSellerPayableBreakdown()->getTotalRefundedAmount()->getValue());
     }
 
+    public function testRefundAsksForAMinimalResponseByDefault(): void
+    {
+        $this->createResource(RefundCapture::get())->refund('captureId', new Refund(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    public function testRefundAsksForTheFullRefundOnRequest(): void
+    {
+        $this->createResource(RefundCapture::get())->refund('captureId', new Refund(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, false);
+
+        static::assertSame('return=representation', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
     /**
      * @param array<mixed> $response
      */
     private function createResource(array $response): CaptureResource
     {
         $contextFactory = new ApiContextFactoryMock();
-        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+        $this->client->addResponse(new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR)));
+        $gateways = new TestGateways($this->client, new RequestService());
         $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
 
         return new CaptureResource($gateways->paymentGateway(), $contextFactory);

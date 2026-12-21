@@ -66,6 +66,19 @@ parameters:
           count: 1
           path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
 
+        - message: '#^Class Shopware\\Core\\Checkout\\Cart\\Address\\Error\\(AddressValidationError|BillingAddressBlockedError) constructor invoked with \d parameters, \d required\.$#'
+          identifier: arguments.count
+          count: 2
+          path: tests/unit/AgenticCommerce/Validation/ValidationIssuesTest.php
+
+        - message: '#^Class Shopware\\Core\\Checkout\\Cart\\(Transaction\\Struct\\Transaction|Delivery\\Struct\\Delivery) constructor invoked with \d parameters, \d required\.$#'
+          identifier: arguments.count
+          paths:
+            - tests/integration/Helper/CartTrait.php
+            - tests/unit/AgenticCommerce/Util/PayPalCartTransformerTest.php
+            - tests/unit/OrdersApi/Builder/AbstractOrderBuilderTestCase.php
+            - tests/unit/OrdersApi/Builder/Util/ShippingOptionsProviderTest.php
+
         - identifier: arguments.count
           message: '#.*PaymentMethodBlockedError.*#'
           paths:
@@ -104,6 +117,14 @@ parameters:
             - src/Checkout/Payment/Service/VaultTokenService.php
             - src/Util/Availability/AvailabilityContextBuilder.php
 
+        - message: '#Shopware\\Core\\Content\\ProductStream\\Service\\AbstractProductStreamBuilder#'
+          paths:
+            - src/Pos/Sync/ProductSelection.php
+            - tests/unit/Pos/Sync/ProductSelectionTest.php
+
+        - message: '#Trying to mock an undefined method enrichCriteria\(\) on class Shopware\\Core\\Content\\ProductStream\\Service\\ProductStreamBuilder#'
+          path: tests/unit/Pos/Sync/ProductSelectionTest.php
+
         - message: '#Shopware\\Core\\Content\\Cookie\\Event\\CookieGroupCollectEvent#'
           paths:
             - src/Storefront/Framework/Cookie/CookieProviderSubscriber.php
@@ -135,12 +156,18 @@ parameters:
             - src/Storefront/Framework/Cookie/PayPalCookieProvider.php
 
         - identifier: typePerfect.noMixedMethodCaller
-          message: '#^Mixed variable in a `\$(column|index)(->getObjectName\(\))?->\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
+          message: '#^Mixed variable in a `\$(column|index)(->\w+\(\))*->\.\.\.\(\)` can skip important errors\. Make sure the type is known$#'
           path: tests/integration/Helper/CompatSchemaTrait.php
 
         - message: '#Call to an undefined method Doctrine\\DBAL\\Schema\\(Column|Index)::getObjectName\(\)#'
           identifier: method.notFound
           path: tests/integration/Helper/CompatSchemaTrait.php
 
-        - message: '#Call to an undefined method Doctrine\\DBAL\\Schema\\AbstractSchemaManager<Doctrine\\DBAL\\Platforms\\AbstractPlatform>::introspectTable(Columns|Indexes)ByUnquotedName\(\)#'
+        - message: '#Call to an undefined method Doctrine\\DBAL\\Schema\\AbstractSchemaManager<Doctrine\\DBAL\\Platforms\\AbstractPlatform>::introspectTable(ColumnsByUnquotedName|IndexesByUnquotedName|PrimaryKeyConstraint)\(\)#'
+          path: tests/integration/Helper/CompatSchemaTrait.php
+
+        - message: '#Doctrine\\DBAL\\Schema\\Name\\OptionallyQualifiedName#'
+          path: tests/integration/Helper/CompatSchemaTrait.php
+
+        - identifier: method.nonObject
           path: tests/integration/Helper/CompatSchemaTrait.php

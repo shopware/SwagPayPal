@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -40,9 +40,9 @@ class InventorySyncerTest extends TestCase
      */
     private StaticEntityRepository $inventoryRepository;
 
-    private MockObject $localUpdater;
+    private Stub $localUpdater;
 
-    private MockObject $remoteUpdater;
+    private Stub $remoteUpdater;
 
     private InventoryContext $inventoryContext;
 
@@ -51,8 +51,8 @@ class InventorySyncerTest extends TestCase
         $salesChannel = PosSalesChannelFactory::create();
 
         $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
-        $this->localUpdater = $this->createMock(LocalUpdater::class);
-        $this->remoteUpdater = $this->createMock(RemoteUpdater::class);
+        $this->localUpdater = static::createStub(LocalUpdater::class);
+        $this->remoteUpdater = static::createStub(RemoteUpdater::class);
 
         $uuidConverter = new UuidConverter();
 

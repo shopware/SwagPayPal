@@ -121,7 +121,7 @@ class ProductContextFactoryTest extends TestCase
         );
     }
 
-    public function testCommit(): void
+    public function testCommitStoresChangedProductsAndNewMediaAndDeletesRemovedProducts(): void
     {
         $context = Context::createDefaultContext();
 

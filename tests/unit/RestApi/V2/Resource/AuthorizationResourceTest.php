@@ -36,7 +36,7 @@ class AuthorizationResourceTest extends TestCase
         $this->client = new TestClient();
     }
 
-    public function testGet(): void
+    public function testGetReturnsTheAuthorizationWithItsId(): void
     {
         $authorizationId = GetAuthorization::ID;
         $authorization = $this->createResource(GetAuthorization::get())->get($authorizationId, TestDefaults::SALES_CHANNEL);
@@ -44,7 +44,7 @@ class AuthorizationResourceTest extends TestCase
         static::assertSame($authorizationId, $authorization->getId());
     }
 
-    public function testCapture(): void
+    public function testCaptureReturnsTheCaptureWhichIsNotFinal(): void
     {
         $capture = new Capture();
         $captureResponse = $this->createResource(CaptureAuthorization::get())->capture(
@@ -58,7 +58,21 @@ class AuthorizationResourceTest extends TestCase
         static::assertFalse($captureResponse->isFinalCapture());
     }
 
-    public function testVoid(): void
+    public function testCaptureAsksForAMinimalResponseByDefault(): void
+    {
+        $this->createResource(CaptureAuthorization::get())->capture('authorizationId', new Capture(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    public function testCaptureAsksForTheFullCaptureOnRequest(): void
+    {
+        $this->createResource(CaptureAuthorization::get())->capture('authorizationId', new Capture(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, false);
+
+        static::assertSame('return=representation', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    public function testVoidPostsToTheVoidEndpointOfTheAuthorization(): void
     {
         $this->createResource([])->void('authorizationId', TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
 

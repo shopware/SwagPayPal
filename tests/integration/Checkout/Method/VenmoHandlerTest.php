@@ -14,6 +14,8 @@ use Shopware\Commercial\Subscription\Checkout\Cart\Recurring\SubscriptionsRecurr
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionCollection;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionDefinition;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionEntity;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -22,7 +24,6 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -36,6 +37,8 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\ItemListProvider;
@@ -94,7 +97,7 @@ class VenmoHandlerTest extends AbstractTestSyncAPMHandler
         );
     }
 
-    public function testRecurring(): void
+    public function testRecurringCreatesAndCapturesAnOrderWithoutPatchingIt(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');
@@ -220,6 +223,11 @@ Subscription not found', '/') . '\z/');
         $logger = $this->createPayPalLogger();
         $orderResource ??= static::createStub(OrderResource::class);
         $orderTransactionStateHandler = new OrderTransactionStateHandler($this->stateMachineRegistry);
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([new VaultTokenCollection()], new VaultTokenDefinition());
+
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
         $handler = new VenmoHandler(
             new SettingsValidationService($systemConfig, new NullLogger()),
@@ -241,7 +249,7 @@ Subscription not found', '/') . '\z/');
                     ),
                     new ItemListProvider(
                         new PriceFormatter(),
-                        $this->createMock(EventDispatcherInterface::class),
+                        static::createStub(EventDispatcherInterface::class),
                         new NullLogger(),
                     ),
                 ),
@@ -250,17 +258,17 @@ Subscription not found', '/') . '\z/');
             new TransactionDataService(
                 $this->orderTransactionRepo,
                 new CredentialsUtil($systemConfig),
-                $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
+                static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
             new VaultTokenService(
-                $this->createMock(EntityRepository::class),
-                $this->createMock(EntityRepository::class),
+                $vaultTokenRepository,
+                $customerRepository,
                 null,
             ),
             $this->orderTransactionRepo,
             $logger,
-            $this->createMock(VenmoOrderBuilder::class),
+            static::createStub(VenmoOrderBuilder::class),
         );
 
         return $handler;

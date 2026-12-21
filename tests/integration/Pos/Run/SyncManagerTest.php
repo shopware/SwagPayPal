@@ -67,25 +67,22 @@ class SyncManagerTest extends TestCase
         $this->context = Context::createDefaultContext();
         $this->salesChannel = PosSalesChannelFactory::create();
 
-        $imageSyncer = $this->createMock(ImageSyncManager::class);
-        $imageSyncer
-            ->method('createMessages')
-            ->with($this->salesChannel, $this->context, static::isString())
-            ->willReturn([]);
-        $inventorySyncer = $this->createMock(InventorySyncManager::class);
-        $inventorySyncer
-            ->method('createMessages')
-            ->with($this->salesChannel, $this->context, static::isString())
-            ->willReturn([]);
-        $productSyncer = $this->createMock(ProductSyncManager::class);
-        $productSyncer
-            ->method('createMessages')
-            ->with($this->salesChannel, $this->context, static::isString())
-            ->willReturn([new ProductSingleSyncMessage()], []);
+        $createMessages = fn (array ...$results): \Closure => function (SalesChannelEntity $salesChannel, Context $context, string $runId) use (&$results): array {
+            static::assertEquals($this->salesChannel, $salesChannel);
+            static::assertEquals($this->context, $context);
+
+            return \array_shift($results) ?? [];
+        };
+        $imageSyncer = static::createStub(ImageSyncManager::class);
+        $imageSyncer->method('createMessages')->willReturnCallback($createMessages());
+        $inventorySyncer = static::createStub(InventorySyncManager::class);
+        $inventorySyncer->method('createMessages')->willReturnCallback($createMessages());
+        $productSyncer = static::createStub(ProductSyncManager::class);
+        $productSyncer->method('createMessages')->willReturnCallback($createMessages([new ProductSingleSyncMessage()]));
         $salesChannelRepo = new StaticEntityRepository([
             new SalesChannelCollection([$this->salesChannel]),
         ], new SalesChannelDefinition());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $salesChannelRepo);
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), $salesChannelRepo);
 
         $this->syncManagerHandler = new SyncManagerHandler(
             $messageDispatcher,
@@ -98,7 +95,7 @@ class SyncManagerTest extends TestCase
         );
     }
 
-    public function testProcessMessages(): void
+    public function testProcessingTheFirstMessageQueuesAProductSingleSyncMessage(): void
     {
         $runId = $this->task->execute($this->salesChannel, $this->context);
         $this->assertRunStatus(PosSalesChannelRunDefinition::STATUS_IN_PROGRESS, 0, $runId);

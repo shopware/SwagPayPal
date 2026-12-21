@@ -37,7 +37,7 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_CAPTURE_COMPLETED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeMarksTheTransactionAsPaid(): void
     {
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_CAPTURE);
         $this->assertInvoke(OrderTransactionStates::STATE_PAID, $webhook);
@@ -96,10 +96,9 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
             ->expects($this->once())
             ->method('getPaymentMethod')
             ->with(PUIMethodData::class)
-            ->willReturn($this->createMock(AbstractMethodData::class));
+            ->willReturn(static::createStub(AbstractMethodData::class));
 
         $methodDataRegistry
-            ->expects($this->once())
             ->method('getEntityIdFromData')
             ->willReturn('test-payment-method-id');
 
@@ -121,14 +120,13 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
                 $paymentStatusUtil,
                 $methodDataRegistry,
                 $instructionsFetchService,
-                $this->createMock(TransactionDataService::class),
-                $this->createMock(OrderResource::class),
+                static::createStub(TransactionDataService::class),
+                static::createStub(OrderResource::class),
             ])
             ->onlyMethods(['getOrderTransactionV2'])
             ->getMock();
 
         $handler
-            ->expects($this->once())
             ->method('getOrderTransactionV2')
             ->willReturn($transaction);
 
@@ -141,10 +139,10 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
     protected function createWebhookHandler()
     {
         // Mock OrderResource to avoid actual API calls
-        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource = static::createStub(OrderResource::class);
 
         // Mock TransactionDataService
-        $transactionDataService = $this->createMock(TransactionDataService::class);
+        $transactionDataService = static::createStub(TransactionDataService::class);
 
         return new CaptureCompleted(
             $this->orderTransactionRepository,

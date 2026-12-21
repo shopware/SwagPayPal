@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Unit\Checkout\Method;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Commercial\Subscription\Checkout\Cart\Recurring\SubscriptionRecurringDataStruct;
@@ -18,29 +17,31 @@ use Shopware\Commercial\Subscription\Checkout\Cart\Recurring\SubscriptionsRecurr
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionCollection;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionDefinition;
 use Shopware\Commercial\Subscription\Entity\Subscription\SubscriptionEntity;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineTransition\StateMachineTransitionActions;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\StateMachine\Transition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
+use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Common\Link;
-use Shopware\PayPalSDK\Struct\V2\Common\LinkCollection;
 use Shopware\PayPalSDK\Struct\V2\Order;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Card;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Card\AuthenticationResult;
-use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Paypal;
+use Shopware\PayPalSDK\Struct\V2\Patch;
 use Swag\PayPal\Checkout\Card\CardValidatorInterface;
 use Swag\PayPal\Checkout\Card\Exception\CardValidationFailedException;
 use Swag\PayPal\Checkout\CheckoutException;
@@ -50,19 +51,28 @@ use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
 use Swag\PayPal\Checkout\Payment\Method\ACDCHandler;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\DataAbstractionLayer\Extension\CustomerExtension;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
+use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
+use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
+use Swag\PayPal\OrdersApi\Patch\PurchaseUnitPatchBuilder;
+use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
-use Swag\PayPal\Setting\Service\SettingsValidationService;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
+use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @internal
@@ -73,818 +83,737 @@ class ACDCHandlerTest extends TestCase
 {
     use PayPalLogTrait;
 
-    private ACDCHandler $handler;
+    private const TRANSACTION_ID = 'orderTransactionId';
+    private const SALES_CHANNEL_ID = 'salesChannelId';
+    private const PAYMENT_METHOD_ID = 'paymentMethodId';
+    private const CUSTOMER_ID = 'customerId';
+    private const SUBSCRIPTION_ID = 'subscriptionId';
+    private const VAULT_TOKEN_ID = 'vaultTokenId';
+    private const CHECKOUT_VAULT_TOKEN_ID = 'checkoutVaultTokenId';
+    private const PAYPAL_ORDER_ID = 'paypalOrderId';
+    private const PAYPAL_CAPTURE_ID = 'paypalCaptureId';
+    private const PAYPAL_VAULT_ID = 'paypalVaultId';
+    private const PAYPAL_VAULT_CUSTOMER_ID = 'paypalVaultCustomerId';
 
-    private OrderExecuteService&MockObject $orderExecuteService;
+    private const CARD = ['brand' => 'VISA', 'last_digits' => '1111'];
+    private const VAULTED = ['attributes' => ['vault' => ['id' => self::PAYPAL_VAULT_ID, 'customer' => ['id' => self::PAYPAL_VAULT_CUSTOMER_ID]]]];
 
-    private OrderPatchService&MockObject $orderPatchService;
-
-    private TransactionDataService&MockObject $transactionDataService;
-
-    private StateMachineRegistry&MockObject $stateMachineRegistry;
-
-    private SettingsValidationService&MockObject $settingsValidationService;
-
-    private CardValidatorInterface&MockObject $acdcValidator;
-
-    private OrderResource&MockObject $orderResource;
-
-    private VaultTokenService&MockObject $vaultTokenService;
-
-    private ACDCOrderBuilder&MockObject $orderBuilder;
+    private const ORDER_ID_UPDATE = [
+        'id' => self::TRANSACTION_ID,
+        'customFields' => [
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID => PartnerAttributionId::PAYPAL_PPCP,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true,
+        ],
+    ];
+    private const VAULT_TOKEN_ID_UPDATE = [
+        'id' => self::TRANSACTION_ID,
+        'customFields' => [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID => self::VAULT_TOKEN_ID],
+    ];
+    private const RESOURCE_ID_UPDATE = [
+        'id' => self::TRANSACTION_ID,
+        'customFields' => [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_RESOURCE_ID => self::PAYPAL_CAPTURE_ID],
+    ];
 
     /**
      * @var StaticEntityRepository<OrderTransactionCollection>
      */
     private StaticEntityRepository $orderTransactionRepository;
 
+    /**
+     * @var StaticEntityRepository<VaultTokenCollection>
+     */
+    private StaticEntityRepository $vaultTokenRepository;
+
+    /**
+     * @var StaticEntityRepository<CustomerCollection>
+     */
+    private StaticEntityRepository $customerRepository;
+
     protected function setUp(): void
     {
-        $this->handler = new ACDCHandler(
-            $this->settingsValidationService = $this->createMock(SettingsValidationService::class),
-            $this->stateMachineRegistry = $this->createMock(StateMachineRegistry::class),
-            $this->orderExecuteService = $this->createMock(OrderExecuteService::class),
-            $this->orderPatchService = $this->createMock(OrderPatchService::class),
-            $this->transactionDataService = $this->createMock(TransactionDataService::class),
-            $this->orderResource = $this->createMock(OrderResource::class),
-            $this->vaultTokenService = $this->createMock(VaultTokenService::class),
-            $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition()),
-            new NullLogger(),
-            $this->orderBuilder = $this->createMock(ACDCOrderBuilder::class),
-            $this->acdcValidator = $this->createMock(CardValidatorInterface::class),
-        );
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
+        $this->vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+        $this->customerRepository = new StaticEntityRepository([], new CustomerDefinition());
     }
 
-    public function testPayWithExistingOrder(): void
+    public function testPayCapturesAPreparedOrder(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
-        $paypalOrder = $this->createOrderObject();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
+        $paymentTransaction = new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl');
+        $transaction = $this->createOrderTransaction(customerId: self::CUSTOMER_ID);
+        $approvedOrder = $this->createPayPalOrder();
+        $patch = new Patch();
 
         $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->vaultTokenRepository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
 
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('getTokenForPayment')
-            ->with($paymentTransaction, static::isInstanceOf(OrderTransactionEntity::class), static::isInstanceOf(OrderEntity::class), static::anything(), false)
-            ->willReturn($this->createVaultToken());
+        $purchaseUnitPatchBuilder = static::createStub(PurchaseUnitPatchBuilder::class);
+        $purchaseUnitPatchBuilder
+            ->method('createFinalPurchaseUnitPatch')
+            ->willReturnMap([[$transaction->getOrder(), $transaction, $context, false, $patch]]);
 
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setOrderId')
-            ->with(
-                'orderTransactionId',
-                'paypalOrderId',
-                PartnerAttributionId::PAYPAL_PPCP,
-                $order->getSalesChannelId(),
-                $context,
-            );
-
-        // the prepared order is paid with the card the payer entered, not the saved one
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setVaultTokenId')
-            ->with($transaction, null, $context);
-
-        $this->orderPatchService
-            ->expects($this->once())
-            ->method('patchOrder')
-            ->with(
-                $order,
-                $transaction,
-                $context,
-                'paypalOrderId',
-                PartnerAttributionId::PAYPAL_PPCP
-            );
-
-        $this->orderResource
-            ->expects($this->once())
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->method('get')
-            ->with('paypalOrderId', $order->getSalesChannelId())
-            ->willReturn($paypalOrder);
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $approvedOrder]]);
+        $orderResource
+            ->expects($this->once())
+            ->method('update')
+            ->with([$patch], self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP);
+        $orderResource
+            ->expects($this->once())
+            ->method('capture')
+            ->with(self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP)
+            ->willReturn($this->createCapturedPayPalOrder(paymentSource: []));
 
-        $this->stateMachineRegistry
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry
             ->expects($this->once())
             ->method('transition')
             ->with(static::equalTo(new Transition(
                 OrderTransactionDefinition::ENTITY_NAME,
-                $transaction->getId(),
+                self::TRANSACTION_ID,
                 StateMachineTransitionActions::ACTION_PROCESS_UNCONFIRMED,
                 'stateId'
             )), $context);
 
-        $this->settingsValidationService
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler
+            ->expects($this->once())
+            ->method('paid')
+            ->with(self::TRANSACTION_ID, $context);
+
+        $settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
+        $settingsValidationService
             ->expects($this->once())
             ->method('validate')
-            ->with($order->getSalesChannelId());
+            ->with(self::SALES_CHANNEL_ID);
 
-        $this->acdcValidator
-            ->expects($this->once())
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator
             ->method('validate')
-            ->with($paypalOrder, $transaction, $context)
-            ->willReturn(true);
+            ->willReturnMap([[$approvedOrder, $transaction, $context, true]]);
 
-        $this->handler->pay(
-            new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => 'paypalOrderId']),
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            stateMachineRegistry: $stateMachineRegistry,
+            settingsValidationService: $settingsValidationService,
+            cardValidator: $cardValidator,
+            purchaseUnitPatchBuilder: $purchaseUnitPatchBuilder,
+        );
+
+        static::assertNull($handler->pay(
+            new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => self::PAYPAL_ORDER_ID]),
             $paymentTransaction,
             $context,
             null,
-        );
+        ));
+
+        // the prepared order is paid with the card the payer entered, not the saved one
+        static::assertSame([[self::ORDER_ID_UPDATE], [self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
+        static::assertSame([], $this->vaultTokenRepository->upserts);
     }
 
     public function testPayRethrowsPayerActionRequiredForPreparedOrderHandlers(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $context = Context::createDefaultContext();
-        $paypalOrder = $this->createOrderObject();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
-
+        $transaction = $this->createOrderTransaction();
         $this->orderTransactionRepository->addSearch([$transaction]);
 
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('getTokenForPayment')
-            ->willReturn(null);
-
-        $this->orderResource
-            ->expects($this->once())
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->method('get')
-            ->with('paypalOrderId', $order->getSalesChannelId())
-            ->willReturn($paypalOrder);
-
-        $this->orderExecuteService
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $this->createPayPalOrder()]]);
+        $orderResource
             ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->willThrowException(PayerActionRequiredException::payerActionRequired('paypalOrderId'));
-
-        $this->acdcValidator
-            ->expects($this->once())
-            ->method('validate')
-            ->willReturn(true);
+            ->method('capture')
+            ->willThrowException($this->createPayerActionRequiredResponse());
 
         // a card payment must never be silently downgraded to a PayPal account approval
-        $this->orderResource
+        $orderResource
             ->expects($this->never())
             ->method('confirm');
+
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator->method('validate')->willReturn(true);
 
         $this->expectException(PayerActionRequiredException::class);
 
         // the payer approved a prepared order and can be redirected, so only the handler itself prevents the recovery
-        $this->handler->pay(
-            new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => 'paypalOrderId']),
-            $paymentTransaction,
-            $context,
+        $this->createHandler(orderResource: $orderResource, cardValidator: $cardValidator)->pay(
+            new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => self::PAYPAL_ORDER_ID]),
+            new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'),
+            Context::createDefaultContext(),
             null,
         );
     }
 
-    public function testPayWithoutExistingOrder(): void
+    public function testPayWithSavedCardRedirectsToThePayerAction(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
         $request = new Request();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
-        $link = new Link();
-        $link->setHref('payerAction');
-        $link->setRel(Link::RELATION_PAYER_ACTION);
-        $payPalOrder = $this->createOrderObject($link);
+        $paymentTransaction = new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl');
+        $transaction = $this->createOrderTransaction(customerId: self::CUSTOMER_ID);
+        $vaultToken = $this->createVaultToken();
+        $payPalOrder = $this->createPayPalOrder();
 
         $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->vaultTokenRepository->addSearch(static function (Criteria $criteria) use ($vaultToken): VaultTokenCollection {
+            static::assertEquals([
+                new EqualsFilter('customerId', self::CUSTOMER_ID),
+                new EqualsFilter('paymentMethodId', self::PAYMENT_METHOD_ID),
+                new EqualsFilter('mainMapping.customerId', self::CUSTOMER_ID),
+            ], $criteria->getFilters());
 
-        $this->vaultTokenService
+            return new VaultTokenCollection([$vaultToken]);
+        });
+
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder
+            ->method('getOrder')
+            ->willReturnMap([[$paymentTransaction, $transaction, $transaction->getOrder(), $context, $request, $payPalOrder]]);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->once())
-            ->method('getTokenForPayment')
-            ->with($paymentTransaction, $transaction, $order, $context, false)
-            ->willReturn($this->createVaultToken());
-
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setOrderId')
-            ->with(
-                $paymentTransaction->getOrderTransactionId(),
-                'paypalOrderId',
-                PartnerAttributionId::PAYPAL_PPCP,
-                $order->getSalesChannelId(),
-                $context
-            );
-
-        // finalize() saves it to the subscriptions after the 3D Secure challenge
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setVaultTokenId')
-            ->with($transaction, 'vaultTokenId', $context);
-
-        $this->orderPatchService
+            ->method('create')
+            ->with(static::identicalTo($payPalOrder), self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP, false, self::TRANSACTION_ID)
+            ->willReturn($this->createPayPalOrder([
+                'status' => ConstantsV2::ORDER_PAYER_ACTION_REQUIRED,
+                'links' => [['rel' => Link::RELATION_PAYER_ACTION, 'href' => 'payerAction']],
+            ]));
+        $orderResource
             ->expects($this->never())
-            ->method('patchOrder');
+            ->method('update');
+        $orderResource
+            ->expects($this->never())
+            ->method('capture');
 
-        $this->stateMachineRegistry
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry
             ->expects($this->once())
             ->method('transition')
             ->with(static::equalTo(new Transition(
                 OrderTransactionDefinition::ENTITY_NAME,
-                $transaction->getId(),
+                self::TRANSACTION_ID,
                 StateMachineTransitionActions::ACTION_PROCESS_UNCONFIRMED,
                 'stateId'
             )), $context);
 
-        $this->settingsValidationService
+        $settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
+        $settingsValidationService
             ->expects($this->once())
             ->method('validate')
-            ->with($order->getSalesChannelId());
+            ->with(self::SALES_CHANNEL_ID);
 
-        $this->orderBuilder
-            ->expects($this->once())
-            ->method('getOrder')
-            ->with($paymentTransaction, $transaction, $order, $context, $request)
-            ->willReturn($payPalOrder);
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('createOrder')
-            ->with($transaction, $payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)
-            ->willReturn($payPalOrder);
-
-        $response = $this->handler->pay(
-            $request,
-            $paymentTransaction,
-            $context,
-            null,
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            stateMachineRegistry: $stateMachineRegistry,
+            settingsValidationService: $settingsValidationService,
+            orderBuilder: $orderBuilder,
         );
 
+        $response = $handler->pay($request, $paymentTransaction, $context, null);
+
         static::assertSame('payerAction', $response?->getTargetUrl());
+
+        // finalize() saves it to the subscriptions after the 3D Secure challenge
+        static::assertSame([[self::ORDER_ID_UPDATE], [self::VAULT_TOKEN_ID_UPDATE]], $this->orderTransactionRepository->updates);
     }
 
     public function testPayWithSavedCardSavesItsTokenToTheSubscriptions(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
-        $transaction = $this->createOrderTransactionWithCustomer();
-        $payPalOrder = $this->createOrderObject();
-        $card = $payPalOrder->getPaymentSource()?->getCard();
+        $paymentTransaction = new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl');
+        $transaction = $this->createOrderTransaction(customerId: self::CUSTOMER_ID);
+        $payPalOrder = $this->createPayPalOrder();
+        $capturedOrder = $this->createCapturedPayPalOrder();
 
         $this->orderTransactionRepository->addSearch([$transaction]);
 
-        $this->vaultTokenService
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder->method('getOrder')->willReturn($payPalOrder);
+
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator->method('validate')->willReturn(true);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->once())
+            ->method('create')
+            ->willReturn($payPalOrder);
+        $orderResource
+            ->expects($this->once())
+            ->method('capture')
+            ->willReturnCallback(function () use ($capturedOrder): Order {
+                static::assertSame([[self::ORDER_ID_UPDATE], [self::VAULT_TOKEN_ID_UPDATE]], $this->orderTransactionRepository->updates);
+
+                return $capturedOrder;
+            });
+
+        $vaultTokenService = $this->createMock(VaultTokenService::class);
+        $vaultTokenService
             ->method('getTokenForPayment')
             ->willReturn($this->createVaultToken());
-
-        $this->orderBuilder
-            ->expects($this->once())
-            ->method('getOrder')
-            ->willReturn($payPalOrder);
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('createOrder')
-            ->willReturn($payPalOrder);
-
-        $this->acdcValidator
-            ->expects($this->once())
-            ->method('validate')
-            ->willReturn(true);
-
-        $calls = [];
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setVaultTokenId')
-            ->with($transaction, 'vaultTokenId', $context)
-            ->willReturnCallback(static function () use (&$calls): void {
-                $calls[] = 'setVaultTokenId';
-            });
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->willReturnCallback(static function () use (&$calls, $payPalOrder): Order {
-                $calls[] = 'capture';
-
-                return $payPalOrder;
-            });
-
-        $this->vaultTokenService
+        $vaultTokenService
             ->expects($this->once())
             ->method('saveToken')
-            ->with($paymentTransaction, $transaction, $card, 'customerId', $context);
-
-        $this->vaultTokenService
+            ->with($paymentTransaction, $transaction, static::identicalTo($capturedOrder->getPaymentSource()?->getCard()), self::CUSTOMER_ID, $context);
+        $vaultTokenService
             ->expects($this->once())
             ->method('saveUsedTokenToSubscriptions')
             ->with($paymentTransaction, $transaction, $context)
-            ->willReturnCallback(static function () use (&$calls): void {
-                $calls[] = 'saveUsedTokenToSubscriptions';
+            ->willReturnCallback(function () use ($transaction): void {
+                static::assertSame(self::VAULT_TOKEN_ID, $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID));
+                static::assertSame(
+                    [[self::ORDER_ID_UPDATE], [self::VAULT_TOKEN_ID_UPDATE], [self::RESOURCE_ID_UPDATE]],
+                    $this->orderTransactionRepository->updates
+                );
             });
 
-        static::assertNull($this->handler->pay(new Request(), $paymentTransaction, $context, null));
-        static::assertSame(['setVaultTokenId', 'capture', 'saveUsedTokenToSubscriptions'], $calls);
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            vaultTokenService: $vaultTokenService,
+            orderBuilder: $orderBuilder,
+            cardValidator: $cardValidator,
+        );
+
+        static::assertNull($handler->pay(new Request(), $paymentTransaction, $context, null));
     }
 
     public function testPayWithSavedCardSavesNoTokenIfThePaymentFails(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $context = Context::createDefaultContext();
-        $transaction = $this->createOrderTransactionWithCustomer();
-        $payPalOrder = $this->createOrderObject();
+        $payPalOrder = $this->createPayPalOrder();
 
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(customerId: self::CUSTOMER_ID)]);
 
-        $this->vaultTokenService
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder->method('getOrder')->willReturn($payPalOrder);
+
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator->method('validate')->willReturn(true);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->once())
+            ->method('create')
+            ->willReturn($payPalOrder);
+        $orderResource
+            ->expects($this->once())
+            ->method('capture')
+            ->willReturn($this->createCapturedPayPalOrder(captureStatus: ConstantsV2::ORDER_CAPTURE_DECLINED));
+
+        $vaultTokenService = $this->createMock(VaultTokenService::class);
+        $vaultTokenService
             ->method('getTokenForPayment')
             ->willReturn($this->createVaultToken());
-
-        $this->orderBuilder
-            ->expects($this->once())
-            ->method('getOrder')
-            ->willReturn($payPalOrder);
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('createOrder')
-            ->willReturn($payPalOrder);
-
-        $this->acdcValidator
-            ->expects($this->once())
-            ->method('validate')
-            ->willReturn(true);
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->willThrowException(new OrderFailedException('paypalOrderId'));
-
-        $this->vaultTokenService
+        $vaultTokenService
             ->expects($this->never())
             ->method('saveToken');
-
-        $this->vaultTokenService
+        $vaultTokenService
             ->expects($this->never())
             ->method('saveUsedTokenToSubscriptions');
 
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            vaultTokenService: $vaultTokenService,
+            orderBuilder: $orderBuilder,
+            cardValidator: $cardValidator,
+        );
+
         $this->expectException(OrderFailedException::class);
 
-        $this->handler->pay(new Request(), $paymentTransaction, $context, null);
+        $handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'), Context::createDefaultContext(), null);
     }
 
-    public function testPayWithInvalidSettingsException(): void
+    public function testPayWithInvalidSettingsStoresAndPatchesNothing(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $context = Context::createDefaultContext();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection([$this->createOrderTransaction()]));
 
-        $this->transactionDataService
-            ->expects($this->never())
-            ->method('setOrderId');
-
-        $this->orderPatchService
-            ->expects($this->never())
-            ->method('patchOrder');
-
-        $this->orderTransactionRepository->addSearch(
-            new OrderTransactionCollection([$transaction])
-        );
-
-        $this->settingsValidationService
+        $settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
+        $settingsValidationService
             ->expects($this->once())
             ->method('validate')
-            ->with($order->getSalesChannelId())
+            ->with(self::SALES_CHANNEL_ID)
             ->willThrowException(new PayPalSettingsInvalidException('clientId'));
 
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->never())
+            ->method('update');
+
+        $handler = $this->createHandler(orderResource: $orderResource, settingsValidationService: $settingsValidationService);
+
         $this->expectException(PayPalSettingsInvalidException::class);
-        $this->handler->pay(
-            new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => 'paypalOrderId']),
-            $paymentTransaction,
-            $context,
-            null,
-        );
+
+        try {
+            $handler->pay(
+                new Request([], [AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME => self::PAYPAL_ORDER_ID]),
+                new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'),
+                Context::createDefaultContext(),
+                null,
+            );
+        } finally {
+            static::assertSame([], $this->orderTransactionRepository->updates);
+        }
     }
 
-    public function testPayWithoutValidOrderId(): void
+    public function testPayWithoutPreparedOrderOrSavedCardStoresAndPatchesNothing(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $context = Context::createDefaultContext();
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction()]);
 
-        $this->transactionDataService
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->never())
-            ->method('setOrderId');
+            ->method('update');
 
-        $this->orderPatchService
-            ->expects($this->never())
-            ->method('patchOrder');
-
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder((new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']));
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $handler = $this->createHandler(orderResource: $orderResource);
 
         $this->expectException(CheckoutException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('PayPal Order ID does not exist in the request. The payment method ' . ACDCHandler::class . ' requires a prepared PayPal order.', '/') . '\z/');
-        $this->handler->pay(new Request(), $paymentTransaction, $context, null);
+
+        try {
+            $handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'), Context::createDefaultContext(), null);
+        } finally {
+            static::assertSame([], $this->orderTransactionRepository->updates);
+        }
     }
 
-    public function testFinalizeInvalid3DSecure(): void
+    public function testFinalizeDoesNotCaptureACardThatFailedValidation(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
-        $paypalOrder = $this->createOrderObject();
+        $transaction = $this->createOrderTransaction([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID]);
+        $paypalOrder = $this->createPayPalOrder();
 
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
         $this->orderTransactionRepository->addSearch([$transaction]);
 
-        $this->orderResource
-            ->expects($this->once())
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->method('get')
-            ->willReturn($paypalOrder);
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $paypalOrder]]);
+        $orderResource
+            ->expects($this->never())
+            ->method('capture');
 
-        $this->acdcValidator
-            ->expects($this->once())
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator
             ->method('validate')
-            ->with($paypalOrder, $transaction, $context)
-            ->willReturn(false);
+            ->willReturnMap([[$paypalOrder, $transaction, $context, false]]);
 
         $this->expectException(CardValidationFailedException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Credit card validation failed, 3D secure was not validated.', '/') . '\z/');
-        $this->handler->finalize(new Request(), $paymentTransaction, $context);
+
+        $this->createHandler(orderResource: $orderResource, cardValidator: $cardValidator)->finalize(
+            new Request(),
+            new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'),
+            $context,
+        );
     }
 
-    public function testFinalizeWithoutOrderId(): void
+    public function testFinalizeWithoutPayPalOrderFails(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $context = Context::createDefaultContext();
-
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder((new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']));
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction()]);
 
         $this->expectException(CheckoutException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('PayPal Order ID does not exist in the request. The payment method ' . ACDCHandler::class . ' requires a prepared PayPal order.', '/') . '\z/');
-        $this->handler->finalize(new Request([]), $paymentTransaction, $context);
+
+        $this->createHandler()->finalize(
+            new Request([]),
+            new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'),
+            Context::createDefaultContext(),
+        );
     }
 
     #[DataProvider('cancellationDecisionProvider')]
-    public function testFinalizeWithCancelChecksPayPalBeforeCancelling(string $stateName, bool $cancellationAllowed): void
+    public function testFinalizeWithCancelChecksPayPalBeforeCancelling(string $stateName, string $paypalOrderStatus, bool $isCancelled): void
     {
-        $context = Context::createDefaultContext();
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder($order);
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $state = new StateMachineStateEntity();
-        $state->setTechnicalName($stateName);
-        $transaction->setStateMachineState($state);
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID],
+            $stateName,
+        )]);
 
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('isCancellationAllowed')
-            ->with('paypalOrderId', 'salesChannelId')
-            ->willReturn($cancellationAllowed);
-        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
-        $this->stateMachineRegistry->expects($this->never())->method('transition');
-        $this->transactionDataService->expects($this->never())->method('setResourceId');
-        $this->acdcValidator->expects($this->never())->method('validate');
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->method('get')
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $this->createPayPalOrder(['status' => $paypalOrderStatus])]]);
+        $orderResource->expects($this->never())->method('capture');
 
-        if ($cancellationAllowed) {
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry->expects($this->never())->method('transition');
+
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler->expects($this->never())->method(static::anything());
+
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            stateMachineRegistry: $stateMachineRegistry,
+        );
+
+        if ($isCancelled) {
             $this->expectExceptionObject(PaymentException::customerCanceled(
-                $transaction->getId(),
+                self::TRANSACTION_ID,
                 'Customer canceled the payment on the PayPal page'
             ));
         }
 
-        $this->handler->finalize(new Request(['cancel' => true]), $paymentTransaction, $context);
+        try {
+            $handler->finalize(new Request(['cancel' => true]), new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'), Context::createDefaultContext());
+        } finally {
+            static::assertSame([], $this->orderTransactionRepository->updates);
+        }
     }
 
     public static function cancellationDecisionProvider(): \Generator
     {
-        yield 'unconfirmed payment already submitted' => [OrderTransactionStates::STATE_UNCONFIRMED, false];
-        yield 'in-progress payment already submitted' => [OrderTransactionStates::STATE_IN_PROGRESS, false];
-        yield 'unconfirmed payment not submitted' => [OrderTransactionStates::STATE_UNCONFIRMED, true];
-        yield 'in-progress payment not submitted' => [OrderTransactionStates::STATE_IN_PROGRESS, true];
+        yield 'unconfirmed payment already submitted' => [OrderTransactionStates::STATE_UNCONFIRMED, ConstantsV2::ORDER_APPROVED, false];
+        yield 'in-progress payment already submitted' => [OrderTransactionStates::STATE_IN_PROGRESS, ConstantsV2::ORDER_APPROVED, false];
+        yield 'unconfirmed payment not submitted' => [OrderTransactionStates::STATE_UNCONFIRMED, ConstantsV2::ORDER_CREATED, true];
+        yield 'in-progress payment not submitted' => [OrderTransactionStates::STATE_IN_PROGRESS, ConstantsV2::ORDER_CREATED, true];
     }
 
     #[DataProvider('successfulTransactionStateProvider')]
     public function testFinalizeWithCancelPreservesSuccessfulTransaction(string $stateName): void
     {
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder((new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']));
-        $state = new StateMachineStateEntity();
-        $state->setTechnicalName($stateName);
-        $transaction->setStateMachineState($state);
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID],
+            $stateName,
+        )]);
 
-        $this->orderExecuteService->expects($this->never())->method('isCancellationAllowed');
-        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
-        $this->stateMachineRegistry->expects($this->never())->method('transition');
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->method('get')->willReturn($this->createPayPalOrder(['status' => ConstantsV2::ORDER_CREATED]));
+        $orderResource->expects($this->never())->method('capture');
 
-        $this->handler->finalize(
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry->expects($this->never())->method('transition');
+
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler->expects($this->never())->method(static::anything());
+
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            stateMachineRegistry: $stateMachineRegistry,
+        );
+
+        $handler->finalize(
             new Request(['cancel' => true]),
-            new PaymentTransactionStruct($transaction->getId()),
+            new PaymentTransactionStruct(self::TRANSACTION_ID),
             Context::createDefaultContext(),
         );
+
+        static::assertSame([], $this->orderTransactionRepository->updates);
     }
 
     #[DataProvider('invalidPayPalOrderIdProvider')]
     public function testFinalizeWithCancelWithoutValidOrderIdPreservesTransaction(string|int|null $paypalOrderId): void
     {
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder((new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']));
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => $paypalOrderId,
-        ]);
-        $state = new StateMachineStateEntity();
-        $state->setTechnicalName(OrderTransactionStates::STATE_UNCONFIRMED);
-        $transaction->setStateMachineState($state);
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => $paypalOrderId],
+            OrderTransactionStates::STATE_UNCONFIRMED,
+        )]);
 
-        $this->orderExecuteService->expects($this->never())->method('isCancellationAllowed');
-        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
-        $this->stateMachineRegistry->expects($this->never())->method('transition');
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->method('get')->willReturn($this->createPayPalOrder(['status' => ConstantsV2::ORDER_CREATED]));
+        $orderResource->expects($this->never())->method('capture');
 
-        $this->handler->finalize(
+        $stateMachineRegistry = $this->createMock(StateMachineRegistry::class);
+        $stateMachineRegistry->expects($this->never())->method('transition');
+
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler->expects($this->never())->method(static::anything());
+
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            stateMachineRegistry: $stateMachineRegistry,
+        );
+
+        $handler->finalize(
             new Request(['cancel' => true]),
-            new PaymentTransactionStruct($transaction->getId()),
+            new PaymentTransactionStruct(self::TRANSACTION_ID),
             Context::createDefaultContext(),
         );
+
+        static::assertSame([], $this->orderTransactionRepository->updates);
     }
 
-    public function testFinalizeValid3DSecure(): void
+    public function testFinalizeCapturesAValidatedCardAndSavesItsTokens(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
+        $paymentTransaction = new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl');
+        $transaction = $this->createOrderTransaction([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
             // a payment with a saved card returns here after a 3D Secure challenge
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID => 'vaultTokenId',
-        ]);
-        $transaction->setOrder($order);
-        $payPalOrder = $this->createOrderObject();
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID => self::VAULT_TOKEN_ID,
+        ], customerId: self::CUSTOMER_ID);
+        $approvedOrder = $this->createPayPalOrder();
+        $capturedOrder = $this->createCapturedPayPalOrder();
 
         $this->orderTransactionRepository->addSearch([$transaction]);
 
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->method('get')
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $approvedOrder]]);
+        $orderResource
+            ->expects($this->once())
+            ->method('capture')
+            ->with(self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP)
+            ->willReturn($capturedOrder);
+
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler
+            ->expects($this->once())
+            ->method('paid')
+            ->with(self::TRANSACTION_ID, $context);
+
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator
+            ->method('validate')
+            ->willReturnMap([[$approvedOrder, $transaction, $context, true]]);
+
+        $vaultTokenService = $this->createMock(VaultTokenService::class);
+
         // the customer may have saved another card meanwhile
-        $this->vaultTokenService
+        $vaultTokenService
             ->expects($this->never())
             ->method('getTokenForPayment');
-
-        $this->orderResource
-            ->expects($this->once())
-            ->method('get')
-            ->willReturn($payPalOrder);
-
-        $this->acdcValidator
-            ->expects($this->once())
-            ->method('validate')
-            ->with($payPalOrder, $transaction, $context)
-            ->willReturn(true);
-
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->with(
-                $transaction->getId(),
-                $payPalOrder,
-                $order->getSalesChannelId(),
-                $context,
-                PartnerAttributionId::PAYPAL_PPCP
-            )
-            ->willReturn($payPalOrder);
-
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setResourceId')
-            ->with($payPalOrder, $transaction->getId(), $context);
-
-        $this->vaultTokenService
+        $vaultTokenService
             ->expects($this->once())
             ->method('saveToken')
-            ->with($paymentTransaction, $transaction, $payPalOrder->getPaymentSource()?->getCard(), $orderCustomer->getCustomerId(), $context);
-
-        $this->vaultTokenService
+            ->with($paymentTransaction, $transaction, static::identicalTo($capturedOrder->getPaymentSource()?->getCard()), self::CUSTOMER_ID, $context);
+        $vaultTokenService
             ->expects($this->once())
             ->method('saveUsedTokenToSubscriptions')
             ->with($paymentTransaction, $transaction, $context);
 
-        $this->handler->finalize(new Request(), $paymentTransaction, $context);
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            vaultTokenService: $vaultTokenService,
+            cardValidator: $cardValidator,
+        );
+
+        $handler->finalize(new Request(), $paymentTransaction, $context);
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
     }
 
-    public function testFinalizeFallbackButton(): void
+    public function testFinalizeCapturesAFallbackPayPalPaymentWithoutCardValidation(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', 'returnUrl');
         $context = Context::createDefaultContext();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypalOrderId',
-        ]);
-        $transaction->setOrder($order);
-        $payPalOrder = $this->createOrderObject();
-        $payPalOrder->getPaymentSource()?->setCard(null);
-        $payPalOrder->getPaymentSource()?->setPaypal(new Paypal());
+        $paypal = ['email_address' => 'buyer@example.com'];
 
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID],
+            customerId: self::CUSTOMER_ID,
+        )]);
+        $this->vaultTokenRepository->addSearch([]);
 
-        $this->orderResource
-            ->expects($this->once())
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->method('get')
-            ->willReturn($payPalOrder);
-
-        $this->acdcValidator
-            ->expects($this->never())
-            ->method('validate');
-
-        $this->orderExecuteService
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $this->createPayPalOrder(['payment_source' => ['paypal' => $paypal]])]]);
+        $orderResource
             ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->with(
-                $transaction->getId(),
-                $payPalOrder,
-                $order->getSalesChannelId(),
-                $context,
-                PartnerAttributionId::PAYPAL_PPCP
-            )
-            ->willReturn($payPalOrder);
+            ->method('capture')
+            ->with(self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP)
+            ->willReturn($this->createCapturedPayPalOrder(['paypal' => $paypal + self::VAULTED]));
 
-        $this->transactionDataService
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler
             ->expects($this->once())
-            ->method('setResourceId')
-            ->with($payPalOrder, $transaction->getId(), $context);
+            ->method('paid')
+            ->with(self::TRANSACTION_ID, $context);
 
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('saveToken')
-            ->with($paymentTransaction, $transaction, $payPalOrder->getPaymentSource()?->getPaypal(), $orderCustomer->getCustomerId(), $context);
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator->method('validate')->willReturn(false);
 
-        $this->handler->finalize(new Request(), $paymentTransaction, $context);
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            cardValidator: $cardValidator,
+        );
+
+        $handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, 'returnUrl'), $context);
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
+        $this->assertVaultTokenSavedForCustomer('buyer@example.com');
     }
 
-    public function testRecurring(): void
+    public function testRecurringCapturesANewOrderWithoutThePayer(): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');
         }
 
         $context = Context::createDefaultContext();
-
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
-        $transaction->setOrder($order);
-        $subscription = new SubscriptionEntity();
-        $subscription->setId('subscriptionId');
-        $subscription->setNextSchedule(new \DateTime());
-        $subscriptions = new SubscriptionCollection([$subscription]);
-
-        $payPalOrder = $this->createOrderObject();
+        $paymentTransaction = $this->createSubscriptionPayment();
+        $transaction = $this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID => self::CHECKOUT_VAULT_TOKEN_ID],
+            customerId: self::CUSTOMER_ID,
+        );
+        $payPalOrder = $this->createPayPalOrder();
 
         $this->orderTransactionRepository->addSearch(static function (Criteria $criteria) use ($transaction): array {
             static::assertTrue($criteria->getAssociation('order.salesChannel')->hasAssociation('domains'));
 
             return [$transaction];
         });
+        $this->vaultTokenRepository->addSearch([]);
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
 
-        /** @deprecated tag:v11.0.0 - Condition will always be true */
-        if (\class_exists(SubscriptionsRecurringDataStruct::class)) {
-            $recurring = new SubscriptionsRecurringDataStruct($subscriptions);
-            $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', null, $recurring);
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder
+            ->method('getRecurringOrder')
+            ->willReturnMap([[$paymentTransaction, $transaction, $transaction->getOrder(), $context, $payPalOrder]]);
 
-            $this->vaultTokenService
-                ->expects($this->once())
-                ->method('getSubscriptions')
-                ->with($paymentTransaction)
-                ->willReturn($subscriptions);
-        } else {
-            $recurring = new SubscriptionRecurringDataStruct($subscription);
-            $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', null, $recurring);
-
-            $this->vaultTokenService
-                ->expects($this->once())
-                ->method('getSubscriptions')
-                ->with($paymentTransaction)
-                ->willReturn($subscriptions);
-        }
-
-        $this->transactionDataService
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->once())
-            ->method('setOrderId')
-            ->with(
-                'orderTransactionId',
-                'paypalOrderId',
-                PartnerAttributionId::PAYPAL_PPCP,
-                $order->getSalesChannelId(),
-                $context
-            );
-        $this->transactionDataService
+            ->method('create')
+            ->with(static::identicalTo($payPalOrder), self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP, false, self::TRANSACTION_ID)
+            ->willReturn($payPalOrder);
+        $orderResource
             ->expects($this->once())
-            ->method('setResourceId')
-            ->with($payPalOrder, 'orderTransactionId', $context);
-
-        $this->orderPatchService
+            ->method('capture')
+            ->with(self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, PartnerAttributionId::PAYPAL_PPCP)
+            ->willReturn($this->createCapturedPayPalOrder(['card' => self::CARD + self::VAULTED]));
+        $orderResource
             ->expects($this->never())
-            ->method('patchOrder');
+            ->method('update');
 
-        $this->settingsValidationService
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler
+            ->expects($this->once())
+            ->method('paid')
+            ->with(self::TRANSACTION_ID, $context);
+
+        $settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
+        $settingsValidationService
             ->expects($this->once())
             ->method('validate')
-            ->with($order->getSalesChannelId());
+            ->with(self::SALES_CHANNEL_ID);
 
-        $this->orderBuilder
-            ->expects($this->once())
-            ->method('getRecurringOrder')
-            ->with($paymentTransaction, $transaction, $order, $context)
-            ->willReturn($payPalOrder);
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            settingsValidationService: $settingsValidationService,
+            orderBuilder: $orderBuilder,
+            subscriptionRepository: $subscriptionRepository,
+        );
 
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('createOrder')
-            ->with($transaction, $payPalOrder, $order->getSalesChannelId(), PartnerAttributionId::PAYPAL_PPCP)
-            ->willReturn($payPalOrder);
+        $handler->recurring($paymentTransaction, $context);
 
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->with(
-                $transaction->getId(),
-                $payPalOrder,
-                $order->getSalesChannelId(),
-                $context,
-                PartnerAttributionId::PAYPAL_PPCP
-            )
-            ->willReturn($payPalOrder);
-
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('saveToken')
-            ->with($paymentTransaction, $transaction, $payPalOrder->getPaymentSource()?->getCard(), 'customerId', $context);
+        static::assertSame([[self::ORDER_ID_UPDATE], [self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
 
         // a renewal keeps the token of its checkout, even if it was paid with another one
-        $this->vaultTokenService
-            ->expects($this->never())
-            ->method('saveUsedTokenToSubscriptions');
-
-        $this->handler->recurring(
-            $paymentTransaction,
-            $context,
+        static::assertSame(
+            [[$this->createSubscriptionTokenUpsert($this->assertVaultTokenSavedForCustomer('Visa **1111'))]],
+            $subscriptionRepository->upserts
         );
     }
 
@@ -895,53 +824,41 @@ class ACDCHandlerTest extends TestCase
             static::markTestSkipped('Commercial is not available');
         }
 
-        $context = Context::createDefaultContext();
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', null);
-        $paypalOrder = $this->createOrderObject();
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder($order);
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => $paypalOrder->getId(),
-        ]);
-        $state = new StateMachineStateEntity();
-        $state->setTechnicalName($stateName);
-        $transaction->setStateMachineState($state);
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_VAULT_TOKEN_ID => self::CHECKOUT_VAULT_TOKEN_ID,
+        ], $stateName, self::CUSTOMER_ID)]);
+        $this->vaultTokenRepository->addSearch([]);
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
 
-        $this->vaultTokenService->method('getSubscriptions')->willReturn(new SubscriptionCollection());
-        $this->orderBuilder->expects($this->never())->method('getRecurringOrder');
-        $this->orderExecuteService->expects($this->never())->method('createOrder');
-        $this->transactionDataService->expects($this->never())->method('setOrderId');
-        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
-        $this->acdcValidator->expects($this->never())->method('validate');
-
-        $this->orderResource
-            ->expects($this->once())
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->method('get')
-            ->with($paypalOrder->getId(), $order->getSalesChannelId())
-            ->willReturn($paypalOrder);
+            ->willReturnMap([[self::PAYPAL_ORDER_ID, self::SALES_CHANNEL_ID, $this->createCapturedPayPalOrder(['card' => self::CARD + self::VAULTED])]]);
+        $orderResource->expects($this->never())->method('create');
+        $orderResource->expects($this->never())->method('capture');
 
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setResourceId')
-            ->with($paypalOrder, $transaction->getId(), $context);
+        $orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $orderTransactionStateHandler->expects($this->never())->method(static::anything());
 
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('saveToken')
-            ->with($paymentTransaction, $transaction, $paypalOrder->getPaymentSource()?->getCard(), $orderCustomer->getCustomerId(), $context);
+        $cardValidator = static::createStub(CardValidatorInterface::class);
+        $cardValidator->method('validate')->willReturn(false);
 
-        $this->vaultTokenService
-            ->expects($this->never())
-            ->method('saveUsedTokenToSubscriptions');
+        $handler = $this->createHandler(
+            orderResource: $orderResource,
+            orderTransactionStateHandler: $orderTransactionStateHandler,
+            cardValidator: $cardValidator,
+            subscriptionRepository: $subscriptionRepository,
+        );
 
-        $this->handler->recurring($paymentTransaction, $context);
+        $handler->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
+        static::assertSame(
+            [[$this->createSubscriptionTokenUpsert($this->assertVaultTokenSavedForCustomer('Visa **1111'))]],
+            $subscriptionRepository->upserts
+        );
     }
 
     public static function successfulTransactionStateProvider(): \Generator
@@ -957,31 +874,24 @@ class ACDCHandlerTest extends TestCase
             static::markTestSkipped('Commercial is not available');
         }
 
-        $context = Context::createDefaultContext();
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', null);
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $transaction->setOrder($order);
-        $transaction->setCustomFields([
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => $paypalOrderId,
-        ]);
-        $state = new StateMachineStateEntity();
-        $state->setTechnicalName(OrderTransactionStates::STATE_PAID);
-        $transaction->setStateMachineState($state);
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction(
+            [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => $paypalOrderId],
+            OrderTransactionStates::STATE_PAID,
+        )]);
 
-        $this->vaultTokenService->method('getSubscriptions')->willReturn(new SubscriptionCollection());
-        $this->orderBuilder->expects($this->never())->method('getRecurringOrder');
-        $this->orderExecuteService->expects($this->never())->method('createOrder');
-        $this->orderResource->expects($this->never())->method('get');
-        $this->transactionDataService->expects($this->never())->method('setOrderId');
-        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->expects($this->never())->method('create');
+        $orderResource->expects($this->never())->method('capture');
+
+        $handler = $this->createHandler(orderResource: $orderResource);
 
         $this->expectExceptionObject(CheckoutException::preparedOrderRequired(ACDCHandler::class));
 
-        $this->handler->recurring($paymentTransaction, $context);
+        try {
+            $handler->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
+        } finally {
+            static::assertSame([], $this->orderTransactionRepository->updates);
+        }
     }
 
     public static function invalidPayPalOrderIdProvider(): \Generator
@@ -997,119 +907,223 @@ class ACDCHandlerTest extends TestCase
             static::markTestSkipped('Commercial is not available');
         }
 
-        $context = Context::createDefaultContext();
+        $payPalOrder = $this->createPayPalOrder();
 
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
-        $order = (new OrderEntity())->assign(['id' => 'orderId', 'orderNumber' => '10001', 'salesChannelId' => 'salesChannelId']);
-        $order->setSalesChannelId('salesChannelId');
-        $transaction->setOrder($order);
-        $subscription = new SubscriptionEntity();
-        $subscription->setId('subscriptionId');
-        $subscription->setNextSchedule(new \DateTime());
-        $subscriptions = new SubscriptionCollection([$subscription]);
+        $this->orderTransactionRepository->addSearch([$this->createOrderTransaction()]);
 
-        $payPalOrder = $this->createOrderObject();
-        $this->orderTransactionRepository->addSearch([$transaction]);
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder->method('getRecurringOrder')->willReturn($payPalOrder);
 
-        /** @deprecated tag:v11.0.0 - Condition will always be true */
-        $recurring = \class_exists(SubscriptionsRecurringDataStruct::class)
-            ? new SubscriptionsRecurringDataStruct($subscriptions)
-            : new SubscriptionRecurringDataStruct($subscription);
-        $paymentTransaction = new PaymentTransactionStruct('orderTransactionId', null, $recurring);
-
-        $this->vaultTokenService
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
             ->expects($this->once())
-            ->method('getSubscriptions')
-            ->with($paymentTransaction)
-            ->willReturn($subscriptions);
-
-        $this->orderBuilder
-            ->expects($this->once())
-            ->method('getRecurringOrder')
+            ->method('create')
             ->willReturn($payPalOrder);
-
-        $this->orderExecuteService
+        $orderResource
             ->expects($this->once())
-            ->method('createOrder')
-            ->willReturn($payPalOrder);
+            ->method('capture')
+            ->willThrowException($this->createPayerActionRequiredResponse());
 
-        $this->orderExecuteService
-            ->expects($this->once())
-            ->method('captureOrAuthorizeOrder')
-            ->willThrowException(PayerActionRequiredException::payerActionRequired('paypalOrderId'));
+        $handler = $this->createHandler(orderResource: $orderResource, orderBuilder: $orderBuilder);
+        $handler->setLogger($this->createPayPalLogger());
 
         $this->expectExceptionObject(PaymentException::recurringInterrupted(
-            'orderTransactionId',
-            PayerActionRequiredException::payerActionRequired('paypalOrderId')->getMessage(),
+            self::TRANSACTION_ID,
+            PayerActionRequiredException::payerActionRequired(self::PAYPAL_ORDER_ID)->getMessage(),
         ));
 
-        $this->handler->setLogger($this->createPayPalLogger());
-
         try {
-            $this->handler->recurring($paymentTransaction, $context);
+            $handler->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
         } finally {
-            $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => 'paypalOrderId']);
+            $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID]);
         }
     }
 
-    public function testRecurringWithoutSubscription(): void
+    public function testRecurringWithoutSubscriptionFails(): void
     {
-        $paymentTransaction = new PaymentTransactionStruct(
-            'orderTransactionId',
-            null,
-        );
-
-        $this->vaultTokenService
-            ->expects($this->once())
-            ->method('getSubscriptions')
-            ->with($paymentTransaction)
-            ->willReturn(null);
-
         $this->expectException(PaymentException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('The recurring capture process was interrupted due to the following error:
 Subscription not found', '/') . '\z/');
-        $this->handler->recurring(
-            $paymentTransaction,
+
+        $this->createHandler()->recurring(
+            new PaymentTransactionStruct(self::TRANSACTION_ID, null),
             Context::createDefaultContext(),
         );
+    }
+
+    /**
+     * @param StaticEntityRepository<SubscriptionCollection>|null $subscriptionRepository
+     */
+    private function createHandler(
+        ?OrderResource $orderResource = null,
+        ?OrderTransactionStateHandler $orderTransactionStateHandler = null,
+        ?StateMachineRegistry $stateMachineRegistry = null,
+        ?SettingsValidationServiceInterface $settingsValidationService = null,
+        ?VaultTokenService $vaultTokenService = null,
+        ?ACDCOrderBuilder $orderBuilder = null,
+        ?CardValidatorInterface $cardValidator = null,
+        ?PurchaseUnitPatchBuilder $purchaseUnitPatchBuilder = null,
+        ?StaticEntityRepository $subscriptionRepository = null,
+    ): ACDCHandler {
+        $orderResource ??= static::createStub(OrderResource::class);
+        $credentialsUtil = static::createStub(CredentialsUtilInterface::class);
+        $credentialsUtil->method('isSandbox')->willReturnMap([[self::SALES_CHANNEL_ID, true]]);
+
+        return new ACDCHandler(
+            $settingsValidationService ?? static::createStub(SettingsValidationServiceInterface::class),
+            $stateMachineRegistry ?? static::createStub(StateMachineRegistry::class),
+            new OrderExecuteService(
+                $orderResource,
+                $orderTransactionStateHandler ?? static::createStub(OrderTransactionStateHandler::class),
+                new OrderNumberPatchBuilder(),
+                new NullLogger(),
+            ),
+            new OrderPatchService(
+                new StaticSystemConfigService(),
+                $purchaseUnitPatchBuilder ?? static::createStub(PurchaseUnitPatchBuilder::class),
+                $orderResource,
+            ),
+            new TransactionDataService(
+                $this->orderTransactionRepository,
+                $credentialsUtil,
+                static::createStub(OrderTransactionService::class),
+            ),
+            $orderResource,
+            $vaultTokenService ?? new VaultTokenService($this->vaultTokenRepository, $this->customerRepository, $subscriptionRepository),
+            $this->orderTransactionRepository,
+            new NullLogger(),
+            $orderBuilder ?? static::createStub(ACDCOrderBuilder::class),
+            $cardValidator ?? static::createStub(CardValidatorInterface::class),
+        );
+    }
+
+    private function assertVaultTokenSavedForCustomer(string $identifier): string
+    {
+        $vaultToken = $this->vaultTokenRepository->upserts[0][0] ?? null;
+        static::assertIsArray($vaultToken);
+        $vaultTokenId = $vaultToken['id'] ?? null;
+        static::assertIsString($vaultTokenId);
+
+        static::assertSame([[[
+            'id' => $vaultTokenId,
+            'token' => self::PAYPAL_VAULT_ID,
+            'tokenCustomer' => self::PAYPAL_VAULT_CUSTOMER_ID,
+            'paymentMethodId' => self::PAYMENT_METHOD_ID,
+            'identifier' => $identifier,
+            'customerId' => self::CUSTOMER_ID,
+        ]]], $this->vaultTokenRepository->upserts);
+        static::assertSame([[[
+            'id' => self::CUSTOMER_ID,
+            CustomerExtension::CUSTOMER_VAULT_TOKEN_MAPPING_EXTENSION => [[
+                'customerId' => self::CUSTOMER_ID,
+                'paymentMethodId' => self::PAYMENT_METHOD_ID,
+                'tokenId' => $vaultTokenId,
+            ]],
+        ]]], $this->customerRepository->upserts);
+
+        return $vaultTokenId;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createSubscriptionTokenUpsert(string $vaultTokenId): array
+    {
+        return [
+            'id' => self::SUBSCRIPTION_ID,
+            'customFields' => [\sprintf(VaultTokenService::CUSTOM_FIELD_SUBSCRIPTION_VAULT, self::PAYMENT_METHOD_ID) => $vaultTokenId],
+        ];
+    }
+
+    private function createSubscriptionPayment(): PaymentTransactionStruct
+    {
+        $subscription = new SubscriptionEntity();
+        $subscription->setId(self::SUBSCRIPTION_ID);
+        $subscription->setNextSchedule(new \DateTime());
+
+        /** @deprecated tag:v11.0.0 - Condition will always be true */
+        $recurring = \class_exists(SubscriptionsRecurringDataStruct::class)
+            ? new SubscriptionsRecurringDataStruct(new SubscriptionCollection([$subscription]))
+            : new SubscriptionRecurringDataStruct($subscription);
+
+        return new PaymentTransactionStruct(self::TRANSACTION_ID, null, $recurring);
     }
 
     private function createVaultToken(): VaultTokenEntity
     {
         $vaultToken = new VaultTokenEntity();
-        $vaultToken->setId('vaultTokenId');
+        $vaultToken->setId(self::VAULT_TOKEN_ID);
 
         return $vaultToken;
     }
 
-    private function createOrderTransactionWithCustomer(): OrderTransactionEntity
+    /**
+     * @param array<string, mixed> $customFields
+     */
+    private function createOrderTransaction(array $customFields = [], ?string $stateName = null, ?string $customerId = null): OrderTransactionEntity
     {
         $order = new OrderEntity();
-        $order->setSalesChannelId('salesChannelId');
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
+        $order->setId('orderId');
+        $order->setOrderNumber('10001');
+        $order->setSalesChannelId(self::SALES_CHANNEL_ID);
+
+        if ($customerId !== null) {
+            $orderCustomer = new OrderCustomerEntity();
+            $orderCustomer->setCustomerId($customerId);
+            $order->setOrderCustomer($orderCustomer);
+        }
+
         $transaction = new OrderTransactionEntity();
-        $transaction->setId('orderTransactionId');
+        $transaction->setId(self::TRANSACTION_ID);
+        $transaction->setPaymentMethodId(self::PAYMENT_METHOD_ID);
         $transaction->setOrder($order);
+        $transaction->setCustomFields($customFields);
+
+        if ($stateName !== null) {
+            $state = new StateMachineStateEntity();
+            $state->setTechnicalName($stateName);
+            $transaction->setStateMachineState($state);
+        }
 
         return $transaction;
     }
 
-    private function createOrderObject(?Link $link = null): Order
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function createPayPalOrder(array $data = []): Order
     {
-        $order = new Order();
-        $order->setId('paypalOrderId');
-        $order->setLinks(new LinkCollection($link ? [$link] : []));
+        return (new Order())->assign(\array_replace([
+            'id' => self::PAYPAL_ORDER_ID,
+            'intent' => ConstantsV2::INTENT_CAPTURE,
+            'status' => ConstantsV2::ORDER_APPROVED,
+            'payment_source' => ['card' => self::CARD],
+            'purchase_units' => [['reference_id' => 'default']],
+        ], $data));
+    }
 
-        $card = new Card();
-        $card->setAuthenticationResult(new AuthenticationResult());
-        $paymentSource = new PaymentSource();
-        $paymentSource->setCard($card);
+    /**
+     * @param array<string, mixed> $paymentSource
+     */
+    private function createCapturedPayPalOrder(array $paymentSource = ['card' => self::CARD], string $captureStatus = ConstantsV2::ORDER_CAPTURE_COMPLETED): Order
+    {
+        return $this->createPayPalOrder([
+            'status' => ConstantsV2::ORDER_COMPLETED,
+            'payment_source' => $paymentSource,
+            'purchase_units' => [[
+                'reference_id' => 'default',
+                'payments' => ['captures' => [['id' => self::PAYPAL_CAPTURE_ID, 'status' => $captureStatus]]],
+            ]],
+        ]);
+    }
 
-        $order->setPaymentSource($paymentSource);
-
-        return $order;
+    private function createPayerActionRequiredResponse(): PayPalApiException
+    {
+        return new PayPalApiException(
+            'UNPROCESSABLE_ENTITY',
+            'The payer must approve the changed order.',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            PayerActionRequiredException::ISSUE_PAYER_ACTION_REQUIRED,
+        );
     }
 }

@@ -169,7 +169,7 @@ class WebhookControllerTest extends TestCase
         $this->webhookController->executeWebhook(TestDefaults::SALES_CHANNEL, $request, $this->context);
     }
 
-    public function testRegister(): void
+    public function testRegisterCreatesTheSubscriptionAndStoresTheSigningKey(): void
     {
         $this->getPosSalesChannel($this->salesChannel)->setWebhookSigningKey(null);
         $this->queueSalesChannel();
@@ -186,7 +186,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(WebhookRegisterFixture::WEBHOOK_SIGNING_KEY, $this->salesChannelRepository->updates[0][0][SwagPayPal::SALES_CHANNEL_POS_EXTENSION]['webhookSigningKey']);
     }
 
-    public function testRegisterExisting(): void
+    public function testRegisterUpdatesTheExistingSubscription(): void
     {
         $this->queueSalesChannel();
         $this->queueSalesChannel();
@@ -202,7 +202,7 @@ class WebhookControllerTest extends TestCase
         static::assertStringContainsString(TestDefaults::SALES_CHANNEL, $subscription->getDestination());
     }
 
-    public function testUnregister(): void
+    public function testUnregisterDeletesTheSubscriptionAndClearsTheSigningKey(): void
     {
         $this->queueSalesChannel();
         $this->posClientFactory->addResponse([]);

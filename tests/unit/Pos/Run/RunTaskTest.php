@@ -52,7 +52,7 @@ class RunTaskTest extends TestCase
         $this->messageBus = new CollectingMessageBus();
         $this->runService = $this->createMock(RunService::class);
 
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
         $this->tasks = [
             CompleteTask::class => new CompleteTask($messageDispatcher, $this->runService),
             ProductTask::class => new ProductTask($messageDispatcher, $this->runService),
@@ -75,7 +75,7 @@ class RunTaskTest extends TestCase
      * @param class-string<AbstractTask> $taskName
      */
     #[DataProvider('dataProviderRunTaskName')]
-    public function testNames(string $taskName, string $expectedName): void
+    public function testTaskHasItsRunTaskName(string $taskName, string $expectedName): void
     {
         $task = $this->getMockBuilder($taskName)
             ->disableOriginalConstructor()
@@ -122,7 +122,7 @@ class RunTaskTest extends TestCase
      * @param class-string<AbstractTask> $taskName
      */
     #[DataProvider('dataProviderExecution')]
-    public function testExecution(string $taskName, array $serviceCalls): void
+    public function testExecutionStartsARunWithTheStepsOfTheTask(string $taskName, array $serviceCalls): void
     {
         $context = Context::createDefaultContext();
 

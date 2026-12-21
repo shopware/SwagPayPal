@@ -12,18 +12,19 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\StateMachineException;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessage;
@@ -45,7 +46,10 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 {
     use PayPalLogTrait;
 
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private OrderTransactionStateHandler&MockObject $orderTransactionStateHandler;
 
@@ -57,7 +61,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->transactionDataService = $this->createMock(TransactionDataService::class);
@@ -78,21 +82,18 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         ?string $stateHandlerMethod,
         string $currentState = OrderTransactionStates::STATE_UNCONFIRMED,
     ): void {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context) use ($currentState): EntitySearchResult {
-                    $stateMachineState = new StateMachineStateEntity();
-                    $stateMachineState->setTechnicalName($currentState);
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context) use ($currentState): EntitySearchResult {
+                $stateMachineState = new StateMachineStateEntity();
+                $stateMachineState->setTechnicalName($currentState);
 
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
-                    $orderTransactionEntity->setStateMachineState($stateMachineState);
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
+                $orderTransactionEntity->setStateMachineState($stateMachineState);
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $payPalOrder = (new Order())->assign([
             'intent' => $intent,
@@ -155,17 +156,14 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeThrowsStateMachineExceptionException(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context): EntitySearchResult {
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context): EntitySearchResult {
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $payPalOrder = (new Order())->assign([
             'intent' => ConstantsV2::INTENT_CAPTURE,
@@ -220,17 +218,14 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeThrowsPayPalApiException(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context): EntitySearchResult {
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context): EntitySearchResult {
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $exception = new PayPalApiException('General error', '404 Not found');
 
@@ -261,17 +256,14 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeThrowsPayPalApiExceptionResourceNotFound(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context): EntitySearchResult {
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context): EntitySearchResult {
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $exception = new PayPalApiException(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND, '404 Not found', issue: PayPalApiException::ISSUE_INVALID_RESOURCE_ID);
 
@@ -305,12 +297,9 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeWithoutUnconfirmedTransaction(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 0, new EntityCollection(), null, $criteria, $context)
-            );
+        $this->orderTransactionRepository->addSearch(
+            static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 0, new OrderTransactionCollection(), null, $criteria, $context)
+        );
 
         $this->orderResource->expects($this->never())->method('get');
         $this->orderTransactionStateHandler->expects($this->never())->method(static::anything());
@@ -328,17 +317,14 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeWithMissingPayPalOrderId(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context): EntitySearchResult {
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context): EntitySearchResult {
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $this->orderResource->expects($this->never())->method('get');
         $this->orderTransactionStateHandler
@@ -364,12 +350,9 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeWithMissingPayPalOrderIdSkipsTransactionThatIsNoLongerOpen(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 0, new EntityCollection(), null, $criteria, $context)
-            );
+        $this->orderTransactionRepository->addSearch(
+            static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 0, new OrderTransactionCollection(), null, $criteria, $context)
+        );
 
         $this->orderTransactionStateHandler->expects($this->never())->method(static::anything());
 
@@ -379,19 +362,16 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
     #[DataProvider('dataProviderQueuedPayPalOrderId')]
     public function testInvokeOnlyLoadsTransactionWithQueuedPayPalOrderId(?string $queuedPayPalOrderId): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context) use ($queuedPayPalOrderId): EntitySearchResult {
-                    static::assertContainsEquals(
-                        new EqualsFilter('customFields.' . SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID, $queuedPayPalOrderId),
-                        $criteria->getFilters()
-                    );
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context) use ($queuedPayPalOrderId): EntitySearchResult {
+                static::assertContainsEquals(
+                    new EqualsFilter('customFields.' . SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID, $queuedPayPalOrderId),
+                    $criteria->getFilters()
+                );
 
-                    return new EntitySearchResult('order_transaction', 0, new EntityCollection(), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 0, new OrderTransactionCollection(), null, $criteria, $context);
+            }
+        );
 
         $this->orderResource->expects($this->never())->method('get');
         $this->orderTransactionStateHandler->expects($this->never())->method(static::anything());
@@ -407,20 +387,17 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     public function testInvokeWithAuthorizedTransactionAndOrderWillSkip(): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(
-                static function (Criteria $criteria, Context $context): EntitySearchResult {
-                    $orderTransactionEntity = new OrderTransactionEntity();
-                    $orderTransactionEntity->setId('test-id');
-                    $stateMachineState = new StateMachineStateEntity();
-                    $stateMachineState->setTechnicalName(OrderTransactionStates::STATE_AUTHORIZED);
-                    $orderTransactionEntity->setStateMachineState($stateMachineState);
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context): EntitySearchResult {
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('test-id');
+                $stateMachineState = new StateMachineStateEntity();
+                $stateMachineState->setTechnicalName(OrderTransactionStates::STATE_AUTHORIZED);
+                $orderTransactionEntity->setStateMachineState($stateMachineState);
 
-                    return new EntitySearchResult('order_transaction', 1, new EntityCollection([$orderTransactionEntity]), null, $criteria, $context);
-                }
-            );
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
 
         $payPalOrder = (new Order())->assign([
             'intent' => ConstantsV2::INTENT_AUTHORIZE,

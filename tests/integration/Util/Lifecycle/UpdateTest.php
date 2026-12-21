@@ -148,7 +148,7 @@ class UpdateTest extends TestCase
         static::assertSame(self::OTHER_CLIENT_SECRET, $systemConfigService->get(Settings::CLIENT_SECRET_SANDBOX));
     }
 
-    public function testUpdateTo170(): void
+    public function testUpdateTo170RegistersTheDefaultWebhook(): void
     {
         $systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $systemConfigService->set(Settings::CLIENT_ID_SANDBOX, self::OTHER_CLIENT_ID);
@@ -162,7 +162,7 @@ class UpdateTest extends TestCase
         $this->createUpdateService($systemConfigService, $webhookService)->update($updateContext);
     }
 
-    public function testUpdateTo172(): void
+    public function testUpdateTo172RemovesThePayPalTransactionIdCustomField(): void
     {
         $updateContext = $this->createUpdateContext('1.7.1', '1.7.2');
 
@@ -395,7 +395,7 @@ class UpdateTest extends TestCase
         $updater->update($updateContext);
     }
 
-    public function testUpdateTo300(): void
+    public function testUpdateTo300ReRegistersTheWebhooksAndRegistersThePosWebhook(): void
     {
         $systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $systemConfigService->set(Settings::CLIENT_ID_SANDBOX, self::OTHER_CLIENT_ID);
@@ -487,7 +487,7 @@ class UpdateTest extends TestCase
         static::assertNotNull($acdcPaymentMethodId);
     }
 
-    public function testUpdateTo730(): void
+    public function testUpdateTo730EnablesAllInstallmentBannersWhenTheBannerWasEnabled(): void
     {
         $updateContext = $this->createUpdateContext('6.2.0', '7.3.0');
 
@@ -504,7 +504,7 @@ class UpdateTest extends TestCase
         static::assertTrue($systemConfigServiceMock->get(Settings::INSTALLMENT_BANNER_FOOTER_ENABLED));
     }
 
-    public function testUpdateTo900(): void
+    public function testUpdateTo900SetsTheTechnicalNamesOfThePaymentMethods(): void
     {
         $updateContext = $this->createUpdateContext('7.3.0', '9.0.0');
 
@@ -534,7 +534,7 @@ class UpdateTest extends TestCase
         }
     }
 
-    public function testUpdateTo902(): void
+    public function testUpdateTo902ReplacesTheBillingLandingPageWithGuest(): void
     {
         $updateContext = $this->createUpdateContext('9.0.1', '9.0.2');
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
@@ -547,7 +547,7 @@ class UpdateTest extends TestCase
         static::assertSame(ExperienceContext::LANDING_PAGE_TYPE_GUEST, $systemConfig->get(Settings::LANDING_PAGE, TestDefaults::SALES_CHANNEL, false));
     }
 
-    public function testUpdateTo1040(): void
+    public function testUpdateTo1040ReplacesThePaymentMethodIcons(): void
     {
         $paymentMethods = static::getContainer()->get(PaymentMethodDataRegistry::class)->getPaymentMethods();
 

@@ -11,13 +11,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStructFactory;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -41,18 +41,21 @@ class VaultPaymentTokenCreatedTest extends TestCase
 {
     public function testGetEventType(): void
     {
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepository */
+        $orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
+
         $handler = new VaultPaymentTokenCreated(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(OrderTransactionStateHandler::class),
-            $this->createMock(VaultTokenService::class),
-            $this->createMock(PaymentTransactionStructFactory::class),
-            $this->createMock(OrderResource::class),
+            $orderTransactionRepository,
+            static::createStub(OrderTransactionStateHandler::class),
+            static::createStub(VaultTokenService::class),
+            static::createStub(PaymentTransactionStructFactory::class),
+            static::createStub(OrderResource::class),
         );
 
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_CREATED, $handler->getEventType());
     }
 
-    public function testInvoke(): void
+    public function testInvokeSavesTheVaultTokenOfTheCardOfThePayPalOrder(): void
     {
         $context = Context::createDefaultContext();
 
@@ -103,7 +106,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         $handler = new VaultPaymentTokenCreated(
             $orderTransactionRepo,
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultTokenService,
             $paymentTransactionStructFactory,
             $orderResource,
@@ -135,10 +138,10 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         $handler = new VaultPaymentTokenCreated(
             $orderTransactionRepo,
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultTokenService,
-            $this->createMock(PaymentTransactionStructFactory::class),
-            $this->createMock(OrderResource::class),
+            static::createStub(PaymentTransactionStructFactory::class),
+            static::createStub(OrderResource::class),
         );
 
         $handler->invoke($webhook, $context);
@@ -161,10 +164,10 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         $handler = new VaultPaymentTokenCreated(
             $orderTransactionRepo,
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultTokenService,
-            $this->createMock(PaymentTransactionStructFactory::class),
-            $this->createMock(OrderResource::class),
+            static::createStub(PaymentTransactionStructFactory::class),
+            static::createStub(OrderResource::class),
         );
 
         $handler->invoke($webhook, $context);
@@ -194,10 +197,10 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         $handler = new VaultPaymentTokenCreated(
             $orderTransactionRepo,
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultTokenService,
-            $this->createMock(PaymentTransactionStructFactory::class),
-            $this->createMock(OrderResource::class),
+            static::createStub(PaymentTransactionStructFactory::class),
+            static::createStub(OrderResource::class),
         );
 
         $handler->invoke($webhook, $context);
@@ -243,7 +246,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
 
         $handler = new VaultPaymentTokenCreated(
             $orderTransactionRepo,
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $vaultTokenService,
             $paymentTransactionStructFactory,
             $orderResource,

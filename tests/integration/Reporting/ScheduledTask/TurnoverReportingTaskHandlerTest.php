@@ -64,7 +64,7 @@ class TurnoverReportingTaskHandlerTest extends TestCase
         $this->getContainer()->get(Connection::class)->executeStatement('TRUNCATE TABLE `swag_paypal_transaction_report`');
     }
 
-    public function testRun(): void
+    public function testRunSendsTheTurnoverPerCurrencyAndDeletesTheReports(): void
     {
         $this->transactionReportRepository->upsert([
             $this->createTransactionReport($this->createTransaction($this->createOrder())),

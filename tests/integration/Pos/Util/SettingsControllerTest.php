@@ -119,7 +119,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame($response->getContent(), \json_encode(['credentialsValid' => true]));
     }
 
-    public function testFetchInformation(): void
+    public function testFetchInformationReturnsTheAccountInformationAsJson(): void
     {
         $context = Context::createDefaultContext();
         $response = $this->getSettingsController()->fetchInformation(new Request([], [
@@ -146,8 +146,8 @@ class SettingsControllerTest extends TestCase
         ]), $context);
 
         $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $salesChannelRepository);
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), $salesChannelRepository);
 
         $this->messageBus->execute([
             new CloneVisibilityHandler(
@@ -162,9 +162,9 @@ class SettingsControllerTest extends TestCase
                 $messageHydrator,
                 $this->runService,
                 new NullLogger(),
-                $this->createMock(ImageSyncManager::class),
-                $this->createMock(InventorySyncManager::class),
-                $this->createMock(ProductSyncManager::class)
+                static::createStub(ImageSyncManager::class),
+                static::createStub(InventorySyncManager::class),
+                static::createStub(ProductSyncManager::class)
             ),
         ]);
 
@@ -180,7 +180,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(PosSalesChannelRunDefinition::STATUS_FINISHED, $run->getStatus());
     }
 
-    public function testProductCount(): void
+    public function testProductCountsContainLocalProductsOfTheCloneSalesChannelAndRemoteProducts(): void
     {
         $context = Context::createDefaultContext();
         $settingsController = $this->getSettingsController();
@@ -246,12 +246,12 @@ class SettingsControllerTest extends TestCase
         $this->runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
 
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
 
         return new SettingsController(
             new ApiCredentialService(

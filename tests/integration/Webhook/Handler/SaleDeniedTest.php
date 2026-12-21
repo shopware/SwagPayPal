@@ -25,7 +25,7 @@ class SaleDeniedTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_SALE_DENIED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeCancelsTheTransaction(): void
     {
         $webhook = $this->createWebhookV1();
         $this->assertInvoke(OrderTransactionStates::STATE_CANCELLED, $webhook);

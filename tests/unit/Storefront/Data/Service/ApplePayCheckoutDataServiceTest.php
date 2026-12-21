@@ -59,11 +59,11 @@ class ApplePayCheckoutDataServiceTest extends TestCase
         ]);
 
         $this->checkoutDataService = new ApplePayCheckoutDataService(
-            $this->createMock(PaymentMethodDataRegistry::class),
-            $this->createMock(LocaleCodeProvider::class),
-            $this->createMock(RouterInterface::class),
+            static::createStub(PaymentMethodDataRegistry::class),
+            static::createStub(LocaleCodeProvider::class),
+            static::createStub(RouterInterface::class),
             $this->systemConfigService,
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(CredentialsUtilInterface::class),
         );
     }
 

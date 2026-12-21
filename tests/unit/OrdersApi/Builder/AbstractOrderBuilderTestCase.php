@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\OrdersApi\Builder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -61,7 +61,7 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
 
     protected PurchaseUnitProvider $purchaseUnitProvider;
 
-    protected LocaleCodeProvider&MockObject $localeCodeProvider;
+    protected LocaleCodeProvider&Stub $localeCodeProvider;
 
     protected ItemListProvider $itemListProvider;
 
@@ -72,10 +72,10 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
         $customIdProvider = static::createStub(CustomIdProvider::class);
 
         $addressProvider = new AddressProvider();
-        $this->localeCodeProvider = $this->createMock(LocaleCodeProvider::class);
+        $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $this->systemConfig = SystemConfigServiceMock::createWithCredentials();
         $this->purchaseUnitProvider = new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $this->systemConfig);
-        $this->itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
+        $this->itemListProvider = new ItemListProvider($priceFormatter, static::createStub(EventDispatcherInterface::class), new NullLogger());
     }
 
     public function testGetOrderHasShippingAddressName(): void
@@ -507,7 +507,8 @@ abstract class AbstractOrderBuilderTestCase extends TestCase
                     new CalculatedTaxCollection(),
                     new TaxRuleCollection()
                 ),
-                $paymentMethodId
+                $paymentMethodId,
+                Uuid::randomHex(),
             );
             $cart->setTransactions(new TransactionCollection([$transaction]));
         }

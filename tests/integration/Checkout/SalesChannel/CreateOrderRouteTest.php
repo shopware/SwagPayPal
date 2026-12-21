@@ -86,31 +86,31 @@ class CreateOrderRouteTest extends TestCase
         $amountProvider = new AmountProvider($priceFormatter);
         $addressProvider = new AddressProvider();
         $customIdProvider = static::createStub(CustomIdProvider::class);
-        $itemListProvider = new ItemListProvider($priceFormatter, $this->createMock(EventDispatcherInterface::class), new NullLogger());
+        $itemListProvider = new ItemListProvider($priceFormatter, static::createStub(EventDispatcherInterface::class), new NullLogger());
 
         $acdcOrderBuilder = new ACDCOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
         );
 
         $venmoOrderBuilder = new VenmoOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
         );
 
         $applePayOrderBuilder = new ApplePayOrderBuilder(
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider
         );
 
@@ -118,7 +118,7 @@ class CreateOrderRouteTest extends TestCase
             $systemConfig,
             new PurchaseUnitProvider($amountProvider, $addressProvider, $customIdProvider, $systemConfig),
             $addressProvider,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $itemListProvider,
         );
 
@@ -141,12 +141,12 @@ class CreateOrderRouteTest extends TestCase
             new NullLogger(),
             new PaymentTransactionStructFactory(),
             $this->paymentOrderRoute = $this->createMock(AbstractSetPaymentOrderRoute::class),
-            $this->createMock(PendingCartOrderService::class),
+            static::createStub(PendingCartOrderService::class),
         );
     }
 
     #[DataProvider('dataProviderTestCreatePayment')]
-    public function testCreatePayment(bool $withCartLineItems): void
+    public function testCreatePaymentReturnsTheTokenOfTheCreatedPayPalOrder(bool $withCartLineItems): void
     {
         $salesChannelContext = $this->createSalesChannelContext(
             $this->getContainer(),

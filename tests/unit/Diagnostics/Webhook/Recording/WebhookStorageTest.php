@@ -107,7 +107,7 @@ class WebhookStorageTest extends TestCase
 
     public function testRecordingNeverBreaksTheWebhook(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
         self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-1');
@@ -149,7 +149,7 @@ class WebhookStorageTest extends TestCase
 
     public function testRecordingTheTestNeverBreaksTheWebhook(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('get')->willThrowException(new \RuntimeException('Database is gone'));
 
         static::assertFalse(self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->recordTest(self::TOKEN, 'WH-TEST'));

@@ -33,7 +33,7 @@ class PayPalExternalIdValidatorTest extends ConstraintValidatorTestCase
     }
 
     #[DataProvider('providerValidValues')]
-    public function testValidValues(mixed $value): void
+    public function testNoViolationForNonArraysAndListsWithAPayPalEntry(mixed $value): void
     {
         $this->validator->validate($value, new PayPalExternalId());
 
@@ -53,7 +53,7 @@ class PayPalExternalIdValidatorTest extends ConstraintValidatorTestCase
     }
 
     #[DataProvider('providerInvalidValues')]
-    public function testInvalidValues(mixed $value): void
+    public function testViolationWhenNoEntryStartsWithThePayPalPrefix(mixed $value): void
     {
         $constraint = new PayPalExternalId();
 

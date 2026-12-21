@@ -116,7 +116,7 @@ class PayPalPaymentHandlerTest extends TestCase
         $this->stateMachineRegistry = $this->getContainer()->get(StateMachineRegistry::class);
     }
 
-    public function testPay(): void
+    public function testPayRedirectsToTheApproveUrlAndStoresThePayPalOrderId(): void
     {
         $settings = $this->getDefaultConfigData();
         $handler = $this->createPayPalPaymentHandler($settings, orderResource: $this->createOrderResource());
@@ -390,7 +390,7 @@ class PayPalPaymentHandlerTest extends TestCase
 
     public function testFinalizeWithCancelLogsTheCancellation(): void
     {
-        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource = static::createStub(OrderResource::class);
         $orderResource->method('get')->willReturn((new Order())->assign([
             'id' => GetCapturedOrderCapture::ID,
             'status' => 'CREATED',
@@ -573,7 +573,7 @@ class PayPalPaymentHandlerTest extends TestCase
                     ),
                     new ItemListProvider(
                         new PriceFormatter(),
-                        $this->createMock(EventDispatcherInterface::class),
+                        static::createStub(EventDispatcherInterface::class),
                         new NullLogger(),
                     ),
                 ),
@@ -582,10 +582,10 @@ class PayPalPaymentHandlerTest extends TestCase
             new TransactionDataService(
                 $this->orderTransactionRepo,
                 new CredentialsUtil($systemConfig),
-                $this->createMock(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
+                static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,
-            $vaultTokenService ?? $this->createMock(VaultTokenService::class),
+            $vaultTokenService ?? static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             $logger,
             $this->createOrderBuilder($systemConfig),

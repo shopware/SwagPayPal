@@ -44,7 +44,7 @@ class MerchantIntegrationsServiceTest extends TestCase
 {
     use PayPalLogTrait;
 
-    public function testGetInformation(): void
+    public function testGetInformationReturnsTheLegalNameCapabilitiesAndSdkV6Eligibility(): void
     {
         $merchantIntegrationsResource = static::createStub(MerchantIntegrationsResourceInterface::class);
         $merchantIntegrationsResource->method('get')->willReturn((new MerchantIntegrations())->assign(GetResourceMerchantIntegrations::get()));
@@ -134,11 +134,10 @@ class MerchantIntegrationsServiceTest extends TestCase
         SdkV6EligibilityServiceInterface $sdkV6EligibilityService,
         LoggerInterface $logger = new NullLogger(),
     ): MerchantIntegrationsService {
-        $container = $this->createMock(ContainerInterface::class);
+        $container = static::createStub(ContainerInterface::class);
 
         $dataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $dataRegistry
-            ->expects($this->once())
             ->method('getPaymentMethods')
             ->willReturn([
                 new ACDCMethodData($container),

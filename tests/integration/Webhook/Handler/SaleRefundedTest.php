@@ -30,7 +30,7 @@ class SaleRefundedTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_SALE_REFUNDED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeMarksThePaidTransactionAsRefunded(): void
     {
         $webhook = $this->createWebhookV1();
         $this->assertInvoke(OrderTransactionStates::STATE_REFUNDED, $webhook, OrderTransactionStates::STATE_PAID);
@@ -63,7 +63,7 @@ class SaleRefundedTest extends AbstractWebhookHandlerTestCase
 
     protected function createWebhookHandler(): SaleRefunded
     {
-        $saleResource = $this->createMock(SaleResource::class);
+        $saleResource = static::createStub(SaleResource::class);
         $this->sale = (new Sale())->assign(GetResourceSaleResponseFixture::get());
         $this->sale->setState(ConstantsV1::STATUS_REFUNDED);
         $saleResource->method('get')->willReturn($this->sale);

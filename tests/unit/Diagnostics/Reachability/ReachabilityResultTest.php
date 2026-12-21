@@ -63,7 +63,7 @@ class ReachabilityResultTest extends TestCase
     }
 
     #[DataProvider('severityProvider')]
-    public function testSeverity(ReachabilityError $error, Severity $severity): void
+    public function testSeverityIsWarningForPrivateHostOrFailedConnectionAndErrorOtherwise(ReachabilityError $error, Severity $severity): void
     {
         static::assertSame($severity, $error->severity());
         static::assertSame($severity, (new ReachabilityResult('https://shop.example', $error, []))->severity);
@@ -79,7 +79,7 @@ class ReachabilityResultTest extends TestCase
         }
     }
 
-    public function testJsonShape(): void
+    public function testSerializesToJsonWithErrorSeverityAndRedirectDetails(): void
     {
         $result = new ReachabilityResult(
             'https://shop.example/x',

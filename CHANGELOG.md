@@ -10,6 +10,7 @@
 - SEPA direct debit now also uses the PayPal JS SDK v6, if it is enabled
 - Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
 - Fixes an issue, where the Zettle inventory webhook of a Sales Channel could not be registered again, if Zettle still knew the previous registration
+- Fixes an issue, where Zettle images with special characters in the file name were not assigned after the upload, if Shopware encodes media URLs
 - Fixes an issue, where payments were lost without an order, if customers approved them in the PayPal window, but didn't return to the shop, e.g. after switching to the app of their bank. The shop now places and pays orders with PayPal, Pay Later and SEPA direct debit in the background. This can be turned off with the setting "Complete orders of customers who don't return to the shop" in the tab "Storefront presentation" (shopware/SwagPayPal#1094)
 
 # 10.10.1

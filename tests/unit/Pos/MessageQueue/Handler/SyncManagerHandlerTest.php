@@ -148,16 +148,18 @@ class SyncManagerHandlerTest extends TestCase
         $this->runService->method('isRunActive')->willReturn(true);
         $this->runService->method('getActualMessageCount')->willReturn(0);
 
-        foreach (['image' => $this->imageSyncManager, 'inventory' => $this->inventorySyncManager, 'product' => $this->productSyncManager] as $name => $syncManager) {
-            if ($name === $manager) {
-                $syncManager->expects($this->once())
-                    ->method('createMessages')
-                    ->with($message->getSalesChannel(), $message->getContext(), $this->runId)
-                    ->willReturn([new ProductSingleSyncMessage()]);
-            } else {
-                $syncManager->expects($this->never())->method('createMessages');
-            }
-        }
+        $this->imageSyncManager->expects($this->exactly((int) ($manager === 'image')))
+            ->method('createMessages')
+            ->with($message->getSalesChannel(), $message->getContext(), $this->runId)
+            ->willReturn([new ProductSingleSyncMessage()]);
+        $this->inventorySyncManager->expects($this->exactly((int) ($manager === 'inventory')))
+            ->method('createMessages')
+            ->with($message->getSalesChannel(), $message->getContext(), $this->runId)
+            ->willReturn([new ProductSingleSyncMessage()]);
+        $this->productSyncManager->expects($this->exactly((int) ($manager === 'product')))
+            ->method('createMessages')
+            ->with($message->getSalesChannel(), $message->getContext(), $this->runId)
+            ->willReturn([new ProductSingleSyncMessage()]);
 
         $this->invoke($message);
 

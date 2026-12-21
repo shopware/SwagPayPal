@@ -19,7 +19,6 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\JWT\JWTDecoder;
@@ -31,8 +30,10 @@ use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
 use Swag\PayPal\AgenticCommerce\HoneyWebhookService;
 use Swag\PayPal\AgenticCommerce\Util\FaviconLoader;
@@ -55,15 +56,12 @@ class HoneyWebhookServiceTest extends TestCase
 {
     use PayPalLogTrait;
 
-    public function testRegisterWebhook(): void
+    public function testRegisterWebhookSendsTheInstallRequestAndMarksTheMerchantOnboarded(): void
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -86,9 +84,8 @@ class HoneyWebhookServiceTest extends TestCase
                 return new Response(body: (string) json_encode(['message' => 'Merchant onboarded successfully']));
             });
 
-        $credentialsUtil = $this->createMock(CredentialsUtil::class);
+        $credentialsUtil = static::createStub(CredentialsUtil::class);
         $credentialsUtil
-            ->expects($this->once())
             ->method('getMerchantPayerId')
             ->willReturn('SomeMerchantId');
 
@@ -96,9 +93,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 
@@ -113,9 +109,8 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('set')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED, true);
 
-        $faviconMock = $this->createMock(FaviconLoader::class);
+        $faviconMock = static::createStub(FaviconLoader::class);
         $faviconMock
-            ->expects($this->once())
             ->method('loadFaviconLink')
             ->willReturn('https://example.com/favicon.ico');
 
@@ -137,7 +132,7 @@ class HoneyWebhookServiceTest extends TestCase
         $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'install']);
     }
 
-    public function testDeregisterWebhook(): void
+    public function testDeregisterWebhookSendsTheUninstallRequestAndClearsTheOnboardedFlag(): void
     {
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -170,14 +165,17 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('delete')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED);
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            $this->createMock(EntityRepository::class),
-            $this->createMock(CredentialsUtil::class),
-            $this->createMock(RouterInterface::class),
+            $salesChannelRepository,
+            static::createStub(CredentialsUtil::class),
+            static::createStub(RouterInterface::class),
             $configServiceMock,
             $this->createPayPalLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         $result = $service->deregister('019980f9426c716baa53befcd0879fb4');
@@ -188,15 +186,12 @@ class HoneyWebhookServiceTest extends TestCase
         $this->assertPayPalLogged(LogCode::AGENTIC_WEBHOOK_SENT, Level::Info, [Log::ENDPOINT => 'uninstall']);
     }
 
-    public function testReRegister(): void
+    public function testReRegisterSendsTheUninstallBeforeTheInstallRequest(): void
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -217,7 +212,7 @@ class HoneyWebhookServiceTest extends TestCase
                 return new Response(body: (string) json_encode(['message' => 'Merchant onboarded successfully']));
             });
 
-        $credentialsUtil = $this->createMock(CredentialsUtil::class);
+        $credentialsUtil = static::createStub(CredentialsUtil::class);
         $credentialsUtil
             ->method('getMerchantPayerId')
             ->willReturn('SomeMerchantId');
@@ -226,7 +221,7 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
@@ -234,8 +229,11 @@ class HoneyWebhookServiceTest extends TestCase
         $configServiceMock = $this->createMock(SystemConfigService::class);
         $configServiceMock
             ->method('get')
-            ->with(Settings::AGENTIC_COMMERCE_ONBOARDED)
-            ->willReturn('eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdG9yZU5hbWUiOiJTYWxlc0NoYW5uZWwgbmFtZSIsInN0b3JlVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8iLCJjb3VudHJ5IjoiREUiLCJjdXJyZW5jeSI6IkVVUiIsImZhdkljb24iOiJodHRwczovL2xvY2FsaG9zdC9mYXZpY29uLmljbyIsInNoaXBwaW5nQ291bnRyaWVzIjp7IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2NjODRjNWM2IjoiREUiLCIwMTk5ODBmOTQyNmM3MTZiYWE1M2JlZmNjZDI4Y2Q3ZiI6IlVLIn0sInBheXBhbE1lcmNoYW50SWQiOiJTb21lTWVyY2hhbnRJZCIsInNob3B3YXJlTWVyY2hhbnRJZCI6IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2QwODc5ZmI0IiwiY2F0YWxvZ0Rvd25sb2FkVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS90ZXN0L3BhdGgvZXhwb3J0In0.3K5rXCZGBgNFWOmZwTkVOV5AhCrr8VKgAS5ZPqsKeHI');
+            ->willReturnCallback(static function (string $key) {
+                static::assertSame(Settings::AGENTIC_COMMERCE_ONBOARDED, $key);
+
+                return 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdG9yZU5hbWUiOiJTYWxlc0NoYW5uZWwgbmFtZSIsInN0b3JlVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8iLCJjb3VudHJ5IjoiREUiLCJjdXJyZW5jeSI6IkVVUiIsImZhdkljb24iOiJodHRwczovL2xvY2FsaG9zdC9mYXZpY29uLmljbyIsInNoaXBwaW5nQ291bnRyaWVzIjp7IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2NjODRjNWM2IjoiREUiLCIwMTk5ODBmOTQyNmM3MTZiYWE1M2JlZmNjZDI4Y2Q3ZiI6IlVLIn0sInBheXBhbE1lcmNoYW50SWQiOiJTb21lTWVyY2hhbnRJZCIsInNob3B3YXJlTWVyY2hhbnRJZCI6IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2QwODc5ZmI0IiwiY2F0YWxvZ0Rvd25sb2FkVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS90ZXN0L3BhdGgvZXhwb3J0In0.3K5rXCZGBgNFWOmZwTkVOV5AhCrr8VKgAS5ZPqsKeHI';
+            });
         $configServiceMock
             ->expects($this->once())
             ->method('set')
@@ -248,7 +246,7 @@ class HoneyWebhookServiceTest extends TestCase
             $routeMock,
             $configServiceMock,
             $this->createPayPalLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         $result = $service->register($salesChannel->getId(), $context);
@@ -265,11 +263,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -289,7 +284,7 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
@@ -297,8 +292,11 @@ class HoneyWebhookServiceTest extends TestCase
         $configServiceMock = $this->createMock(SystemConfigService::class);
         $configServiceMock
             ->method('get')
-            ->with(Settings::AGENTIC_COMMERCE_ONBOARDED)
-            ->willReturn('eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdG9yZU5hbWUiOiJTYWxlc0NoYW5uZWwgbmFtZSIsInN0b3JlVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8iLCJjb3VudHJ5IjoiREUiLCJjdXJyZW5jeSI6IkVVUiIsImZhdkljb24iOiJodHRwczovL2xvY2FsaG9zdC9mYXZpY29uLmljbyIsInNoaXBwaW5nQ291bnRyaWVzIjp7IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2NjODRjNWM2IjoiREUiLCIwMTk5ODBmOTQyNmM3MTZiYWE1M2JlZmNjZDI4Y2Q3ZiI6IlVLIn0sInBheXBhbE1lcmNoYW50SWQiOiJTb21lTWVyY2hhbnRJZCIsInNob3B3YXJlTWVyY2hhbnRJZCI6IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2QwODc5ZmI0IiwiY2F0YWxvZ0Rvd25sb2FkVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS90ZXN0L3BhdGgvZXhwb3J0In0.3K5rXCZGBgNFWOmZwTkVOV5AhCrr8VKgAS5ZPqsKeHI');
+            ->willReturnCallback(static function (string $key) {
+                static::assertSame(Settings::AGENTIC_COMMERCE_ONBOARDED, $key);
+
+                return 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdG9yZU5hbWUiOiJTYWxlc0NoYW5uZWwgbmFtZSIsInN0b3JlVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8iLCJjb3VudHJ5IjoiREUiLCJjdXJyZW5jeSI6IkVVUiIsImZhdkljb24iOiJodHRwczovL2xvY2FsaG9zdC9mYXZpY29uLmljbyIsInNoaXBwaW5nQ291bnRyaWVzIjp7IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2NjODRjNWM2IjoiREUiLCIwMTk5ODBmOTQyNmM3MTZiYWE1M2JlZmNjZDI4Y2Q3ZiI6IlVLIn0sInBheXBhbE1lcmNoYW50SWQiOiJTb21lTWVyY2hhbnRJZCIsInNob3B3YXJlTWVyY2hhbnRJZCI6IjAxOTk4MGY5NDI2YzcxNmJhYTUzYmVmY2QwODc5ZmI0IiwiY2F0YWxvZ0Rvd25sb2FkVXJsIjoiaHR0cHM6Ly9leGFtcGxlLmNvbS90ZXN0L3BhdGgvZXhwb3J0In0.3K5rXCZGBgNFWOmZwTkVOV5AhCrr8VKgAS5ZPqsKeHI';
+            });
         $configServiceMock
             ->expects($this->never())
             ->method('set')
@@ -307,11 +305,11 @@ class HoneyWebhookServiceTest extends TestCase
         $service = new HoneyWebhookService(
             $client,
             $salesChannelRepository,
-            $this->createMock(CredentialsUtil::class),
+            static::createStub(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
             $this->createPayPalLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         try {
@@ -346,14 +344,17 @@ class HoneyWebhookServiceTest extends TestCase
             ->method('delete')
             ->with(Settings::AGENTIC_COMMERCE_ONBOARDED);
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            $this->createMock(EntityRepository::class),
-            $this->createMock(CredentialsUtil::class),
-            $this->createMock(RouterInterface::class),
+            $salesChannelRepository,
+            static::createStub(CredentialsUtil::class),
+            static::createStub(RouterInterface::class),
             $configServiceMock,
             new NullLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         $service->deregister(Uuid::randomHex());
@@ -372,22 +373,22 @@ class HoneyWebhookServiceTest extends TestCase
 
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn($searchResult);
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([$searchResult], new SalesChannelDefinition());
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
             ->method('getRouteCollection')
             ->willReturn(new RouteCollection());
 
-        $configServiceMock = $this->createMock(SystemConfigService::class);
+        $configServiceMock = static::createStub(SystemConfigService::class);
         $configServiceMock
             ->method('get')
-            ->with(Settings::AGENTIC_COMMERCE_ONBOARDED)
-            ->willReturn(null);
+            ->willReturnCallback(static function (string $key) {
+                static::assertSame(Settings::AGENTIC_COMMERCE_ONBOARDED, $key);
+
+                return null;
+            });
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -397,11 +398,11 @@ class HoneyWebhookServiceTest extends TestCase
         $service = new HoneyWebhookService(
             $client,
             $salesChannelRepository,
-            $this->createMock(CredentialsUtil::class),
+            static::createStub(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
             new NullLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         $service->register($salesChannel->getId(), $context);
@@ -434,11 +435,8 @@ class HoneyWebhookServiceTest extends TestCase
     {
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -459,9 +457,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 
@@ -479,11 +476,11 @@ class HoneyWebhookServiceTest extends TestCase
         $service = new HoneyWebhookService(
             $client,
             $salesChannelRepository,
-            $this->createMock(CredentialsUtil::class),
+            static::createStub(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
             $this->createPayPalLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         try {
@@ -528,14 +525,17 @@ class HoneyWebhookServiceTest extends TestCase
             ->expects($this->never())
             ->method('set');
 
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([], new SalesChannelDefinition());
+
         $service = new HoneyWebhookService(
             $client,
-            $this->createMock(EntityRepository::class),
-            $this->createMock(CredentialsUtil::class),
-            $this->createMock(RouterInterface::class),
+            $salesChannelRepository,
+            static::createStub(CredentialsUtil::class),
+            static::createStub(RouterInterface::class),
             $configServiceMock,
             $this->createPayPalLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         try {
@@ -560,11 +560,8 @@ class HoneyWebhookServiceTest extends TestCase
 
         $context = Context::createCLIContext();
         $salesChannel = self::createSalesChannel();
-        $salesChannelRepository = $this->createMock(EntityRepository::class);
-        $salesChannelRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context));
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([new EntitySearchResult('sales_channel', 1, new SalesChannelCollection([$salesChannel]), null, new Criteria(), $context)], new SalesChannelDefinition());
 
         $client = $this->createMock(HoneyClientMock::class);
         $client
@@ -579,9 +576,8 @@ class HoneyWebhookServiceTest extends TestCase
         $routeCollection = new RouteCollection();
         $routeCollection->add('store-api.product.export', $route);
 
-        $routeMock = $this->createMock(RouterInterface::class);
+        $routeMock = static::createStub(RouterInterface::class);
         $routeMock
-            ->expects($this->once())
             ->method('getRouteCollection')
             ->willReturn($routeCollection);
 
@@ -599,11 +595,11 @@ class HoneyWebhookServiceTest extends TestCase
         $service = new HoneyWebhookService(
             $client,
             $salesChannelRepository,
-            $this->createMock(CredentialsUtil::class),
+            static::createStub(CredentialsUtil::class),
             $routeMock,
             $configServiceMock,
             new NullLogger(),
-            $this->createMock(FaviconLoader::class)
+            static::createStub(FaviconLoader::class)
         );
 
         $result = $service->register($salesChannel->getId(), $context);

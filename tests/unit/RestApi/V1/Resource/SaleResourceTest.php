@@ -26,7 +26,7 @@ use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 #[CoversClass(SaleResource::class)]
 class SaleResourceTest extends TestCase
 {
-    public function testGet(): void
+    public function testGetReturnsTheSaleWithItsId(): void
     {
         $saleResponse = $this->createSaleResource(GetResourceSaleResponseFixture::get())->get(
             'saleId',

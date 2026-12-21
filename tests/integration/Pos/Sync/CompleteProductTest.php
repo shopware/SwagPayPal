@@ -32,6 +32,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Presentation;
@@ -90,7 +92,7 @@ class CompleteProductTest extends TestCase
     private const MEDIA_A_ID = 'd7f9cc539a9c463ab95f15884872aad7';
     private const MEDIA_B_ID = '42e1a918149e4f599e16ca672e0f39e8';
 
-    public function testProductSync(): void
+    public function testProductSyncCreatesUpdatesAndRemovesProductsAndUploadsMedia(): void
     {
         $posClientFactory = new PosClientFactoryMock(static fn (RequestInterface $request): PromiseInterface => Create::promiseFor(
             $request->getMethod() === 'GET' ? new Response(200, [], \json_encode(GetProductsFixture::get(), \JSON_THROW_ON_ERROR)) : new Response()
@@ -123,13 +125,13 @@ class CompleteProductTest extends TestCase
         );
 
         $messageBus = new MessageBusMock();
-        $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
+        $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), new StaticEntityRepository([], new SalesChannelDefinition()));
 
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -164,7 +166,7 @@ class CompleteProductTest extends TestCase
 
         $productSelection = new ProductSelection(
             $salesChannelProductRepository,
-            $this->createMock(ProductStreamBuilder::class),
+            static::createStub(ProductStreamBuilder::class),
             $salesChannelContextFactory
         );
 

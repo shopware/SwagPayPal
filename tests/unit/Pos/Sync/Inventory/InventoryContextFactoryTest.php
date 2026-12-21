@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Log\Package;
@@ -41,7 +41,7 @@ class InventoryContextFactoryTest extends TestCase
      */
     private StaticEntityRepository $inventoryRepository;
 
-    private MockObject $inventoryResource;
+    private Stub $inventoryResource;
 
     private SalesChannelEntity $salesChannel;
 
@@ -51,7 +51,7 @@ class InventoryContextFactoryTest extends TestCase
 
         $this->inventoryRepository = new StaticEntityRepository([], new PosSalesChannelInventoryDefinition());
 
-        $this->inventoryResource = $this->createMock(InventoryResource::class);
+        $this->inventoryResource = static::createStub(InventoryResource::class);
         $this->inventoryResource->method('getLocations')->willReturn($this->getPosLocations());
 
         $this->inventoryContextFactory = new InventoryContextFactory(
@@ -61,7 +61,7 @@ class InventoryContextFactoryTest extends TestCase
         );
     }
 
-    public function testLocations(): void
+    public function testContextProvidesTheConfiguredLocationUuids(): void
     {
         $inventoryContext = $this->inventoryContextFactory->getContext($this->salesChannel);
 
@@ -133,7 +133,7 @@ class InventoryContextFactoryTest extends TestCase
         static::assertNull($inventoryContext->getSingleRemoteInventory($product));
     }
 
-    public function testLocalInventory(): void
+    public function testUpdateLocalLoadsTheStoredStockOfSingleAndVariantProducts(): void
     {
         $singleProduct = InventoryFixture::getSingleProduct();
         $variantProduct = InventoryFixture::getVariantProduct();

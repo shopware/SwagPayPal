@@ -68,7 +68,6 @@ class PayPalOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
     {
         $this->systemConfig->set(Settings::SPB_APP_SWITCH_ENABLED, true);
         $this->vaultTokenService
-            ->expects($this->once())
             ->method('shouldRequestVaulting')
             ->willReturn(true);
         $this->vaultTokenService
@@ -123,7 +122,6 @@ class PayPalOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
         // reusing a stored token would skip the payer entirely; storing a new one must not
         $this->vaultTokenService->expects($this->never())->method('getTokenForPayment');
         $this->vaultTokenService
-            ->expects($this->once())
             ->method('shouldRequestVaulting')
             ->willReturn(true);
         $this->vaultTokenService

@@ -12,6 +12,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\InvalidSalesChannelIdException;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
@@ -33,6 +35,7 @@ use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @internal
@@ -49,6 +52,8 @@ class PosSyncControllerTest extends TestCase
      * @var StaticEntityRepository<SalesChannelCollection>
      */
     private StaticEntityRepository $salesChannelRepository;
+
+    private ?Criteria $salesChannelCriteria = null;
 
     protected function setUp(): void
     {
@@ -97,7 +102,7 @@ class PosSyncControllerTest extends TestCase
      * @param class-string<AbstractTask> $taskClass
      */
     #[DataProvider('dataProviderSyncFunctions')]
-    public function testSyncNormal(string $syncFunction, string $taskClass): void
+    public function testSyncExecutesTheTaskAndReturnsItsRunId(string $syncFunction, string $taskClass): void
     {
         $context = Context::createDefaultContext();
         $salesChannel = $this->queuePosSalesChannel();
@@ -109,35 +114,56 @@ class PosSyncControllerTest extends TestCase
 
         static::assertInstanceOf(JsonResponse::class, $response);
         static::assertSame('{"runId":"runId"}', $response->getContent());
+        $criteria = $this->salesChannelCriteria;
+        static::assertNotNull($criteria);
+        static::assertSame([$salesChannel->getId()], $criteria->getIds());
+        static::assertEquals([
+            new EqualsFilter('typeId', SwagPayPal::SALES_CHANNEL_TYPE_POS),
+            new EqualsFilter('active', true),
+        ], $criteria->getFilters());
+        static::assertTrue($criteria->hasAssociation(SwagPayPal::SALES_CHANNEL_POS_EXTENSION));
+        static::assertTrue($criteria->hasAssociation('currency'));
     }
 
-    public function testAbortSync(): void
+    public function testAbortSyncAbortsTheRun(): void
     {
+        $runId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
         $runService = $this->createMock(RunService::class);
-        $runService->expects($this->once())->method('abortRun');
+        $runService->expects($this->once())->method('abortRun')->with($runId, $context);
 
-        $this->createController(runService: $runService)->abortSync(Uuid::randomHex(), Context::createDefaultContext());
+        $response = $this->createController(runService: $runService)->abortSync($runId, $context);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
     }
 
     public function testCleanUpLog(): void
     {
+        $context = Context::createDefaultContext();
+        $salesChannel = $this->queuePosSalesChannel();
         $logCleaner = $this->createMock(LogCleaner::class);
-        $logCleaner->expects($this->atLeastOnce())->method('clearLog');
-        $salesChannel = $this->queuePosSalesChannel();
+        $logCleaner->expects($this->once())->method('clearLog')->with($salesChannel->getId(), $context);
 
-        $this->createController(logCleaner: $logCleaner)->cleanUpLog($salesChannel->getId(), Context::createDefaultContext());
+        $response = $this->createController(logCleaner: $logCleaner)->cleanUpLog($salesChannel->getId(), $context);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+        $this->assertDeactivatedPosSalesChannelsAreFound();
     }
 
-    public function testResetSync(): void
+    public function testResetSyncResetsTheSyncOfTheSalesChannel(): void
     {
-        $syncResetter = $this->createMock(SyncResetter::class);
-        $syncResetter->expects($this->atLeastOnce())->method('resetSync');
+        $context = Context::createDefaultContext();
         $salesChannel = $this->queuePosSalesChannel();
+        $syncResetter = $this->createMock(SyncResetter::class);
+        $syncResetter->expects($this->once())->method('resetSync')->with($salesChannel, $context);
 
-        $this->createController(syncResetter: $syncResetter)->resetSync($salesChannel->getId(), Context::createDefaultContext());
+        $response = $this->createController(syncResetter: $syncResetter)->resetSync($salesChannel->getId(), $context);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+        $this->assertDeactivatedPosSalesChannelsAreFound();
     }
 
-    public function testProductLog(): void
+    public function testProductLogLoadsTheFirstTenEntriesByDefault(): void
     {
         $productSelection = $this->createMock(ProductSelection::class);
         $productSelection->expects($this->once())->method('getProductLogCollection')->with(
@@ -148,6 +174,8 @@ class PosSyncControllerTest extends TestCase
         $salesChannel = $this->queuePosSalesChannel();
 
         $this->createController(productSelection: $productSelection)->getProductLog($salesChannel->getId(), new Request(), Context::createDefaultContext());
+
+        $this->assertDeactivatedPosSalesChannelsAreFound();
     }
 
     public function testProductLogPaginated(): void
@@ -190,8 +218,21 @@ class PosSyncControllerTest extends TestCase
         $salesChannel->setTypeId(SwagPayPal::SALES_CHANNEL_TYPE_POS);
         $salesChannel->setActive(true);
         $salesChannel->addExtension(SwagPayPal::SALES_CHANNEL_POS_EXTENSION, (new PosSalesChannelEntity())->assign(['apiKey' => ConstantsForTesting::VALID_API_KEY]));
-        $this->salesChannelRepository->addSearch(new SalesChannelCollection([$salesChannel]));
+        $this->salesChannelRepository->addSearch(function (Criteria $criteria) use ($salesChannel): SalesChannelCollection {
+            $this->salesChannelCriteria = $criteria;
+
+            return new SalesChannelCollection([$salesChannel]);
+        });
 
         return $salesChannel;
+    }
+
+    private function assertDeactivatedPosSalesChannelsAreFound(): void
+    {
+        static::assertNotNull($this->salesChannelCriteria);
+        static::assertEquals(
+            [new EqualsFilter('typeId', SwagPayPal::SALES_CHANNEL_TYPE_POS)],
+            $this->salesChannelCriteria->getFilters()
+        );
     }
 }

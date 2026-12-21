@@ -61,7 +61,7 @@ class PUIFraudNetDataServiceTest extends TestCase
         );
     }
 
-    public function testSandboxFalse(): void
+    public function testCheckoutDataIsNotSandboxForLiveCredentials(): void
     {
         $registry = static::createStub(PaymentMethodDataRegistry::class);
         $registry->method('getPaymentMethod')->willReturn(static::createStub(PUIMethodData::class));

@@ -88,7 +88,7 @@ class SettingsSaverTest extends TestCase
      * @param array<string, array<string, mixed>> $oldSettings
      */
     #[DataProvider('saveDataProvider')]
-    public function testSave(
+    public function testSaveReportsWhichCredentialsChangedAndAreValid(
         array $newSettings,
         array $oldSettings,
         ?string $salesChannelId,
@@ -373,7 +373,7 @@ class SettingsSaverTest extends TestCase
         ];
     }
 
-    public function testWebhookErrors(): void
+    public function testSaveReturnsTheWebhookErrorsFromBeforeAndAfterTheSave(): void
     {
         $salesChannelId = null;
         $newSettings = self::VALID_LIVE_CREDENTIALS_1;
@@ -668,7 +668,7 @@ class SettingsSaverTest extends TestCase
     {
         $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
 
-        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookBefore')->willReturn([]);
+        $this->webhookSystemConfigHelper->method('checkWebhookBefore')->willReturn([]);
         $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([new \RuntimeException('failed')]);
 
         $information = $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);

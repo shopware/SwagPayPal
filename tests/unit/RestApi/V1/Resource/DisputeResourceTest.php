@@ -35,7 +35,7 @@ class DisputeResourceTest extends TestCase
         $this->client = new TestClient();
     }
 
-    public function testList(): void
+    public function testListReturnsAllDisputesOfTheResponse(): void
     {
         $disputes = $this->createResource(GetDisputesList::get())->list(TestDefaults::SALES_CHANNEL)->getItems();
         static::assertNotNull($disputes);
@@ -55,7 +55,7 @@ class DisputeResourceTest extends TestCase
         );
     }
 
-    public function testGet(): void
+    public function testGetReturnsTheRequestedDispute(): void
     {
         $dispute = $this->createResource(GetDispute::get())->get(GetDispute::ID, TestDefaults::SALES_CHANNEL);
 
