@@ -16,6 +16,8 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
@@ -71,7 +73,7 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\ServicesTrait;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -539,7 +541,6 @@ class ExpressCheckoutSubscriberTest extends TestCase
             $this->createSalesChannelContext(),
         );
 
-        // a test session can show the sandbox buttons without live credentials
         $this->getExpressCheckoutSubscriber(true, false, false, $excludedProductId, false)->addExcludedProductsToSearchResult($event);
 
         static::assertTrue($excludedProduct->hasExtension(ExcludedProductValidator::PRODUCT_EXCLUDED_FOR_PAYPAL));
@@ -596,6 +597,9 @@ class ExpressCheckoutSubscriberTest extends TestCase
         /** @var RouterInterface $router */
         $router = $this->getContainer()->get('router');
 
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+
         return new ExpressCheckoutSubscriber(
             new PayPalExpressCheckoutDataService(
                 $this->cartService,
@@ -614,7 +618,7 @@ class ExpressCheckoutSubscriberTest extends TestCase
                 $settings,
                 $this->createMock(SalesChannelRepository::class)
             ),
-            $this->createMock(EntityRepository::class),
+            $customerRepository,
             new TestModeScope(),
         );
     }

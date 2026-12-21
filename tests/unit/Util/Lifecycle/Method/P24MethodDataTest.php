@@ -26,11 +26,11 @@ class P24MethodDataTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->p24MethodData = new P24MethodData($this->createMock(ContainerInterface::class));
+        $this->p24MethodData = new P24MethodData(static::createStub(ContainerInterface::class));
     }
 
     #[DataProvider('availabilityProvider')]
-    public function testIsAvailable(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
+    public function testIsAvailableDependsOnCurrencyCountryAndAmountRange(string $currencyCode, string $countryCode, float $totalAmount, bool $expected): void
     {
         $availabilityContext = new AvailabilityContext();
         $availabilityContext->assign([

@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures;
 
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 
 /**
  * @internal

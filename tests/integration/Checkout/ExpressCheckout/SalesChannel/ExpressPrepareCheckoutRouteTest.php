@@ -36,10 +36,8 @@ use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapturedOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetCapturedOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -50,13 +48,8 @@ use Symfony\Component\HttpFoundation\Response;
 class ExpressPrepareCheckoutRouteTest extends TestCase
 {
     use CheckoutRouteTrait;
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
-
-    public const TEST_PAYMENT_ID_WITHOUT_STATE = 'testPaymentIdWithoutState';
-    public const TEST_PAYMENT_ID_WITH_COUNTRY_WITHOUT_STATES = 'testPaymentIdWithCountryWithoutStates';
-    public const TEST_PAYMENT_ID_WITH_STATE_NOT_FOUND = 'testPaymentIdWithStateNotFound';
 
     protected function setUp(): void
     {
@@ -70,7 +63,7 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         ], \array_values($ids)), Context::createDefaultContext());
     }
 
-    public function testPrepare(): void
+    public function testPrepareCreatesCustomerFromPayPalOrderAndStoresOrderIdInCart(): void
     {
         $salesChannelContext = $this->createSalesChannelContextWithCart();
 
@@ -129,7 +122,7 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
 
         $this->expectExceptionObject(CheckoutException::wrongOrderState(ConstantsV2::ORDER_APPROVED, ConstantsV2::ORDER_COMPLETED));
 
-        $this->createRoute()->prepareCheckout($salesChannelContext, $request);
+        $this->createRoute(paypalOrder: (new Order())->assign(GetCapturedOrderCapture::get()))->prepareCheckout($salesChannelContext, $request);
     }
 
     public function testPrepareRejectsAlreadyUsedPaypalOrder(): void
@@ -152,17 +145,17 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
 
     public function testPrepareWithoutStateFromPayPal(): void
     {
-        $this->assertNoState(self::TEST_PAYMENT_ID_WITHOUT_STATE);
+        $this->assertNoState(['admin_area_1' => null]);
     }
 
     public function testPrepareWithCountryWithoutStates(): void
     {
-        $this->assertNoState(self::TEST_PAYMENT_ID_WITH_COUNTRY_WITHOUT_STATES);
+        $this->assertNoState(['country_code' => 'NL']);
     }
 
     public function testPrepareWithStateNotFound(): void
     {
-        $this->assertNoState(self::TEST_PAYMENT_ID_WITH_STATE_NOT_FOUND);
+        $this->assertNoState(['admin_area_1' => 'XY']);
     }
 
     public function testPrepareLooksUpThePayPalOrderOfATestSessionInTestMode(): void
@@ -171,18 +164,17 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
 
         $testModeScope = new TestModeScope();
-        $payPalOrders = new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger());
         $orderResource = $this->createMock(OrderResource::class);
         $orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function (string $orderId, string $salesChannelId) use ($testModeScope, $payPalOrders): Order {
+            ->willReturnCallback(static function () use ($testModeScope): Order {
                 static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test session must be looked up in the sandbox');
 
-                return $payPalOrders->get($orderId, $salesChannelId);
+                return (new Order())->assign(GetOrderCapture::get());
             });
 
-        $response = $this->createRoute(orderResource: $orderResource, testModeScope: $testModeScope)->prepareCheckout($salesChannelContext, new Request([], [
+        $response = $this->createRoute(orderResourceMock: $orderResource, testModeScope: $testModeScope)->prepareCheckout($salesChannelContext, new Request([], [
             ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
         ]));
 
@@ -192,9 +184,18 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
 
     private function createRoute(
         ?CartService $cartService = null,
-        ?OrderResource $orderResource = null,
+        ?Order $paypalOrder = null,
+        ?OrderResource $orderResourceMock = null,
         ?TestModeScope $testModeScope = null,
     ): ExpressPrepareCheckoutRoute {
+        $paypalOrder ??= (new Order())->assign(GetOrderCapture::get());
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrder): Order {
+            static::assertSame($paypalOrder->getId(), $orderId);
+
+            return $paypalOrder;
+        });
+
         $settings = $this->createSystemConfigServiceMock([
             Settings::CLIENT_ID => 'testClientId',
             Settings::CLIENT_SECRET => 'testClientSecret',
@@ -218,7 +219,7 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
             ),
             $this->getContainer()->get(OrderTransactionService::class),
             $this->getContainer()->get(SalesChannelContextFactory::class),
-            $orderResource ?? new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResourceMock ?? $orderResource,
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
             new NullLogger(),
@@ -243,15 +244,21 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         return $customer;
     }
 
-    private function assertNoState(string $testPaypalOrderId): void
+    /**
+     * @param array<string, string|null> $shippingAddress
+     */
+    private function assertNoState(array $shippingAddress): void
     {
         $salesChannelContext = $this->createSalesChannelContextWithCart();
 
         $request = new Request([], [
-            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => $testPaypalOrderId,
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
         ]);
 
-        $response = $this->createRoute()->prepareCheckout($salesChannelContext, $request);
+        $paypalOrder = GetOrderCapture::get();
+        $paypalOrder['purchase_units'][0]['shipping']['address'] = \array_merge($paypalOrder['purchase_units'][0]['shipping']['address'], $shippingAddress);
+
+        $response = $this->createRoute(paypalOrder: (new Order())->assign($paypalOrder))->prepareCheckout($salesChannelContext, $request);
         $content = $response->getContent();
         static::assertNotFalse($content);
 

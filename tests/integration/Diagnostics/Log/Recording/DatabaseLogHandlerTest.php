@@ -20,7 +20,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Diagnostics\Log\Recording\DatabaseLogHandler;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 
 /**
  * @internal
@@ -154,7 +154,7 @@ class DatabaseLogHandlerTest extends TestCase
 
     public function testHandlesNothingWhenTheSettingCannotBeRead(): void
     {
-        $systemConfigService = $this->createMock(SystemConfigService::class);
+        $systemConfigService = static::createStub(SystemConfigService::class);
         $systemConfigService->method('get')->willThrowException(new \RuntimeException('Database is gone'));
         $handler = new DatabaseLogHandler(static::getContainer()->get(Connection::class), $systemConfigService, true);
 

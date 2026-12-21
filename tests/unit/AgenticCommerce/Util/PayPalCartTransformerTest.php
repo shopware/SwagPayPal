@@ -32,20 +32,24 @@ use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Content\Product\Cart\ProductNotFoundError;
 use Shopware\Core\Content\Product\Cart\PurchaseStepsError;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
+use Shopware\Core\System\Country\CountryCollection;
+use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\LanguageInfo;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Address;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCoupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\AppliedCouponCollection;
@@ -74,10 +78,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToPayPalCart(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
@@ -96,13 +100,7 @@ class PayPalCartTransformerTest extends TestCase
         $customer->setDefaultShippingAddress($address);
         $customer->setDefaultBillingAddress($address);
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
-        $context
-            ->method('getCustomer')
-            ->willReturn($customer);
+        $context = Generator::generateSalesChannelContext(currency: $currency, customer: $customer);
 
         $cart = new Cart('some-token');
 
@@ -122,19 +120,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToCartItems(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $noPriceId = Uuid::randomHex();
         $lineItem1 = new LineItem($noPriceId, 'product', $noPriceId, 10);
@@ -209,33 +204,30 @@ class PayPalCartTransformerTest extends TestCase
             Context::createCLIContext()
         );
 
-        $shippingRouteMock = $this->createMock(AbstractShippingMethodRoute::class);
+        $shippingRouteMock = static::createStub(AbstractShippingMethodRoute::class);
         $shippingRouteMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn(new ShippingMethodRouteResponse($result));
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
             $shippingRouteMock,
-            $this->createMock(ValidationIssues::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $delivery1 = clone $delivery2 = clone $delivery3 = new Delivery(
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
 
         $delivery1->setShippingMethod($shippingMethod1);
@@ -290,10 +282,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullCustomer(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         static::assertNull($transformer->convertCustomer(null));
@@ -302,10 +294,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerNoPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer(null));
@@ -319,10 +311,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerValidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer('+12 12345-67890'));
@@ -339,10 +331,10 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertCustomerInvalidPhoneNumber(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $converted = $transformer->convertCustomer(self::createCustomer('1234567890'));
@@ -353,22 +345,19 @@ class PayPalCartTransformerTest extends TestCase
         static::assertNull($converted->getPhone());
     }
 
-    public function testCreateTotals(): void
+    public function testCreateTotalsContainsTaxShippingSubtotalDiscountAndTotal(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $totals = $transformer->createTotals($this->createCart(), $context);
 
@@ -388,11 +377,14 @@ class PayPalCartTransformerTest extends TestCase
     {
         $this->expectException(AgentException::class);
 
+        /** @var StaticEntityRepository<CountryCollection> $countryRepository */
+        $countryRepository = new StaticEntityRepository([new CountryCollection()], new CountryDefinition());
+
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            $countryRepository,
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $address = new CustomerAddressEntity();
@@ -404,16 +396,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertNullAddress(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         static::assertNull($transformer->convertAddress(null, ShippingAddress::class, Context::createCLIContext()));
     }
 
-    public function testConvertAddress(): void
+    public function testConvertAddressMapsTheCustomerAddressToShippingAndBilling(): void
     {
         $entity = new PartialEntity();
         $entity->setUniqueIdentifier(Uuid::randomHex());
@@ -428,16 +420,14 @@ class PayPalCartTransformerTest extends TestCase
             Context::createCLIContext()
         );
 
-        $repository = $this->createMock(EntityRepository::class);
-        $repository
-            ->method('search')
-            ->willReturn($result);
+        /** @var StaticEntityRepository<CountryCollection> $repository */
+        $repository = new StaticEntityRepository([$result, $result], new CountryDefinition());
 
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
+            self::createEmptyProductRepository(),
             $repository,
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $countryState = new CountryStateEntity();
@@ -479,16 +469,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToValidationIssuesNoIssues(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         ['validationIssues' => $issues, 'status' => $status] = $transformer->convertToValidationIssues(
             new Cart(Uuid::randomHex()),
             new CartItemCollection(),
-            $this->createMock(SalesChannelContext::class)
+            Generator::generateSalesChannelContext()
         );
 
         static::assertCount(0, $issues);
@@ -497,7 +487,7 @@ class PayPalCartTransformerTest extends TestCase
 
     public function testConvertToValidationIssues(): void
     {
-        $validationIssueMock = $this->createMock(ValidationIssues::class);
+        $validationIssueMock = static::createStub(ValidationIssues::class);
         $validationIssueMock
             ->method('cartError')
             ->willReturnCallback(static function (Error $error) {
@@ -528,23 +518,21 @@ class PayPalCartTransformerTest extends TestCase
                 return $issue;
             });
 
+        /** @var StaticEntityRepository<ProductCollection> $productRepository */
+        $productRepository = new StaticEntityRepository([new ProductCollection()], new ProductDefinition());
+
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
+            $productRepository,
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
             $validationIssueMock,
         );
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn(new CurrencyEntity());
-        $context
-            ->method('getContext')
-            ->willReturn(Context::createCLIContext());
-        $context
-            ->method('getLanguageInfo')
-            ->willReturn(new LanguageInfo('Test', 'en-GB'));
+        $context = Generator::generateSalesChannelContext(
+            baseContext: Context::createCLIContext(),
+            currency: new CurrencyEntity(),
+            languageInfo: new LanguageInfo('Test', 'en-GB'),
+        );
 
         $outOfStockId = Uuid::randomHex();
         $priceChangedId = Uuid::randomHex();
@@ -625,19 +613,16 @@ class PayPalCartTransformerTest extends TestCase
     public function testConvertToAppliedCouponsNoCoupons(): void
     {
         $transformer = new PayPalCartTransformer(
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(AbstractShippingMethodRoute::class),
-            $this->createMock(ValidationIssues::class),
+            self::createEmptyProductRepository(),
+            self::createEmptyCountryRepository(),
+            static::createStub(AbstractShippingMethodRoute::class),
+            static::createStub(ValidationIssues::class),
         );
 
         $currency = new CurrencyEntity();
         $currency->setIsoCode('EUR');
 
-        $context = $this->createMock(SalesChannelContext::class);
-        $context
-            ->method('getCurrency')
-            ->willReturn($currency);
+        $context = Generator::generateSalesChannelContext(currency: $currency);
 
         $lineItem1 = new LineItem(Uuid::randomHex(), 'promotion');
         $lineItem1->setPrice(new CalculatedPrice(-10, -10, new CalculatedTaxCollection(), new TaxRuleCollection()));
@@ -680,14 +665,16 @@ class PayPalCartTransformerTest extends TestCase
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
         $delivery2 = new Delivery(
             new DeliveryPositionCollection(),
             new DeliveryDate(new \DateTime(), new \DateTime()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity()),
-            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Uuid::randomHex(),
         );
 
         $deliveries = new DeliveryCollection();
@@ -723,5 +710,27 @@ class PayPalCartTransformerTest extends TestCase
         }
 
         return $customer;
+    }
+
+    /**
+     * @return StaticEntityRepository<CountryCollection>
+     */
+    private static function createEmptyCountryRepository(): StaticEntityRepository
+    {
+        /** @var StaticEntityRepository<CountryCollection> $repository */
+        $repository = new StaticEntityRepository([], new CountryDefinition());
+
+        return $repository;
+    }
+
+    /**
+     * @return StaticEntityRepository<ProductCollection>
+     */
+    private static function createEmptyProductRepository(): StaticEntityRepository
+    {
+        /** @var StaticEntityRepository<ProductCollection> $repository */
+        $repository = new StaticEntityRepository([], new ProductDefinition());
+
+        return $repository;
     }
 }

@@ -98,7 +98,7 @@ class LogTest extends TestCase
         static::assertSame(\str_repeat('c', 300), $context[Log::CHANGED_KEYS]);
     }
 
-    public function testOrderTransaction(): void
+    public function testOrderTransactionContextHasItsIdOrderNumberSalesChannelAndPaymentMethod(): void
     {
         $order = new OrderEntity();
         $order->setId(Uuid::randomHex());
@@ -138,7 +138,7 @@ class LogTest extends TestCase
         static::assertSame([Log::CODE => LogCode::API_REQUEST_FAILED], Log::context(code: LogCode::API_REQUEST_FAILED, orderTransaction: $transaction));
     }
 
-    public function testPaypalOrder(): void
+    public function testPaypalOrderContextHasItsIdIntentAmountCurrencyAndInvoiceId(): void
     {
         $amount = new Amount();
         $amount->setValue('10.00');
@@ -171,7 +171,7 @@ class LogTest extends TestCase
         static::assertSame([Log::PAYPAL_ORDER_ID => 'ID', Log::INTENT => 'CAPTURE'], Log::context(paypalOrder: $order));
     }
 
-    public function testPayment(): void
+    public function testPaymentContextHasTheIdStatusAndAmountOfCapturesAndRefunds(): void
     {
         static::assertSame([
             Log::CAPTURE_ID => 'CAP-1',
@@ -326,7 +326,7 @@ class LogTest extends TestCase
         );
     }
 
-    public function testNeverThrows(): void
+    public function testContextDoesNotThrowWhenTheExceptionCannotProvideItsErrorCode(): void
     {
         $exception = new class('broken') extends ShopwareHttpException {
             public function getErrorCode(): string

@@ -68,7 +68,7 @@ trait FullCheckoutTrait
         return $productId;
     }
 
-    private function registerUser(?string $email = null): SalesChannelContext
+    private function registerUser(): SalesChannelContext
     {
         $contextService = $this->getContainer()->get(SalesChannelContextService::class);
         $context = $contextService->get(new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, Uuid::randomHex()));
@@ -77,7 +77,7 @@ trait FullCheckoutTrait
             'salutationId' => $this->getValidSalutationId(),
             'firstName' => 'Alice',
             'lastName' => 'Apple',
-            'email' => $email ?? (\bin2hex(\random_bytes(8)) . '@example.com'),
+            'email' => \bin2hex(\random_bytes(8)) . '@example.com',
             'password' => 'ilovefruits',
             'storefrontUrl' => 'default.headless0',
             'billingAddress' => [

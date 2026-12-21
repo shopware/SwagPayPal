@@ -44,8 +44,8 @@ use Swag\PayPal\Pos\Resource\ImageResource;
 use Swag\PayPal\Pos\Sync\ImageSyncer;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
@@ -75,7 +75,7 @@ class ImageSyncerTest extends TestCase
     private const INVALID_SOURCE_URL = 'https://media3.giphy.com/media/3oeSAF90T9N04MyefS/giphy.gif';
 
     #[DataProvider('dataProviderImageSync')]
-    public function testImageSync(string $mediaDomain): void
+    public function testImageSyncUploadsValidImagesAndSkipsInvalidAndUnsupportedOnes(string $mediaDomain): void
     {
         $context = Context::createDefaultContext();
         $imageResource = $this->createImageResource();
@@ -97,12 +97,12 @@ class ImageSyncerTest extends TestCase
         );
 
         $messageBus = new MessageBusMock();
-        $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
+        $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), static::createStub(EntityRepository::class));
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -163,11 +163,11 @@ class ImageSyncerTest extends TestCase
             new NullLogger()
         );
 
-        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher(new MessageBusMock(), static::createStub(Connection::class), new NativeClock());
         $runService = new RunServiceMock(
             new StaticEntityRepository([], new PosSalesChannelRunDefinition()),
             new StaticEntityRepository([]),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -185,20 +185,20 @@ class ImageSyncerTest extends TestCase
         $imageSyncManager->createMessages($salesChannel, $context, $runId);
     }
 
-    public function testCleanUp(): void
+    public function testCleanUpDeletesTheMediaOfTheSalesChannel(): void
     {
         $mediaRepo = $this->createMock(EntityRepository::class);
         $imageSyncer = new ImageSyncer(
             $mediaRepo,
-            $this->createMock(MediaConverter::class),
-            $this->createMock(ImageResource::class),
+            static::createStub(MediaConverter::class),
+            static::createStub(ImageResource::class),
             new NullLogger()
         );
         $context = Context::createDefaultContext();
         $salesChannelId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
 
-        $mediaRepo->expects($this->once())->method('searchIds')->willReturn(
+        $mediaRepo->method('searchIds')->willReturn(
             new IdSearchResult(
                 1,
                 [
@@ -321,7 +321,7 @@ class ImageSyncerTest extends TestCase
             ],
         ]);
 
-        $clientFactory = $this->createMock(PosClientFactory::class);
+        $clientFactory = static::createStub(PosClientFactory::class);
         $clientFactory->method('getPosClient')->willReturn($client);
 
         return new ImageResource($clientFactory);

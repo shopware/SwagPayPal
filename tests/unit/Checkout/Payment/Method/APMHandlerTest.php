@@ -28,17 +28,19 @@ use Swag\PayPal\Checkout\Exception\OrderFailedException;
 use Swag\PayPal\Checkout\Payment\Method\APMHandler;
 use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
+use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureOrderAPM;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -50,11 +52,19 @@ class APMHandlerTest extends TestCase
 {
     private const TRANSACTION_ID = '019aa5d0b8f47c3e9c1b2d6e4f8a0b1c';
 
+    private const RESOURCE_ID_UPDATE = [
+        'id' => self::TRANSACTION_ID,
+        'customFields' => [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_RESOURCE_ID => CaptureOrderAPM::CAPTURE_ID],
+    ];
+
     private OrderResource&MockObject $orderResource;
 
     private OrderTransactionStateHandler&MockObject $orderTransactionStateHandler;
 
-    private TransactionDataService&MockObject $transactionDataService;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private APMHandler $handler;
 
@@ -102,45 +112,37 @@ class APMHandlerTest extends TestCase
     public function testFinalizeSetsCompletedCaptureToPaid(): void
     {
         $context = Context::createDefaultContext();
-        $paypalOrder = $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED);
 
         $this->orderResource
-            ->expects($this->once())
             ->method('get')
-            ->with(GetOrderAPM::ID, TestDefaults::SALES_CHANNEL)
-            ->willReturn($paypalOrder);
+            ->willReturnMap([[GetOrderAPM::ID, TestDefaults::SALES_CHANNEL, $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED)]]);
         // PayPal captures the order on approval
         $this->orderResource->expects($this->never())->method('capture');
         $this->orderTransactionStateHandler
             ->expects($this->once())
             ->method('paid')
             ->with(self::TRANSACTION_ID, $context);
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setResourceId')
-            ->with($paypalOrder, self::TRANSACTION_ID, $context);
 
         $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), $context);
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
     }
 
     public function testFinalizeSetsPendingCaptureInProgress(): void
     {
         $context = Context::createDefaultContext();
-        $paypalOrder = $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_PENDING);
 
-        $this->orderResource->expects($this->once())->method('get')->willReturn($paypalOrder);
+        $this->orderResource->method('get')->willReturn($this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_PENDING));
         $this->orderResource->expects($this->never())->method('capture');
         $this->orderTransactionStateHandler
             ->expects($this->once())
             ->method('process')
             ->with(self::TRANSACTION_ID, $context);
         $this->orderTransactionStateHandler->expects($this->never())->method('paid');
-        $this->transactionDataService
-            ->expects($this->once())
-            ->method('setResourceId')
-            ->with($paypalOrder, self::TRANSACTION_ID, $context);
 
         $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), $context);
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
     }
 
     #[DataProvider('dataProviderUncapturedOrderStatus')]
@@ -150,11 +152,16 @@ class APMHandlerTest extends TestCase
         $orderData['status'] = $orderStatus;
 
         // the webhook or the transaction status sync sets the state, once PayPal captured the order
-        $this->orderResource->expects($this->once())->method('get')->willReturn((new Order())->assign($orderData));
+        $this->orderResource->method('get')->willReturnOnConsecutiveCalls(
+            (new Order())->assign($orderData),
+            $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED),
+        );
         $this->orderResource->expects($this->never())->method('capture');
         $this->orderTransactionStateHandler->expects($this->never())->method(static::anything());
 
         $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+
+        static::assertSame([], $this->orderTransactionRepository->updates);
     }
 
     public static function dataProviderUncapturedOrderStatus(): \Generator
@@ -166,13 +173,17 @@ class APMHandlerTest extends TestCase
     #[DataProvider('dataProviderFailedCaptureStatus')]
     public function testFinalizeFailsOnFailedCapture(string $captureStatus): void
     {
-        $this->orderResource->expects($this->once())->method('get')->willReturn($this->createCapturedOrder($captureStatus));
+        $this->orderResource->method('get')->willReturn($this->createCapturedOrder($captureStatus));
+        $this->orderResource->expects($this->never())->method('capture');
         $this->orderTransactionStateHandler->expects($this->never())->method(static::anything());
-        $this->transactionDataService->expects($this->never())->method('setResourceId');
 
         $this->expectException(OrderFailedException::class);
 
-        $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+        try {
+            $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+        } finally {
+            static::assertSame([], $this->orderTransactionRepository->updates);
+        }
     }
 
     public static function dataProviderFailedCaptureStatus(): \Generator
@@ -200,7 +211,7 @@ class APMHandlerTest extends TestCase
 
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
-        $this->transactionDataService = $this->createMock(TransactionDataService::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
 
         return new APMHandler(
             static::createStub(SettingsValidationServiceInterface::class),
@@ -212,10 +223,14 @@ class APMHandlerTest extends TestCase
                 new NullLogger(),
             ),
             static::createStub(OrderPatchService::class),
-            $this->transactionDataService,
+            new TransactionDataService(
+                $this->orderTransactionRepository,
+                static::createStub(CredentialsUtilInterface::class),
+                static::createStub(OrderTransactionService::class),
+            ),
             $this->orderResource,
             static::createStub(VaultTokenService::class),
-            new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]),
+            $this->orderTransactionRepository,
             new NullLogger(),
             $testModeScope,
             static::createStub(AbstractOrderBuilder::class),

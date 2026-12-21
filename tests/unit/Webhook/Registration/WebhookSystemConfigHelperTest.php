@@ -24,7 +24,7 @@ use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookValidationError;
@@ -408,7 +408,7 @@ class WebhookSystemConfigHelperTest extends TestCase
      * @param array<string, mixed> $config
      */
     #[DataProvider('providerNeedsCheck')]
-    public function testNeedsCheck(bool $expected, array $config): void
+    public function testNeedsCheckOnlyForConfigKeysThatAffectTheWebhook(bool $expected, array $config): void
     {
         static::assertSame($expected, $this->helper->needsCheck($config));
     }

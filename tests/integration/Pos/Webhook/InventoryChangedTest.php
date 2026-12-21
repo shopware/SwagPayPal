@@ -15,7 +15,6 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -42,10 +41,12 @@ use Swag\PayPal\Pos\Webhook\Handler\InventoryChangedHandler;
 use Swag\PayPal\Pos\Webhook\WebhookController;
 use Swag\PayPal\Pos\Webhook\WebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetInventoryLocationsFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
 use Swag\PayPal\Test\Integration\Pos\Webhook\_fixtures\InventoryChangeFixture;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -59,7 +60,7 @@ class InventoryChangedTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testInventoryChanged(): void
+    public function testInventoryWebhookAppliesTheStockChangeToProductsAndInventories(): void
     {
         $context = Context::createDefaultContext();
 
@@ -79,7 +80,7 @@ class InventoryChangedTest extends TestCase
 
         $localCalculator = new LocalWebhookCalculator();
         $inventoryContextFactory = new InventoryContextFactory(
-            new InventoryResource(new PosClientFactoryMock()),
+            new InventoryResource(PosClientFactoryMock::withResponses(GetInventoryLocationsFixture::get(), GetInventoryFixture::get())),
             new UuidConverter(),
             $inventoryRepository
         );
@@ -95,7 +96,7 @@ class InventoryChangedTest extends TestCase
             new RunServiceMock(
                 new StaticEntityRepository([], new PosSalesChannelRunDefinition()),
                 new StaticEntityRepository([], new PosSalesChannelRunLogDefinition()),
-                $this->createMock(Connection::class),
+                static::createStub(Connection::class),
                 new Logger('test'),
                 new NativeClock()
             ),
@@ -104,7 +105,7 @@ class InventoryChangedTest extends TestCase
             new InventorySyncer(
                 $inventoryContextFactory,
                 $localUpdater,
-                $this->createMock(RemoteUpdater::class),
+                static::createStub(RemoteUpdater::class),
                 $inventoryRepository
             ),
             $inventoryContextFactory,
@@ -169,13 +170,13 @@ class InventoryChangedTest extends TestCase
         $inventorySyncer = $this->createMock(InventorySyncer::class);
         $inventorySyncer->expects($this->never())->method('updateLocalChanges');
 
-        $productRepository = $this->createMock(EntityRepository::class);
-        $productRepository->expects($this->never())->method('search');
+        /** @var StaticEntityRepository<ProductCollection> $productRepository */
+        $productRepository = new StaticEntityRepository([], new ProductDefinition());
 
         $inventoryChangedHandler = new InventoryChangedHandler(
             $apiKeyDecoder,
-            $this->createMock(RunServiceMock::class),
-            $this->createMock(LocalWebhookCalculator::class),
+            static::createStub(RunServiceMock::class),
+            static::createStub(LocalWebhookCalculator::class),
             $localUpdater,
             $inventorySyncer,
             $inventoryContextFactory,

@@ -30,11 +30,11 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Test\Unit\Webhook\WebhookServiceTest;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Log\Log;
@@ -82,12 +82,12 @@ class WebhookControllerPaymentStatusTest extends TestCase
             $container->get(PaymentStatusUtilV2::class),
             $container->get(PaymentMethodDataRegistry::class),
             $container->get(PUIInstructionsFetchService::class),
-            $this->createMock(TransactionDataService::class),
-            $this->createMock(OrderResource::class),
+            static::createStub(TransactionDataService::class),
+            static::createStub(OrderResource::class),
             new TestModeScope(),
         );
 
-        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService = static::createStub(WebhookServiceInterface::class);
         $webhookService->method('executeWebhook')->willReturnCallback(
             static fn (Event $webhook, Context $context) => $handler->invoke($webhook, $context)
         );
@@ -102,17 +102,17 @@ class WebhookControllerPaymentStatusTest extends TestCase
         $this->subscriber = new PaymentStatusChangeSubscriber($logger, $orderTransactionRepository, $container->get(PaymentMethodDataRegistry::class));
         $this->getContainer()->get('event_dispatcher')->addSubscriber($this->subscriber);
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
-        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfig, '');
+        $urlBuilder = new WebhookUrlBuilder(static::createStub(RouterInterface::class), new RequestStack(), $systemConfig, '');
         // the signature validation is covered by WebhookControllerTest
         $this->controller = new WebhookController(
             $logger,
             $webhookService,
             $systemConfigRepo,
             $systemConfig,
-            $this->createMock(WebhookSignatureValidator::class),
+            static::createStub(WebhookSignatureValidator::class),
             new WebhookStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
             $urlBuilder,
-            $this->createMock(WebhookSystemConfigHelper::class),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 

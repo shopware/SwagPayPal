@@ -104,8 +104,7 @@ class CustomerVaultTokenRoute
             throw CustomerException::customerNotLoggedIn();
         }
 
-        // paying a placed order again (its ID in the query) follows that order. Otherwise the scope a caller already
-        // opened decides, else a test session.
+        // an order paid again (its ID in the query) decides, else a caller's scope, else the session
         $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
         $order = $this->customerOrderLoader->load($orderId, $context);
 

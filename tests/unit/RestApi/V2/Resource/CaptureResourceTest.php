@@ -7,17 +7,20 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V2\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
 use Swag\PayPal\RestApi\PartnerAttributionId;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\RefundCapture;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 
 /**
  * @internal
@@ -26,21 +29,26 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(CaptureResource::class)]
 class CaptureResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
+    private TestClient $client;
 
-    public function testGet(): void
+    protected function setUp(): void
+    {
+        $this->client = new TestClient();
+    }
+
+    public function testGetReturnsTheCaptureWhichIsNotFinal(): void
     {
         $captureId = GetCapture::ID;
-        $capture = $this->createResource()->get($captureId, TestDefaults::SALES_CHANNEL);
+        $capture = $this->createResource(GetCapture::get())->get($captureId, TestDefaults::SALES_CHANNEL);
 
         static::assertSame($captureId, $capture->getId());
         static::assertFalse($capture->isFinalCapture());
     }
 
-    public function testRefund(): void
+    public function testRefundReturnsTheTotalRefundedAmount(): void
     {
         $refund = new Refund();
-        $refund = $this->createResource()->refund(
+        $refund = $this->createResource(RefundCapture::get())->refund(
             'captureId',
             $refund,
             TestDefaults::SALES_CHANNEL,
@@ -51,8 +59,30 @@ class CaptureResourceTest extends TestCase
         static::assertSame(RefundCapture::TOTAL_REFUNDED_AMOUNT_VALUE, $refund->getSellerPayableBreakdown()->getTotalRefundedAmount()->getValue());
     }
 
-    private function createResource(): CaptureResource
+    public function testRefundAsksForAMinimalResponseByDefault(): void
     {
-        return new CaptureResource(self::paymentGateway(), new ApiContextFactoryMock());
+        $this->createResource(RefundCapture::get())->refund('captureId', new Refund(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC);
+
+        static::assertSame('', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    public function testRefundAsksForTheFullRefundOnRequest(): void
+    {
+        $this->createResource(RefundCapture::get())->refund('captureId', new Refund(), TestDefaults::SALES_CHANNEL, PartnerAttributionId::PAYPAL_CLASSIC, false);
+
+        static::assertSame('return=representation', $this->client->getLast()?->getRequest()->getHeaderLine('Prefer'));
+    }
+
+    /**
+     * @param array<mixed> $response
+     */
+    private function createResource(array $response): CaptureResource
+    {
+        $contextFactory = new ApiContextFactoryMock();
+        $this->client->addResponse(new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR)));
+        $gateways = new TestGateways($this->client, new RequestService());
+        $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        return new CaptureResource($gateways->paymentGateway(), $contextFactory);
     }
 }

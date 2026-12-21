@@ -40,7 +40,7 @@ class PriceFormatterTest extends TestCase
     }
 
     #[DataProvider('dataProviderFormatPriceTest')]
-    public function testFormatPrice(float $input, ?string $currencyCode, string $output): void
+    public function testFormatPriceRoundsToTheDecimalsOfTheCurrency(float $input, ?string $currencyCode, string $output): void
     {
         static::assertSame($this->priceFormatter->formatPrice($input, $currencyCode), $output);
     }
@@ -58,7 +58,7 @@ class PriceFormatterTest extends TestCase
     }
 
     #[DataProvider('dataProviderRoundPriceTest')]
-    public function testRoundPrice(float $input, ?string $currencyCode, float $output): void
+    public function testRoundPriceRoundsToTheDecimalsOfTheCurrency(float $input, ?string $currencyCode, float $output): void
     {
         static::assertSame($this->priceFormatter->roundPrice($input, $currencyCode), $output);
     }

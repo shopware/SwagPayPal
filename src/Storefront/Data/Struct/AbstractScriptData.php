@@ -43,8 +43,7 @@ class AbstractScriptData extends Struct
     protected string $clientTokenUrl;
 
     /**
-     * Where the scripts of a test session fetch the values that depend on the PayPal environment, as the HTTP cache
-     * shares pages between test sessions and other visitors
+     * Fetched by the scripts of a test session, as cacheable pages carry the configured environment's values
      */
     protected ?string $scriptConfigUrl = null;
 

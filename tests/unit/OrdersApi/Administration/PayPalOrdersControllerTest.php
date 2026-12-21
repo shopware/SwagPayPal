@@ -11,7 +11,6 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
@@ -36,22 +35,18 @@ use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\RestApi\V2\Resource\RefundResource;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\CaptureAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetAuthorization;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetOrderCapture;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\GetRefund;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V2\RefundCapture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureAuthorization;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetAuthorization;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetRefund;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\RefundCapture;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Util\PriceFormatter;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -62,9 +57,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(PayPalOrdersController::class)]
 class PayPalOrdersControllerTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use PayPalLogTrait;
-    use ServicesTrait;
 
     private const AMOUNT = 12.34;
     private const INVOICE_NUMBER = 'testInvoiceNumber';
@@ -72,7 +65,7 @@ class PayPalOrdersControllerTest extends TestCase
     private const NOTE_TO_PAYER = 'testNoteToPayer';
     private const TOO_LONG_NOTE_TO_PAYER = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata test';
 
-    public function testOrdersDetail(): void
+    public function testOrderDetailsReturnTheFetchedPayPalOrder(): void
     {
         $response = $this->createController()->orderDetails(
             'orderTransactionId',
@@ -108,7 +101,7 @@ class PayPalOrdersControllerTest extends TestCase
         );
     }
 
-    public function testAuthorizationsDetail(): void
+    public function testAuthorizationDetailsReturnTheFetchedAuthorization(): void
     {
         $response = $this->createController()->authorizationDetails(
             'orderTransactionId',
@@ -122,7 +115,7 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetAuthorization::ID, $authorizationDetailArray['id']);
     }
 
-    public function testCapturesDetail(): void
+    public function testCaptureDetailsReturnTheFetchedCapture(): void
     {
         $response = $this->createController()->captureDetails(
             'orderTransactionId',
@@ -136,7 +129,7 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetCapture::ID, $captureDetailArray['id']);
     }
 
-    public function testRefundsDetail(): void
+    public function testRefundDetailsReturnTheFetchedRefund(): void
     {
         $response = $this->createController()->refundDetails(
             'orderTransactionId',
@@ -150,19 +143,13 @@ class PayPalOrdersControllerTest extends TestCase
         static::assertSame(GetRefund::ID, $refundDetailArray['id']);
     }
 
-    public function testRefundCapture(): void
+    public function testRefundCaptureSendsAmountInvoiceIdAndNoteToPayer(): void
     {
-        $request = $this->createCaptureRefundRequest();
-        $content = $this->executeRefund($request)->getContent();
+        $sentRefund = $this->executeRefund($this->createCaptureRefundRequest());
 
-        static::assertNotFalse($content);
-        $refundDetailArray = \json_decode($content, true);
-        static::assertSame(
-            (string) self::AMOUNT,
-            $refundDetailArray['seller_payable_breakdown']['total_refunded_amount']['value']
-        );
-        static::assertSame(self::INVOICE_NUMBER, $refundDetailArray['invoice_id']);
-        static::assertSame(self::NOTE_TO_PAYER, $refundDetailArray['note_to_payer']);
+        static::assertSame((string) self::AMOUNT, $sentRefund->getAmount()?->getValue());
+        static::assertSame(self::INVOICE_NUMBER, $sentRefund->getInvoiceId());
+        static::assertSame(self::NOTE_TO_PAYER, $sentRefund->getNoteToPayer());
     }
 
     public function testRefundCaptureLogsRefund(): void
@@ -193,25 +180,16 @@ class PayPalOrdersControllerTest extends TestCase
 
     public function testRefundCaptureWithNoAmount(): void
     {
-        $request = $this->createCaptureRefundRequest(0);
-        $content = $this->executeRefund($request)->getContent();
+        $sentRefund = $this->executeRefund($this->createCaptureRefundRequest(0));
 
-        static::assertNotFalse($content);
-        $refundDetailArray = \json_decode($content, true);
-        static::assertSame(
-            RefundCapture::TOTAL_REFUNDED_AMOUNT_VALUE,
-            $refundDetailArray['seller_payable_breakdown']['total_refunded_amount']['value']
-        );
+        static::assertNull($sentRefund->getAmount());
     }
 
     public function testRefundCaptureWithNoInvoiceId(): void
     {
-        $request = $this->createCaptureRefundRequest(self::AMOUNT, '');
-        $content = $this->executeRefund($request)->getContent();
+        $sentRefund = $this->executeRefund($this->createCaptureRefundRequest(self::AMOUNT, ''));
 
-        static::assertNotFalse($content);
-        $refundDetailArray = \json_decode($content, true);
-        static::assertNull($refundDetailArray['invoice_id']);
+        static::assertNull($sentRefund->getInvoiceId());
     }
 
     public function testRefundCaptureWithTooLongInvoiceId(): void
@@ -220,17 +198,14 @@ class PayPalOrdersControllerTest extends TestCase
         $this->expectException(RequestParameterInvalidException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Parameter "invoiceNumber" is invalid.
 Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must not be longer than 127 characters', '/') . '\z/');
-        $this->executeRefund($request)->getContent();
+        $this->executeRefund($request);
     }
 
     public function testRefundCaptureWithNoNoteToPayer(): void
     {
-        $request = $this->createCaptureRefundRequest(self::AMOUNT, self::INVOICE_NUMBER, '');
-        $content = $this->executeRefund($request)->getContent();
+        $sentRefund = $this->executeRefund($this->createCaptureRefundRequest(self::AMOUNT, self::INVOICE_NUMBER, ''));
 
-        static::assertNotFalse($content);
-        $refundDetailArray = \json_decode($content, true);
-        static::assertNull($refundDetailArray['note_to_payer']);
+        static::assertNull($sentRefund->getNoteToPayer());
     }
 
     public function testRefundCaptureWithTooLongNoteToPayer(): void
@@ -239,14 +214,21 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $this->expectException(RequestParameterInvalidException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Parameter "noteToPayer" is invalid.
 Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must not be longer than 255 characters', '/') . '\z/');
-        $this->executeRefund($request)->getContent();
+        $this->executeRefund($request);
     }
 
-    public function testCaptureAuthorization(): void
+    public function testCaptureAuthorizationReturnsTheCaptureAndLogsIt(): void
     {
         $request = $this->createCaptureRefundRequest();
         $request->request->set(PayPalOrdersController::REQUEST_PARAMETER_IS_FINAL, 'false');
-        $response = $this->createController()->captureAuthorization(
+
+        $authorizationResource = $this->createMock(AuthorizationResource::class);
+        $authorizationResource->expects($this->once())
+            ->method('capture')
+            ->with('authorizationId', static::callback(static fn (Capture $capture): bool => !$capture->isFinalCapture()))
+            ->willReturn((new Capture())->assign(CaptureAuthorization::get()));
+
+        $response = $this->createController(authorizationResource: $authorizationResource)->captureAuthorization(
             'orderTransactionId',
             'authorizationId',
             Context::createDefaultContext(),
@@ -256,11 +238,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $content = $response->getContent();
         static::assertNotFalse($content);
         $captureDetailArray = \json_decode($content, true);
-        static::assertSame(
-            CaptureAuthorization::ID,
-            $captureDetailArray['id']
-        );
-        static::assertFalse($captureDetailArray['final_capture']);
+        static::assertSame(CaptureAuthorization::ID, $captureDetailArray['id']);
 
         $this->assertPayPalLogged(LogCode::ADMIN_AUTHORIZATION_CAPTURED, Level::Info, [
             Log::AUTHORIZATION_ID => 'authorizationId',
@@ -274,13 +252,13 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $capture = (new Capture())->assign(CaptureAuthorization::get());
         $capture->setStatus($status);
 
-        $authorizationResource = $this->createMock(AuthorizationResource::class);
+        $authorizationResource = static::createStub(AuthorizationResource::class);
         $authorizationResource->method('capture')->willReturn($capture);
 
         $paymentStatusUtil = $this->createMock(PaymentStatusUtilV2::class);
         $paymentStatusUtil->expects($isApplied ? $this->once() : $this->never())->method('applyCaptureState');
 
-        $response = $this->createControllerWithResources($paymentStatusUtil, authorizationResource: $authorizationResource)->captureAuthorization(
+        $response = $this->createController($paymentStatusUtil, authorizationResource: $authorizationResource)->captureAuthorization(
             'orderTransactionId',
             'authorizationId',
             Context::createDefaultContext(),
@@ -313,7 +291,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $refund = (new Refund())->assign(RefundCapture::get());
         $refund->setStatus($status);
 
-        $captureResource = $this->createMock(CaptureResource::class);
+        $captureResource = static::createStub(CaptureResource::class);
         $captureResource->method('refund')->willReturn($refund);
 
         $orderResource = $this->createMock(OrderResource::class);
@@ -322,7 +300,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         $paymentStatusUtil = $this->createMock(PaymentStatusUtilV2::class);
         $paymentStatusUtil->expects($isApplied ? $this->once() : $this->never())->method('applyRefundState');
 
-        $response = $this->createControllerWithResources($paymentStatusUtil, captureResource: $captureResource, orderResource: $orderResource)->refundCapture(
+        $response = $this->createController($paymentStatusUtil, captureResource: $captureResource, orderResource: $orderResource)->refundCapture(
             'orderTransactionId',
             'captureId',
             GetOrderCapture::ID,
@@ -350,9 +328,12 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         yield 'cancelled' => [ConstantsV2::ORDER_REFUND_CANCELLED, false];
     }
 
-    public function testVoidAuthorization(): void
+    public function testVoidAuthorizationRespondsWithNoContentAndLogsIt(): void
     {
-        $response = $this->createController()->voidAuthorization(
+        $authorizationResource = $this->createMock(AuthorizationResource::class);
+        $authorizationResource->expects($this->once())->method('void')->with('authorizationId', TestDefaults::SALES_CHANNEL);
+
+        $response = $this->createController(authorizationResource: $authorizationResource)->voidAuthorization(
             'orderTransactionId',
             'authorizationId',
             Context::createDefaultContext(),
@@ -360,13 +341,12 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         );
 
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-
         $this->assertPayPalLogged(LogCode::ADMIN_AUTHORIZATION_VOIDED, Level::Info, [Log::AUTHORIZATION_ID => 'authorizationId']);
     }
 
     public function testRefundCaptureLogsRefundEvenIfThePaymentStatusUpdateFails(): void
     {
-        $paymentStatusUtil = $this->createMock(PaymentStatusUtilV2::class);
+        $paymentStatusUtil = static::createStub(PaymentStatusUtilV2::class);
         $paymentStatusUtil->method('applyRefundState')->willThrowException(new \RuntimeException('state update failed'));
 
         $this->expectExceptionObject(new \RuntimeException('state update failed'));
@@ -464,42 +444,40 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         yield 'void' => ['voidAuthorization', ['AuthorizationResource::void']];
     }
 
-    private function createController(?PaymentStatusUtilV2 $paymentStatusUtil = null, ?OrderTransactionCollection $orderTransactions = null): PayPalOrdersController
-    {
-        $orderTransactionRepo = new StaticEntityRepository([$orderTransactions ?? $this->createOrderTransactions()], new OrderTransactionDefinition());
-
-        $paymentGateway = self::paymentGateway();
-
-        return new PayPalOrdersController(
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
-            new AuthorizationResource($paymentGateway, new ApiContextFactoryMock()),
-            new CaptureResource($paymentGateway, new ApiContextFactoryMock()),
-            new RefundResource($paymentGateway, new ApiContextFactoryMock()),
-            $orderTransactionRepo,
-            $paymentStatusUtil ?? $this->createMock(PaymentStatusUtilV2::class),
-            new CaptureRefundCreator(
-                new PriceFormatter()
-            ),
-            $this->createPayPalLogger(),
-            new TestModeScope(),
-        );
-    }
-
-    private function createControllerWithResources(
-        PaymentStatusUtilV2 $paymentStatusUtil,
+    private function createController(
+        ?PaymentStatusUtilV2 $paymentStatusUtil = null,
+        ?OrderTransactionCollection $orderTransactions = null,
         ?AuthorizationResource $authorizationResource = null,
         ?CaptureResource $captureResource = null,
         ?OrderResource $orderResource = null,
     ): PayPalOrdersController {
-        $paymentGateway = self::paymentGateway();
+        if ($orderResource === null) {
+            $orderResource = static::createStub(OrderResource::class);
+            $orderResource->method('get')->willReturn((new Order())->assign(GetOrderCapture::get()));
+        }
+
+        if ($authorizationResource === null) {
+            $authorizationResource = static::createStub(AuthorizationResource::class);
+            $authorizationResource->method('get')->willReturn((new Authorization())->assign(GetAuthorization::get()));
+            $authorizationResource->method('capture')->willReturn((new Capture())->assign(CaptureAuthorization::get()));
+        }
+
+        if ($captureResource === null) {
+            $captureResource = static::createStub(CaptureResource::class);
+            $captureResource->method('get')->willReturn((new Capture())->assign(GetCapture::get()));
+            $captureResource->method('refund')->willReturn((new Refund())->assign(RefundCapture::get()));
+        }
+
+        $refundResource = static::createStub(RefundResource::class);
+        $refundResource->method('get')->willReturn((new Refund())->assign(GetRefund::get()));
 
         return new PayPalOrdersController(
-            $orderResource ?? new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
-            $authorizationResource ?? new AuthorizationResource($paymentGateway, new ApiContextFactoryMock()),
-            $captureResource ?? new CaptureResource($paymentGateway, new ApiContextFactoryMock()),
-            new RefundResource($paymentGateway, new ApiContextFactoryMock()),
-            new StaticEntityRepository([$this->createOrderTransactions()], new OrderTransactionDefinition()),
-            $paymentStatusUtil,
+            $orderResource,
+            $authorizationResource,
+            $captureResource,
+            $refundResource,
+            new StaticEntityRepository([$orderTransactions ?? $this->createOrderTransactions()], new OrderTransactionDefinition()),
+            $paymentStatusUtil ?? static::createStub(PaymentStatusUtilV2::class),
             new CaptureRefundCreator(new PriceFormatter()),
             $this->createPayPalLogger(),
             new TestModeScope(),
@@ -535,14 +513,26 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         ]);
     }
 
-    private function executeRefund(Request $request): JsonResponse
+    private function executeRefund(Request $request): Refund
     {
-        return $this->createController()->refundCapture(
+        $sentRefund = null;
+        $captureResource = static::createStub(CaptureResource::class);
+        $captureResource->method('refund')->willReturnCallback(static function (string $captureId, Refund $refund) use (&$sentRefund): Refund {
+            $sentRefund = $refund;
+
+            return (new Refund())->assign(RefundCapture::get());
+        });
+
+        $this->createController(captureResource: $captureResource)->refundCapture(
             'orderTransactionId',
             'captureId',
             GetOrderCapture::ID,
             Context::createDefaultContext(),
             $request
         );
+
+        static::assertInstanceOf(Refund::class, $sentRefund);
+
+        return $sentRefund;
     }
 }

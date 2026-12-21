@@ -11,9 +11,6 @@ export type ScriptConfig =
         partnerAttributionId: string;
     };
 
-/**
- * The options of a PayPal script that depend on the PayPal environment
- */
 type ScriptConfigOptions = {
     scriptConfigUrl?: string | null;
     clientId: string | null;
@@ -23,13 +20,11 @@ type ScriptConfigOptions = {
 };
 
 /**
- * The HTTP cache shares pages between test sessions and other visitors, so cacheable pages carry the PayPal script
- * values of the configured environment. Test orders are paid in the sandbox, so in a test session the scripts load
- * the values from the `frontend.paypal.script_config` route, which is never cached.
+ * Cacheable pages carry the configured environment's values, so a test session fetches its own from an uncached route
  */
 export class TestSessionHelper {
     /**
-     * The name of the cookie core sets during a test session. It is only a hint, the route decides from the session.
+     * Set by core in a test session, only a hint: the route decides from the session
      */
     private static readonly MARKER_COOKIE = 'sw-test-session';
 
@@ -40,8 +35,7 @@ export class TestSessionHelper {
     }
 
     /**
-     * Applies the values of a test session to the options of a script, as cacheable pages carry those of the
-     * configured environment. Resolves to false if PayPal is not available in the test session.
+     * Resolves to false if PayPal isn't available in the test session
      */
     public static async applyScriptConfig(options: ScriptConfigOptions): Promise<boolean> {
         const config = await this.loadScriptConfig(options.scriptConfigUrl);

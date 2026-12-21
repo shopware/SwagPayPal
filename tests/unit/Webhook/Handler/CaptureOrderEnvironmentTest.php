@@ -25,7 +25,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
@@ -47,16 +47,16 @@ class CaptureOrderEnvironmentTest extends TestCase
         $testModeScope = new TestModeScope();
         $orderTransaction = $this->createOrderTransaction($testOrder);
 
-        $methodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
+        $methodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $methodDataRegistry->method('getEntityIdFromData')->willReturn('pui-payment-method-id');
 
         $handler = new CaptureCompleted(
             $this->createOrderTransactionRepository($orderTransaction),
-            $this->createMock(OrderTransactionStateHandler::class),
-            $this->createMock(PaymentStatusUtilV2::class),
+            static::createStub(OrderTransactionStateHandler::class),
+            static::createStub(PaymentStatusUtilV2::class),
             $methodDataRegistry,
-            $this->createMock(PUIInstructionsFetchService::class),
-            $this->createMock(TransactionDataService::class),
+            static::createStub(PUIInstructionsFetchService::class),
+            static::createStub(TransactionDataService::class),
             $this->createOrderResource($testModeScope, $testOrder),
             $testModeScope,
         );
@@ -77,7 +77,7 @@ class CaptureOrderEnvironmentTest extends TestCase
 
         $handler = new CaptureRefunded(
             $this->createOrderTransactionRepository($orderTransaction),
-            $this->createMock(OrderTransactionStateHandler::class),
+            static::createStub(OrderTransactionStateHandler::class),
             $paymentStatusUtil,
             $this->createOrderResource($testModeScope, $testOrder),
             $testModeScope,

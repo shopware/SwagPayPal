@@ -91,7 +91,6 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
-            // a test order is synced from the sandbox
             $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId()));
 
             // Set the resource ID for the transaction

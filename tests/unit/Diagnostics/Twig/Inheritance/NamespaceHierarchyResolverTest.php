@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Diagnostics\Twig\Inheritance;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
@@ -36,13 +37,13 @@ class NamespaceHierarchyResolverTest extends TestCase
 {
     private const BUNDLES = ['MyTheme' => 0, 'SwagPayPal' => 0, 'Storefront' => 0];
 
-    private BundleHierarchyBuilder&MockObject $bundleHierarchyBuilder;
+    private BundleHierarchyBuilder&Stub $bundleHierarchyBuilder;
 
     private ThemeInheritanceBuilderInterface&MockObject $themeInheritanceBuilder;
 
     protected function setUp(): void
     {
-        $this->bundleHierarchyBuilder = $this->createMock(BundleHierarchyBuilder::class);
+        $this->bundleHierarchyBuilder = static::createStub(BundleHierarchyBuilder::class);
         $this->bundleHierarchyBuilder->method('buildNamespaceHierarchy')->willReturn(self::BUNDLES);
 
         $this->themeInheritanceBuilder = $this->createMock(ThemeInheritanceBuilderInterface::class);

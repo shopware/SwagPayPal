@@ -32,7 +32,7 @@ class Migration1692001928VaultTokenTest extends TestCase
     /**
      * @throws Exception
      */
-    public function testMigration(): void
+    public function testMigrationCreatesTheVaultTokenTablesAndCanRunTwice(): void
     {
         $connection = $this->getContainer()->get(Connection::class);
         $connection->rollBack();
@@ -57,11 +57,11 @@ class Migration1692001928VaultTokenTest extends TestCase
         static::assertArrayHasKey('created_at', $vaultTokenColumns);
         static::assertArrayHasKey('updated_at', $vaultTokenColumns);
 
-        $vaultTokenIndexes = $this->getTableIndexes($manager, 'swag_paypal_vault_token');
+        $vaultTokenIndexes = $this->getTableIndexNames($manager, 'swag_paypal_vault_token');
         static::assertCount(3, $vaultTokenIndexes);
-        static::assertArrayHasKey('primary', $vaultTokenIndexes);
-        static::assertArrayHasKey('fk.swag_paypal_vault_token.customer_id', $vaultTokenIndexes);
-        static::assertArrayHasKey('fk.swag_paypal_vault_token.payment_method_id', $vaultTokenIndexes);
+        static::assertContains('primary', $vaultTokenIndexes);
+        static::assertContains('fk.swag_paypal_vault_token.customer_id', $vaultTokenIndexes);
+        static::assertContains('fk.swag_paypal_vault_token.payment_method_id', $vaultTokenIndexes);
 
         $mappingColumns = $this->getTableColumns($manager, 'swag_paypal_vault_token_mapping');
         static::assertCount(5, $mappingColumns);
@@ -71,11 +71,11 @@ class Migration1692001928VaultTokenTest extends TestCase
         static::assertArrayHasKey('created_at', $mappingColumns);
         static::assertArrayHasKey('updated_at', $mappingColumns);
 
-        $mappingIndexes = $this->getTableIndexes($manager, 'swag_paypal_vault_token_mapping');
+        $mappingIndexes = $this->getTableIndexNames($manager, 'swag_paypal_vault_token_mapping');
         static::assertCount(3, $mappingIndexes);
-        static::assertArrayHasKey('primary', $mappingIndexes);
-        static::assertArrayHasKey('fk.swag_paypal_vault_token_mapping.payment_method_id', $mappingIndexes);
-        static::assertArrayHasKey('uniq.swag_paypal_vault_token_mapping.token_id', $mappingIndexes);
+        static::assertContains('primary', $mappingIndexes);
+        static::assertContains('fk.swag_paypal_vault_token_mapping.payment_method_id', $mappingIndexes);
+        static::assertContains('uniq.swag_paypal_vault_token_mapping.token_id', $mappingIndexes);
 
         (new Migration1706111604AddCustomerIdToVault())->update($connection);
         $connection->beginTransaction();

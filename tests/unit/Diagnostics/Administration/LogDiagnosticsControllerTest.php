@@ -23,7 +23,7 @@ class LogDiagnosticsControllerTest extends TestCase
     public function testReportsWhetherTheLogIsEnabled(): void
     {
         foreach ([true, false] as $enabled) {
-            $handler = $this->createMock(DatabaseLogHandler::class);
+            $handler = static::createStub(DatabaseLogHandler::class);
             $handler->method('isEnabled')->willReturn($enabled);
 
             $response = (new LogDiagnosticsController($handler))->check();

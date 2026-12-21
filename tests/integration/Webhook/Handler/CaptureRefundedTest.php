@@ -7,17 +7,15 @@
 
 namespace Swag\PayPal\Test\Integration\Webhook\Handler;
 
-use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
+use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetCapturedOrderCapture;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureRefunded;
 use Swag\PayPal\Webhook\WebhookEventTypes;
@@ -28,10 +26,7 @@ use Swag\PayPal\Webhook\WebhookEventTypes;
 #[Package('checkout')]
 class CaptureRefundedTest extends AbstractWebhookHandlerTestCase
 {
-    use GatewayTestBehaviour;
-    use ServicesTrait;
-
-    public function testInvoke(): void
+    public function testInvokeMarksThePaidTransactionAsPartiallyRefunded(): void
     {
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_REFUND);
         $this->assertInvoke(OrderTransactionStates::STATE_PARTIALLY_REFUNDED, $webhook, OrderTransactionStates::STATE_PAID);
@@ -63,11 +58,14 @@ class CaptureRefundedTest extends AbstractWebhookHandlerTestCase
 
     protected function createWebhookHandler(): CaptureRefunded
     {
+        $orderResource = static::createStub(OrderResource::class);
+        $orderResource->method('get')->willReturn((new Order())->assign(GetCapturedOrderCapture::get()));
+
         return new CaptureRefunded(
             $this->orderTransactionRepository,
             new OrderTransactionStateHandler($this->stateMachineRegistry),
             $this->getContainer()->get(PaymentStatusUtilV2::class),
-            new OrderResource(self::orderGateway(), new ApiContextFactoryMock(), new NullLogger()),
+            $orderResource,
             new TestModeScope(),
         );
     }

@@ -20,7 +20,7 @@ use Swag\PayPal\AgenticCommerce\Routing\AgentSource;
 #[CoversClass(AgentSource::class)]
 class AgentSourceTest extends TestCase
 {
-    public function testConstruct(): void
+    public function testSourceExposesConstructorValuesAndScopeChecks(): void
     {
         $merchantId = 'test-merchant-id';
         $issuedAt = new \DateTimeImmutable();
