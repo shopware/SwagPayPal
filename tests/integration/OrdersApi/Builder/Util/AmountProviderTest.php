@@ -43,7 +43,7 @@ class AmountProviderTest extends TestCase
         $this->amountProvider = new AmountProvider($this->priceFormatter);
     }
 
-    public function testPositiveMismatch(): void
+    public function testPositiveMismatchIsReportedAsHandling(): void
     {
         $purchaseUnit = new PurchaseUnit();
         $purchaseUnit->setItems(new ItemCollection([
@@ -58,7 +58,7 @@ class AmountProviderTest extends TestCase
         static::assertSame('0.00', $breakdown->getDiscount()->getValue());
     }
 
-    public function testNegativeMismatch(): void
+    public function testNegativeMismatchIsReportedAsDiscount(): void
     {
         $purchaseUnit = new PurchaseUnit();
         $purchaseUnit->setItems(new ItemCollection([
@@ -73,7 +73,7 @@ class AmountProviderTest extends TestCase
         static::assertSame('0.04', $breakdown->getDiscount()->getValue());
     }
 
-    public function testNegativeItem(): void
+    public function testNegativeItemIsReportedAsDiscount(): void
     {
         $purchaseUnit = new PurchaseUnit();
         $purchaseUnit->setItems(new ItemCollection([

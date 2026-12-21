@@ -62,7 +62,7 @@ class DeletedUpdaterTest extends TestCase
         $this->logger = $this->createMock(LoggerInterface::class);
     }
 
-    public function testDeletedProduct(): void
+    public function testDeletedProductIsRemovedAtPos(): void
     {
         $updater = new DeletedUpdater(
             $this->productResource,

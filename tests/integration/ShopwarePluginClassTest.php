@@ -27,7 +27,7 @@ class ShopwarePluginClassTest extends TestCase
     }
 
     #[Depends('testHasComposerJson')]
-    public function testClassExists(): void
+    public function testPluginClassOfComposerJsonExistsAndExtendsThePluginBaseClass(): void
     {
         $composer = json_decode((string) file_get_contents(__DIR__ . '/../../composer.json'), true);
 
@@ -42,7 +42,7 @@ class ShopwarePluginClassTest extends TestCase
         static::assertContains(Plugin::class, $parents, '`' . $class . '` should extend ' . Plugin::class);
     }
 
-    #[Depends('testClassExists')]
+    #[Depends('testPluginClassOfComposerJsonExistsAndExtendsThePluginBaseClass')]
     public function testPluginIsLoaded(): void
     {
         $composer = json_decode((string) file_get_contents(__DIR__ . '/../../composer.json'), true);

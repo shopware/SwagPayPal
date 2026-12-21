@@ -10,9 +10,6 @@ namespace Swag\PayPal\Test\Integration\Util\Lifecycle;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
-use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodDefinition;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -39,7 +36,6 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTyp
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV1;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
@@ -49,25 +45,12 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\ExperienceContext;
 use Swag\PayPal\Checkout\Payment\Method\ACDCHandler;
 use Swag\PayPal\Checkout\Payment\Method\PUIHandler;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
-use Swag\PayPal\Pos\Resource\SubscriptionResource;
 use Swag\PayPal\Pos\Setting\Service\InformationDefaultService;
 use Swag\PayPal\Pos\Util\PosSalesChannelTrait;
-use Swag\PayPal\Pos\Webhook\WebhookRegistry as PosWebhookRegistry;
 use Swag\PayPal\Pos\Webhook\WebhookService as PosWebhookService;
-use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
-use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
-use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\WebhookUpdateFixture;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Swag\PayPal\Util\Lifecycle\Installer\MediaInstaller;
 use Swag\PayPal\Util\Lifecycle\Installer\PaymentMethodInstaller;
@@ -75,14 +58,10 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\State\AgenticCommerceService;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
 use Swag\PayPal\Util\Lifecycle\Update;
-use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
-use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
-use Swag\PayPal\Webhook\WebhookRegistry;
 use Swag\PayPal\Webhook\WebhookService;
+use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -90,10 +69,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('checkout')]
 class UpdateTest extends TestCase
 {
-    use GatewayTestBehaviour;
     use IntegrationTestBehaviour;
     use PosSalesChannelTrait;
-    use ServicesTrait;
 
     private const CLIENT_ID = 'testClientId';
     private const CLIENT_SECRET = 'testClientSecret';
@@ -171,7 +148,7 @@ class UpdateTest extends TestCase
         static::assertSame(self::OTHER_CLIENT_SECRET, $systemConfigService->get(Settings::CLIENT_SECRET_SANDBOX));
     }
 
-    public function testUpdateTo170(): void
+    public function testUpdateTo170RegistersTheDefaultWebhook(): void
     {
         $systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $systemConfigService->set(Settings::CLIENT_ID_SANDBOX, self::OTHER_CLIENT_ID);
@@ -179,12 +156,13 @@ class UpdateTest extends TestCase
         $systemConfigService->set(Settings::SANDBOX, true);
 
         $updateContext = $this->createUpdateContext('1.6.9', '1.7.0');
-        $update = $this->createUpdateService($systemConfigService, $this->createWebhookService($systemConfigService));
-        $update->update($updateContext);
-        static::assertSame(MockRequestHandler::TEST_WEBHOOK_ID, $systemConfigService->get(Settings::WEBHOOK_ID));
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->once())->method('registerWebhook')->with(null);
+
+        $this->createUpdateService($systemConfigService, $webhookService)->update($updateContext);
     }
 
-    public function testUpdateTo172(): void
+    public function testUpdateTo172RemovesThePayPalTransactionIdCustomField(): void
     {
         $updateContext = $this->createUpdateContext('1.7.1', '1.7.2');
 
@@ -406,7 +384,7 @@ class UpdateTest extends TestCase
         $updater->update($updateContext);
     }
 
-    public function testUpdateTo300(): void
+    public function testUpdateTo300ReRegistersTheWebhooksAndRegistersThePosWebhook(): void
     {
         $systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
         $systemConfigService->set(Settings::CLIENT_ID_SANDBOX, self::OTHER_CLIENT_ID);
@@ -415,11 +393,23 @@ class UpdateTest extends TestCase
         $systemConfigService->set(Settings::WEBHOOK_ID, 'anyIdWillDo');
 
         $updateContext = $this->createUpdateContext('2.2.2', '3.0.0');
-        $update = $this->createUpdateService(
-            $systemConfigService,
-            $this->createWebhookService($systemConfigService),
-            $this->createPosWebhookService($systemConfigService)
-        );
+        $deregistered = [];
+        $registered = [];
+        $webhookService = static::createStub(WebhookServiceInterface::class);
+        $webhookService->method('deregisterWebhook')->willReturnCallback(static function (?string $salesChannelId) use (&$deregistered): string {
+            $deregistered[] = $salesChannelId;
+
+            return WebhookService::WEBHOOK_DELETED;
+        });
+        $webhookService->method('registerWebhook')->willReturnCallback(static function (?string $salesChannelId) use (&$registered): string {
+            $registered[] = $salesChannelId;
+
+            return WebhookService::WEBHOOK_CREATED;
+        });
+        $posWebhookService = $this->createMock(PosWebhookService::class);
+        $posWebhookService->expects($this->once())->method('registerWebhook')->with(TestDefaults::SALES_CHANNEL);
+
+        $update = $this->createUpdateService($systemConfigService, $webhookService, $posWebhookService);
 
         $salesChannel = PosSalesChannelFactory::create();
         $this->salesChannelRepository->update([[
@@ -430,8 +420,8 @@ class UpdateTest extends TestCase
         $systemConfigService->set('core.basicInformation.email', 'some@one.com', $salesChannel->getId());
 
         $update->update($updateContext);
-        static::assertSame(MockRequestHandler::TEST_WEBHOOK_ID, $systemConfigService->get(Settings::WEBHOOK_ID));
-        static::assertTrue(WebhookUpdateFixture::$sent);
+        static::assertContains(null, $registered);
+        static::assertSame($deregistered, $registered);
     }
 
     public function testUpdateTo500ChangePaymentHandlerIdentifier(): void
@@ -486,7 +476,7 @@ class UpdateTest extends TestCase
         static::assertNotNull($acdcPaymentMethodId);
     }
 
-    public function testUpdateTo730(): void
+    public function testUpdateTo730EnablesAllInstallmentBannersWhenTheBannerWasEnabled(): void
     {
         $updateContext = $this->createUpdateContext('6.2.0', '7.3.0');
 
@@ -503,7 +493,7 @@ class UpdateTest extends TestCase
         static::assertTrue($systemConfigServiceMock->get(Settings::INSTALLMENT_BANNER_FOOTER_ENABLED));
     }
 
-    public function testUpdateTo900(): void
+    public function testUpdateTo900SetsTheTechnicalNamesOfThePaymentMethods(): void
     {
         $updateContext = $this->createUpdateContext('7.3.0', '9.0.0');
 
@@ -533,7 +523,7 @@ class UpdateTest extends TestCase
         }
     }
 
-    public function testUpdateTo902(): void
+    public function testUpdateTo902ReplacesTheBillingLandingPageWithGuest(): void
     {
         $updateContext = $this->createUpdateContext('9.0.1', '9.0.2');
         $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
@@ -546,7 +536,7 @@ class UpdateTest extends TestCase
         static::assertSame(ExperienceContext::LANDING_PAGE_TYPE_GUEST, $systemConfig->get(Settings::LANDING_PAGE, TestDefaults::SALES_CHANNEL, false));
     }
 
-    public function testUpdateTo1040(): void
+    public function testUpdateTo1040ReplacesThePaymentMethodIcons(): void
     {
         $paymentMethods = static::getContainer()->get(PaymentMethodDataRegistry::class)->getPaymentMethods();
 
@@ -657,7 +647,7 @@ class UpdateTest extends TestCase
 
     private function createUpdateService(
         SystemConfigService $systemConfigService,
-        ?WebhookService $webhookService = null,
+        ?WebhookServiceInterface $webhookService = null,
         ?PosWebhookService $posWebhookService = null,
     ): Update {
         $informationDefaultService = $this->getContainer()->get(InformationDefaultService::class);
@@ -695,41 +685,6 @@ class UpdateTest extends TestCase
             ),
             $paymentMethodDataRegistry,
             new AgenticCommerceService($this->salesChannelRepository, $salesChannelTypeRepository),
-        );
-    }
-
-    private function createWebhookService(SystemConfigService $systemConfigService): WebhookService
-    {
-        $webhookResource = new WebhookResource(self::webhookGateway(), new ApiContextFactoryMock());
-        $urlBuilder = new WebhookUrlBuilder($this->createMock(RouterInterface::class), new RequestStack(), $systemConfigService, '');
-        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
-        $orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
-
-        return new WebhookService(
-            $webhookResource,
-            new WebhookRegistry([new DummyWebhook($orderTransactionRepo)]),
-            $systemConfigService,
-            new WebhookRegistrationChecker($webhookResource, $systemConfigService, $urlBuilder),
-            $urlBuilder,
-            new CredentialsUtil($systemConfigService, new TestModeScope()),
-            new NullLogger(),
-        );
-    }
-
-    private function createPosWebhookService(SystemConfigService $systemConfigService): PosWebhookService
-    {
-        $webhookRegistry = new PosWebhookRegistry(new \ArrayObject([]));
-        $router = $this->getContainer()->get('router');
-
-        static::assertInstanceOf(RouterInterface::class, $router);
-
-        return new PosWebhookService(
-            new SubscriptionResource(new PosClientFactoryMock()),
-            $webhookRegistry,
-            $this->salesChannelRepository,
-            $systemConfigService,
-            new UuidConverter(),
-            $router
         );
     }
 

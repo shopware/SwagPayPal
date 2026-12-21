@@ -17,8 +17,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
- * Loads the order a customer pays again, e.g. on the edit order page, by an ID of the request:
- * that order, not the visitor's session, decides about the sandbox
+ * Loads the order a customer pays again, which decides about the sandbox instead of the session
  */
 #[Package('checkout')]
 class CustomerOrderLoader

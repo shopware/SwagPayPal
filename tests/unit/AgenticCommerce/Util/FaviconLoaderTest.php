@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Theme\AbstractResolvedConfigLoader;
 use Shopware\Storefront\Theme\ConfigLoader\AbstractAvailableThemeProvider;
 use Swag\PayPal\AgenticCommerce\Exception\HoneyWebhookException;
@@ -31,16 +31,15 @@ class FaviconLoaderTest extends TestCase
         $this->expectException(HoneyWebhookException::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote('Storefront sales channel not found', '/') . '\z/');
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([]);
 
         $faviconLoader = new FaviconLoader(
             $themeProviderMock,
-            $this->createMock(AbstractResolvedConfigLoader::class),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(AbstractResolvedConfigLoader::class),
+            static::createStub(SalesChannelContextService::class),
         );
 
         $faviconLoader->loadFaviconLink(Uuid::randomHex(), Context::createCLIContext());
@@ -52,17 +51,15 @@ class FaviconLoaderTest extends TestCase
         $salesChannelId = Uuid::randomHex();
         $context = Context::createCLIContext();
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = $this->createMock(SalesChannelContext::class);
+        $salesChannelMock = Generator::generateSalesChannelContext();
 
-        $contextServiceMock = $this->createMock(SalesChannelContextService::class);
+        $contextServiceMock = static::createStub(SalesChannelContextService::class);
         $contextServiceMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelMock);
 
@@ -90,17 +87,15 @@ class FaviconLoaderTest extends TestCase
         $salesChannelId = Uuid::randomHex();
         $context = Context::createCLIContext();
 
-        $themeProviderMock = $this->createMock(AbstractAvailableThemeProvider::class);
+        $themeProviderMock = static::createStub(AbstractAvailableThemeProvider::class);
         $themeProviderMock
-            ->expects($this->once())
             ->method('load')
             ->willReturn([$salesChannelId => $themeId]);
 
-        $salesChannelMock = $this->createMock(SalesChannelContext::class);
+        $salesChannelMock = Generator::generateSalesChannelContext();
 
-        $contextServiceMock = $this->createMock(SalesChannelContextService::class);
+        $contextServiceMock = static::createStub(SalesChannelContextService::class);
         $contextServiceMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelMock);
 

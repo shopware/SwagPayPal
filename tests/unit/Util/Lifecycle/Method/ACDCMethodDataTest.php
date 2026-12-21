@@ -9,6 +9,7 @@ namespace Swag\PayPal\Test\Unit\Util\Lifecycle\Method;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -26,19 +27,18 @@ class ACDCMethodDataTest extends TestCase
 {
     private ACDCMethodData $acdcMethodData;
 
-    private MockObject&ContainerInterface $container;
+    private Stub&ContainerInterface $container;
 
     private MockObject&SystemConfigService $systemConfigService;
 
     protected function setUp(): void
     {
-        $this->container = $this->createMock(ContainerInterface::class);
+        $this->container = static::createStub(ContainerInterface::class);
         $this->systemConfigService = $this->createMock(SystemConfigService::class);
 
         $this->container
             ->method('get')
-            ->with(SystemConfigService::class)
-            ->willReturn($this->systemConfigService);
+            ->willReturnMap([[SystemConfigService::class, $this->systemConfigService]]);
 
         $this->acdcMethodData = new ACDCMethodData($this->container);
     }

@@ -36,7 +36,7 @@ use Swag\PayPal\Diagnostics\Reachability\ReachabilityResult;
 use Swag\PayPal\Diagnostics\Util\HostResolver;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\Clock\MockClock;
@@ -68,7 +68,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
      * @param array<string, mixed> $settings
      */
     #[DataProvider('statusProvider')]
-    public function testStatus(array $settings, SalesChannelEntity $salesChannel, ExpressCallbackStatus $status): void
+    public function testStatusFollowsTheSalesChannelAndSettings(array $settings, SalesChannelEntity $salesChannel, ExpressCallbackStatus $status): void
     {
         $salesChannel->setId($this->salesChannelId);
 
@@ -168,7 +168,7 @@ class ExpressCallbackDiagnosticsTest extends TestCase
     {
         $salesChannel = self::createSalesChannel();
         $salesChannel->setId($this->salesChannelId);
-        $urlBuilder = $this->createMock(CallbackUrlBuilder::class);
+        $urlBuilder = static::createStub(CallbackUrlBuilder::class);
         $urlBuilder->method('getCallbackUrls')->willReturn(['https://shop.example/paypal/express/shipping-callback/a/b', 'https://other.example/paypal/express/shipping-callback/a/b']);
 
         $httpClient = new MockHttpClient([
@@ -192,9 +192,9 @@ class ExpressCallbackDiagnosticsTest extends TestCase
             new StaticSystemConfigService(),
             $this->createPaymentMethodUtil(),
             new ExpressCallbackStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
-            $this->createMock(ReachabilityProbe::class),
-            $this->createMock(CallbackUrlBuilder::class),
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(ReachabilityProbe::class),
+            static::createStub(CallbackUrlBuilder::class),
+            static::createStub(CredentialsUtilInterface::class),
         );
 
         $this->expectExceptionObject(SalesChannelException::salesChannelNotFound($this->salesChannelId));

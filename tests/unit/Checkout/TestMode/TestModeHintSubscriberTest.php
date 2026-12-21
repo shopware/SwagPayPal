@@ -21,8 +21,8 @@ use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\PaymentMethodUtil;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -118,7 +118,7 @@ class TestModeHintSubscriberTest extends TestCase
      */
     private function createSubscriber(array $settings, bool $payPalActive = true): TestModeHintSubscriber
     {
-        $paymentMethodUtil = $this->createMock(PaymentMethodUtil::class);
+        $paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $paymentMethodUtil->method('isPaymentMethodActive')->willReturn($payPalActive);
 
         // the subscriber and the validation share the scope, as in the service container

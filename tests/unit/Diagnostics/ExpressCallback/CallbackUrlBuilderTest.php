@@ -61,7 +61,7 @@ class CallbackUrlBuilderTest extends TestCase
         $routes->add(ShippingCallbackUrlGenerator::STOREFRONT_ROUTE, new Route('/paypal/express/shipping-callback/{salesChannelId}/{token}'));
         $routes->add(ShippingCallbackUrlGenerator::STORE_API_ROUTE, new Route('/store-api/paypal/express/shipping-callback/{salesChannelId}/{token}'));
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = static::createStub(RouterInterface::class);
         $router->method('getRouteCollection')->willReturn($routes);
 
         return $router;

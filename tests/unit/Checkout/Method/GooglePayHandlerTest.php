@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Checkout\Method;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -43,9 +43,9 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(GooglePayHandler::class)]
 class GooglePayHandlerTest extends TestCase
 {
-    private MockObject&OrderResource $orderResource;
+    private Stub&OrderResource $orderResource;
 
-    private MockObject&GooglePayValidator $cardValidator;
+    private Stub&GooglePayValidator $cardValidator;
 
     private GooglePayHandler $googlePayHandler;
 
@@ -56,25 +56,25 @@ class GooglePayHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderResource = $this->createMock(OrderResource::class);
-        $this->cardValidator = $this->createMock(GooglePayValidator::class);
+        $this->orderResource = static::createStub(OrderResource::class);
+        $this->cardValidator = static::createStub(GooglePayValidator::class);
 
         /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
         $orderTransactionRepo = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->orderTransactionRepo = $orderTransactionRepo;
 
         $this->googlePayHandler = new GooglePayHandler(
-            $this->createMock(SettingsValidationServiceInterface::class),
-            $this->createMock(StateMachineRegistry::class),
-            $this->createMock(OrderExecuteService::class),
-            $this->createMock(OrderPatchService::class),
-            $this->createMock(TransactionDataService::class),
+            static::createStub(SettingsValidationServiceInterface::class),
+            static::createStub(StateMachineRegistry::class),
+            static::createStub(OrderExecuteService::class),
+            static::createStub(OrderPatchService::class),
+            static::createStub(TransactionDataService::class),
             $this->orderResource,
-            $this->createMock(VaultTokenService::class),
+            static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             new NullLogger(),
             new TestModeScope(),
-            $this->createMock(AbstractOrderBuilder::class),
+            static::createStub(AbstractOrderBuilder::class),
             $this->cardValidator,
         );
     }

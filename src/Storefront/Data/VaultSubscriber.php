@@ -43,7 +43,6 @@ class VaultSubscriber implements EventSubscriberInterface
 
     public function addVaultData(PageLoadedEvent $event): void
     {
-        // the saved payment methods are live ones: an existing order decides itself, other pages a test session
         if ($event instanceof AccountEditOrderPageLoadedEvent) {
             $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addVaultDataToPage($event));
 

@@ -12,8 +12,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollection;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupDefinition;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
@@ -25,7 +26,10 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\Salutation\SalutationCollection;
+use Shopware\Core\System\Salutation\SalutationDefinition;
+use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\Coupon;
 use Shopware\PayPalSDK\Struct\AgenticCommerce\V1\PayPalCart;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
@@ -60,7 +64,7 @@ class ShopwareCartTransformerTest extends TestCase
         $country2->setId($overallRandomId);
         $country2->setStates(new CountryStateCollection([$state2]));
 
-        $salesChannelRepository = $this->createMock(SalesChannelRepository::class);
+        $salesChannelRepository = static::createStub(SalesChannelRepository::class);
         $salesChannelRepository
             ->method('search')
             ->willReturnOnConsecutiveCalls(
@@ -68,20 +72,21 @@ class ShopwareCartTransformerTest extends TestCase
                 new EntitySearchResult(CountryDefinition::ENTITY_NAME, 1, new CountryCollection([$country2]), null, new Criteria(), Context::createDefaultContext())
             );
 
-        $repository = $this->createMock(EntityRepository::class);
-        $repository
-            ->method('searchIds')
-            ->willReturn($idResult);
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([$idResult, $idResult], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([$idResult], new CustomerGroupDefinition());
 
         $transformer = new ShopwareCartTransformer(
             $salesChannelRepository,
-            $repository,
-            $repository,
-            $this->createMock(ProductLineItemFactory::class),
-            $this->createMock(PromotionLineItemFactory::class),
+            $salutationRepository,
+            $customerGroupRepository,
+            static::createStub(ProductLineItemFactory::class),
+            static::createStub(PromotionLineItemFactory::class),
         );
 
-        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, $this->createMock(SalesChannelContext::class));
+        $customerData = $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), $overallRandomId, Generator::generateSalesChannelContext());
 
         static::assertSame('John', $customerData['firstName']);
         static::assertSame('Smith', $customerData['lastName']);
@@ -122,27 +127,36 @@ class ShopwareCartTransformerTest extends TestCase
         $this->expectException($exception::class);
         $this->expectExceptionMessageMatches('/\A' . \preg_quote($exception->getMessage(), '/') . '\z/');
 
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([[]], new CustomerGroupDefinition());
+
         $transformer = new ShopwareCartTransformer(
-            $this->createMock(SalesChannelRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(ProductLineItemFactory::class),
-            $this->createMock(PromotionLineItemFactory::class),
+            static::createStub(SalesChannelRepository::class),
+            $salutationRepository,
+            $customerGroupRepository,
+            static::createStub(ProductLineItemFactory::class),
+            static::createStub(PromotionLineItemFactory::class),
         );
 
-        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), $this->createMock(SalesChannelContext::class));
+        $transformer->extractCustomerData((new PayPalCart())->assign(self::requestCustomerData()), Uuid::randomHex(), Generator::generateSalesChannelContext());
     }
 
     public function testGetLineItems(): void
     {
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext = Generator::generateSalesChannelContext();
 
         $itemId = Uuid::randomHex();
-        $productFactory = $this->createMock(ProductLineItemFactory::class);
+        $productFactory = static::createStub(ProductLineItemFactory::class);
         $productFactory
             ->method('create')
-            ->with(['id' => $itemId, 'quantity' => 2])
-            ->willReturn(new LineItem($itemId, LineItem::PRODUCT_LINE_ITEM_TYPE, $itemId, 2));
+            ->willReturnCallback(static function (array $data) use ($itemId): LineItem {
+                static::assertSame(['id' => $itemId, 'quantity' => 2], $data);
+
+                return new LineItem($itemId, LineItem::PRODUCT_LINE_ITEM_TYPE, $itemId, 2);
+            });
 
         $promotionId = Uuid::randomHex();
         $promotionFactory = $this->createMock(PromotionLineItemFactory::class);
@@ -152,10 +166,16 @@ class ShopwareCartTransformerTest extends TestCase
             ->with(['referencedId' => 'some-code'], $salesChannelContext)
             ->willReturn(new LineItem($promotionId, LineItem::PROMOTION_LINE_ITEM_TYPE, 'some-code'));
 
+        /** @var StaticEntityRepository<SalutationCollection> $salutationRepository */
+        $salutationRepository = new StaticEntityRepository([], new SalutationDefinition());
+
+        /** @var StaticEntityRepository<CustomerGroupCollection> $customerGroupRepository */
+        $customerGroupRepository = new StaticEntityRepository([], new CustomerGroupDefinition());
+
         $transformer = new ShopwareCartTransformer(
-            $this->createMock(SalesChannelRepository::class),
-            $this->createMock(EntityRepository::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(SalesChannelRepository::class),
+            $salutationRepository,
+            $customerGroupRepository,
             $productFactory,
             $promotionFactory,
         );
