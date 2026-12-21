@@ -73,10 +73,6 @@ export default class PayPalPluginError extends Error {
         return this.SDK_BLOCKED_PATTERN.test(this.stringifyError(error));
     }
 
-    /**
-     * The PayPal SDK could not be reached or did not become ready in time,
-     * most likely because a content blocker blocks some of its requests.
-     */
     public static sdkBlocked(error: unknown = undefined): PayPalPluginError {
         return this.setupFlow(this.CODE_SDK_BLOCKED, error);
     }

@@ -90,8 +90,15 @@ export default abstract class SwagPaypalCheckout<FS extends PayPalCoreJS.Funding
         await super.beforeSetup();
     }
 
+    /**
+     * An additional button leaves the confirm button to the main plugin, which hides it once it is set up
+     * or releases it if the SDK is blocked, see {@link handleSdkBlocked}.
+     */
     protected afterSetup(): void {
-        ElementHelper.hide(this.confirmOrderButton);
+        if (this.options.pageType === 'checkout') {
+            ElementHelper.hide(this.confirmOrderButton);
+        }
+
         ElementHelper.enable(this.el!);
     }
 

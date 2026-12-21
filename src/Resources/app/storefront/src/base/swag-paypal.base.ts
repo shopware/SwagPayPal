@@ -180,7 +180,7 @@ export default abstract class SwagPaypalBase extends Plugin {
             return;
         }
 
-        if (!this.isRepeatedSetupError(error)) {
+        if (!this.isRepeatedSetupError(error, recovered)) {
             await RequestHelper.fetch(this.options.handleErrorUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -201,14 +201,15 @@ export default abstract class SwagPaypalBase extends Plugin {
     }
 
     /**
-     * The page type is part of the key, as the server handles errors of the checkout differently.
+     * The page type and {@link recovered} are part of the key, as the server handles errors of the checkout
+     * differently and only adds the error message for an error the plugin did not work around.
      */
-    private isRepeatedSetupError(error: PayPalPluginError): boolean {
+    private isRepeatedSetupError(error: PayPalPluginError, recovered: boolean): boolean {
         if (!error.isFatal) {
             return false;
         }
 
-        const key = `${this.options.pageType ?? ''}:${error.message}`;
+        const key = `${this.options.pageType ?? ''}:${String(recovered)}:${error.message}`;
         const repeated = SwagPaypalBase.reportedSetupErrors.has(key);
         SwagPaypalBase.reportedSetupErrors.add(key);
 
