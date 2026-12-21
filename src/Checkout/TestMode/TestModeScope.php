@@ -21,7 +21,7 @@ class TestModeScope implements ResetInterface
     /**
      * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
      */
-    private const ORDER_PROPERTY = 'isTest';
+    private const IS_TEST_PROPERTY = 'isTest';
 
     /**
      * @var list<bool>
@@ -30,7 +30,7 @@ class TestModeScope implements ResetInterface
 
     public static function isTestOrder(OrderEntity $order): bool
     {
-        return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
+        return $order->has(self::IS_TEST_PROPERTY) && $order->get(self::IS_TEST_PROPERTY) === true;
     }
 
     /**
