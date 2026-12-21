@@ -64,9 +64,9 @@ use Symfony\Component\Validator\ConstraintViolationList;
 class ValidationIssuesTest extends TestCase
 {
     #[DataProvider('dataProviderOutOfStock')]
-    public function testInsufficientInventory(int $stock, bool $isRestock): void
+    public function testOutOfStockIssueOffersRemovalAndWaitingForRestock(int $stock, bool $isRestock): void
     {
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);
@@ -143,7 +143,7 @@ class ValidationIssuesTest extends TestCase
      * @param numeric-string $initPrice
      */
     #[DataProvider('dataProviderChangedPrice')]
-    public function testChangedPrice(string $initPrice, bool $exception): void
+    public function testChangedPriceIssueOffersAcceptingOrRemovingAndRequiresAnIncrease(string $initPrice, bool $exception): void
     {
         if ($exception) {
             // TODO: create real exception
@@ -151,7 +151,7 @@ class ValidationIssuesTest extends TestCase
             $this->expectExceptionMessageMatches('/\A' . \preg_quote('Init price need to be lower then actual price', '/') . '\z/');
         }
 
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);
@@ -215,9 +215,9 @@ class ValidationIssuesTest extends TestCase
     }
 
     #[DataProvider('dataProviderCartError')]
-    public function testCartError(Error $error, string $code): void
+    public function testCartErrorIsMappedToTheMatchingIssueCode(Error $error, string $code): void
     {
-        $translator = $this->createMock(AbstractTranslator::class);
+        $translator = static::createStub(AbstractTranslator::class);
         $translator
             ->method('trans')
             ->willReturnArgument(0);
@@ -237,8 +237,8 @@ class ValidationIssuesTest extends TestCase
     {
         $code = ValidationIssue::CODE__BUSINESS_RULE_ERROR;
 
-        yield AddressValidationError::class => [new AddressValidationError(true, new ConstraintViolationList()), ValidationIssue::CODE__SHIPPING_ERROR];
-        yield BillingAddressBlockedError::class => [new BillingAddressBlockedError('foo'), ValidationIssue::CODE__SHIPPING_ERROR];
+        yield AddressValidationError::class => [new AddressValidationError(true, new ConstraintViolationList(), Uuid::randomHex()), ValidationIssue::CODE__SHIPPING_ERROR];
+        yield BillingAddressBlockedError::class => [new BillingAddressBlockedError('foo', Uuid::randomHex()), ValidationIssue::CODE__SHIPPING_ERROR];
         yield BillingAddressCountryRegionMissingError::class => [new BillingAddressCountryRegionMissingError(self::createCustomerAddress()), $code];
         yield BillingAddressSalutationMissingError::class => [new BillingAddressSalutationMissingError(self::createCustomerAddress()), $code];
         yield ShippingAddressBlockedError::class => [new ShippingAddressBlockedError('foo'), ValidationIssue::CODE__SHIPPING_ERROR];

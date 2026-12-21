@@ -15,7 +15,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -33,13 +32,13 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookSignatureFixture;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookControllerSubclass;
 use Swag\PayPal\Test\Unit\Mock\Webhook\WebhookServiceMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
@@ -100,7 +99,7 @@ class WebhookControllerTest extends TestCase
         $this->controller = $this->createController(WebhookSignatureFixture::createCertificateRetriever());
     }
 
-    public function testStatusWebhook(): void
+    public function testStatusWebhookReturnsValidWithoutUrlSourcesByDefault(): void
     {
         $jsonResponse = $this->controller->statusWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -145,7 +144,7 @@ class WebhookControllerTest extends TestCase
 
     public function testStatusWebhookTakesTheStatusFromTheService(): void
     {
-        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService = static::createStub(WebhookServiceInterface::class);
         $webhookService->method('getStatus')->willReturn('managed');
 
         $result = \json_decode((string) $this->createControllerWithAppUrl('', $webhookService)->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent(), true);
@@ -160,7 +159,7 @@ class WebhookControllerTest extends TestCase
         static::assertStringNotContainsString('sw-token', (string) $controller->statusWebhook(TestDefaults::SALES_CHANNEL)->getContent());
     }
 
-    public function testRegisterWebhook(): void
+    public function testRegisterWebhookReturnsTheCreatedResult(): void
     {
         $jsonResponse = $this->controller->registerWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -171,7 +170,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(['result' => WebhookService::WEBHOOK_CREATED], $result);
     }
 
-    public function testDeregisterWebhook(): void
+    public function testDeregisterWebhookDoesNothingWithoutARegisteredWebhookId(): void
     {
         $jsonResponse = $this->controller->deregisterWebhook(TestDefaults::SALES_CHANNEL);
         $content = $jsonResponse->getContent();
@@ -183,7 +182,7 @@ class WebhookControllerTest extends TestCase
         static::assertSame(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED], $result);
     }
 
-    public function testExecuteWebhook(): void
+    public function testExecuteWebhookRespondsOkAndLogsTheProcessedEventWithoutItsPayload(): void
     {
         $context = Context::createDefaultContext();
         $request = $this->createRequestWithWebhookData();
@@ -209,11 +208,11 @@ class WebhookControllerTest extends TestCase
         $controller = new WebhookControllerSubclass(
             $this->createPayPalLogger(),
             new WebhookServiceMock($systemConfig),
-            $this->createMock(EntityRepository::class),
+            new StaticEntityRepository([], new SystemConfigDefinition()),
             $this->systemConfigService,
-            $this->createMock(WebhookSignatureValidator::class),
+            static::createStub(WebhookSignatureValidator::class),
             $this->webhookStorage,
-            new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $systemConfig, ''),
+            new WebhookUrlBuilder(static::createStub(Router::class), new RequestStack(), $systemConfig, ''),
         );
 
         try {
@@ -545,7 +544,7 @@ class WebhookControllerTest extends TestCase
         return new WebhookController(
             $this->createPayPalLogger(),
             $webhookService ?? new WebhookServiceMock($config),
-            $this->createMock(EntityRepository::class),
+            new StaticEntityRepository([], new SystemConfigDefinition()),
             $config,
             $this->createMock(WebhookSignatureValidator::class),
             $this->webhookStorage,

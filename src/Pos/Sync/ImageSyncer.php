@@ -161,7 +161,8 @@ class ImageSyncer
                     }
 
                     return \str_contains($urlPath, $media->getUrl())
-                        || \str_contains($media->getUrl(), $urlPath);
+                        || \str_contains($media->getUrl(), $urlPath)
+                        || \str_contains(\rawurldecode($media->getUrl()), $urlPath);
                 }
             )->first();
         } else {

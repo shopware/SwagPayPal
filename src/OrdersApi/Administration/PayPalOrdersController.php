@@ -449,8 +449,6 @@ class PayPalOrdersController extends AbstractController
     }
 
     /**
-     * Runs the PayPal calls for an order transaction in the environment of its order: a test order uses the sandbox
-     *
      * @template T
      *
      * @param \Closure(string): T $callback receives the sales channel ID of the order

@@ -56,15 +56,17 @@ class ItemListProviderTest extends TestCase
         static::assertCount(1, $itemList);
     }
 
-    public function testDigitalProduct(): void
+    public function testDigitalProductHasTheDigitalGoodsCategory(): void
     {
         $order = $this->createOrder('Test Product Name', 10);
 
         $lineItem = $order->getLineItems()?->first();
         if ($lineItem) {
-            /** @deprecated tag:v11.0.0 - state will be removed without replacement */
-            /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
-            $lineItem->setStates([State::IS_DOWNLOAD]);
+            if (!Feature::isActive('v6.8.0.0')) {
+                /** @deprecated tag:v11.0.0 - state will be removed without replacement */
+                /** @phpstan-ignore classConstant.deprecatedClass, method.deprecated */
+                $lineItem->setStates([State::IS_DOWNLOAD]);
+            }
 
             if (\defined(ProductDefinition::class . '::TYPE_DIGITAL') && method_exists($lineItem, 'setPayloadValue')) {
                 $lineItem->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
@@ -91,8 +93,50 @@ class ItemListProviderTest extends TestCase
         static::assertSame(Item::CATEGORY_DIGITAL_GOODS, $itemList->first()?->getCategory());
     }
 
+    public function testDigitalProductOfAnOrderIsRecognisedByItsProductTypeWithTheNextMajor(): void
+    {
+        $order = $this->createOrder('Test Product Name', 10);
+        $lineItem = $order->getLineItems()?->first();
+        static::assertNotNull($lineItem);
+        if (!\defined(ProductDefinition::class . '::TYPE_DIGITAL') || !method_exists($lineItem, 'setPayloadValue')) {
+            static::markTestSkipped('The product type does not exist in this Shopware version');
+        }
+        $lineItem->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemList($this->createCurrency(), $order));
+
+        static::assertSame(Item::CATEGORY_DIGITAL_GOODS, $itemList->first()?->getCategory());
+    }
+
+    public function testPhysicalProductOfAnOrderIsRecognisedWithTheNextMajor(): void
+    {
+        $order = $this->createOrder('Test Product Name', 10);
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemList($this->createCurrency(), $order));
+
+        static::assertSame(Item::CATEGORY_PHYSICAL_GOODS, $itemList->first()?->getCategory());
+    }
+
+    public function testDigitalProductOfACartIsRecognisedByItsProductTypeWithTheNextMajor(): void
+    {
+        if (!\defined(ProductDefinition::class . '::TYPE_DIGITAL')) {
+            static::markTestSkipped('The product type does not exist in this Shopware version');
+        }
+        $digital = $this->createCartLineItem('digital', 10.00);
+        $digital->setPayloadValue('productType', ProductDefinition::TYPE_DIGITAL);
+        $cart = new Cart(Uuid::randomHex());
+        $cart->setLineItems(new LineItemCollection([$digital, $this->createCartLineItem('physical', 10.00)]));
+
+        $itemList = Feature::fake(['v6.8.0.0'], fn () => $this->createItemListProvider()->getItemListFromCart($this->createCurrency(), $cart));
+
+        static::assertSame(
+            [Item::CATEGORY_DIGITAL_GOODS, Item::CATEGORY_PHYSICAL_GOODS],
+            \array_values($itemList->map(static fn (Item $item) => $item->getCategory())),
+        );
+    }
+
     #[DataProvider('dataProviderTaxConstellation')]
-    public function testTaxes(bool $hasTaxes): void
+    public function testOrderLineItemTaxFollowsTheTaxStatus(bool $hasTaxes): void
     {
         $lineItem = $this->createOrderLineItem('test', 10.00, null, $hasTaxes);
         $lineItems = new OrderLineItemCollection([$lineItem]);
@@ -109,7 +153,7 @@ class ItemListProviderTest extends TestCase
     }
 
     #[DataProvider('dataProviderTaxConstellation')]
-    public function testTaxesCart(bool $hasTaxes): void
+    public function testCartLineItemTaxFollowsTheTaxStatus(bool $hasTaxes): void
     {
         $lineItem = $this->createCartLineItem('test', 10.00, null, $hasTaxes);
         $lineItems = new LineItemCollection([$lineItem]);
@@ -126,7 +170,7 @@ class ItemListProviderTest extends TestCase
     }
 
     #[DataProvider('dataProviderQuantityConstellation')]
-    public function testRoundingError(float $productPrice, int $quantity, string $title, int $expectedQuantity, string $expectedUnitPrice, string $expectedTaxValue, bool $hasTaxes): void
+    public function testOrderLineItemsAreFoldedIntoOneItemWhenRoundingBreaksTheTotal(float $productPrice, int $quantity, string $title, int $expectedQuantity, string $expectedUnitPrice, string $expectedTaxValue, bool $hasTaxes): void
     {
         $lineItem = $this->createOrderLineItem('test', $productPrice, null, $hasTaxes, $quantity);
         $lineItems = new OrderLineItemCollection([$lineItem]);

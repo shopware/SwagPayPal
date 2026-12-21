@@ -73,7 +73,7 @@ class CheckoutRoute extends AbstractAgenticCommerceRoute
         }
 
         $body = \json_decode($request->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        // the order exists, so it decides, like the payment handler below
+        // the order exists, so it decides the environment
         $payPalOrder = $this->testModeScope->runForOrder($order, fn () => $this->orderResource->get($body['payment_method']['token'], $context->getSalesChannelId()));
 
         $request->request->set(AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME, $payPalOrder->getId());

@@ -58,7 +58,6 @@ class PUIInstructionsFetchService
             throw OrderException::orderTransactionNotFound($transaction->getId());
         }
 
-        // the instructions of a test order come from the sandbox
         $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
 
         // the checkout may pass any PayPal order, which must not change the state unless it is a PUI one

@@ -21,7 +21,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\Service\VaultDataService;
 use Swag\PayPal\Storefront\Data\Struct\VaultData;
 use Swag\PayPal\Storefront\Data\VaultSubscriber;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**

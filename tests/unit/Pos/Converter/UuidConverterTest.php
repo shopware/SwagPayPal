@@ -65,7 +65,7 @@ class UuidConverterTest extends TestCase
     }
 
     #[DataProvider('dataProviderUuidIncrementation')]
-    public function testIncrement(string $originalUuid, string $expectedUuid): void
+    public function testIncrementAddsOneToTheUuidAndRejectsInvalidUuids(string $originalUuid, string $expectedUuid): void
     {
         if ($expectedUuid === '') {
             $this->expectException(InvalidUuidException::class);

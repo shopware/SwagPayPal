@@ -6,5 +6,13 @@ parameters:
         allowedUnitTestClassNamespaces:
             - 'Swag\PayPal\Test\Unit\'
             - 'Swag\PayPal\Test\Integration\Migration\'
+        createMockWithoutExpectationsEnabledNamespaces:
+            - 'Swag\PayPal\Test\Unit\'
+            - 'Swag\PayPal\Test\Integration\'
         kernelInUnitTestsEnabledNamespaces:
             - 'Swag\PayPal\Test\Unit\'
+
+    ignoreErrors:
+        - # Mocks from setUp() that only some tests put expectations on; they go with the tests that still verify calls on queries
+            identifier: shopware.createMockWithoutExpectations
+            message: '#is a shared mock that is ->expects\(\)-ed in some test methods#'

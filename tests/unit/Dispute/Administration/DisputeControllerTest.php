@@ -12,13 +12,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\InvalidSalesChannelIdException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
+use Shopware\PayPalSDK\Struct\V1\Disputes;
 use Shopware\PayPalSDK\Struct\V1\Disputes\Item;
 use Swag\PayPal\Dispute\Administration\DisputeController;
 use Swag\PayPal\RestApi\V1\Resource\DisputeResource;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetDispute;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetDispute;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetDisputesList;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -29,10 +28,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(DisputeController::class)]
 class DisputeControllerTest extends TestCase
 {
-    use GatewayTestBehaviour;
-    use ServicesTrait;
-
-    public function testDisputeList(): void
+    public function testDisputeListReturnsItemsAndLinks(): void
     {
         $response = $this->createController()->disputeList(new Request());
 
@@ -55,17 +51,15 @@ class DisputeControllerTest extends TestCase
 
     public function testDisputeListValidDisputeStateFilter(): void
     {
-        // does not filter the result, because of the Guzzle Mock and the hardcoded response ;-)
-        $response = $this->createController()->disputeList(new Request(['disputeStateFilter' => Item::DISPUTE_STATE_RESOLVED]));
+        $disputeResource = $this->createMock(DisputeResource::class);
+        $disputeResource->expects($this->once())
+            ->method('list')
+            ->with(null, Item::DISPUTE_STATE_RESOLVED)
+            ->willReturn((new Disputes())->assign(GetDisputesList::get()));
+
+        $response = (new DisputeController($disputeResource))->disputeList(new Request(['disputeStateFilter' => Item::DISPUTE_STATE_RESOLVED]));
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        $content = $response->getContent();
-        static::assertNotFalse($content);
-        $data = \json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
-        static::assertIsArray($data);
-        static::assertArrayHasKey('items', $data);
-        static::assertArrayHasKey('links', $data);
-        static::assertCount(3, $data['items']);
     }
 
     public function testDisputeListInvalidDisputeStateFilter(): void
@@ -75,7 +69,7 @@ class DisputeControllerTest extends TestCase
         $this->createController()->disputeList(new Request(['disputeStateFilter' => Item::DISPUTE_STATE_RESOLVED . ',InvalidState']));
     }
 
-    public function testDisputeDetails(): void
+    public function testDisputeDetailsReturnTheRequestedDispute(): void
     {
         $response = $this->createController()->disputeDetails(GetDispute::ID, new Request());
 
@@ -90,6 +84,10 @@ class DisputeControllerTest extends TestCase
 
     private function createController(): DisputeController
     {
-        return new DisputeController(new DisputeResource(self::customerGateway(), new ApiContextFactoryMock()));
+        $disputeResource = static::createStub(DisputeResource::class);
+        $disputeResource->method('list')->willReturn((new Disputes())->assign(GetDisputesList::get()));
+        $disputeResource->method('get')->willReturn((new Item())->assign(GetDispute::get()));
+
+        return new DisputeController($disputeResource);
     }
 }

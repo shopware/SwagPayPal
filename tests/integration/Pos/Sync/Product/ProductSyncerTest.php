@@ -114,7 +114,7 @@ class ProductSyncerTest extends TestCase
         );
     }
 
-    public function testProductSync(): void
+    public function testSyncRunsTheNewAndOutdatedUpdatersAndLeavesNoPendingChanges(): void
     {
         $context = Context::createDefaultContext();
 
@@ -132,7 +132,7 @@ class ProductSyncerTest extends TestCase
         static::assertCount(0, $this->productContext->getProductRemovals());
     }
 
-    public function testCleanUp(): void
+    public function testCleanUpRunsTheDeletedUpdaterAndTheUnsyncedChecker(): void
     {
         $context = Context::createDefaultContext();
 

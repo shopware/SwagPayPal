@@ -7,12 +7,14 @@
 
 namespace Swag\PayPal\Pos\Sync;
 
+use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilderInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
@@ -105,12 +107,19 @@ class ProductSelection
             return new Criteria();
         }
 
+        $criteria = new Criteria();
+
+        if (Feature::isActive('v6.8.0.0') && $this->productStreamBuilder instanceof AbstractProductStreamBuilder) {
+            $this->productStreamBuilder->enrichCriteria($criteria, $productStreamId, $context);
+
+            return $criteria;
+        }
+
+        /** @deprecated tag:v11.0.0 - building the filters will be removed without replacement */
         $filters = $this->productStreamBuilder->buildFilters(
             $productStreamId,
             $context
         );
-
-        $criteria = new Criteria();
         $criteria->addFilter(...$filters);
 
         return $criteria;

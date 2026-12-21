@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -26,9 +27,7 @@ use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\SPBCheckoutDataService;
-use Swag\PayPal\Test\Helper\CartTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PayPalMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -42,9 +41,6 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(SPBCheckoutDataService::class)]
 class SPBCheckoutDataServiceTest extends TestCase
 {
-    use CartTrait;
-    use ServicesTrait;
-
     protected SPBCheckoutDataService $checkoutDataService;
 
     protected SystemConfigServiceMock $systemConfigService;
@@ -55,14 +51,14 @@ class SPBCheckoutDataServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->systemConfigService = $this->createSystemConfigServiceMock([
+        $this->systemConfigService = new SystemConfigServiceMock([
             Settings::VAULTING_ENABLED_WALLET => false,
         ]);
 
         $this->customerVaultTokenRoute = $this->createMock(CustomerVaultTokenRoute::class);
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
 
-        $container = $this->createMock(Container::class);
+        $container = static::createStub(Container::class);
         $container
             ->method('get')
             ->willReturnCallback(function (string $service): mixed {
@@ -78,17 +74,17 @@ class SPBCheckoutDataServiceTest extends TestCase
             ->with(PayPalMethodData::class)
             ->willReturn(new PayPalMethodData($container));
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = static::createStub(RouterInterface::class);
         $router
             ->method('generate')
             ->willReturnCallback(static fn (string $name, array $parameters = []): string => $parameters === [] ? $name : $name . '?' . \http_build_query($parameters));
 
         $this->checkoutDataService = new SPBCheckoutDataService(
             $this->paymentMethodDataRegistry,
-            $this->createMock(LocaleCodeProvider::class),
+            static::createStub(LocaleCodeProvider::class),
             $router,
             $this->systemConfigService,
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(CredentialsUtilInterface::class),
             $this->customerVaultTokenRoute,
         );
     }
@@ -105,7 +101,7 @@ class SPBCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertSame($expected, $data?->getUserIdToken());
@@ -117,7 +113,7 @@ class SPBCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertFalse($data?->getAppSwitchEnabled());
@@ -125,7 +121,7 @@ class SPBCheckoutDataServiceTest extends TestCase
         $this->systemConfigService->set(Settings::SPB_APP_SWITCH_ENABLED, true);
         $data = $this->checkoutDataService->buildCheckoutData(
             $context,
-            $this->createCart(Uuid::randomHex()),
+            new Cart(Uuid::randomHex()),
         );
 
         static::assertTrue($data?->getAppSwitchEnabled());
@@ -135,7 +131,7 @@ class SPBCheckoutDataServiceTest extends TestCase
     {
         $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
 
-        $data = $this->checkoutDataService->buildCheckoutData($context, $this->createCart(Uuid::randomHex()));
+        $data = $this->checkoutDataService->buildCheckoutData($context, new Cart(Uuid::randomHex()));
         static::assertSame('frontend.paypal.client_token', $data?->getClientTokenUrl());
 
         $order = new OrderEntity();
