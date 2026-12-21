@@ -108,9 +108,9 @@ class ReachabilityProbeTest extends TestCase
 
     public function testATimeoutIsAFailedConnection(): void
     {
-        $response = $this->createMock(ResponseInterface::class);
+        $response = static::createStub(ResponseInterface::class);
         $response->method('getStatusCode')->willThrowException(new TimeoutException('Idle timeout reached'));
-        $httpClient = $this->createMock(HttpClientInterface::class);
+        $httpClient = static::createStub(HttpClientInterface::class);
         $httpClient->method('request')->willReturn($response);
 
         $results = $this->createProbe($httpClient)->probe([self::URL], self::TOKEN);

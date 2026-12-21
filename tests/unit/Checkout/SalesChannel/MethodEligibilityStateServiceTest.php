@@ -11,9 +11,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
 use Symfony\Component\HttpFoundation\Request;
@@ -148,11 +151,16 @@ class MethodEligibilityStateServiceTest extends TestCase
 
     private function createSalesChannelContext(): SalesChannelContext
     {
-        $context = static::createStub(SalesChannelContext::class);
-        $context->method('getToken')->willReturn('context-token');
-        $context->method('getSalesChannelId')->willReturn('sales-channel-id');
-        $context->method('getCustomerId')->willReturn('customer-id');
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId('sales-channel-id');
 
-        return $context;
+        $customer = new CustomerEntity();
+        $customer->setId('customer-id');
+
+        return Generator::generateSalesChannelContext(
+            token: 'context-token',
+            salesChannel: $salesChannel,
+            customer: $customer,
+        );
     }
 }

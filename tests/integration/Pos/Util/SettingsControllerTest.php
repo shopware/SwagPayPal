@@ -28,8 +28,11 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
+use Swag\PayPal\Pos\Api\Error\PosTokenError;
 use Swag\PayPal\Pos\Api\Exception\PosTokenException;
 use Swag\PayPal\Pos\Api\Service\ApiKeyDecoder;
+use Swag\PayPal\Pos\Client\TokenClient;
+use Swag\PayPal\Pos\Client\TokenClientFactory;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunCollection;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelRunDefinition;
 use Swag\PayPal\Pos\Exception\ExistingPosAccountException;
@@ -54,12 +57,12 @@ use Swag\PayPal\Pos\Setting\Struct\ProductCount;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Mock\CacheMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\FetchInformationResponseFixture;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductCountFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\GetProductCountFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\TokenClientFactoryMock;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -87,8 +90,10 @@ class SettingsControllerTest extends TestCase
 
     public function testValidateCredentialsInvalid(): void
     {
+        $tokenError = (new PosTokenError())->assign(['error' => 'invalid_grant', 'error_description' => 'Invalid assertion JWT']);
+
         $this->expectException(PosTokenException::class);
-        $this->getSettingsController()->validateApiCredentials(new Request([], [
+        $this->getSettingsController(new PosTokenException($tokenError, 400))->validateApiCredentials(new Request([], [
             'apiKey' => ConstantsForTesting::INVALID_API_KEY,
         ]), Context::createDefaultContext());
     }
@@ -114,7 +119,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame($response->getContent(), \json_encode(['credentialsValid' => true]));
     }
 
-    public function testFetchInformation(): void
+    public function testFetchInformationReturnsTheAccountInformationAsJson(): void
     {
         $context = Context::createDefaultContext();
         $response = $this->getSettingsController()->fetchInformation(new Request([], [
@@ -141,8 +146,8 @@ class SettingsControllerTest extends TestCase
         ]), $context);
 
         $salesChannelRepository = $this->getContainer()->get('sales_channel.repository');
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $salesChannelRepository);
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), $salesChannelRepository);
 
         $this->messageBus->execute([
             new CloneVisibilityHandler(
@@ -157,9 +162,9 @@ class SettingsControllerTest extends TestCase
                 $messageHydrator,
                 $this->runService,
                 new NullLogger(),
-                $this->createMock(ImageSyncManager::class),
-                $this->createMock(InventorySyncManager::class),
-                $this->createMock(ProductSyncManager::class)
+                static::createStub(ImageSyncManager::class),
+                static::createStub(InventorySyncManager::class),
+                static::createStub(ProductSyncManager::class)
             ),
         ]);
 
@@ -175,7 +180,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(PosSalesChannelRunDefinition::STATUS_FINISHED, $run->getStatus());
     }
 
-    public function testProductCount(): void
+    public function testProductCountsContainLocalProductsOfTheCloneSalesChannelAndRemoteProducts(): void
     {
         $context = Context::createDefaultContext();
         $settingsController = $this->getSettingsController();
@@ -214,7 +219,7 @@ class SettingsControllerTest extends TestCase
         static::assertSame(\json_encode($expected), $response->getContent());
     }
 
-    private function getSettingsController(): SettingsController
+    private function getSettingsController(?PosTokenException $tokenError = null): SettingsController
     {
         /** @var EntityRepository $countryRepository */
         $countryRepository = $this->getContainer()->get('country.repository');
@@ -241,25 +246,25 @@ class SettingsControllerTest extends TestCase
         $this->runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
 
-        $messageDispatcher = new MessageDispatcher($this->messageBus, $this->createMock(Connection::class), new NativeClock());
+        $messageDispatcher = new MessageDispatcher($this->messageBus, static::createStub(Connection::class), new NativeClock());
 
         return new SettingsController(
             new ApiCredentialService(
                 new TokenResource(
                     new CacheMock(),
-                    new TokenClientFactoryMock(),
+                    self::createTokenClientFactory($tokenError),
                     new NativeClock()
                 ),
                 $salesChannelRepository,
                 new ApiKeyDecoder()
             ),
             new InformationFetchService(
-                new UserResource(new PosClientFactoryMock()),
+                new UserResource(PosClientFactoryMock::withResponses(FetchInformationResponseFixture::get())),
                 $countryRepository,
                 $currencyRepository,
                 $languageRepository
@@ -280,7 +285,7 @@ class SettingsControllerTest extends TestCase
                 $salesChannelRepository
             ),
             new ProductCountService(
-                new ProductResource(new PosClientFactoryMock()),
+                new ProductResource(PosClientFactoryMock::withResponses(GetProductCountFixture::get())),
                 new ProductSelection(
                     $salesChannelProductRepository,
                     $this->createMock(ProductStreamBuilder::class),
@@ -290,6 +295,21 @@ class SettingsControllerTest extends TestCase
                 $salesChannelRepository
             )
         );
+    }
+
+    private static function createTokenClientFactory(?PosTokenException $tokenError): TokenClientFactory
+    {
+        $tokenClient = static::createStub(TokenClient::class);
+        if ($tokenError === null) {
+            $tokenClient->method('getToken')->willReturn(['access_token' => 'testAccessToken', 'expires_in' => 7200]);
+        } else {
+            $tokenClient->method('getToken')->willThrowException($tokenError);
+        }
+
+        $tokenClientFactory = static::createStub(TokenClientFactory::class);
+        $tokenClientFactory->method('createTokenClient')->willReturn($tokenClient);
+
+        return $tokenClientFactory;
     }
 
     private function createPosSalesChannel(): string

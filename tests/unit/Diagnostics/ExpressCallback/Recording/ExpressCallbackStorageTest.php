@@ -16,8 +16,8 @@ use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\LastCallback;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -78,7 +78,7 @@ class ExpressCallbackStorageTest extends TestCase
 
     public function testRecordingNeverBreaksTheCallback(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
         (new ExpressCallbackStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger()))->recordCallback(self::SALES_CHANNEL_ID, 'https://shop.example');

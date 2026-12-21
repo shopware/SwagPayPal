@@ -9,14 +9,15 @@ namespace Swag\PayPal\Test\Unit\Checkout\Payment\ScheduledTask;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -24,6 +25,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessage;
 use Swag\PayPal\Checkout\Payment\ScheduledTask\TransactionStatusSyncTaskHandler;
 use Swag\PayPal\SwagPayPal;
@@ -39,9 +43,12 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(TransactionStatusSyncTaskHandler::class)]
 class TransactionStatusSyncTaskHandlerTest extends TestCase
 {
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
-    private PaymentMethodDataRegistry&MockObject $paymentMethodDataRegistry;
+    private PaymentMethodDataRegistry&Stub $paymentMethodDataRegistry;
 
     private MessageBusInterface&MockObject $bus;
 
@@ -49,12 +56,15 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
-        $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
+        $this->paymentMethodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
 
+        /** @var StaticEntityRepository<ScheduledTaskCollection> $scheduledTaskRepository */
+        $scheduledTaskRepository = new StaticEntityRepository([], new ScheduledTaskDefinition());
+
         $this->handler = new TransactionStatusSyncTaskHandler(
-            $this->createMock(EntityRepository::class),
+            $scheduledTaskRepository,
             new NullLogger(),
             $this->orderTransactionRepository,
             $this->paymentMethodDataRegistry,
@@ -63,10 +73,9 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
         );
     }
 
-    public function testRun(): void
+    public function testRunDispatchesASyncMessageForEachOpenTransaction(): void
     {
         $this->paymentMethodDataRegistry
-            ->expects($this->once())
             ->method('getPaymentHandlers')
             ->willReturn([]);
 
@@ -86,47 +95,44 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
 
         $collection = new OrderTransactionCollection([$firstTransaction, $secondTransaction]);
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria, Context $context) use ($collection) {
-                static::assertCount(3, $criteria->getFilters());
+        $this->orderTransactionRepository->addSearch(static function (Criteria $criteria, Context $context) use ($collection) {
+            static::assertCount(3, $criteria->getFilters());
 
-                static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
+            static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
 
-                static::assertSame([], $criteria->getFilters()[0]->getValue());
+            static::assertSame([], $criteria->getFilters()[0]->getValue());
 
-                static::assertInstanceOf(MultiFilter::class, $criteria->getFilters()[1]);
+            static::assertInstanceOf(MultiFilter::class, $criteria->getFilters()[1]);
 
-                $queries = $criteria->getFilters()[1]->getQueries();
+            $queries = $criteria->getFilters()[1]->getQueries();
 
-                static::assertCount(3, $queries);
-                static::assertInstanceOf(EqualsFilter::class, $queries[0]);
-                static::assertSame(OrderTransactionStates::STATE_UNCONFIRMED, $queries[0]->getValue());
-                static::assertInstanceOf(EqualsFilter::class, $queries[1]);
-                static::assertSame(OrderTransactionStates::STATE_AUTHORIZED, $queries[1]->getValue());
-                static::assertInstanceOf(EqualsFilter::class, $queries[2]);
-                static::assertSame(OrderTransactionStates::STATE_IN_PROGRESS, $queries[2]->getValue());
-                static::assertInstanceOf(RangeFilter::class, $criteria->getFilters()[2]);
+            static::assertCount(3, $queries);
+            static::assertInstanceOf(EqualsFilter::class, $queries[0]);
+            static::assertSame(OrderTransactionStates::STATE_UNCONFIRMED, $queries[0]->getValue());
+            static::assertInstanceOf(EqualsFilter::class, $queries[1]);
+            static::assertSame(OrderTransactionStates::STATE_AUTHORIZED, $queries[1]->getValue());
+            static::assertInstanceOf(EqualsFilter::class, $queries[2]);
+            static::assertSame(OrderTransactionStates::STATE_IN_PROGRESS, $queries[2]->getValue());
+            static::assertInstanceOf(RangeFilter::class, $criteria->getFilters()[2]);
 
-                $lte = $criteria->getFilters()[2]->getParameters()['lte'];
-                $gte = $criteria->getFilters()[2]->getParameters()['gte'];
-                static::assertIsString($lte);
-                static::assertIsString($gte);
+            $lte = $criteria->getFilters()[2]->getParameters()['lte'];
+            $gte = $criteria->getFilters()[2]->getParameters()['gte'];
+            static::assertIsString($lte);
+            static::assertIsString($gte);
 
-                $diff = (new \DateTime($lte))->diff(new \DateTime($gte));
+            $diff = (new \DateTime($lte))->diff(new \DateTime($gte));
 
-                static::assertSame(2, $diff->days);
+            static::assertSame(2, $diff->days);
 
-                return new EntitySearchResult(
-                    'order_transaction',
-                    $collection->count(),
-                    $collection,
-                    null,
-                    $criteria,
-                    $context
-                );
-            });
+            return new EntitySearchResult(
+                'order_transaction',
+                $collection->count(),
+                $collection,
+                null,
+                $criteria,
+                $context
+            );
+        });
 
         $matcher = $this->exactly(2);
         $this->bus
@@ -155,7 +161,6 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
     public function testRunWithMalformedPayPalOrderId(): void
     {
         $this->paymentMethodDataRegistry
-            ->expects($this->once())
             ->method('getPaymentHandlers')
             ->willReturn([]);
 
@@ -167,47 +172,44 @@ class TransactionStatusSyncTaskHandlerTest extends TestCase
 
         $collection = new OrderTransactionCollection([$transaction]);
 
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria, Context $context) use ($collection) {
-                static::assertCount(3, $criteria->getFilters());
+        $this->orderTransactionRepository->addSearch(static function (Criteria $criteria, Context $context) use ($collection) {
+            static::assertCount(3, $criteria->getFilters());
 
-                static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
+            static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
 
-                static::assertSame([], $criteria->getFilters()[0]->getValue());
+            static::assertSame([], $criteria->getFilters()[0]->getValue());
 
-                static::assertInstanceOf(MultiFilter::class, $criteria->getFilters()[1]);
+            static::assertInstanceOf(MultiFilter::class, $criteria->getFilters()[1]);
 
-                $queries = $criteria->getFilters()[1]->getQueries();
+            $queries = $criteria->getFilters()[1]->getQueries();
 
-                static::assertCount(3, $queries);
-                static::assertInstanceOf(EqualsFilter::class, $queries[0]);
-                static::assertSame(OrderTransactionStates::STATE_UNCONFIRMED, $queries[0]->getValue());
-                static::assertInstanceOf(EqualsFilter::class, $queries[1]);
-                static::assertSame(OrderTransactionStates::STATE_AUTHORIZED, $queries[1]->getValue());
-                static::assertInstanceOf(EqualsFilter::class, $queries[2]);
-                static::assertSame(OrderTransactionStates::STATE_IN_PROGRESS, $queries[2]->getValue());
-                static::assertInstanceOf(RangeFilter::class, $criteria->getFilters()[2]);
+            static::assertCount(3, $queries);
+            static::assertInstanceOf(EqualsFilter::class, $queries[0]);
+            static::assertSame(OrderTransactionStates::STATE_UNCONFIRMED, $queries[0]->getValue());
+            static::assertInstanceOf(EqualsFilter::class, $queries[1]);
+            static::assertSame(OrderTransactionStates::STATE_AUTHORIZED, $queries[1]->getValue());
+            static::assertInstanceOf(EqualsFilter::class, $queries[2]);
+            static::assertSame(OrderTransactionStates::STATE_IN_PROGRESS, $queries[2]->getValue());
+            static::assertInstanceOf(RangeFilter::class, $criteria->getFilters()[2]);
 
-                $lte = $criteria->getFilters()[2]->getParameters()['lte'];
-                $gte = $criteria->getFilters()[2]->getParameters()['gte'];
-                static::assertIsString($lte);
-                static::assertIsString($gte);
+            $lte = $criteria->getFilters()[2]->getParameters()['lte'];
+            $gte = $criteria->getFilters()[2]->getParameters()['gte'];
+            static::assertIsString($lte);
+            static::assertIsString($gte);
 
-                $diff = (new \DateTime($lte))->diff(new \DateTime($gte));
+            $diff = (new \DateTime($lte))->diff(new \DateTime($gte));
 
-                static::assertSame(2, $diff->days);
+            static::assertSame(2, $diff->days);
 
-                return new EntitySearchResult(
-                    'order_transaction',
-                    $collection->count(),
-                    $collection,
-                    null,
-                    $criteria,
-                    $context
-                );
-            });
+            return new EntitySearchResult(
+                'order_transaction',
+                $collection->count(),
+                $collection,
+                null,
+                $criteria,
+                $context
+            );
+        });
 
         $this->bus
             ->expects($this->once())

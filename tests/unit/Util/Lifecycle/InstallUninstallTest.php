@@ -32,9 +32,9 @@ class InstallUninstallTest extends TestCase
         $context = Context::createDefaultContext();
         $paymentMethodInstaller = $this->createMock(PaymentMethodInstaller::class);
         $settingsInstaller = $this->createMock(SettingsInstaller::class);
-        $posInstaller = $this->createMock(PosInstaller::class);
-        $posStateService = $this->createMock(PosStateService::class);
-        $agenticCommerceService = $this->createMock(AgenticCommerceService::class);
+        $posInstaller = static::createStub(PosInstaller::class);
+        $posStateService = static::createStub(PosStateService::class);
+        $agenticCommerceService = static::createStub(AgenticCommerceService::class);
 
         $settingsInstaller
             ->expects($this->once())
@@ -50,15 +50,15 @@ class InstallUninstallTest extends TestCase
             $posInstaller,
             $posStateService,
             $agenticCommerceService,
-            $this->createMock(TableInstaller::class),
-            $this->createMock(DiagnosticsInstaller::class),
+            static::createStub(TableInstaller::class),
+            static::createStub(DiagnosticsInstaller::class),
         ))->install($context);
     }
 
     public function testUninstallHandlesAgenticPosAndDiagnosticsCleanup(): void
     {
         $context = Context::createDefaultContext();
-        $paymentMethodInstaller = $this->createMock(PaymentMethodInstaller::class);
+        $paymentMethodInstaller = static::createStub(PaymentMethodInstaller::class);
         $settingsInstaller = $this->createMock(SettingsInstaller::class);
         $posInstaller = $this->createMock(PosInstaller::class);
         $posStateService = $this->createMock(PosStateService::class);

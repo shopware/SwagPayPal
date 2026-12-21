@@ -27,7 +27,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\OptionGroupConverter;
 #[CoversClass(OptionGroupConverter::class)]
 class OptionGroupConverterTest extends TestCase
 {
-    public function testConvert(): void
+    public function testConvertBuildsDefinitionsFromPropertyGroupsAndSkipsEmptyGroups(): void
     {
         $propertyGroupCollection = $this->getPropertyGroupCollection();
         $actual = $this->createOptionGroupConverter()->convert($propertyGroupCollection);

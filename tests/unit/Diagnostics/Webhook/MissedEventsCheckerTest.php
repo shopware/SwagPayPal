@@ -18,7 +18,7 @@ use Swag\PayPal\Diagnostics\Webhook\MissedEvents;
 use Swag\PayPal\Diagnostics\Webhook\MissedEventsChecker;
 use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -56,7 +56,7 @@ class MissedEventsCheckerTest extends TestCase
         );
     }
 
-    public function testMissedEvents(): void
+    public function testCountsEventsAfterTheLastWebhookAndNamesTheNewestOne(): void
     {
         $this->client->addResponse($this->createEventsResponse([
             ['WH-3', '2026-11-12T09:40:00.000Z', 'PAYMENT.CAPTURE.REFUNDED'],

@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Unit\Storefront\Framework\Cookie;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
 use Shopware\Core\Framework\Log\Package;
@@ -30,7 +31,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(GooglePayCookieProvider::class)]
 class GooglePayCookieProviderTest extends TestCase
 {
-    private CookieProviderInterface&MockObject $cookieProvider;
+    private CookieProviderInterface&Stub $cookieProvider;
 
     private PaymentMethodUtil&MockObject $paymentMethodUtil;
 
@@ -42,7 +43,7 @@ class GooglePayCookieProviderTest extends TestCase
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, Generator::generateSalesChannelContext());
 
         $this->googlePayCookieProvider = new GooglePayCookieProvider(
-            $this->cookieProvider = $this->createMock(CookieProviderInterface::class),
+            $this->cookieProvider = static::createStub(CookieProviderInterface::class),
             $this->paymentMethodUtil = $this->createMock(PaymentMethodUtil::class),
             new RequestStack([$request]),
         );
@@ -55,7 +56,7 @@ class GooglePayCookieProviderTest extends TestCase
         }
 
         $cookies = [];
-        $this->cookieProvider->expects($this->once())
+        $this->cookieProvider
             ->method('getCookieGroups')
             ->willReturn($cookies);
 
@@ -73,7 +74,7 @@ class GooglePayCookieProviderTest extends TestCase
             'snippet_name' => 'cookie.example.name',
             'cookie' => 'example-cookie-key',
         ];
-        $this->cookieProvider->expects($this->once())
+        $this->cookieProvider
             ->method('getCookieGroups')
             ->willReturn($cookies);
 
@@ -88,7 +89,7 @@ class GooglePayCookieProviderTest extends TestCase
             static::markTestSkipped('Deprecated. Logic moved to Swag\PayPal\Storefront\Framework\Cookie\CookieProviderSubscriber');
         }
 
-        $this->cookieProvider->expects($this->once())
+        $this->cookieProvider
             ->method('getCookieGroups')
             ->willReturn($cookies);
 
@@ -188,7 +189,7 @@ class GooglePayCookieProviderTest extends TestCase
             'entries' => [],
         ];
 
-        $this->cookieProvider->expects($this->once())
+        $this->cookieProvider
             ->method('getCookieGroups')
             ->willReturn($cookies);
 

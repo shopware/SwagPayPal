@@ -13,17 +13,14 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Venmo;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\VenmoOrderBuilder;
-use Swag\PayPal\Test\Unit\OrdersApi\Builder\Trait\VaultableOrderBuildTrait;
 
 /**
  * @internal
  */
 #[Package('checkout')]
 #[CoversClass(VenmoOrderBuilder::class)]
-class VenmoOrderBuilderTest extends AbstractOrderBuilderTestCase
+class VenmoOrderBuilderTest extends AbstractVaultableOrderBuilderTestCase
 {
-    use VaultableOrderBuildTrait;
-
     protected function getBuilder(): AbstractOrderBuilder
     {
         return new VenmoOrderBuilder(

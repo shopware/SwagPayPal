@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Registration\WebhookUrlSource;
@@ -34,7 +34,7 @@ use Symfony\Component\Routing\Router;
 class WebhookUrlBuilderTest extends TestCase
 {
     #[DataProvider('provideUrls')]
-    public function testBuild(string $scheme, int $port, string $expectedHost): void
+    public function testBuildForcesHttpsAndKeepsOnlyACustomHttpsPort(string $scheme, int $port, string $expectedHost): void
     {
         $router = $this->createRouter($scheme, $port);
 
@@ -156,7 +156,7 @@ class WebhookUrlBuilderTest extends TestCase
      * @param list<array{source: string, host: string}> $expected
      */
     #[DataProvider('provideSources')]
-    public function testGetSources(string $appUrl, array $expected): void
+    public function testGetSourcesListsTheAdministrationAndTheAppUrlHost(string $appUrl, array $expected): void
     {
         $builder = $this->createBuilder($this->createRouter('http', 8000), true, $appUrl);
 
@@ -194,7 +194,7 @@ class WebhookUrlBuilderTest extends TestCase
     }
 
     #[DataProvider('provideMaskedUrls')]
-    public function testMaskToken(string $url, string $expected): void
+    public function testMaskTokenReplacesTheValueOfTheTokenParameter(string $url, string $expected): void
     {
         static::assertSame($expected, WebhookUrlBuilder::maskToken($url));
     }

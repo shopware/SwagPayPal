@@ -21,8 +21,8 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\LastWebhook;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookOutcome;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Diagnostics\Webhook\TestWebhook;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Clock\MockClock;
@@ -107,7 +107,7 @@ class WebhookStorageTest extends TestCase
 
     public function testRecordingNeverBreaksTheWebhook(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('set')->willThrowException(new \RuntimeException('Database is gone'));
 
         self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->record(self::TOKEN, 'PAYMENT.CAPTURE.COMPLETED', WebhookOutcome::Handled, 'WH-1');
@@ -149,7 +149,7 @@ class WebhookStorageTest extends TestCase
 
     public function testRecordingTheTestNeverBreaksTheWebhook(): void
     {
-        $keyValueStorage = $this->createMock(AbstractKeyValueStorage::class);
+        $keyValueStorage = static::createStub(AbstractKeyValueStorage::class);
         $keyValueStorage->method('get')->willThrowException(new \RuntimeException('Database is gone'));
 
         static::assertFalse(self::createStorage($keyValueStorage, new MockClock(), $this->createPayPalLogger())->recordTest(self::TOKEN, 'WH-TEST'));
