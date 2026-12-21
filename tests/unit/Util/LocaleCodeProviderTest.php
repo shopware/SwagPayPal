@@ -18,7 +18,7 @@ use Shopware\Core\System\Language\LanguageDefinition;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\Log\Log;
 

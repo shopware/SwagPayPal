@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Pos\Sync\Inventory;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -25,6 +25,7 @@ use Swag\PayPal\Pos\Api\Service\Converter\UuidConverter;
 use Swag\PayPal\Pos\Resource\InventoryResource;
 use Swag\PayPal\Pos\Sync\Inventory\Calculator\RemoteCalculator;
 use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
+use Swag\PayPal\Test\Unit\Pos\Sync\Inventory\_fixtures\InventoryFixture;
 
 /**
  * @internal
@@ -33,8 +34,6 @@ use Swag\PayPal\Pos\Sync\Inventory\RemoteUpdater;
 #[CoversClass(RemoteUpdater::class)]
 class RemoteUpdaterTest extends TestCase
 {
-    use UpdaterTrait;
-
     private MockObject $inventoryResource;
 
     private MockObject $logger;
@@ -52,13 +51,13 @@ class RemoteUpdaterTest extends TestCase
         $this->remoteUpdater = new RemoteUpdater($this->inventoryResource, $remoteCalculator, $this->logger);
     }
 
-    #[DataProvider('dataProviderInventoryUpdate')]
+    #[DataProviderExternal(InventoryFixture::class, 'dataProviderInventoryUpdate')]
     public function testUpdateRemoteInventoryVariant(int $localInventory, int $newLocalInventory, int $change): void
     {
-        $product = $this->getVariantProduct();
+        $product = InventoryFixture::getVariantProduct();
         $product->setAvailableStock($newLocalInventory);
 
-        $inventoryContext = $this->createInventoryContext($product, $localInventory, 0);
+        $inventoryContext = InventoryFixture::createInventoryContext($product, $localInventory, 0);
 
         $uuidConverter = new UuidConverter();
 
@@ -67,14 +66,14 @@ class RemoteUpdaterTest extends TestCase
         $variantChange = new VariantChange();
         $variantChange->setProductUuid($uuidConverter->convertUuidToV1((string) $product->getParentId()));
         $variantChange->setVariantUuid($uuidConverter->convertUuidToV1($product->getId()));
-        $variantChange->setFromLocationUuid($change > 0 ? $this->locations['SUPPLIER'] : $this->locations['STORE']);
-        $variantChange->setToLocationUuid($change < 0 ? $this->locations['BIN'] : $this->locations['STORE']);
+        $variantChange->setFromLocationUuid($change > 0 ? InventoryFixture::LOCATIONS['SUPPLIER'] : InventoryFixture::LOCATIONS['STORE']);
+        $variantChange->setToLocationUuid($change < 0 ? InventoryFixture::LOCATIONS['BIN'] : InventoryFixture::LOCATIONS['STORE']);
         $variantChange->setChange(\abs($change));
         $productChange->addVariantChange($variantChange);
         $productChange->setProductUuid($variantChange->getProductUuid());
         $productChange->setTrackingStatusChange(ProductChange::TRACKING_NOCHANGE);
         $bulkChanges->addProductChange($productChange);
-        $bulkChanges->setReturnBalanceForLocationUuid($this->locations['STORE']);
+        $bulkChanges->setReturnBalanceForLocationUuid(InventoryFixture::LOCATIONS['STORE']);
 
         $this->inventoryResource->expects($change === 0 ? $this->never() : $this->once())
             ->method('changeInventoryBulk')
@@ -87,13 +86,13 @@ class RemoteUpdaterTest extends TestCase
         $this->remoteUpdater->updateRemote(new ProductCollection([$product]), $inventoryContext);
     }
 
-    #[DataProvider('dataProviderInventoryUpdate')]
+    #[DataProviderExternal(InventoryFixture::class, 'dataProviderInventoryUpdate')]
     public function testUpdateRemoteInventorySingle(int $localInventory, int $newLocalInventory, int $change): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $product->setAvailableStock($newLocalInventory);
 
-        $inventoryContext = $this->createInventoryContext($product, $localInventory, 0);
+        $inventoryContext = InventoryFixture::createInventoryContext($product, $localInventory, 0);
 
         $uuidConverter = new UuidConverter();
 
@@ -102,14 +101,14 @@ class RemoteUpdaterTest extends TestCase
         $variantChange = new VariantChange();
         $variantChange->setProductUuid($uuidConverter->convertUuidToV1($product->getId()));
         $variantChange->setVariantUuid($uuidConverter->convertUuidToV1($uuidConverter->incrementUuid($product->getId())));
-        $variantChange->setFromLocationUuid($change > 0 ? $this->locations['SUPPLIER'] : $this->locations['STORE']);
-        $variantChange->setToLocationUuid($change < 0 ? $this->locations['BIN'] : $this->locations['STORE']);
+        $variantChange->setFromLocationUuid($change > 0 ? InventoryFixture::LOCATIONS['SUPPLIER'] : InventoryFixture::LOCATIONS['STORE']);
+        $variantChange->setToLocationUuid($change < 0 ? InventoryFixture::LOCATIONS['BIN'] : InventoryFixture::LOCATIONS['STORE']);
         $variantChange->setChange(\abs($change));
         $productChange->addVariantChange($variantChange);
         $productChange->setProductUuid($variantChange->getProductUuid());
         $productChange->setTrackingStatusChange(ProductChange::TRACKING_NOCHANGE);
         $bulkChanges->addProductChange($productChange);
-        $bulkChanges->setReturnBalanceForLocationUuid($this->locations['STORE']);
+        $bulkChanges->setReturnBalanceForLocationUuid(InventoryFixture::LOCATIONS['STORE']);
 
         $this->inventoryResource->expects($change === 0 ? $this->never() : $this->once())
             ->method('changeInventoryBulk')
@@ -120,9 +119,9 @@ class RemoteUpdaterTest extends TestCase
 
     public function testUpdateRemoteInventoryWithParentProduct(): void
     {
-        $product = $this->getParentProduct();
+        $product = InventoryFixture::getParentProduct();
 
-        $inventoryContext = $this->createInventoryContext($product, 5, 0);
+        $inventoryContext = InventoryFixture::createInventoryContext($product, 5, 0);
 
         $this->inventoryResource->expects($this->never())->method('changeInventoryBulk');
 
@@ -131,10 +130,10 @@ class RemoteUpdaterTest extends TestCase
 
     public function testUpdateRemoteInventoryWithError(): void
     {
-        $product = $this->getSingleProduct();
+        $product = InventoryFixture::getSingleProduct();
         $product->setAvailableStock(2);
 
-        $inventoryContext = $this->createInventoryContext($product, 1, 0);
+        $inventoryContext = InventoryFixture::createInventoryContext($product, 1, 0);
 
         $error = new PosApiError();
         $error->assign([

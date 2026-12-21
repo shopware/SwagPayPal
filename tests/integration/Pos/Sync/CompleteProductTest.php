@@ -8,8 +8,12 @@
 namespace Swag\PayPal\Test\Integration\Pos\Sync;
 
 use Doctrine\DBAL\Connection;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\Response;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\RequestInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -28,6 +32,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\Api\Product;
 use Swag\PayPal\Pos\Api\Product\Presentation;
@@ -65,13 +71,11 @@ use Swag\PayPal\Pos\Sync\Product\Util\VariantInventoryCleaner;
 use Swag\PayPal\Pos\Sync\ProductSelection;
 use Swag\PayPal\Pos\Sync\ProductSyncer;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Integration\Pos\Mock\Client\_fixtures\GetProductsFixture;
 use Swag\PayPal\Test\Integration\Pos\Mock\Client\PosClientFactoryMock;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateProductFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\DeleteProductsFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\UpdateProductFixture;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
-use Swag\PayPal\Test\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Integration\Pos\Mock\RunServiceMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Swag\PayPal\Test\Unit\Pos\Helper\PosSalesChannelFactory;
 use Symfony\Component\Clock\NativeClock;
 
@@ -88,9 +92,12 @@ class CompleteProductTest extends TestCase
     private const MEDIA_A_ID = 'd7f9cc539a9c463ab95f15884872aad7';
     private const MEDIA_B_ID = '42e1a918149e4f599e16ca672e0f39e8';
 
-    public function testProductSync(): void
+    public function testProductSyncCreatesUpdatesAndRemovesProductsAndUploadsMedia(): void
     {
-        $productResource = new ProductResource(new PosClientFactoryMock());
+        $posClientFactory = new PosClientFactoryMock(static fn (RequestInterface $request): PromiseInterface => Create::promiseFor(
+            $request->getMethod() === 'GET' ? new Response(200, [], \json_encode(GetProductsFixture::get(), \JSON_THROW_ON_ERROR)) : new Response()
+        ));
+        $productResource = new ProductResource($posClientFactory);
         /** @var EntityRepository<PosSalesChannelProductCollection> $posProductRepository */
         $posProductRepository = $this->getContainer()->get('swag_paypal_pos_sales_channel_product.repository');
         /** @var EntityRepository<PosSalesChannelMediaCollection> $posMediaRepository */
@@ -118,13 +125,13 @@ class CompleteProductTest extends TestCase
         );
 
         $messageBus = new MessageBusMock();
-        $messageDispatcher = new MessageDispatcher($messageBus, $this->createMock(Connection::class), new NativeClock());
-        $messageHydrator = new MessageHydrator($this->createMock(SalesChannelContextService::class), $this->createMock(EntityRepository::class));
+        $messageDispatcher = new MessageDispatcher($messageBus, static::createStub(Connection::class), new NativeClock());
+        $messageHydrator = new MessageHydrator(static::createStub(SalesChannelContextService::class), new StaticEntityRepository([], new SalesChannelDefinition()));
 
         $runService = new RunServiceMock(
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run.repository'),
             $this->getContainer()->get('swag_paypal_pos_sales_channel_run_log.repository'),
-            $this->createMock(Connection::class),
+            static::createStub(Connection::class),
             new Logger('test'),
             new NativeClock()
         );
@@ -159,7 +166,7 @@ class CompleteProductTest extends TestCase
 
         $productSelection = new ProductSelection(
             $salesChannelProductRepository,
-            $this->createMock(ProductStreamBuilder::class),
+            static::createStub(ProductStreamBuilder::class),
             $salesChannelContextFactory
         );
 
@@ -326,25 +333,31 @@ class CompleteProductTest extends TestCase
         static::assertNotSame((new Product())->generateChecksum(), $checksums[ConstantsForTesting::PRODUCT_D_ID]);
         static::assertNotSame((new Product())->generateChecksum(), $checksums[ConstantsForTesting::PRODUCT_E_ID]);
 
-        static::assertNotNull(DeleteProductsFixture::$deletedUuids);
+        $deletedUuids = [];
+        foreach ($posClientFactory->getRequests('DELETE') as $request) {
+            \array_push($deletedUuids, ...\explode('&', \str_replace('uuid=', '', $request->getUri()->getQuery())));
+        }
         static::assertEqualsCanonicalizing(
             [ConstantsForTesting::PRODUCT_F_ID_CONVERTED, ConstantsForTesting::PRODUCT_G_ID_CONVERTED],
-            \array_values(DeleteProductsFixture::$deletedUuids)
+            $deletedUuids
         );
 
+        $createdProducts = $posClientFactory->getJsonBodies('POST');
+        $updatedProducts = $posClientFactory->getJsonBodies('PUT');
+
         static::assertEquals(
-            $this->sortVariantsAndOptions($this->createConvertedProduct($productB, $variantA, $variantB)),
-            $this->sortVariantsAndOptions(CreateProductFixture::$lastCreatedProducts[1])
+            self::sortLists(self::toJson($this->createConvertedProduct($productB, $variantA, $variantB))),
+            self::sortLists($createdProducts[1])
         );
         $productC->assign(['cover' => null]);
-        static::assertEquals($this->createConvertedProduct($productC, $productC), CreateProductFixture::$lastCreatedProducts[0]);
-        static::assertEquals($this->createConvertedProduct($productD, $productD), UpdateProductFixture::$lastUpdatedProducts[0]);
+        static::assertEquals(self::toJson($this->createConvertedProduct($productC, $productC)), $createdProducts[0]);
+        static::assertEquals(self::toJson($this->createConvertedProduct($productD, $productD)), $updatedProducts[0]);
         static::assertEquals(
-            $this->sortVariantsAndOptions($this->createConvertedProduct($productE, $variantC, $variantD)),
-            $this->sortVariantsAndOptions(UpdateProductFixture::$lastUpdatedProducts[1])
+            self::sortLists(self::toJson($this->createConvertedProduct($productE, $variantC, $variantD))),
+            self::sortLists($updatedProducts[1])
         );
-        static::assertCount(2, CreateProductFixture::$lastCreatedProducts);
-        static::assertCount(2, UpdateProductFixture::$lastUpdatedProducts);
+        static::assertCount(2, $createdProducts);
+        static::assertCount(2, $updatedProducts);
 
         $mediaIds = [];
         foreach ($posMediaRepository->search($salesChannelCriteria, $context)->getEntities() as $posMedia) {
@@ -424,21 +437,32 @@ class CompleteProductTest extends TestCase
         return ['currencyId' => Defaults::CURRENCY, 'gross' => $gross, 'net' => $gross / 1.19, 'linked' => false];
     }
 
-    private function sortVariantsAndOptions(mixed $product): Product
+    /**
+     * @return array<mixed>
+     */
+    private static function toJson(Product $product): array
     {
-        static::assertInstanceOf(Product::class, $product);
+        return (array) \json_decode(\json_encode($product, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
+    }
 
-        $variants = $product->getVariants();
-        \usort($variants, static fn (Variant $a, Variant $b) => $a->getUuid() <=> $b->getUuid());
-        $product->setVariants($variants);
-
-        foreach ($product->getVariantOptionDefinitions()?->getDefinitions() ?? [] as $definition) {
-            $properties = $definition->getProperties();
-            \usort($properties, static fn (Property $a, Property $b) => $a->getValue() <=> $b->getValue());
-            $definition->setProperties($properties);
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<mixed>
+     */
+    private static function sortLists(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if (\is_array($value)) {
+                $data[$key] = self::sortLists($value);
+            }
         }
 
-        return $product;
+        if (\array_is_list($data)) {
+            \usort($data, static fn (mixed $a, mixed $b) => \json_encode($a) <=> \json_encode($b));
+        }
+
+        return $data;
     }
 
     /**

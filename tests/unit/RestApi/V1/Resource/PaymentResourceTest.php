@@ -7,16 +7,22 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\ConstantsV1;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V1\Resource\PaymentResource;
-use Swag\PayPal\Test\Helper\PaymentTransactionTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentAuthorizeResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentCapturedOrderResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentOrderResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentSaleResponseFixture;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetPaymentSaleWithRefundResponseFixture;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 
 /**
  * @internal
@@ -25,21 +31,11 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(PaymentResource::class)]
 class PaymentResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-    use PaymentTransactionTrait;
-    use ServicesTrait;
-
-    public const CAPTURED_ORDER_PAYMENT_ID = 'testCapturedOrderPaymentId';
-    public const ORDER_PAYMENT_ID = 'testOrderPaymentId';
-
-    public const AUTHORIZE_PAYMENT_ID = 'testAuthorizePaymentId';
-
-    public const SALE_WITH_REFUND_PAYMENT_ID = 'testSaleWithRefundPaymentId';
     private const TEST_PAYMENT_ID = 'testPaymentId';
 
-    public function testGetSale(): void
+    public function testGetSaleReturnsTheCompletedSaleOfThePayment(): void
     {
-        $payment = $this->createPaymentResource()->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
+        $payment = $this->createPaymentResource(GetPaymentSaleResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
         $transaction = $payment->getTransactions()->first();
         static::assertNotNull($payment->getLinks()->first());
@@ -51,7 +47,7 @@ class PaymentResourceTest extends TestCase
 
     public function testGetSaleWithRefund(): void
     {
-        $payment = $this->createPaymentResource()->get(self::SALE_WITH_REFUND_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
+        $payment = $this->createPaymentResource(GetPaymentSaleWithRefundResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
         $transaction = $payment->getTransactions()->first();
         static::assertNotNull($payment->getLinks()->first());
@@ -65,9 +61,9 @@ class PaymentResourceTest extends TestCase
         static::assertSame(ConstantsV1::STATUS_COMPLETED, $refund->getState());
     }
 
-    public function testGetOrder(): void
+    public function testGetOrderReturnsThePendingOrderOfThePayment(): void
     {
-        $payment = $this->createPaymentResource()->get(self::ORDER_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
+        $payment = $this->createPaymentResource(GetPaymentOrderResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
         $transaction = $payment->getTransactions()->first();
         static::assertNotNull($payment->getLinks()->first());
@@ -79,7 +75,7 @@ class PaymentResourceTest extends TestCase
 
     public function testGetCapturedAuthorizeWithRefunds(): void
     {
-        $payment = $this->createPaymentResource()->get(self::AUTHORIZE_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
+        $payment = $this->createPaymentResource(GetPaymentAuthorizeResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
         $transaction = $payment->getTransactions()->first();
         static::assertNotNull($payment->getLinks()->first());
@@ -99,7 +95,7 @@ class PaymentResourceTest extends TestCase
 
     public function testGetCapturedOrder(): void
     {
-        $payment = $this->createPaymentResource()->get(self::CAPTURED_ORDER_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
+        $payment = $this->createPaymentResource(GetPaymentCapturedOrderResponseFixture::get())->get(self::TEST_PAYMENT_ID, TestDefaults::SALES_CHANNEL);
 
         $transaction = $payment->getTransactions()->first();
         static::assertNotNull($payment->getLinks()->first());
@@ -113,8 +109,15 @@ class PaymentResourceTest extends TestCase
         static::assertSame(ConstantsV1::STATUS_COMPLETED, $capture->getState());
     }
 
-    private function createPaymentResource(): PaymentResource
+    /**
+     * @param array<mixed> $response
+     */
+    private function createPaymentResource(array $response): PaymentResource
     {
-        return new PaymentResource(self::paymentV1Gateway(), new ApiContextFactoryMock());
+        $contextFactory = new ApiContextFactoryMock();
+        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+        $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        return new PaymentResource($gateways->paymentV1Gateway(), $contextFactory);
     }
 }

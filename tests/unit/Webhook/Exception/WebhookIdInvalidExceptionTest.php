@@ -10,7 +10,6 @@ namespace Swag\PayPal\Test\Unit\Webhook\Exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Swag\PayPal\Test\Mock\PayPalSDK\MockRequestHandler;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,7 +22,7 @@ class WebhookIdInvalidExceptionTest extends TestCase
 {
     public function testGetStatusCode(): void
     {
-        $webhookId = MockRequestHandler::TEST_WEBHOOK_ID;
+        $webhookId = 'testWebhookId';
         $exception = new WebhookIdInvalidException($webhookId);
 
         static::assertSame(\sprintf('Webhook with ID "%s" is invalid', $webhookId), $exception->getMessage());

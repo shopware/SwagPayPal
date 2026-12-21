@@ -14,7 +14,7 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 
 /**
  * @internal
@@ -91,6 +91,12 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->isActive());
     }
 
+    public function testRunForOrder(): void
+    {
+        static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));
+        static::assertFalse($this->scope->runForOrder(TestOrderFactory::createOrder(false), fn () => $this->scope->isActive()));
+    }
+
     public function testRunForContext(): void
     {
         $context = Generator::generateSalesChannelContext();
@@ -105,7 +111,6 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        // e.g. the vault token route called for the page of a live order in a test session
         static::assertFalse($this->scope->runForOrder(
             TestOrderFactory::createOrder(false),
             fn () => $this->scope->runForContext($context, fn () => $this->scope->isActive()),
@@ -127,7 +132,6 @@ class TestModeScopeTest extends TestCase
         ));
 
         static::assertFalse($active);
-        static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));
     }
 
     public function testRunForOrderOrContext(): void

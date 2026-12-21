@@ -7,16 +7,17 @@
 
 namespace Swag\PayPal\Test\Integration\Util\Lifecycle\State;
 
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
+use Shopware\Core\Checkout\Payment\PaymentMethodDefinition;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
 
@@ -49,81 +50,68 @@ class PaymentMethodStateServiceTest extends TestCase
         'Swag\PayPal\Checkout\Payment\Method\GooglePayHandler' => false,
     ];
 
-    private EntityRepository&MockObject $paymentMethodRepository;
+    /**
+     * @var StaticEntityRepository<PaymentMethodCollection>
+     */
+    private StaticEntityRepository $paymentMethodRepository;
 
     public function testSetAllPaymentMethodsStateToActive(): void
     {
         $service = $this->createStateService();
 
-        $this->paymentMethodRepository
-            ->expects($this->once())
-            ->method('searchIds')
-            ->with(static::callback(static function (Criteria $criteria): bool {
-                static::assertCount(1, $criteria->getFilters());
-                static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
-                static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
-                static::assertEquals(\array_keys(\array_filter(self::EXPECTED_STATES)), $criteria->getFilters()[0]->getValue());
+        $this->paymentMethodRepository->addSearch(static function (Criteria $criteria): IdSearchResult {
+            static::assertCount(1, $criteria->getFilters());
+            static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
+            static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
+            static::assertEquals(\array_keys(\array_filter(self::EXPECTED_STATES)), $criteria->getFilters()[0]->getValue());
 
-                return true;
-            }), static::isInstanceOf(Context::class))
-            ->willReturn(new IdSearchResult(1, ['test-id' => ['primaryKey' => 'test-id', 'data' => []]], new Criteria(), Context::createDefaultContext()));
-
-        $this->paymentMethodRepository->expects($this->once())
-            ->method('update')
-            ->with([['id' => 'test-id', 'active' => true]], static::isInstanceOf(Context::class));
+            return new IdSearchResult(1, ['test-id' => ['primaryKey' => 'test-id', 'data' => []]], new Criteria(), Context::createDefaultContext());
+        });
 
         $service->setAllPaymentMethodsState(true, Context::createDefaultContext());
+
+        static::assertSame([[['id' => 'test-id', 'active' => true]]], $this->paymentMethodRepository->updates);
     }
 
     public function testSetAllPaymentMethodsStateToActiveWithoutMethods(): void
     {
         $service = $this->createStateService();
 
-        $this->paymentMethodRepository
-            ->expects($this->once())
-            ->method('searchIds')
-            ->with(static::callback(static function (Criteria $criteria): bool {
-                static::assertCount(1, $criteria->getFilters());
-                static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
-                static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
-                static::assertEquals(\array_keys(\array_filter(self::EXPECTED_STATES)), $criteria->getFilters()[0]->getValue());
+        $this->paymentMethodRepository->addSearch(static function (Criteria $criteria): IdSearchResult {
+            static::assertCount(1, $criteria->getFilters());
+            static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
+            static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
+            static::assertEquals(\array_keys(\array_filter(self::EXPECTED_STATES)), $criteria->getFilters()[0]->getValue());
 
-                return true;
-            }), static::isInstanceOf(Context::class))
-            ->willReturn(new IdSearchResult(0, [], new Criteria(), Context::createDefaultContext()));
-
-        $this->paymentMethodRepository->expects($this->never())->method('update');
+            return new IdSearchResult(0, [], new Criteria(), Context::createDefaultContext());
+        });
 
         $service->setAllPaymentMethodsState(true, Context::createDefaultContext());
+
+        static::assertSame([], $this->paymentMethodRepository->updates);
     }
 
     public function testSetAllPaymentMethodsStateToInactive(): void
     {
         $service = $this->createStateService();
 
-        $this->paymentMethodRepository
-            ->expects($this->once())
-            ->method('searchIds')
-            ->with(static::callback(static function (Criteria $criteria): bool {
-                static::assertCount(1, $criteria->getFilters());
-                static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
-                static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
-                static::assertEquals(\array_keys(self::EXPECTED_STATES), $criteria->getFilters()[0]->getValue());
+        $this->paymentMethodRepository->addSearch(static function (Criteria $criteria): IdSearchResult {
+            static::assertCount(1, $criteria->getFilters());
+            static::assertInstanceOf(EqualsAnyFilter::class, $criteria->getFilters()[0]);
+            static::assertSame('handlerIdentifier', $criteria->getFilters()[0]->getField());
+            static::assertEquals(\array_keys(self::EXPECTED_STATES), $criteria->getFilters()[0]->getValue());
 
-                return true;
-            }), static::isInstanceOf(Context::class))
-            ->willReturn(new IdSearchResult(1, ['test-id' => ['primaryKey' => 'test-id', 'data' => []]], new Criteria(), Context::createDefaultContext()));
-
-        $this->paymentMethodRepository->expects($this->once())
-            ->method('update')
-            ->with([['id' => 'test-id', 'active' => false]], static::isInstanceOf(Context::class));
+            return new IdSearchResult(1, ['test-id' => ['primaryKey' => 'test-id', 'data' => []]], new Criteria(), Context::createDefaultContext());
+        });
 
         $service->setAllPaymentMethodsState(false, Context::createDefaultContext());
+
+        static::assertSame([[['id' => 'test-id', 'active' => false]]], $this->paymentMethodRepository->updates);
     }
 
     private function createStateService(): PaymentMethodStateService
     {
-        $this->paymentMethodRepository = $this->createMock(EntityRepository::class);
+        $this->paymentMethodRepository = new StaticEntityRepository([], new PaymentMethodDefinition());
 
         return new PaymentMethodStateService(
             new PaymentMethodDataRegistry(

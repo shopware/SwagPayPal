@@ -47,7 +47,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataServic
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Helper\ServicesTrait;
+use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -262,7 +262,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
         $productPage = new ProductPage();
         $productPage->setProduct($product);
 
-        $payLaterMethodData = $this->createMock(PayLaterMethodData::class);
+        $payLaterMethodData = static::createStub(PayLaterMethodData::class);
         $payLaterMethodData->method('isAvailable')
             ->willReturn($payLaterAvailable);
 

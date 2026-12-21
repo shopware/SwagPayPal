@@ -11,10 +11,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Authentication\OAuthCredentials;
+use Swag\PayPal\Pos\Client\TokenClient;
+use Swag\PayPal\Pos\Client\TokenClientFactory;
 use Swag\PayPal\Pos\Resource\TokenResource;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\Client\_fixtures\CreateTokenResponseFixture;
-use Swag\PayPal\Test\Pos\Mock\Client\TokenClientFactoryMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\NativeClock;
 
@@ -27,10 +27,12 @@ class TokenResourceTest extends TestCase
 {
     private const CACHE_ID = 'pos_auth_';
 
+    private const ACCESS_TOKEN = 'testAccessToken';
+
     public function testExpireDateTimeIsSerializedAsString(): void
     {
         $cache = new ArrayAdapter();
-        $resource = new TokenResource($cache, new TokenClientFactoryMock(), new NativeClock());
+        $resource = new TokenResource($cache, self::createTokenClientFactory(), new NativeClock());
         $credentials = $this->createCredentials();
 
         $resource->getToken($credentials);
@@ -53,7 +55,7 @@ class TokenResourceTest extends TestCase
     public function testValidCachedTokenIsReturnedWithoutReauth(): void
     {
         $cache = new ArrayAdapter();
-        $resource = new TokenResource($cache, new TokenClientFactoryMock(), new NativeClock());
+        $resource = new TokenResource($cache, self::createTokenClientFactory(), new NativeClock());
 
         $credentials = $this->createCredentials();
 
@@ -70,7 +72,7 @@ class TokenResourceTest extends TestCase
     public function testExpiredCachedTokenTriggersReauth(): void
     {
         $cache = new ArrayAdapter();
-        $resource = new TokenResource($cache, new TokenClientFactoryMock(), new NativeClock());
+        $resource = new TokenResource($cache, self::createTokenClientFactory(), new NativeClock());
 
         $credentials = $this->createCredentials();
 
@@ -90,10 +92,21 @@ class TokenResourceTest extends TestCase
         $token = $resource->getToken($credentials);
 
         static::assertSame(
-            CreateTokenResponseFixture::ACCESS_TOKEN,
+            self::ACCESS_TOKEN,
             $token->getAccessToken(),
             'An expired cached token must be replaced with a fresh one'
         );
+    }
+
+    private static function createTokenClientFactory(): TokenClientFactory
+    {
+        $tokenClient = static::createStub(TokenClient::class);
+        $tokenClient->method('getToken')->willReturn(['access_token' => self::ACCESS_TOKEN, 'expires_in' => 7200]);
+
+        $tokenClientFactory = static::createStub(TokenClientFactory::class);
+        $tokenClientFactory->method('createTokenClient')->willReturn($tokenClient);
+
+        return $tokenClientFactory;
     }
 
     private function createCredentials(): OAuthCredentials

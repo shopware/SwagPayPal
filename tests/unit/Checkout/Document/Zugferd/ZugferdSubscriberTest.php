@@ -33,10 +33,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ZugferdSubscriberTest extends TestCase
 {
     #[DataProvider('dataProviderTransaction')]
-    public function testTest(?OrderTransactionEntity $transaction, array $expected): void
+    public function testPaymentMeansAreAddedOnlyForTransactionsWithAPayPalPaymentMethod(?OrderTransactionEntity $transaction, array $expected): void
     {
         // return last snippet path
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = static::createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
             ->willReturnCallback(static fn (string $message): string => substr($message, (int) strrpos($message, '.') + 1));

@@ -185,7 +185,7 @@ class ExpressShippingCallbackServiceTest extends TestCase
         $paypalOrder = new Order();
         $paypalOrder->setPurchaseUnits(new PurchaseUnitCollection([$purchaseUnit]));
 
-        $orderBuilder = $this->createMock(AbstractOrderBuilder::class);
+        $orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $orderBuilder->method('getOrderFromCart')->willReturn($paypalOrder);
 
         $service = new ExpressShippingCallbackService(

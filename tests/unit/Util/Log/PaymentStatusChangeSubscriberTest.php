@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -22,7 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\Event\StateMachineTransitionEvent;
-use Swag\PayPal\Test\Helper\PayPalLogTrait;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -38,9 +39,9 @@ class PaymentStatusChangeSubscriberTest extends TestCase
     use PayPalLogTrait;
 
     /**
-     * @var EntityRepository<OrderTransactionCollection>&MockObject
+     * @var StaticEntityRepository<OrderTransactionCollection>
      */
-    private EntityRepository&MockObject $repository;
+    private StaticEntityRepository $repository;
 
     private PaymentMethodDataRegistry&MockObject $paymentMethodDataRegistry;
 
@@ -48,7 +49,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->repository = $this->createMock(EntityRepository::class);
+        $this->repository = new StaticEntityRepository([], new OrderTransactionDefinition());
         $this->paymentMethodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
         $this->subscriber = new PaymentStatusChangeSubscriber($this->createPayPalLogger(), $this->repository, $this->paymentMethodDataRegistry);
     }
@@ -61,7 +62,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
     public function testLogsTransitionOfPayPalPayment(): void
     {
         $paymentMethod = (new PaymentMethodEntity())->assign(['technicalName' => 'swag_paypal']);
-        $this->repository->expects($this->once())->method('search')->willReturnCallback(
+        $this->repository->addSearch(
             static function (Criteria $criteria, Context $context) use ($paymentMethod): EntitySearchResult {
                 static::assertSame(['id'], $criteria->getIds());
                 static::assertTrue($criteria->hasAssociation('order'));
@@ -93,9 +94,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     public function testIgnoresOtherPaymentMethods(): void
     {
-        $this->repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([self::createTransaction(new PaymentMethodEntity())]), null, $criteria, $context)
-        );
+        $this->repository->addSearch(new OrderTransactionCollection([self::createTransaction(new PaymentMethodEntity())]));
         $this->paymentMethodDataRegistry->method('isPayPalPaymentMethod')->willReturn(false);
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
@@ -105,9 +104,7 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     public function testIgnoresUnknownTransactions(): void
     {
-        $this->repository->method('search')->willReturnCallback(
-            static fn (Criteria $criteria, Context $context) => new EntitySearchResult('order_transaction', 0, new OrderTransactionCollection(), null, $criteria, $context)
-        );
+        $this->repository->addSearch(new OrderTransactionCollection());
         $this->paymentMethodDataRegistry->expects($this->never())->method('isPayPalPaymentMethod');
 
         $this->subscriber->onTransition($this->createEvent('order_transaction'));
@@ -117,10 +114,12 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     public function testFailingLookupDoesNotFailTheTransition(): void
     {
-        $this->repository->method('search')->willThrowException(new \RuntimeException('Lock wait timeout exceeded'));
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('search')->willThrowException(new \RuntimeException('Lock wait timeout exceeded'));
         $this->paymentMethodDataRegistry->expects($this->never())->method('isPayPalPaymentMethod');
+        $subscriber = new PaymentStatusChangeSubscriber($this->createPayPalLogger(), $repository, $this->paymentMethodDataRegistry);
 
-        $this->subscriber->onTransition($this->createEvent('order_transaction'));
+        $subscriber->onTransition($this->createEvent('order_transaction'));
 
         $this->assertPayPalLogged(LogCode::PAYMENT_STATUS_LOOKUP_FAILED, Level::Warning, [
             Log::ORDER_TRANSACTION_ID => 'id',
@@ -131,8 +130,6 @@ class PaymentStatusChangeSubscriberTest extends TestCase
 
     public function testIgnoresOtherEntities(): void
     {
-        $this->repository->expects($this->never())->method('search');
-
         $this->subscriber->onTransition($this->createEvent('order'));
 
         static::assertSame([], $this->getPayPalLogRecords());

@@ -129,7 +129,7 @@ class AgentDebugIDProcessorTest extends TestCase
         static::assertSame([], $record->extra);
     }
 
-    public function testInvoke(): void
+    public function testInvokeAddsTheDebugIdOfTheAgentSource(): void
     {
         $source = new AgentSource('test-agent', new \DateTimeImmutable(), new \DateTimeImmutable(), ['test'], 'sales-channel-id', 'debug-id-123');
 
