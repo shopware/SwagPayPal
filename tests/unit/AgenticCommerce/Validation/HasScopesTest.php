@@ -122,7 +122,7 @@ class HasScopesTest extends TestCase
         $constraint->assert($token);
     }
 
-    public function testAssert(): void
+    public function testTokenWithAllRequiredScopesIsAccepted(): void
     {
         static::expectNotToPerformAssertions();
 

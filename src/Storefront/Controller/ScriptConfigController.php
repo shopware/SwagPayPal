@@ -21,8 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The HTTP cache shares pages between test sessions and other visitors, so cacheable pages carry the PayPal script
- * values of the configured environment. In a test session, the scripts fetch the values for the sandbox from here.
+ * Serves the script values of a test session, as cacheable pages carry those of the configured environment
  *
  * @internal
  */

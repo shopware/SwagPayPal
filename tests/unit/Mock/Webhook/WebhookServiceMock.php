@@ -13,7 +13,6 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\Setting\Settings;
-use Swag\PayPal\Test\Mock\Webhook\Handler\DummyWebhook;
 use Swag\PayPal\Test\Unit\Webhook\WebhookControllerTest;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
@@ -27,6 +26,8 @@ use Swag\PayPal\Webhook\WebhookServiceInterface;
 #[Package('checkout')]
 class WebhookServiceMock implements WebhookServiceInterface
 {
+    private const EVENT_TYPE = 'PAYPAL_TEST_WEBHOOK';
+
     /**
      * @var string[]
      */
@@ -74,15 +75,15 @@ class WebhookServiceMock implements WebhookServiceInterface
         }
 
         if ($context->hasExtension(WebhookControllerTest::THROW_WEBHOOK_EXCEPTION)) {
-            throw new WebhookException(DummyWebhook::EVENT_TYPE, 'testWebhookExceptionMessage');
+            throw new WebhookException(self::EVENT_TYPE, 'testWebhookExceptionMessage');
         }
 
         if ($context->hasExtension(WebhookControllerTest::THROW_NOT_FOUND_EXCEPTION)) {
-            throw new WebhookHandlerNotFoundException(DummyWebhook::EVENT_TYPE);
+            throw new WebhookHandlerNotFoundException(self::EVENT_TYPE);
         }
 
         if ($context->hasExtension(WebhookControllerTest::THROW_TRANSACTION_UNKNOWN_EXCEPTION)) {
-            throw new WebhookOrderTransactionNotFoundException('with test reason', DummyWebhook::EVENT_TYPE);
+            throw new WebhookOrderTransactionNotFoundException('with test reason', self::EVENT_TYPE);
         }
 
         if ($context->hasExtension(WebhookControllerTest::THROW_GENERAL_EXCEPTION)) {

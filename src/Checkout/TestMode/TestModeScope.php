@@ -22,8 +22,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class TestModeScope implements ResetInterface
 {
     /**
-     * The state core adds to the sales channel context of a test session and of a context assembled for a test order.
-     * The value of `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have.
+     * `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have
      */
     public const CONTEXT_STATE = 'test-mode';
 
@@ -49,7 +48,6 @@ class TestModeScope implements ResetInterface
 
     public static function isTestOrder(OrderEntity $order): bool
     {
-        // the property exists from the core version on that introduced test orders
         return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
     }
 
@@ -62,8 +60,7 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for work before an order exists: a test session runs in the sandbox.
-     * Within another scope, e.g. a route called for the page of an existing order, that scope keeps deciding.
+     * Runs the callback for work before an order exists: a test session uses the sandbox, an outer scope still decides.
      *
      * @template T
      *
@@ -81,8 +78,7 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for storefront output before an order exists. The HTTP cache shares cacheable output between
-     * all visitors, test session or not, so it always uses the configured environment.
+     * Runs the callback for a page: cacheable output is shared by all visitors, so it uses the configured environment.
      *
      * @template T
      *
@@ -110,8 +106,7 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for the page of an existing order, which follows the order like its payment, or for work before
-     * an order exists, which follows a test session
+     * Runs the callback for an existing order, whatever the session, else for work before an order exists.
      *
      * @template T
      *

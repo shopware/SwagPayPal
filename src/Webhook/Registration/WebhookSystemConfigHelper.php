@@ -185,7 +185,7 @@ class WebhookSystemConfigHelper
     }
 
     /**
-     * Removes the sandbox webhook of the sales channel, an inherited one stays
+     * An inherited sandbox webhook stays
      *
      * @return \Throwable[]
      */
@@ -244,8 +244,7 @@ class WebhookSystemConfigHelper
             return false;
         }
 
-        // a sales channel set to sandbox pays every order with the sandbox account, whose events reach its own webhook
-        // once that is registered for the sandbox account; a local development environment registers no webhooks
+        // a sandbox sales channel's own webhook gets its events once registered in the sandbox; a local environment registers none
         if ($this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)
             || $this->systemConfigService->getBool(Settings::SANDBOX, $salesChannelId)) {
             return false;
@@ -390,7 +389,7 @@ class WebhookSystemConfigHelper
 
         $changedSettings = \array_diff_assoc($newSettings, $oldSettings);
 
-        // the webhook belongs to the credentials of the configured environment, e.g. sandbox credentials for test orders of a live sales channel do not affect it
+        // the webhook belongs to the configured environment's credentials, the other environment's don't affect it
         $sandbox = (bool) ($newSettings[Settings::SANDBOX] ?? $oldSettings[Settings::SANDBOX] ?? false);
         $otherCredentials = $sandbox ? Settings::LIVE_CREDENTIAL_KEYS : Settings::SANDBOX_CREDENTIAL_KEYS;
 

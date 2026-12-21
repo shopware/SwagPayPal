@@ -44,7 +44,7 @@ class VaultDataService
             return null;
         }
 
-        // test orders and the checkout of a test session never offer or save payment methods of the customer, see VaultTokenService::saveToken()
+        // test orders and the checkout of a test session never offer or save payment methods of the customer
         if ($this->testModeScope->isActive()) {
             return null;
         }

@@ -365,16 +365,12 @@ class WebhookController extends AbstractController
         return \array_values(\array_unique(\array_filter($webhookIds)));
     }
 
-    /**
-     * The token of the webhook an event was sent to tells the PayPal environment it comes from
-     */
     private function getWebhookEnvironment(SystemConfigEntity $tokenConfig): WebhookEnvironment
     {
         if ($tokenConfig->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX) {
             return new WebhookEnvironment(true, true);
         }
 
-        // the webhook of the environment the sales channel is set to
         return new WebhookEnvironment(
             $this->systemConfigService->getBool(Settings::SANDBOX, $tokenConfig->getSalesChannelId()),
             false,

@@ -10,6 +10,9 @@ namespace Swag\PayPal\Test\Unit\Storefront\Data\Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
@@ -25,9 +28,7 @@ use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\ApplePayCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Struct\ApplePayCheckoutData;
-use Swag\PayPal\Test\Helper\CartTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
-use Swag\PayPal\Test\Mock\Setting\Service\SystemConfigServiceMock;
+use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\ApplePayMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -40,9 +41,6 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(ApplePayCheckoutDataService::class)]
 class ApplePayCheckoutDataServiceTest extends TestCase
 {
-    use CartTrait;
-    use ServicesTrait;
-
     protected ApplePayCheckoutDataService $checkoutDataService;
 
     protected SystemConfigServiceMock $systemConfigService;
@@ -56,16 +54,16 @@ class ApplePayCheckoutDataServiceTest extends TestCase
             customer: $this->createCustomer(),
         );
 
-        $this->systemConfigService = $this->createSystemConfigServiceMock([
+        $this->systemConfigService = new SystemConfigServiceMock([
             Settings::BRAND_NAME => 'Test Name',
         ]);
 
         $this->checkoutDataService = new ApplePayCheckoutDataService(
-            $this->createMock(PaymentMethodDataRegistry::class),
-            $this->createMock(LocaleCodeProvider::class),
-            $this->createMock(RouterInterface::class),
+            static::createStub(PaymentMethodDataRegistry::class),
+            static::createStub(LocaleCodeProvider::class),
+            static::createStub(RouterInterface::class),
             $this->systemConfigService,
-            $this->createMock(CredentialsUtilInterface::class),
+            static::createStub(CredentialsUtilInterface::class),
         );
     }
 
@@ -146,7 +144,7 @@ class ApplePayCheckoutDataServiceTest extends TestCase
 
         $order->setId(Uuid::randomHex());
         $order->setBillingAddress($this->createBillingAddress());
-        $order->setPrice($this->createCartPrice(20.0, 20.0, 20.0));
+        $order->setPrice($this->createPrice());
 
         return $order;
     }
@@ -176,9 +174,14 @@ class ApplePayCheckoutDataServiceTest extends TestCase
     private function createCart(): Cart
     {
         $cart = new Cart(Uuid::randomHex());
-        $cart->setPrice($this->createCartPrice(20.0, 20.0, 20.0));
+        $cart->setPrice($this->createPrice());
 
         return $cart;
+    }
+
+    private function createPrice(): CartPrice
+    {
+        return new CartPrice(20.0, 20.0, 20.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS);
     }
 
     private function createCustomerAddressEntity(): CustomerAddressEntity

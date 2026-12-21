@@ -42,7 +42,7 @@ class CartPriceServiceTest extends TestCase
     }
 
     #[DataProvider('isProcessableProvider')]
-    public function testIsProcessable(bool $expected, float $totalPrice, string $currencyIso, bool $withLineItem): void
+    public function testCartIsProcessableOnlyWithLineItemsAndANonZeroRoundedTotal(bool $expected, float $totalPrice, string $currencyIso, bool $withLineItem): void
     {
         $cart = $this->createCart($totalPrice, $withLineItem);
 

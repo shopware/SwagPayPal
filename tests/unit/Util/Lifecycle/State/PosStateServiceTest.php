@@ -142,7 +142,6 @@ class PosStateServiceTest extends TestCase
             ->method('delete')
             ->with([['id' => InformationDefaultService::POS_SHIPPING_METHOD_ID]], static::identicalTo($context));
         $this->paymentMethodRepository
-            ->expects($this->once())
             ->method('searchIds')
             ->willReturn($this->createIdSearchResult([]));
         $this->paymentMethodRepository

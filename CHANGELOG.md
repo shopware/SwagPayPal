@@ -10,6 +10,8 @@
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
 - SEPA direct debit now also uses the PayPal JS SDK v6, if it is enabled
 - Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
+- Fixes an issue, where the Zettle inventory webhook of a Sales Channel could not be registered again, if Zettle still knew the previous registration
+- Fixes an issue, where Zettle images with special characters in the file name were not assigned after the upload, if Shopware encodes media URLs
 
 # 10.10.1
 - Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)

@@ -24,7 +24,7 @@ class StoredValueTest extends TestCase
      * @param array<string, mixed> $expected
      */
     #[DataProvider('decodeProvider')]
-    public function testDecode(mixed $value, array $expected): void
+    public function testDecodeReturnsArraysOrJsonObjectsAndEmptyOtherwise(mixed $value, array $expected): void
     {
         static::assertSame($expected, StoredValue::decode($value));
     }
@@ -38,7 +38,7 @@ class StoredValueTest extends TestCase
         yield 'null' => [null, []];
     }
 
-    public function testDate(): void
+    public function testDateParsesIsoStringsAndIsNullForInvalidOrMissingEntries(): void
     {
         $value = ['at' => '2026-11-12T10:00:00+00:00', 'invalid' => 'yesterday', 'number' => 1];
 

@@ -24,7 +24,7 @@ class SaleCompleteTest extends AbstractWebhookHandlerTestCase
         $this->assertEventType(WebhookEventTypes::PAYMENT_SALE_COMPLETED);
     }
 
-    public function testInvoke(): void
+    public function testInvokeMarksTheTransactionAsPaid(): void
     {
         $webhook = $this->createWebhookV1();
         $this->assertInvoke(OrderTransactionStates::STATE_PAID, $webhook);

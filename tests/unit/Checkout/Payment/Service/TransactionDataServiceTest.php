@@ -10,6 +10,7 @@ namespace Swag\PayPal\Test\Unit\Checkout\Payment\Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Context;
@@ -34,7 +35,7 @@ class TransactionDataServiceTest extends TestCase
 
     private CredentialsUtil&MockObject $credentialsUtil;
 
-    private OrderTransactionService&MockObject $orderTransactionService;
+    private OrderTransactionService&Stub $orderTransactionService;
 
     private TransactionDataService $transactionDataService;
 
@@ -42,7 +43,7 @@ class TransactionDataServiceTest extends TestCase
     {
         $this->transactionRepository = $this->createMock(EntityRepository::class);
         $this->credentialsUtil = $this->createMock(CredentialsUtil::class);
-        $this->orderTransactionService = $this->createMock(OrderTransactionService::class);
+        $this->orderTransactionService = static::createStub(OrderTransactionService::class);
 
         $this->transactionDataService = new TransactionDataService(
             $this->transactionRepository,
@@ -127,7 +128,7 @@ class TransactionDataServiceTest extends TestCase
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
                 ],
             ]], $context)
-            ->willReturn($this->createMock(EntityWrittenContainerEvent::class));
+            ->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $this->transactionDataService->setOrderId(
             'order-transaction-id',

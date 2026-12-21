@@ -70,7 +70,7 @@ class OrderTransactionSubscriber implements EventSubscriberInterface
             $isSandbox = (bool) $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX);
             $order = $transaction->getOrder();
 
-            // a test order is no turnover, also when it was marked as paid without a PayPal payment, which leaves no sandbox stamp
+            // test orders marked as paid without a PayPal payment carry no sandbox stamp
             if (!\is_string($handlerId)
                 || $isSandbox
                 || ($order !== null && TestModeScope::isTestOrder($order))

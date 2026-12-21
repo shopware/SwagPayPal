@@ -53,7 +53,7 @@ export default abstract class SwagPaypalBase extends Plugin {
         clientTokenUrl: '',
 
         /**
-         * This option holds the url to fetch the values that depend on the PayPal environment in a test session
+         * This option holds the url of the script config for test sessions
          */
         scriptConfigUrl: null,
 

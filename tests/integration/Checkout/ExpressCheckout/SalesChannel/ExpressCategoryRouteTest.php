@@ -45,7 +45,7 @@ class ExpressCategoryRouteTest extends TestCase
         }
     }
 
-    public function testDecoration(): void
+    public function testCategoryRouteIsDecoratedByTheExpressCategoryRoute(): void
     {
         $route = $this->getContainer()->get(CategoryRoute::class);
         $foundExpressRoute = false;

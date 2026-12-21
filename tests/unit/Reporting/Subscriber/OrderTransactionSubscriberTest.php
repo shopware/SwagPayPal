@@ -8,7 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Reporting\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -32,10 +32,13 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
 use Shopware\Core\System\StateMachine\Event\StateMachineStateChangeEvent;
 use Shopware\Core\System\StateMachine\StateMachineEntity;
 use Shopware\Core\System\StateMachine\Transition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
+use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionReportCollection;
+use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionReportDefinition;
 use Swag\PayPal\Reporting\Subscriber\OrderTransactionSubscriber;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 
 /**
@@ -45,23 +48,29 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 #[CoversClass(OrderTransactionSubscriber::class)]
 class OrderTransactionSubscriberTest extends TestCase
 {
-    private PaymentMethodDataRegistry&MockObject $methodDataRegistry;
+    private PaymentMethodDataRegistry&Stub $methodDataRegistry;
 
-    private EntityRepository&MockObject $transactionReportRepository;
+    /**
+     * @var StaticEntityRepository<TransactionReportCollection>
+     */
+    private StaticEntityRepository $transactionReportRepository;
 
-    private EntityRepository&MockObject $orderTransactionRepository;
+    /**
+     * @var StaticEntityRepository<OrderTransactionCollection>
+     */
+    private StaticEntityRepository $orderTransactionRepository;
 
     private OrderTransactionSubscriber $subscriber;
 
     protected function setUp(): void
     {
-        $this->methodDataRegistry = $this->createMock(PaymentMethodDataRegistry::class);
+        $this->methodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $this->methodDataRegistry
             ->method('getPaymentHandlers')
             ->willReturn([PayPalPaymentHandler::class]);
 
-        $this->transactionReportRepository = $this->createMock(EntityRepository::class);
-        $this->orderTransactionRepository = $this->createMock(EntityRepository::class);
+        $this->transactionReportRepository = new StaticEntityRepository([], new TransactionReportDefinition());
+        $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
 
         $this->subscriber = new OrderTransactionSubscriber(
             $this->methodDataRegistry,
@@ -82,16 +91,15 @@ class OrderTransactionSubscriberTest extends TestCase
     {
         $this->expectTransactionSearch('transaction-id', $this->createTransaction('transaction-id'));
 
-        $this->transactionReportRepository
-            ->expects($this->once())
-            ->method('upsert')
-            ->with([[
-                'orderTransactionId' => 'transaction-id',
-                'currencyIso' => 'EUR',
-                'totalPrice' => 10,
-            ]]);
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        static::assertCount(1, $this->transactionReportRepository->upserts);
+        static::assertCount(1, $this->transactionReportRepository->upserts[0]);
+        static::assertEquals([
+            'orderTransactionId' => 'transaction-id',
+            'currencyIso' => 'EUR',
+            'totalPrice' => 10,
+        ], \array_diff_key($this->transactionReportRepository->upserts[0][0], ['orderTransactionVersionId' => true]));
     }
 
     public function testOnTransactionStateChangeReadsAndWritesInSystemScope(): void
@@ -101,14 +109,16 @@ class OrderTransactionSubscriberTest extends TestCase
         // e.g. a restricted integration without privileges on swag_paypal_transaction_report
         $context = new Context(new AdminApiSource(null, 'integration-id'));
 
-        $this->transactionReportRepository
+        $transactionReportRepository = $this->createMock(EntityRepository::class);
+        $transactionReportRepository
             ->expects($this->once())
             ->method('upsert')
             ->with(static::anything(), static::callback(
                 static fn (Context $context): bool => $context->getScope() === Context::SYSTEM_SCOPE
             ));
+        $subscriber = new OrderTransactionSubscriber($this->methodDataRegistry, $transactionReportRepository, $this->orderTransactionRepository);
 
-        $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', $context));
+        $subscriber->onTransactionStateChange($this->createEvent('transaction-id', $context));
 
         static::assertSame(Context::USER_SCOPE, $context->getScope());
     }
@@ -117,9 +127,9 @@ class OrderTransactionSubscriberTest extends TestCase
     {
         $this->expectTransactionSearch('transaction-id', $this->createTransaction('transaction-id', PrePayment::class));
 
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeWithSandboxTransaction(): void
@@ -129,14 +139,14 @@ class OrderTransactionSubscriberTest extends TestCase
 
         $this->expectTransactionSearch('transaction-id', $transaction);
 
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeWithTestOrderMarkedAsPaidWithoutPayPalPayment(): void
     {
-        // e.g. marked as paid in the Administration, so no PayPal payment stamped the transaction as sandbox
+        // e.g. marked as paid in the Administration
         $transaction = $this->createTransaction('transaction-id');
         $transaction->setOrder(TestOrderFactory::createOrder()->assign([
             'currency' => (new CurrencyEntity())->assign(['isoCode' => 'EUR']),
@@ -144,18 +154,18 @@ class OrderTransactionSubscriberTest extends TestCase
 
         $this->expectTransactionSearch('transaction-id', $transaction);
 
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeWithoutTransaction(): void
     {
         $this->expectTransactionSearch('transaction-id', null);
 
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeIgnoresLeaveSide(): void
@@ -166,10 +176,9 @@ class OrderTransactionSubscriberTest extends TestCase
             StateMachineStateChangeEvent::STATE_MACHINE_TRANSITION_SIDE_LEAVE,
         );
 
-        $this->orderTransactionRepository->expects($this->never())->method(static::anything());
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($event);
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeIgnoresOtherStates(): void
@@ -180,10 +189,9 @@ class OrderTransactionSubscriberTest extends TestCase
             nextState: OrderTransactionStates::STATE_CANCELLED,
         );
 
-        $this->orderTransactionRepository->expects($this->never())->method(static::anything());
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($event);
+
+        $this->assertNothingReported();
     }
 
     public function testOnTransactionStateChangeWithNonLiveVersion(): void
@@ -193,25 +201,31 @@ class OrderTransactionSubscriberTest extends TestCase
             versionId: 'random-non-live-version-id',
         );
 
-        $this->orderTransactionRepository->expects($this->never())->method(static::anything());
-        $this->transactionReportRepository->expects($this->never())->method(static::anything());
-
         $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', $context));
+
+        $this->assertNothingReported();
     }
 
     private function expectTransactionSearch(string $transactionId, ?OrderTransactionEntity $transaction): void
     {
-        $this->orderTransactionRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria, Context $context) use ($transactionId, $transaction): EntitySearchResult {
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context) use ($transactionId, $transaction): EntitySearchResult {
                 static::assertSame([$transactionId], $criteria->getIds());
                 static::assertSame(Context::SYSTEM_SCOPE, $context->getScope());
 
                 $collection = new OrderTransactionCollection($transaction ? [$transaction] : []);
 
                 return new EntitySearchResult(OrderTransactionDefinition::ENTITY_NAME, $collection->count(), $collection, null, $criteria, $context);
-            });
+            },
+        );
+    }
+
+    private function assertNothingReported(): void
+    {
+        static::assertSame([], $this->transactionReportRepository->creates);
+        static::assertSame([], $this->transactionReportRepository->updates);
+        static::assertSame([], $this->transactionReportRepository->upserts);
+        static::assertSame([], $this->transactionReportRepository->deletes);
     }
 
     private function createEvent(

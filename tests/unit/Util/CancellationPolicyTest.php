@@ -24,7 +24,7 @@ use Swag\PayPal\Util\CancellationPolicy;
 class CancellationPolicyTest extends TestCase
 {
     #[DataProvider('isAllowedProvider')]
-    public function testIsAllowed(?string $state, bool $expected): void
+    public function testIsAllowedDependsOnTheStateOfTheTransaction(?string $state, bool $expected): void
     {
         $orderTransaction = new OrderTransactionEntity();
         if ($state !== null) {

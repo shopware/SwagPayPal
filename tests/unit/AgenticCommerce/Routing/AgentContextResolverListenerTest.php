@@ -38,7 +38,7 @@ class AgentContextResolverListenerTest extends TestCase
         );
     }
 
-    public function testResolveContext(): void
+    public function testResolveContextPassesTheRequestToTheResolver(): void
     {
         $request = new Request();
         $event = new ControllerEvent(new StubKernel(), static function (): void {}, $request, HttpKernelInterface::MAIN_REQUEST);

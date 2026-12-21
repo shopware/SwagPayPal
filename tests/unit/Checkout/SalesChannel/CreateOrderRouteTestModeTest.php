@@ -31,7 +31,7 @@ use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\VenmoOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
-use Swag\PayPal\Test\Helper\TestOrderFactory;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -87,10 +87,10 @@ class CreateOrderRouteTestModeTest extends TestCase
      */
     private function createRoute(StaticEntityRepository $orderRepository, bool $expectedTestMode): CreateOrderRoute
     {
-        $cartService = $this->createMock(CartService::class);
+        $cartService = static::createStub(CartService::class);
         $cartService->method('getCart')->willReturn(new Cart('token'));
 
-        $payPalOrderBuilder = $this->createMock(PayPalOrderBuilder::class);
+        $payPalOrderBuilder = static::createStub(PayPalOrderBuilder::class);
         $payPalOrderBuilder->method('getOrderFromCart')->willReturn(new Order());
         $payPalOrderBuilder->method('getOrder')->willReturn(new Order());
 
@@ -109,14 +109,14 @@ class CreateOrderRouteTestModeTest extends TestCase
             $cartService,
             $orderRepository,
             $payPalOrderBuilder,
-            $this->createMock(ACDCOrderBuilder::class),
-            $this->createMock(ApplePayOrderBuilder::class),
-            $this->createMock(GooglePayOrderBuilder::class),
-            $this->createMock(VenmoOrderBuilder::class),
+            static::createStub(ACDCOrderBuilder::class),
+            static::createStub(ApplePayOrderBuilder::class),
+            static::createStub(GooglePayOrderBuilder::class),
+            static::createStub(VenmoOrderBuilder::class),
             $orderResource,
             new NullLogger(),
             new PaymentTransactionStructFactory(),
-            $this->createMock(AbstractSetPaymentOrderRoute::class),
+            static::createStub(AbstractSetPaymentOrderRoute::class),
             $this->testModeScope,
         );
     }

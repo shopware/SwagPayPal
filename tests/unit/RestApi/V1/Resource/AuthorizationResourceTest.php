@@ -7,14 +7,17 @@
 
 namespace Swag\PayPal\Test\Unit\RestApi\V1\Resource;
 
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\PayPalSDK\Test\Gateway\TestGateways;
+use Shopware\PayPalSDK\Test\Request\TestClient;
+use Swag\PayPal\RestApi\RequestService;
 use Swag\PayPal\RestApi\V1\Resource\AuthorizationResource;
-use Swag\PayPal\Test\Mock\PayPal\Client\_fixtures\V1\GetResourceAuthorizeResponseFixture;
-use Swag\PayPal\Test\Mock\PayPalSDK\ApiContextFactoryMock;
-use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
+use Swag\PayPal\Test\Unit\_fixtures\RestApi\V1\GetResourceAuthorizeResponseFixture;
+use Swag\PayPal\Test\Unit\Mock\RestApi\ApiContextFactoryMock;
 
 /**
  * @internal
@@ -23,11 +26,9 @@ use Swag\PayPal\Test\Mock\PayPalSDK\GatewayTestBehaviour;
 #[CoversClass(AuthorizationResource::class)]
 class AuthorizationResourceTest extends TestCase
 {
-    use GatewayTestBehaviour;
-
-    public function testGet(): void
+    public function testGetReturnsTheAuthorizationWithItsId(): void
     {
-        $authorizationResponse = $this->createAuthorizationResource()->get(
+        $authorizationResponse = $this->createAuthorizationResource(GetResourceAuthorizeResponseFixture::get())->get(
             'authorizationId',
             TestDefaults::SALES_CHANNEL
         );
@@ -40,8 +41,15 @@ class AuthorizationResourceTest extends TestCase
         static::assertSame(GetResourceAuthorizeResponseFixture::ID, $authorizationArray['id']);
     }
 
-    private function createAuthorizationResource(): AuthorizationResource
+    /**
+     * @param array<mixed> $response
+     */
+    private function createAuthorizationResource(array $response): AuthorizationResource
     {
-        return new AuthorizationResource(self::paymentV1Gateway(), new ApiContextFactoryMock());
+        $contextFactory = new ApiContextFactoryMock();
+        $gateways = new TestGateways(new TestClient([new Response(200, [], \json_encode($response, \JSON_THROW_ON_ERROR))]), new RequestService());
+        $gateways->setCachedToken($contextFactory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        return new AuthorizationResource($gateways->paymentV1Gateway(), $contextFactory);
     }
 }
