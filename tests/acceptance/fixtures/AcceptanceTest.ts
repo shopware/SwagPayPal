@@ -8,7 +8,6 @@ import { test as payPalTestDataService } from '../fixtures/PayPalTestData';
 import '../global.types';
 
 export * from '@shopware-ag/acceptance-test-suite';
-export { waitForOrderVersion } from '@shopware-ag/acceptance-test-suite';
 
 export const test = mergeTests(
     ShopwareTestSuite,

@@ -6,7 +6,7 @@ function paypalActivityHost(sandbox: boolean): string {
 }
 const RESOURCE_FIELD = 'swag_paypal_resource_id';
 
-test('The order details screen links a PayPal resource id to PayPal in a new tab, and an order without one shows no carrier link', { tag: ['@Administration'] }, async ({
+test('SEC-15 Order details open PayPal activity in a protected new tab only for orders with a resource ID', { tag: ['@Administration'] }, async ({
     ShopAdmin,
     AdminPage,
     AdminOrderDetail,
@@ -37,12 +37,12 @@ test('The order details screen links a PayPal resource id to PayPal in a new tab
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toBeVisible();
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('href', href);
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('target', '_blank');
-    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierInput).toHaveAttribute('placeholder', /not set|nicht festgelegt/);
-    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toContainText(/change the carrier|Versanddienstleister/i);
-    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).not.toContainText(resourceId);
+    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('rel', /(?:^|\s)noopener(?:\s|$)/i);
+    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierLink).toHaveAttribute('rel', /(?:^|\s)noreferrer(?:\s|$)/i);
 
+    const plainVersionResponse = waitForOrderVersion(AdminPage, plainOrder.id);
     await ShopAdmin.goesTo(AdminOrderDetail.url(plainOrder.id, 'details'));
+    expect((await plainVersionResponse).ok()).toBeTruthy();
     await ShopAdmin.expects(AdminOrderDetail.shippingAddressCard).toBeVisible();
-    await ShopAdmin.expects(AdminOrderDetail.payPalCarrierDescription).toHaveCount(0);
     await ShopAdmin.expects(AdminOrderDetail.payPalCarrierBlock).toHaveCount(0);
 });

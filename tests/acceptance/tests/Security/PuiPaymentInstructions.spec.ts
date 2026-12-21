@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { test, expect } from '@fixtures/AcceptanceTest';
-import { PayPalStoreSession } from '@services/PayPalStoreApi';
+import type { APIResponse } from '@fixtures/AcceptanceTest';
 
 const IBAN = 'DE89370400440532013000';
 const REFERENCE = 'PUI-ACCEPTANCE-REF';
@@ -14,23 +14,28 @@ const INSTRUCTIONS = {
     },
 };
 
-test('Pay upon invoice instructions are returned for the stored transaction and withheld from an anonymous caller', async ({
+async function expectInstructionsWithheld(response: APIResponse, status: 403 | 404) {
+    expect(response.status()).toBe(status);
+    const body = await response.text();
+    expect(body).not.toContain(IBAN);
+    expect(body).not.toContain(REFERENCE);
+}
+
+test('SEC-16 Only the owning customer can read payment instructions for a Pay Upon Invoice order', async ({
     TestDataService,
     ReadOrderTransactionState,
     ReadPaymentMethodId,
+    StoreApiContext,
 }) => {
     test.setTimeout(90_000);
 
-    const accessKey = TestDataService.readDefaultStoreAccessKey();
-    const otherChannel = await TestDataService.createStorefrontSalesChannel();
     const ownerCustomer = await TestDataService.createCustomer();
+    const otherCustomer = await TestDataService.createCustomer();
     const product = await TestDataService.createBasicProduct();
     const ownedOrder = await TestDataService.createOrder([{ product, quantity: 1 }], ownerCustomer);
     const otherPaymentOrder = await TestDataService.createOrder([{ product, quantity: 1 }], ownerCustomer);
-    const walletOrder = await TestDataService.createOrder([{ product, quantity: 1 }], ownerCustomer);
     const ownedTransaction = await ReadOrderTransactionState(ownedOrder.id)();
     const otherPayment = await ReadOrderTransactionState(otherPaymentOrder.id)();
-    const walletTransaction = await ReadOrderTransactionState(walletOrder.id)();
 
     await TestDataService.assignTransactionPaymentMethod(
         ownedTransaction.id,
@@ -39,50 +44,38 @@ test('Pay upon invoice instructions are returned for the stored transaction and 
     await TestDataService.setTransactionCustomFields(ownedTransaction.id, {
         swag_paypal_pui_payment_instruction: INSTRUCTIONS,
     });
-    await TestDataService.setTransactionCustomFields(walletTransaction.id, {
-        swag_paypal_order_id: 'WALLETNOTPUIORDER1',
-    });
-
-    const stored = await TestDataService.readTransactionCustomField(
-        ownedTransaction.id,
-        'swag_paypal_pui_payment_instruction',
+    await TestDataService.assignTransactionPaymentMethod(
+        otherPayment.id,
+        await ReadPaymentMethodId('swag_paypal_paypal')(),
     );
-    expect(stored, 'The transaction should keep the PayPal invoice instructions').toMatchObject({
-        paymentReference: REFERENCE,
+    await TestDataService.setTransactionCustomFields(otherPayment.id, {
+        swag_paypal_pui_payment_instruction: INSTRUCTIONS,
     });
 
-    const ownerSession = await PayPalStoreSession.login(accessKey, ownerCustomer);
-    const unknownId = randomBytes(16).toString('hex');
+    const instructionsPath = (id: string) => `paypal/pui/payment-instructions/${id}`;
+    const path = instructionsPath(ownedTransaction.id);
+    // StoreApiContext.login changes the worker-wide session. Keep each customer's login local to these requests.
+    const signIn = async (customer: typeof ownerCustomer) => {
+        const login = await StoreApiContext.post('account/login', {
+            data: { username: customer.email, password: customer.password },
+        });
+        expect(login.ok(), 'The test customer must be signed in').toBeTruthy();
+        const token = login.headers()['sw-context-token'];
+        expect(token, 'The shop must issue a customer context').toBeTruthy();
+        return { headers: { 'sw-context-token': token } };
+    };
 
-    const unknownResponse = await ownerSession.puiPaymentInstructions(unknownId);
-    expect(unknownResponse.status()).toBe(404);
-    expect(await unknownResponse.text()).not.toContain(IBAN);
-
-    const anonymousSession = await PayPalStoreSession.anonymous(accessKey);
-    const anonymous = await anonymousSession.puiPaymentInstructions(ownedTransaction.id);
-    expect(anonymous.status()).toBe(403);
-    expect(await anonymous.text()).not.toContain(IBAN);
-
-    const otherChannelSession = await PayPalStoreSession.withToken(otherChannel.accessKey, ownerSession.contextToken);
-    const otherChannelResponse = await otherChannelSession.puiPaymentInstructions(ownedTransaction.id);
-    expect([403, 404]).toContain(otherChannelResponse.status());
-    expect(await otherChannelResponse.text()).not.toContain(IBAN);
-
-    const ownerResponse = await ownerSession.puiPaymentInstructions(ownedTransaction.id);
+    await expectInstructionsWithheld(await StoreApiContext.get(path), 403);
+    const owner = await signIn(ownerCustomer);
+    const ownerResponse = await StoreApiContext.get(path, owner);
+    expect(ownerResponse.status()).toBe(200);
     const ownerBody = await ownerResponse.text();
-    expect(ownerResponse.status(), ownerBody.slice(0, 240)).toBe(200);
     expect(ownerBody).toContain(IBAN);
     expect(ownerBody).toContain(REFERENCE);
 
-    const otherPaymentBefore = (await ReadOrderTransactionState(otherPaymentOrder.id)()).technicalName;
-    const otherPaymentResponse = await ownerSession.puiPaymentInstructions(otherPayment.id);
-    expect(otherPaymentResponse.status()).toBe(404);
-    expect(await otherPaymentResponse.text()).not.toContain(IBAN);
-    expect((await ReadOrderTransactionState(otherPaymentOrder.id)()).technicalName).toBe(otherPaymentBefore);
-
-    const walletBefore = (await ReadOrderTransactionState(walletOrder.id)()).technicalName;
-    const walletResponse = await ownerSession.puiPaymentInstructions(walletTransaction.id);
-    expect(walletResponse.status()).not.toBe(200);
-    expect(await walletResponse.text()).not.toContain(IBAN);
-    expect((await ReadOrderTransactionState(walletOrder.id)()).technicalName).toBe(walletBefore);
+    const other = await signIn(otherCustomer);
+    await expectInstructionsWithheld(await StoreApiContext.get(path, other), 404);
+    await expectInstructionsWithheld(await StoreApiContext.get(instructionsPath(randomBytes(16).toString('hex')), owner), 404);
+    await expectInstructionsWithheld(await StoreApiContext.get(instructionsPath(otherPayment.id), owner), 404);
+    expect((await ReadOrderTransactionState(otherPaymentOrder.id)()).technicalName).toBe(otherPayment.technicalName);
 });

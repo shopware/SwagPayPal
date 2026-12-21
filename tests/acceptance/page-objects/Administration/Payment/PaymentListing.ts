@@ -45,13 +45,4 @@ export class PaymentListing implements PageObject {
     url() {
         return '#/sw/settings/payment/overview';
     }
-
-    urlClaimingMerchantId(mode: 'live' | 'sandbox', merchantId: string): string {
-        const query = new URLSearchParams({
-            ppOnboarding: mode,
-            merchantIdInPayPal: merchantId,
-        });
-
-        return `${this.url()}?${query.toString()}`;
-    }
 }

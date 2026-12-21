@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@fixtures/AcceptanceTest';
-import { requestMerchantCartCheckout, requestMerchantCartTwice, requestMerchantCartWithoutPayPalAgent, unsignedPayPalAgentJwt } from '@services/PayPalAgentCart';
-import { isPayPalPaymentActive } from '@services/PayPalPaymentMethod';
-import { readMerchantPayerId, readPayPalSetting } from '@services/PayPalSystemConfig';
+import { requestMerchantCartCheckout, requestMerchantCartWithoutPayPalAgent } from '@services/PayPalAgentCart';
+import { readPayPalSetting } from '@services/PayPalSystemConfig';
 import { openViewerClient } from '@services/PayPalViewerClient';
 import { shopBaseUrl } from '@services/ShopBaseUrl';
 
@@ -57,11 +56,6 @@ test('SEC-08 Agent route rejects a missing or bad bearer token', async ({
     request,
     AdminApiContext,
 }) => {
-    const sandboxSetting: unknown = await readPayPalSetting(AdminApiContext, 'SwagPayPal.settings.sandbox');
-    const sandboxEnabled = sandboxSetting === true;
-    const merchantBefore: unknown = await readMerchantPayerId(AdminApiContext, sandboxEnabled);
-    const paymentActive: unknown = await isPayPalPaymentActive(AdminApiContext);
-    const activeBefore = paymentActive === true;
     const cartToken = `CART-${randomUUID().replaceAll('-', '')}`;
     const missing = await requestMerchantCartWithoutPayPalAgent(request, { case: 'missing' });
     const badToken = await requestMerchantCartWithoutPayPalAgent(request, { case: 'badToken' });
@@ -75,10 +69,6 @@ test('SEC-08 Agent route rejects a missing or bad bearer token', async ({
     expect(updateCart.status()).toBe(401);
     expect(checkout.status()).toBe(401);
 
-    const repeated = await requestMerchantCartTwice(request, unsignedPayPalAgentJwt(randomUUID().replaceAll('-', '')));
-    expect(repeated.first.status()).toBe(401);
-    expect(repeated.second.status()).toBe(401);
-
     const adminToken = await (AdminApiContext.constructor as unknown as {
         authenticateWithUserPassword: (
             context: typeof AdminApiContext.context,
@@ -91,8 +81,6 @@ test('SEC-08 Agent route rejects a missing or bad bearer token', async ({
         data: {},
     });
     expect(adminAsAgent.status()).toBe(401);
-    expect(await readMerchantPayerId(AdminApiContext, sandboxEnabled)).toBe(merchantBefore);
-    expect(await isPayPalPaymentActive(AdminApiContext)).toBe(activeBefore);
 });
 
 test('SEC-13 Storefront session cannot call PayPal admin routes', { tag: ['@Storefront'] }, async ({

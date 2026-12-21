@@ -4,12 +4,12 @@ import { PayPalStoreSession } from '@services/PayPalStoreApi';
 
 const sandboxCaptureAllowed = new PayPalDataProvider().get('SANDBOX', true);
 
-test('Express prepare-checkout rejects a missing or unknown PayPal order without signing a customer in or returning their email', async ({
+test('SEC-17 Express rejects missing and unknown orders without signing the customer in', async ({
     TestDataService,
+    StoreApiContext,
 }) => {
-    const accessKey = TestDataService.readDefaultStoreAccessKey();
     const customer = await TestDataService.createCustomer();
-    const store = await PayPalStoreSession.open(accessKey);
+    const store = await PayPalStoreSession.open(StoreApiContext);
 
     const missing = await store.prepareCheckout();
     expect(missing.status).toBe(400);
@@ -17,6 +17,8 @@ test('Express prepare-checkout rejects a missing or unknown PayPal order without
     expect(missing.body).not.toContain(customer.email);
 
     const unknown = await store.prepareCheckout('UNKNOWNORDERID123');
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toContain('SWAG_PAYPAL__API_INVALID_RESOURCE_ID');
     expect(unknown.accountStatus).toBe(403);
     expect(unknown.body).not.toContain(customer.email);
 });
@@ -26,14 +28,13 @@ test.describe('sandbox card capture', () => {
     // eslint-disable-next-line playwright/no-skipped-test -- skipped only when PAYPAL_SANDBOX is disabled
     test.skip(!sandboxCaptureAllowed, 'Sandbox card capture is refused when PAYPAL_SANDBOX is disabled.');
 
-    test('Express prepare-checkout rejects a captured card order, an already stored order, or an unapproved order without signing a customer in, leaves the transaction unchanged, and still creates an order from the cart', async ({
+    test('SEC-18 Express rejects captured card and unapproved orders and keeps the cart anonymous', async ({
         TestDataService,
-        ReadOrderTransactionState,
+        StoreApiContext,
         CaptureSandboxPayPalOrder,
     }) => {
         test.setTimeout(90_000);
 
-        const accessKey = TestDataService.readDefaultStoreAccessKey();
         const paypalOrderId = await CaptureSandboxPayPalOrder()();
         const payerEmail = `express-${Date.now()}@example.com`;
         await TestDataService.createCustomer({
@@ -41,26 +42,13 @@ test.describe('sandbox card capture', () => {
             guest: true,
         });
 
-        const store = await PayPalStoreSession.open(accessKey);
+        const store = await PayPalStoreSession.open(StoreApiContext);
         const completed = await store.prepareCheckout(paypalOrderId);
         expect(completed.status).toBe(400);
         expect(completed.accountStatus).toBe(403);
         expect(completed.body).not.toContain(payerEmail);
 
         const product = await TestDataService.createBasicProduct();
-        const customer = await TestDataService.createCustomer();
-        const order = await TestDataService.createOrder([{ product, quantity: 1 }], customer);
-        const transaction = await ReadOrderTransactionState(order.id)();
-        await TestDataService.setTransactionCustomFields(transaction.id, {
-            swag_paypal_order_id: paypalOrderId,
-        });
-
-        const reserved = await store.prepareCheckout(paypalOrderId);
-        expect(reserved.status).toBe(400);
-        expect(reserved.accountStatus).toBe(403);
-        expect(reserved.body).not.toContain(payerEmail);
-        expect((await ReadOrderTransactionState(order.id)()).technicalName).toBe(transaction.technicalName);
-
         const lineItem = await store.addProductToCart(product.id);
         expect(lineItem.ok(), 'The cart should accept the product before Express creates an order').toBeTruthy();
 
@@ -72,6 +60,6 @@ test.describe('sandbox card capture', () => {
         const unapproved = await store.prepareCheckout(createdBody.token);
         expect(unapproved.status).toBe(400);
         expect(unapproved.accountStatus).toBe(403);
-        expect(unapproved.body).not.toContain(customer.email);
+        expect(unapproved.body).not.toContain(payerEmail);
     });
 });

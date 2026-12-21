@@ -1,16 +1,5 @@
 import { expect } from '@shopware-ag/acceptance-test-suite';
 
-const LIVE_MERCHANT_PAYER_ID = 'SwagPayPal.settings.merchantPayerId';
-const SANDBOX_MERCHANT_PAYER_ID = 'SwagPayPal.settings.merchantPayerIdSandbox';
-
-export function merchantPayerIdKey(sandbox: boolean): typeof LIVE_MERCHANT_PAYER_ID | typeof SANDBOX_MERCHANT_PAYER_ID {
-    if (sandbox) {
-        return SANDBOX_MERCHANT_PAYER_ID;
-    }
-
-    return LIVE_MERCHANT_PAYER_ID;
-}
-
 type ConfigRow = {
     salesChannelId: string | null
     configurationKey: string
@@ -41,13 +30,6 @@ export async function readPayPalSetting(
     const config = json.data.find(row => row.salesChannelId === salesChannelId && row.configurationKey === key);
 
     return config?.configurationValue;
-}
-
-export function readMerchantPayerId(
-    AdminApiContext: FixtureTypes['AdminApiContext'],
-    sandbox: boolean,
-): Promise<unknown> {
-    return readPayPalSetting(AdminApiContext, merchantPayerIdKey(sandbox));
 }
 
 export async function savePayPalSettingsFor(
