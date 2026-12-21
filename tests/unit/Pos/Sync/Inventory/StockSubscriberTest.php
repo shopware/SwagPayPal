@@ -16,10 +16,10 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Swag\PayPal\Pos\MessageQueue\Message\InventoryUpdateMessage;
 use Swag\PayPal\Pos\Sync\Inventory\StockSubscriber;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
-use Swag\PayPal\Test\Pos\Mock\MessageBusMock;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 
 /**
  * @internal
@@ -79,11 +79,11 @@ class StockSubscriberTest extends TestCase
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelRepository = new StaticEntityRepository([$posSalesChannelExists ? [Uuid::randomHex()] : []], new SalesChannelDefinition());
 
-        $messageBus = new MessageBusMock();
+        $messageBus = new CollectingMessageBus();
         $callback(new StockSubscriber($messageBus, $salesChannelRepository), $salesChannelContext);
 
         $inventoryMessageCreated = false;
-        foreach ($messageBus->getEnvelopes() as $envelope) {
+        foreach ($messageBus->getMessages() as $envelope) {
             $message = $envelope->getMessage();
             if ($message instanceof InventoryUpdateMessage) {
                 $inventoryMessageCreated = true;

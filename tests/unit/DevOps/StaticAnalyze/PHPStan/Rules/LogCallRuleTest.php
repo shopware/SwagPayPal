@@ -26,7 +26,7 @@ class LogCallRuleTest extends RuleTestCase
     private const ERROR_CONTEXT = 'Build the log context with Log::context(), which redacts the values.';
     private const ERROR_CODE = 'Log calls from "info" up need Log::context(code: LogCode::X).';
 
-    public function testLogCalls(): void
+    public function testReportsDynamicMessagesRawContextsAndMissingCodes(): void
     {
         $this->analyse([__DIR__ . '/data/log-calls.php'], [
             [self::ERROR_MESSAGE, 32],

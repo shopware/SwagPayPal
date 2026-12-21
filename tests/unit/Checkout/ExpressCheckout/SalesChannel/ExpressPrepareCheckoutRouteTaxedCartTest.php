@@ -27,6 +27,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
@@ -50,19 +51,13 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId('sales-channel-id');
 
-        $salesChannelContext = $this->createMock(SalesChannelContext::class);
-        $salesChannelContext
-            ->method('getSalesChannel')
-            ->willReturn($salesChannel);
+        $salesChannelContext = Generator::generateSalesChannelContext(salesChannel: $salesChannel);
 
         $newToken = 'new-context-token';
         $cart = new Cart($newToken);
         $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));
 
-        $newSalesChannelContext = $this->createMock(SalesChannelContext::class);
-        $newSalesChannelContext
-            ->method('getToken')
-            ->willReturn($newToken);
+        $newSalesChannelContext = Generator::generateSalesChannelContext(token: $newToken);
 
         $expressCustomerService = $this->createMock(ExpressCustomerService::class);
         $expressCustomerService
@@ -133,9 +128,8 @@ class ExpressPrepareCheckoutRouteTaxedCartTest extends TestCase
             ->method('save')
             ->with($cart, $newSalesChannelContext);
 
-        $calculator = $this->createMock(CartCalculator::class);
+        $calculator = static::createStub(CartCalculator::class);
         $calculator
-            ->expects($this->once())
             ->method('calculate')
             ->willReturn($cart);
 

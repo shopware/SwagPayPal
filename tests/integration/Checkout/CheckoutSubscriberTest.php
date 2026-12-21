@@ -26,8 +26,7 @@ use Swag\PayPal\Checkout\CheckoutSubscriber;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\Pos\Payment\PosPayment;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Helper\CartTrait;
-use Swag\PayPal\Test\Helper\ServicesTrait;
+use Swag\PayPal\Test\Integration\Helper\CartTrait;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -39,7 +38,6 @@ class CheckoutSubscriberTest extends TestCase
 {
     use CartTrait;
     use IntegrationTestBehaviour;
-    use ServicesTrait;
 
     private CheckoutSubscriber $checkoutSubscriber;
 
@@ -55,7 +53,7 @@ class CheckoutSubscriberTest extends TestCase
         );
     }
 
-    public function testEvents(): void
+    public function testSubscribesToExactlyOneEvent(): void
     {
         $events = CheckoutSubscriber::getSubscribedEvents();
         static::assertCount(1, $events);

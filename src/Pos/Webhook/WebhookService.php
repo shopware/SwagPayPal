@@ -92,7 +92,7 @@ class WebhookService
             }
 
             // we have to re-register, not update, because update doesn't deliver key
-            $this->unregisterWebhook($salesChannelId, $context);
+            $this->subscriptionResource->removeWebhook($posSalesChannel, $subscription->getUuid());
             $response = $this->subscriptionResource->createWebhook($posSalesChannel, $subscription);
         }
 

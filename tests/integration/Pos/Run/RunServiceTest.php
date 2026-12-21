@@ -121,7 +121,7 @@ class RunServiceTest extends TestCase
         static::assertSame($product->getVersionId(), $logEntry->getProductVersionId());
     }
 
-    public function testAbortRun(): void
+    public function testAbortRunCancelsTheRunAndWritesALogEntry(): void
     {
         $context = Context::createDefaultContext();
         $runId = $this->runService->startRun(TestDefaults::SALES_CHANNEL, 'complete', [], $this->context);

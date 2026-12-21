@@ -34,7 +34,7 @@ class PriceConverterTest extends TestCase
     }
 
     #[DataProvider('dataProviderPriceConversion')]
-    public function testConvert(float $floatValue, int $intValue, string $currencyCode): void
+    public function testConvertTurnsTheCalculatedPriceIntoMinorUnits(float $floatValue, int $intValue, string $currencyCode): void
     {
         $shopwarePrice = new CalculatedPrice($floatValue, $floatValue, new CalculatedTaxCollection(), new TaxRuleCollection());
         $currency = new CurrencyEntity();
@@ -45,7 +45,7 @@ class PriceConverterTest extends TestCase
     }
 
     #[DataProvider('dataProviderPriceConversion')]
-    public function testConvertFloat(float $floatValue, int $intValue, string $currencyCode): void
+    public function testConvertFloatTurnsTheValueIntoMinorUnits(float $floatValue, int $intValue, string $currencyCode): void
     {
         $currency = new CurrencyEntity();
         $currency->setIsoCode($currencyCode);

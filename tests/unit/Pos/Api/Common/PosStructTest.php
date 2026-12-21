@@ -12,7 +12,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Pos\Api\Common\PosStruct;
 use Swag\PayPal\Test\Unit\Pos\Api\Common\_fixtures\TestStruct;
-use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 
 /**
  * @internal
@@ -21,9 +20,7 @@ use Swag\PayPal\Test\Unit\RestApi\AssertArraySubsetTrait;
 #[CoversClass(PosStruct::class)]
 class PosStructTest extends TestCase
 {
-    use AssertArraySubsetTrait;
-
-    public function testAssign(): void
+    public function testAssignHydratesNestedStructsAndMapsKeysToCamelCase(): void
     {
         $data = [
             'id' => 'testId',
@@ -36,22 +33,49 @@ class PosStructTest extends TestCase
                     'fooBoo' => 'fooBooTest',
                 ],
                 null,
+                [
+                    'foo-baz' => 'secondFooBaz',
+                    'fooBoo' => 'secondFooBoo',
+                ],
+            ],
+            'foos' => [
+                [
+                    'fooBaz' => 'pluralFooBaz',
+                    'fooBoo' => 'pluralFooBoo',
+                ],
             ],
         ];
 
         $testStruct = new TestStruct();
-        $testStruct->assign($data);
+        static::assertSame($testStruct, $testStruct->assign($data));
 
         $testJsonString = \json_encode($testStruct);
         static::assertNotFalse($testJsonString);
 
-        unset($data['foo'][0]['foo_baz']);
-        $data['foo'][0]['fooBaz'] = 'fooBazTest';
-        unset($data['foo'][1]);
-
-        $testArray = \json_decode($testJsonString, true);
-
-        static::assertArraySubset($data, $testArray);
+        static::assertSame([
+            'id' => 'testId',
+            'bar' => [
+                'bar' => 'testBar',
+            ],
+            'foo' => [
+                [
+                    'fooBaz' => 'fooBazTest',
+                    'fooBoo' => 'fooBooTest',
+                ],
+                [
+                    'fooBaz' => 'secondFooBaz',
+                    'fooBoo' => 'secondFooBoo',
+                ],
+            ],
+            'foos' => [
+                [
+                    'fooBaz' => 'pluralFooBaz',
+                    'fooBoo' => 'pluralFooBoo',
+                ],
+            ],
+            'notExistingClass' => null,
+            'notExistingCollectionClass' => null,
+        ], \json_decode($testJsonString, true));
     }
 
     public function testAssignWithNoGetter(): void
@@ -67,6 +91,7 @@ class PosStructTest extends TestCase
                 ],
                 null,
             ],
+            'id' => 'testId',
         ];
 
         $paypalStruct = new TestStruct();
@@ -79,7 +104,7 @@ class PosStructTest extends TestCase
 
         unset($data['not_existing_collection_class'][1]);
 
-        static::assertNull($posStructArray['id']);
+        static::assertSame('testId', $posStructArray['id']);
         static::assertNull($posStructArray['bar']);
         static::assertNull($posStructArray['foo']);
         static::assertNull($posStructArray['notExistingClass']);

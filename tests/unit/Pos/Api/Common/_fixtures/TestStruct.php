@@ -27,6 +27,11 @@ class TestStruct extends PosStruct
      */
     protected array $foo;
 
+    /**
+     * @var Foo[]
+     */
+    protected array $foos;
+
     protected object $notExistingClass;
 
     protected array $notExistingCollectionClass;
@@ -47,6 +52,14 @@ class TestStruct extends PosStruct
     protected function setFoo(array $foo): void
     {
         $this->foo = $foo;
+    }
+
+    /**
+     * @param Foo[] $foos
+     */
+    protected function setFoos(array $foos): void
+    {
+        $this->foos = $foos;
     }
 
     protected function setNotExistingClass(object $notExistingClass): void

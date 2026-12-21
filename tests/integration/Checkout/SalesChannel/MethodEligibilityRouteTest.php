@@ -80,7 +80,7 @@ class MethodEligibilityRouteTest extends TestCase
         static::assertContains('a_c_d_c_handler', \array_column($response['elements'], 'shortName'));
     }
 
-    public function testFilterCart(): void
+    public function testIneligiblePaymentMethodsAddABlockedPaymentMethodErrorToTheCart(): void
     {
         $this->browser->request(Request::METHOD_GET, '/store-api/checkout/cart');
         $response = $this->getJsonResponse();

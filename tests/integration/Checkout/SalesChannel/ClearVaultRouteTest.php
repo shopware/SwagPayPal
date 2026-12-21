@@ -24,7 +24,7 @@ class ClearVaultRouteTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testClearVault(): void
+    public function testClearVaultDeletesTheVaultEntryOfTheCustomerAndPaymentMethod(): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $repo = $this->createMock(EntityRepository::class);

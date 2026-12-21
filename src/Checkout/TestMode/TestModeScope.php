@@ -30,7 +30,6 @@ class TestModeScope implements ResetInterface
 
     public static function isTestOrder(OrderEntity $order): bool
     {
-        // the property exists from the core version on that introduced test orders
         return $order->has(self::ORDER_PROPERTY) && $order->get(self::ORDER_PROPERTY) === true;
     }
 

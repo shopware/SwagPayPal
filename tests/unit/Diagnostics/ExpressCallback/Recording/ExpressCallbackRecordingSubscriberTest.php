@@ -19,7 +19,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackRecordingSubscriber;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Swag\PayPal\Diagnostics\Reachability\ReachabilityProbe;
-use Swag\PayPal\Test\Mock\KeyValueStorageMock;
+use Swag\PayPal\Test\Unit\Mock\KeyValueStorageMock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -119,6 +119,6 @@ class ExpressCallbackRecordingSubscriberTest extends TestCase
             $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->context);
         }
 
-        $this->subscriber->record(new ResponseEvent($this->createMock(HttpKernelInterface::class), $request, $type, $response));
+        $this->subscriber->record(new ResponseEvent(static::createStub(HttpKernelInterface::class), $request, $type, $response));
     }
 }

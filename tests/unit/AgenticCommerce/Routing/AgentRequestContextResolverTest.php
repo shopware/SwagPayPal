@@ -17,7 +17,6 @@ use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportDefinition;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -34,6 +33,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\Routing\AgentRequestContextResolver;
 use Swag\PayPal\AgenticCommerce\Routing\AgentRouteScope;
@@ -103,11 +103,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(PlatformRequest::ATTRIBUTE_CONTEXT_OBJECT, $context);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -123,17 +123,17 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, ['wrong-scope']);
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
-        $wrongScope = $this->createMock(RouteScope::class);
+        $wrongScope = static::createStub(RouteScope::class);
         $wrongScope
             ->method('getId')
             ->willReturn('wrong-scope');
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope(), $wrongScope]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -150,11 +150,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -183,18 +183,15 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
-        $entityRepository = $this->createMock(EntityRepository::class);
-        $entityRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($export));
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
+        $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(self::createJwks('wrong-key')),
             $this->createCredentialsUtil(),
         );
@@ -220,17 +217,13 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
-        $entityRepository = $this->createMock(EntityRepository::class);
-        $entityRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($export));
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
+        $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
-        $salesChannelMock = $this->createMock(SalesChannelContextService::class);
+        $salesChannelMock = static::createStub(SalesChannelContextService::class);
         $salesChannelMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelContext);
 
@@ -247,7 +240,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             });
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -288,7 +281,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport($salesChannelId)),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $jwksProvider,
             $this->createCredentialsUtil(),
         );
@@ -323,7 +316,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport(Uuid::randomHex())),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $jwksProvider,
             $this->createCredentialsUtil(),
         );
@@ -359,7 +352,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $this->createProductExportRepository(self::createProductExport($salesChannelId)),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -374,11 +367,11 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $request->attributes->set(AgentRouteScope::ATTRIBUTE_PAYPAL_AGENT_SCOPE, ['cart', 'checkout']);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
-            $this->createMock(EntityRepository::class),
+            static::createStub(DataValidator::class),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -447,18 +440,15 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
-        $entityRepository = $this->createMock(EntityRepository::class);
-        $entityRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($export));
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
+        $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
-            $this->createMock(SalesChannelContextService::class),
+            static::createStub(SalesChannelContextService::class),
             $this->createJwksProvider(),
             $this->createCredentialsUtil(),
         );
@@ -512,12 +502,14 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             $expectedContext
         );
 
-        $repo = $this->createMock(EntityRepository::class);
-        $repo
-            ->expects($this->once())
-            ->method('search')
-            ->with(static::isInstanceOf(Criteria::class), $expectedContext)
-            ->willReturn($productExportResult);
+        /** @var StaticEntityRepository<ProductExportCollection> $repo */
+        $repo = new StaticEntityRepository([
+            static function (Criteria $criteria, Context $context) use ($expectedContext, $productExportResult): EntitySearchResult {
+                static::assertEquals($expectedContext, $context);
+
+                return $productExportResult;
+            },
+        ], new ProductExportDefinition());
 
         $contextService = $this->createMock(SalesChannelContextService::class);
         $contextService
@@ -528,7 +520,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
             );
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $repo,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -542,7 +534,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $resolver->resolve($request);
     }
 
-    public function testResolve(): void
+    public function testResolveSetsTheSalesChannelContextOnTheRequest(): void
     {
         $iat = new \DateTimeImmutable();
         $exp = new \DateTimeImmutable('+1 hour');
@@ -558,22 +550,18 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         $export->setId(Uuid::randomHex());
         $export->setProductStreamId(Uuid::randomHex());
         $export->setStorefrontSalesChannelId(Uuid::randomHex());
-        $entityRepository = $this->createMock(EntityRepository::class);
-        $entityRepository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturn(self::createSearchResult($export));
+        /** @var StaticEntityRepository<ProductExportCollection> $entityRepository */
+        $entityRepository = new StaticEntityRepository([self::createSearchResult($export)], new ProductExportDefinition());
 
         $salesChannelContext = Generator::generateSalesChannelContext();
 
-        $salesChannelMock = $this->createMock(SalesChannelContextService::class);
+        $salesChannelMock = static::createStub(SalesChannelContextService::class);
         $salesChannelMock
-            ->expects($this->once())
             ->method('get')
             ->willReturn($salesChannelContext);
 
         $resolver = new AgentRequestContextResolver(
-            $this->createMock(DataValidator::class),
+            static::createStub(DataValidator::class),
             $entityRepository,
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
@@ -758,14 +746,14 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
     /**
      * Behaves like the database: returns all given exports, narrowed down by a `salesChannelId` filter
+     *
+     * @return StaticEntityRepository<ProductExportCollection>
      */
-    private function createProductExportRepository(ProductExportEntity ...$productExports): EntityRepository
+    private function createProductExportRepository(ProductExportEntity ...$productExports): StaticEntityRepository
     {
-        $repository = $this->createMock(EntityRepository::class);
-        $repository
-            ->expects($this->once())
-            ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria, Context $context) use ($productExports): EntitySearchResult {
+        /** @var StaticEntityRepository<ProductExportCollection> $repository */
+        $repository = new StaticEntityRepository([
+            static function (Criteria $criteria, Context $context) use ($productExports): EntitySearchResult {
                 foreach ($criteria->getFilters() as $filter) {
                     if ($filter instanceof EqualsFilter && $filter->getField() === 'salesChannelId') {
                         $productExports = \array_filter($productExports, static fn (ProductExportEntity $productExport): bool => $productExport->getSalesChannelId() === $filter->getValue());
@@ -773,7 +761,8 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
                 }
 
                 return new EntitySearchResult(ProductExportDefinition::ENTITY_NAME, \count($productExports), new ProductExportCollection($productExports), null, $criteria, $context);
-            });
+            },
+        ], new ProductExportDefinition());
 
         return $repository;
     }
@@ -782,7 +771,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
     {
         return new AgentRequestContextResolver(
             new DataValidator(Validation::createValidator()),
-            $this->createMock(EntityRepository::class),
+            self::createEmptyProductExportRepository(),
             new JWTDecoder(),
             new RouteScopeRegistry([new AgentRouteScope()]),
             $this->createMock(SalesChannelContextService::class),
@@ -793,7 +782,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
 
     private function createJwksProvider(?JWKCollection $jwks = null): AbstractPayPalJwksProvider
     {
-        $provider = $this->createMock(AbstractPayPalJwksProvider::class);
+        $provider = static::createStub(AbstractPayPalJwksProvider::class);
         $provider
             ->method('getJwks')
             ->willReturn($jwks ?? self::createJwks());
@@ -806,7 +795,7 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
      */
     private function createCredentialsUtil(array $merchantPayerIds = []): CredentialsUtil
     {
-        $credentialsUtil = $this->createMock(CredentialsUtil::class);
+        $credentialsUtil = static::createStub(CredentialsUtil::class);
         $credentialsUtil
             ->method('getMerchantPayerId')
             ->willReturnCallback(static fn (string $salesChannelId): string => $merchantPayerIds[$salesChannelId] ?? 'MERCHANT_ID');
@@ -834,5 +823,16 @@ dn/RsYEONbwQSjIfMPkvxF+8HQ==
         ];
 
         return JWKCollection::fromArray($jwks);
+    }
+
+    /**
+     * @return StaticEntityRepository<ProductExportCollection>
+     */
+    private static function createEmptyProductExportRepository(): StaticEntityRepository
+    {
+        /** @var StaticEntityRepository<ProductExportCollection> $repository */
+        $repository = new StaticEntityRepository([], new ProductExportDefinition());
+
+        return $repository;
     }
 }

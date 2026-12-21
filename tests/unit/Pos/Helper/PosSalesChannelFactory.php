@@ -16,7 +16,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Pos\DataAbstractionLayer\Entity\PosSalesChannelEntity;
 use Swag\PayPal\SwagPayPal;
-use Swag\PayPal\Test\Pos\ConstantsForTesting;
+use Swag\PayPal\Test\Unit\Pos\_fixtures\ConstantsForTesting;
 
 /**
  * @internal

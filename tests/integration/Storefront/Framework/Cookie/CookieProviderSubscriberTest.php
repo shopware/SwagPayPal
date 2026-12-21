@@ -17,6 +17,7 @@ use Shopware\Core\Content\Cookie\Struct\CookieGroupCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\Payment\Method\GooglePayHandler;
 use Swag\PayPal\Storefront\Framework\Cookie\CookieProviderSubscriber;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -30,7 +31,7 @@ class CookieProviderSubscriberTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    public function testLoadService(): void
+    public function testSubscriberIsAvailableInTheContainer(): void
     {
         $subscriber = $this->getContainer()->get(CookieProviderSubscriber::class);
 
@@ -54,7 +55,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $cookieGroupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                Generator::generateSalesChannelContext()
             ));
 
         $entries = $cookieGroupCollection->get('cookie.groupRequired')?->getEntries();
@@ -105,7 +106,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                Generator::generateSalesChannelContext()
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();
@@ -139,7 +140,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                Generator::generateSalesChannelContext()
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();
@@ -178,7 +179,7 @@ class CookieProviderSubscriberTest extends TestCase
             ->onCookieGroupCollect(new CookieGroupCollectEvent(
                 $groupCollection,
                 new Request(),
-                $this->createMock(SalesChannelContext::class)
+                Generator::generateSalesChannelContext()
             ));
 
         $entries = $groupCollection->get('cookie.groupRequired')?->getEntries();

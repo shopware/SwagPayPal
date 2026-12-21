@@ -69,7 +69,7 @@ class ApplePayControllerTest extends TestCase
         static::assertSame($controller::SANDBOX_TOKEN, $actualToken->getContent());
     }
 
-    public function testDomainPath(): void
+    public function testDomainAssociationRouteGeneratesTheWellKnownPath(): void
     {
         $router = $this->getContainer()->get('router');
 
