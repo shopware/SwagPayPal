@@ -56,9 +56,7 @@ class ScriptConfigController extends StorefrontController
     #[Route(path: '/paypal/script-config', name: 'frontend.paypal.script_config', methods: ['GET'], defaults: ['XmlHttpRequest' => true])]
     public function scriptConfig(SalesChannelContext $salesChannelContext): JsonResponse
     {
-        $getConfig = fn (): array => $this->getConfig($salesChannelContext->getSalesChannelId());
-
-        return new JsonResponse($this->testModeScope->runForContext($salesChannelContext, $getConfig));
+        return new JsonResponse($this->testModeScope->runForContext($salesChannelContext, fn () => $this->getConfig($salesChannelContext->getSalesChannelId())));
     }
 
     /**
