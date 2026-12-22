@@ -27,6 +27,10 @@ const store = Shopware.Store.register({
             this.allConfigs[String(this.salesChannel)][key] = value;
         },
 
+        setRoot<K extends keyof PayPal.SystemConfig>(key: K, value: PayPal.SystemConfig[K]) {
+            this.allConfigs.null[key] = value;
+        },
+
         get<K extends keyof PayPal.SystemConfig>(key: K): PayPal.SystemConfig[K] {
             return this.actual[key] ?? this.root[key];
         },

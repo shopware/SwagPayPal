@@ -1,3 +1,25 @@
+# REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Fügt dem Tab "Diagnose" ein Log der PayPal-Logeinträge und dem Tab "Fortgeschritten" die Einstellung "Log-Level" hinzu. Die Umgebungsvariable `PAYPAL_DB_LOGGER=0` schaltet das Log für Shops aus, die ihre Logs anderswo sammeln (shopware/SwagPayPal#1003)
+- Fügt dem Tab "Diagnose" eine Webhook-Prüfung hinzu, die die Registrierung und den letzten Webhook anzeigt, von PayPal gesendete, aber nicht angekommene Ereignisse findet und Test-Webhooks sendet (shopware/SwagPayPal#1002)
+- Fügt dem Tab "Diagnose" eine Prüfung des Express-Checkout-Callbacks hinzu, die den letzten Callback von PayPal anzeigt und testet, ob seine URLs erreichbar sind (shopware/SwagPayPal#1001)
+- Fügt den Tab "Diagnose" zu den PayPal-Einstellungen hinzu, der anzeigt, wenn ein Theme oder ein anderes Plugin die PayPal-Buttons durch Überschreiben ihrer Templates ausblendet (shopware/SwagPayPal#1000)
+- Fügt im Tab "Fortgeschritten" die Einstellung "Webhook-URL" hinzu, um den Webhook für die `APP_URL` statt für die URL der Administration zu registrieren (shopware/SwagPayPal#997)
+- Behebt ein Problem, bei dem einige Zahlungen fehlschlugen, wenn PayPal bereits eine Zahlung mit derselben Bestellnummer hatte
+- Behebt ein Problem, bei dem Zettle-Produkte mit deaktivierten oder fehlenden Variantenkombinationen nicht synchronisiert wurden (shopware/SwagPayPal#1041)
+- Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
+- SEPA-Lastschrift nutzt jetzt ebenfalls das PayPal JS SDK v6, wenn es aktiviert ist
+- Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
+- Behebt ein Problem, bei dem der Zettle-Lagerbestands-Webhook eines Verkaufskanals nicht erneut registriert werden konnte, wenn Zettle die vorherige Registrierung noch kannte
+- Behebt ein Problem, bei dem Zettle-Bilder mit Sonderzeichen im Dateinamen nach dem Hochladen nicht zugeordnet wurden, wenn Shopware Medien-URLs kodiert
+
+# 10.10.1
+- Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
+- Behebt ein Problem, bei dem die Zahlungsinformationen für Rechnungskauf auch für Bestellungen anderer Kunden abgerufen werden konnten (GHSA-425g-2mfx-6q9w)
+- Behebt ein Problem, bei dem eine manipulierte PayPal-Ressourcen-ID einer Bestelltransaktion HTML in die Bestelldetailseite der Administration einschleusen konnte (GHSA-297q-7w28-fxwf)
+- Behebt ein Problem, bei dem eine manipulierte Administrations-URL fälschlicherweise als Onboarding-URL behandelt werden und die PayPal-Händler-ID ändern konnte (GHSA-9h6w-p6cr-fqx4)
+- Behebt ein Problem, bei dem Anfragen an die Agentic Commerce API die Signaturschlüssel von PayPal wiederholt abrufen konnten, auch wenn kein Agentic-Commerce-Verkaufskanal eingerichtet war (GHSA-v7mf-35jv-xq23)
+- Behebt ein Problem, bei dem die Signatur von PayPal-Webhooks nicht überprüft wurde, sodass Webhooks unter bestimmten Bedingungen auch von anderen als PayPal gesendet werden konnten (GHSA-5vvw-6g7h-mrmq)
+
 # 10.10.0
 - Behebt ein Problem, bei dem das Fenster des PayPal Express Checkouts auf Produktdetail-, Listing- und Suchergebnisseiten leer blieb, wenn "Offcanvas-Warenkorb nach dem Hinzufügen eines Produkts öffnen" deaktiviert war (shopware/SwagPayPal#858)
 - Behebt ein Problem, bei dem eine abgebrochene Zahlung nicht als teilweise bezahlt markiert wurde, wenn danach ein Teilbetrag eingezogen wurde (shopware/SwagPayPal#841)

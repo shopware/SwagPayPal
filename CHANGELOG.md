@@ -1,3 +1,25 @@
+# REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Added a log of the PayPal log entries to the tab "Diagnostics" and the setting "Log level" to the tab "Advanced". The environment variable `PAYPAL_DB_LOGGER=0` turns the log off for shops that collect their logs elsewhere (shopware/SwagPayPal#1003)
+- Added a webhook check to the tab "Diagnostics", which shows the registration and the last webhook, finds events that PayPal sent but that didn't arrive, and sends test webhooks (shopware/SwagPayPal#1002)
+- Added a check of the Express Checkout shipping callback to the tab "Diagnostics", which shows the last callback of PayPal and tests whether its URLs are reachable (shopware/SwagPayPal#1001)
+- Added the tab "Diagnostics" to the PayPal settings, which shows if a theme or another plugin hides the PayPal buttons by overriding their templates (shopware/SwagPayPal#1000)
+- Added the setting "Webhook URL" to the tab "Advanced" to register the webhook for the `APP_URL` instead of the URL of the Administration (shopware/SwagPayPal#997)
+- Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
+- Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
+- Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
+- SEPA direct debit now also uses the PayPal JS SDK v6, if it is enabled
+- Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
+- Fixes an issue, where the Zettle inventory webhook of a Sales Channel could not be registered again, if Zettle still knew the previous registration
+- Fixes an issue, where Zettle images with special characters in the file name were not assigned after the upload, if Shopware encodes media URLs
+
+# 10.10.1
+- Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)
+- Fixes an issue, where Pay Upon Invoice payment instructions could be retrieved for orders of other customers (GHSA-425g-2mfx-6q9w)
+- Fixes an issue, where a manipulated PayPal resource ID of an order transaction could inject HTML into the order detail page of the Administration (GHSA-297q-7w28-fxwf)
+- Fixes an issue, where a crafted Administration URL could be mistaken for an onboarding URL and change the PayPal merchant ID (GHSA-9h6w-p6cr-fqx4)
+- Fixes an issue, where requests to the Agentic Commerce API could fetch PayPal's signing keys repeatedly, even if no Agentic Commerce sales channel was set up (GHSA-v7mf-35jv-xq23)
+- Fixes an issue, where the signature of PayPal webhooks was not verified, so webhooks could be sent by others than PayPal under certain conditions (GHSA-5vvw-6g7h-mrmq)
+
 # 10.10.0
 - Fixes an issue, where the PayPal Express Checkout window stayed blank on product detail, listing and search pages, if "Open offcanvas cart after adding a product" was disabled (shopware/SwagPayPal#858)
 - Fixes an issue, where a cancelled payment was not marked as partially paid when a partial amount was captured afterwards (shopware/SwagPayPal#841)
