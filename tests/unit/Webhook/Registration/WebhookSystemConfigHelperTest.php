@@ -42,6 +42,7 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
+        Settings::IS_LOCAL_ENVIRONMENT,
     ];
 
     private const VALID_SETTINGS = [
@@ -141,6 +142,12 @@ class WebhookSystemConfigHelperTest extends TestCase
             true,
             ['null' => [...self::VALID_SETTINGS, Settings::CLIENT_ID => 'new-client-id', Settings::IS_LOCAL_ENVIRONMENT => true]],
             ['null' => self::VALID_SETTINGS],
+        ];
+
+        yield 'sales channel inherits the local environment again' => [
+            true,
+            [self::SALES_CHANNEL_ID => [Settings::IS_LOCAL_ENVIRONMENT => null]],
+            ['null' => [...self::VALID_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true], self::SALES_CHANNEL_ID => self::VALID_SETTINGS],
         ];
 
         yield 'url source changed' => [
@@ -253,6 +260,27 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->webhookService->expects($this->never())->method('registerWebhook');
 
         $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
+    }
+
+    #[DataProvider('provideEnvironmentSettings')]
+    public function testCheckWebhookAfterRegistersASalesChannelThatOnlyTurnsTheSettingOff(string $setting): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, $setting => true]);
+        $this->systemConfigService->setMultiple(self::VALID_SETTINGS, self::SALES_CHANNEL_ID);
+        $this->recordRegistrations();
+
+        $this->helper->checkWebhookAfter([self::SALES_CHANNEL_ID]);
+
+        static::assertSame([self::SALES_CHANNEL_ID], $this->registered);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideEnvironmentSettings(): iterable
+    {
+        yield 'sandbox' => [Settings::SANDBOX];
+        yield 'local environment' => [Settings::IS_LOCAL_ENVIRONMENT];
     }
 
     public function testCheckWebhookAfterSkipsASalesChannelWithoutOwnConfiguration(): void
