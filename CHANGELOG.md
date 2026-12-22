@@ -11,6 +11,7 @@
 - Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
 - Fixes an issue, where the Zettle inventory webhook of a Sales Channel could not be registered again, if Zettle still knew the previous registration
 - Fixes an issue, where Zettle images with special characters in the file name were not assigned after the upload, if Shopware encodes media URLs
+- Fixes an issue, where the payment methods in the PayPal card of the payment overview could be switched by users without the permission to edit payment methods, which only led to an error
 
 # 10.10.1
 - Fixes an issue, where completed PayPal orders could be reused in PayPal Express Checkout to log in as a guest customer (GHSA-8j9c-4v95-332r)
