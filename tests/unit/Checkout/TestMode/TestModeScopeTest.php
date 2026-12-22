@@ -71,6 +71,15 @@ class TestModeScopeTest extends TestCase
         static::assertSame([true, false, true], $states);
     }
 
+    public function testIsDecidedInsideAScope(): void
+    {
+        static::assertFalse($this->scope->isDecided());
+        // "not a test" is a decision too
+        static::assertTrue($this->scope->run(false, $this->scope->isDecided(...)));
+        static::assertTrue($this->scope->run(true, $this->scope->isDecided(...)));
+        static::assertFalse($this->scope->isDecided());
+    }
+
     public function testScopeEndsWhenTheCallbackThrows(): void
     {
         try {

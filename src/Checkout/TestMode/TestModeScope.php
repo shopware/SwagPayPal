@@ -55,7 +55,7 @@ class TestModeScope implements ResetInterface
      */
     public function runForContext(SalesChannelContext $context, \Closure $callback): mixed
     {
-        if ($this->scopes !== []) {
+        if ($this->isDecided()) {
             return $callback();
         }
 
@@ -132,6 +132,14 @@ class TestModeScope implements ResetInterface
         $last = \array_key_last($this->scopes);
 
         return $last !== null && $this->scopes[$last];
+    }
+
+    /**
+     * Whether an order, a page or a session already decided if this is a test. `isActive()` is also false before that.
+     */
+    public function isDecided(): bool
+    {
+        return $this->scopes !== [];
     }
 
     public function reset(): void

@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Checkout\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -61,25 +62,33 @@ class CreateOrderRouteTestModeTest extends TestCase
         static::assertFalse($this->testModeScope->isActive());
     }
 
-    public function testLiveOrderPaidInATestSessionCreatesThePayPalOrderLive(): void
+    #[DataProvider('existingOrderProvider')]
+    public function testExistingOrderDecidesInsteadOfTheSession(bool $testOrder, bool $testSession): void
     {
         $context = Generator::generateSalesChannelContext(customer: $this->createCustomer());
-        $context->addState(TestModeScope::CONTEXT_STATE);
+        if ($testSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
 
         $transaction = new OrderTransactionEntity();
         $transaction->setId('transaction-id');
         $transaction->setPaymentMethodId('payment-method-id');
-        $order = TestOrderFactory::createOrder(false);
+        $order = TestOrderFactory::createOrder($testOrder);
         $order->setId('order-id');
         $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
         $order->setTransactions(new OrderTransactionCollection([$transaction]));
 
-        // an existing order decides itself, like its payment
         /** @var StaticEntityRepository<OrderCollection> $orderRepository */
         $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
-        $route = $this->createRoute($orderRepository, expectedTestMode: false);
+        $route = $this->createRoute($orderRepository, expectedTestMode: $testOrder);
 
         $route->createPayPalOrder($context, new Request(request: ['orderId' => 'order-id']));
+    }
+
+    public static function existingOrderProvider(): \Generator
+    {
+        yield 'live order in a test session' => [false, true];
+        yield 'test order in a normal session' => [true, false];
     }
 
     /**
