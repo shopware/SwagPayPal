@@ -160,6 +160,8 @@ class TestModeScopeTest extends TestCase
     public function testRunForPageInATestSession(): void
     {
         $context = Generator::generateSalesChannelContext();
+        static::assertFalse($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
+
         $context->addState(TestModeScope::CONTEXT_STATE);
 
         static::assertTrue($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));

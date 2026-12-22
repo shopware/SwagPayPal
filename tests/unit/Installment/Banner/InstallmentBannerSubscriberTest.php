@@ -26,6 +26,7 @@ use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageDefinition;
@@ -350,6 +351,28 @@ class InstallmentBannerSubscriberTest extends TestCase
         static::assertCount(0, $event->getPage()->getExtensions());
     }
 
+    public function testTestSessionUsesTheSandboxExceptOnCacheablePages(): void
+    {
+        $this->paymentMethodUtil->method('isPaymentMethodActive')->willReturn(true);
+        $subscriber = $this->createInstallmentBannerSubscriber([
+            Settings::CLIENT_ID_SANDBOX => 'TestClientIdSandbox',
+            Settings::CLIENT_SECRET_SANDBOX => 'TestClientSecretSandbox',
+        ]);
+
+        $cartEvent = $this->createCheckoutCartPageLoadedEvent();
+        $cartEvent->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+        $subscriber->addInstallmentBanner($cartEvent);
+
+        $productEvent = $this->createProductPageLoadedEvent();
+        $productEvent->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+        $productEvent->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $subscriber->addInstallmentBanner($productEvent);
+
+        $id = InstallmentBannerSubscriber::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID;
+        static::assertSame('sandbox', $cartEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+        static::assertSame('production', $productEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+    }
+
     private function assertBannerData(Struct $page, float $price): void
     {
         /** @var BannerData|null $bannerData */
@@ -375,21 +398,22 @@ class InstallmentBannerSubscriberTest extends TestCase
             Settings::SDK_V6_ENABLED => true,
             ...$settings,
         ]);
+        $testModeScope = new TestModeScope();
 
         return new InstallmentBannerSubscriber(
-            new SettingsValidationService($settings, new NullLogger(), new TestModeScope()),
+            new SettingsValidationService($settings, new NullLogger(), $testModeScope),
             $this->paymentMethodUtil,
             new BannerDataService(
                 $this->localeCodeProvider,
                 $settings,
-                new CredentialsUtil($settings, new TestModeScope()),
+                new CredentialsUtil($settings, $testModeScope),
                 $this->createMock(RouterInterface::class),
                 $this->paymentMethodUtil,
                 $this->languageRepository
             ),
             $this->excludedProductValidator,
             $this->payLaterMethodData,
-            new TestModeScope(),
+            $testModeScope,
         );
     }
 
