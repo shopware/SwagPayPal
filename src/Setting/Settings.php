@@ -61,6 +61,9 @@ final class Settings
     public const EXCLUDED_PRODUCT_STREAM_IDS = self::SYSTEM_CONFIG_DOMAIN . 'excludedProductStreamIds';
     public const SPB_SHOW_PAY_LATER = self::SYSTEM_CONFIG_DOMAIN . 'spbShowPayLater';
     public const SPB_CHECKOUT_ENABLED = self::SYSTEM_CONFIG_DOMAIN . 'spbCheckoutEnabled';
+    /**
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
+     */
     public const SPB_ALTERNATIVE_PAYMENT_METHODS_ENABLED = self::SYSTEM_CONFIG_DOMAIN . 'spbAlternativePaymentMethodsEnabled';
     public const SPB_APP_SWITCH_ENABLED = self::SYSTEM_CONFIG_DOMAIN . 'spbAppSwitchEnabled';
     public const CROSS_BORDER_MESSAGING_ENABLED = self::SYSTEM_CONFIG_DOMAIN . 'crossBorderMessagingEnabled';
