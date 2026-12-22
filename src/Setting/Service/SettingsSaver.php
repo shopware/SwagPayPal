@@ -91,8 +91,8 @@ class SettingsSaver implements SettingsSaverInterface
                 $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
             );
         } else {
-            // sandbox credentials older than test orders have no webhook yet, so every save checks it
-            $webhookErrors = $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
+            // sandbox credentials older than test orders have no webhook yet, so every save checks it; errors are only logged
+            $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
         }
 
         $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors));

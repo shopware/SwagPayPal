@@ -385,7 +385,8 @@ class SettingsSaverTest extends TestCase
 
         $information = $this->settingsSaver->save([Settings::BRAND_NAME => 'Shop'], TestDefaults::SALES_CHANNEL);
 
-        static::assertSame(['PayPal is unreachable'], $information->getWebhookErrors());
+        // the helper logs it, a warning would read like a problem with live payments
+        static::assertSame([], $information->getWebhookErrors());
     }
 
     public function testSaveKeepsTheStoredSandboxWebhook(): void
