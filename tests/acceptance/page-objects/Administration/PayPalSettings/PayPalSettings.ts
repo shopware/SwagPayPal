@@ -17,6 +17,10 @@ export class PayPalSettings implements PageObject {
     public readonly vaultingCard: Locator;
     public readonly acdcCard: Locator;
     public readonly puiCard: Locator;
+    public readonly onboardingButton: Locator;
+    public readonly liveMerchantIdInput: Locator;
+    public readonly sandboxMerchantIdInput: Locator;
+    public readonly brandNameInput: Locator;
 
     // storefront tab
     public readonly expressCard: Locator;
@@ -26,9 +30,6 @@ export class PayPalSettings implements PageObject {
     // advanced tab
     public readonly webhookCard: Locator;
     public readonly crossBorderMessagingCard: Locator;
-    public readonly liveMerchantIdInput: Locator;
-    public readonly sandboxMerchantIdInput: Locator;
-    public readonly brandNameInput: Locator;
 
     constructor(page: Page) {
         this.page = page;
@@ -44,6 +45,10 @@ export class PayPalSettings implements PageObject {
         this.vaultingCard = page.locator('.swag-paypal-settings-vaulting');
         this.acdcCard = page.locator('.swag-paypal-settings-acdc');
         this.puiCard = page.locator('.swag-paypal-settings-pui');
+        this.onboardingButton = this.vaultingCard.getByRole('link', { name: /Activate Vaulting|Vaulting freischalten/i });
+        this.liveMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerId"]');
+        this.sandboxMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerIdSandbox"]');
+        this.brandNameInput = page.locator('[name="SwagPayPal.settings.brandName"]');
 
         this.expressCard = page.locator('.swag-paypal-settings-express');
         this.payLaterCard = page.locator('.swag-paypal-settings-installment');
@@ -51,12 +56,9 @@ export class PayPalSettings implements PageObject {
 
         this.webhookCard = page.locator('.swag-paypal-settings-webhook');
         this.crossBorderMessagingCard = page.locator('.swag-paypal-settings-cross-border');
-        this.liveMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerId"]');
-        this.sandboxMerchantIdInput = page.locator('[name="SwagPayPal.settings.merchantPayerIdSandbox"]');
-        this.brandNameInput = page.locator('[name="SwagPayPal.settings.brandName"]');
     }
 
     url() {
-        return '#/swag/paypal/settings/index';
+        return '#/swag/paypal/settings/index/general';
     }
 }

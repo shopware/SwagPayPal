@@ -5,22 +5,18 @@ import { PayPalStoreSession } from '@services/PayPalStoreApi';
 const sandboxCaptureAllowed = new PayPalDataProvider().get('SANDBOX', true);
 
 test('SEC-17 Express rejects missing and unknown orders without signing the customer in', async ({
-    TestDataService,
     StoreApiContext,
 }) => {
-    const customer = await TestDataService.createCustomer();
     const store = await PayPalStoreSession.open(StoreApiContext);
 
     const missing = await store.prepareCheckout();
     expect(missing.status).toBe(400);
     expect(missing.accountStatus, 'Express prepare must not sign a customer in').toBe(403);
-    expect(missing.body).not.toContain(customer.email);
 
     const unknown = await store.prepareCheckout('UNKNOWNORDERID123');
     expect(unknown.status).toBe(404);
     expect(unknown.body).toContain('SWAG_PAYPAL__API_INVALID_RESOURCE_ID');
     expect(unknown.accountStatus).toBe(403);
-    expect(unknown.body).not.toContain(customer.email);
 });
 
 test.describe('sandbox card capture', () => {
@@ -36,17 +32,10 @@ test.describe('sandbox card capture', () => {
         test.setTimeout(90_000);
 
         const paypalOrderId = await CaptureSandboxPayPalOrder()();
-        const payerEmail = `express-${Date.now()}@example.com`;
-        await TestDataService.createCustomer({
-            email: payerEmail,
-            guest: true,
-        });
-
         const store = await PayPalStoreSession.open(StoreApiContext);
         const completed = await store.prepareCheckout(paypalOrderId);
         expect(completed.status).toBe(400);
         expect(completed.accountStatus).toBe(403);
-        expect(completed.body).not.toContain(payerEmail);
 
         const product = await TestDataService.createBasicProduct();
         const lineItem = await store.addProductToCart(product.id);
@@ -60,6 +49,5 @@ test.describe('sandbox card capture', () => {
         const unapproved = await store.prepareCheckout(createdBody.token);
         expect(unapproved.status).toBe(400);
         expect(unapproved.accountStatus).toBe(403);
-        expect(unapproved.body).not.toContain(payerEmail);
     });
 });

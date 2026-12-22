@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@fixtures/AcceptanceTest';
-import { requestMerchantCartCheckout, requestMerchantCartWithoutPayPalAgent } from '@services/PayPalAgentCart';
 import { readPayPalSetting } from '@services/PayPalSystemConfig';
-import { openViewerClient } from '@services/PayPalViewerClient';
-import { shopBaseUrl } from '@services/ShopBaseUrl';
+import { openAdminUserClient, openViewerClient } from '@services/PayPalViewerClient';
 
 test('SEC-01 A PayPal viewer cannot save settings', async ({
     TestDataService,
@@ -56,12 +54,15 @@ test('SEC-08 Agent route rejects a missing or bad bearer token', async ({
     request,
     AdminApiContext,
 }) => {
-    const cartToken = `CART-${randomUUID().replaceAll('-', '')}`;
-    const missing = await requestMerchantCartWithoutPayPalAgent(request, { case: 'missing' });
-    const badToken = await requestMerchantCartWithoutPayPalAgent(request, { case: 'badToken' });
-    const getCart = await requestMerchantCartWithoutPayPalAgent(request, { case: 'get', cartToken });
-    const updateCart = await requestMerchantCartWithoutPayPalAgent(request, { case: 'update', cartToken });
-    const checkout = await requestMerchantCartCheckout(request, cartToken);
+    const merchantCart = 'api/paypal/v1/merchant-cart';
+    const cartPath = `${merchantCart}/CART-${randomUUID().replaceAll('-', '')}`;
+    const headers = { Authorization: 'Bearer not.a.jwt' };
+
+    const missing = await request.post(merchantCart, { data: {} });
+    const badToken = await request.post(merchantCart, { headers, data: {} });
+    const getCart = await request.get(cartPath, { headers });
+    const updateCart = await request.put(cartPath, { headers, data: {} });
+    const checkout = await request.post(`${cartPath}/checkout`, { headers, data: {} });
 
     expect(missing.status()).toBe(401);
     expect(badToken.status()).toBe(401);
@@ -69,21 +70,20 @@ test('SEC-08 Agent route rejects a missing or bad bearer token', async ({
     expect(updateCart.status()).toBe(401);
     expect(checkout.status()).toBe(401);
 
-    const adminToken = await (AdminApiContext.constructor as unknown as {
-        authenticateWithUserPassword: (
-            context: typeof AdminApiContext.context,
-            options: typeof AdminApiContext.options,
-        ) => Promise<string>
-    }).authenticateWithUserPassword(AdminApiContext.context, AdminApiContext.options);
+    const { admin_username, admin_password } = AdminApiContext.options;
+    const admin = await openAdminUserClient(request, admin_username, admin_password);
 
-    const adminAsAgent = await request.post('api/paypal/v1/merchant-cart', {
-        headers: { Authorization: `Bearer ${adminToken}` },
-        data: {},
-    });
-    expect(adminAsAgent.status()).toBe(401);
+    try {
+        const adminAsAgent = await admin.post(merchantCart, { data: {} });
+        expect(adminAsAgent.status()).toBe(401);
+    }
+    finally {
+        await admin.dispose();
+    }
 });
 
 test('SEC-13 Storefront session cannot call PayPal admin routes', { tag: ['@Storefront'] }, async ({
+    baseURL,
     ShopCustomer,
     StorefrontAccountLogin,
     TestDataService,
@@ -94,7 +94,7 @@ test('SEC-13 Storefront session cannot call PayPal admin routes', { tag: ['@Stor
     await ShopCustomer.attemptsTo(Login(customer));
 
     const response = await StorefrontAccountLogin.page.request.get(
-        new URL('api/_action/paypal/webhook/status/null', shopBaseUrl()).href,
+        new URL('api/_action/paypal/webhook/status/null', baseURL).href,
     );
     const body = await response.text();
 

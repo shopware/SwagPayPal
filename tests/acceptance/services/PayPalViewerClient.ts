@@ -8,29 +8,38 @@ export async function openViewerClient(
     const role = await TestDataService.createAclRole({
         privileges: ['swag_paypal.viewer'],
     });
+    const password = TestDataService.AdminApiClient.options.admin_password;
     const user = await TestDataService.createUser({
         admin: false,
-        password: 'shopware',
+        password,
         aclRoles: [{ id: role.id }],
     } as Parameters<FixtureTypes['TestDataService']['createUser']>[0]);
 
+    return openAdminUserClient(request, user.username, password);
+}
+
+export async function openAdminUserClient(
+    request: APIRequestContext,
+    username: string,
+    password: string,
+): Promise<APIRequestContext> {
     const tokenResponse = await request.post('api/oauth/token', {
         data: {
             client_id: 'administration',
             grant_type: 'password',
             scope: 'write',
-            username: user.username,
-            password: 'shopware',
+            username,
+            password,
         },
     });
 
     if (!tokenResponse.ok()) {
-        throw new Error(`Viewer login failed with HTTP ${tokenResponse.status()}. APP_URL must point at the shop.`);
+        throw new Error(`Administration login failed with HTTP ${tokenResponse.status()}. APP_URL must point at the shop.`);
     }
 
     const tokenJson = await tokenResponse.json() as { access_token?: string };
     if (!tokenJson.access_token) {
-        throw new Error('Viewer login did not return an access token. APP_URL must point at the shop.');
+        throw new Error('Administration login did not return an access token. APP_URL must point at the shop.');
     }
 
     // Login is `{APP_URL}api/oauth/token`. Two segments up keeps a path prefix such as `/shop/`.

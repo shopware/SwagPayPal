@@ -213,23 +213,4 @@ export class PayPalTestDataService extends TestDataService {
             throw new Error(`Could not update order transaction ${transactionId}, HTTP ${response.status()}.`);
         }
     }
-
-    async readTransactionCustomField(transactionId: string, field: string): Promise<unknown> {
-        const response = await this.AdminApiClient.post('search/order-transaction', {
-            data: {
-                limit: 1,
-                ids: [transactionId],
-            },
-        });
-
-        if (!response.ok()) {
-            throw new Error(`Could not read order transaction ${transactionId}, HTTP ${response.status()}.`);
-        }
-
-        const json = await response.json() as {
-            data: { customFields?: Record<string, unknown> | null }[]
-        };
-
-        return json.data[0]?.customFields?.[field];
-    }
 }

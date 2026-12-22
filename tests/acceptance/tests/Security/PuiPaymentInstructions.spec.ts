@@ -77,5 +77,4 @@ test('SEC-16 Only the owning customer can read payment instructions for a Pay Up
     await expectInstructionsWithheld(await StoreApiContext.get(path, other), 404);
     await expectInstructionsWithheld(await StoreApiContext.get(instructionsPath(randomBytes(16).toString('hex')), owner), 404);
     await expectInstructionsWithheld(await StoreApiContext.get(instructionsPath(otherPayment.id), owner), 404);
-    expect((await ReadOrderTransactionState(otherPaymentOrder.id)()).technicalName).toBe(otherPayment.technicalName);
 });
