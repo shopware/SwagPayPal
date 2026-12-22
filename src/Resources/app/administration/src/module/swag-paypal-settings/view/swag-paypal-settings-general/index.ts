@@ -74,10 +74,12 @@ export default Shopware.Component.wrapComponentConfig({
             return supportsTestOrders();
         },
 
-        // without sandbox credentials, PayPal is hidden in test sessions
+        // without a live account, its onboarding would turn on the sandbox
         showTestOrderNotice(): boolean {
             return this.supportsTestOrders
                 && !this.settingsStore.isLoading
+                && !this.settingsStore.isSandbox
+                && !!this.settingsStore.get('SwagPayPal.settings.clientSecret')
                 && SANDBOX_CREDENTIALS.some((key) => !this.settingsStore.get(key));
         },
     },

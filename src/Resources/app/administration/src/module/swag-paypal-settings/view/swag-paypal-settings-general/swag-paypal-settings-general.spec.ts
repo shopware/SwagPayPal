@@ -39,6 +39,7 @@ describe('swag-paypal-settings-general', () => {
     const store = Shopware.Store.get('swagPayPalSettings');
 
     beforeEach(() => {
+        store.$reset();
         store.setConfig(null, SettingsFixture.Default);
         setOrderProperties({});
     });
@@ -203,6 +204,7 @@ describe('swag-paypal-settings-general', () => {
         it('should not need the sandbox merchant id', async () => {
             setOrderProperties({ isTest: { type: 'boolean' } });
             store.setConfig(null, {
+                ...SettingsFixture.WithCredentials,
                 ...SettingsFixture.WithSandboxCredentials,
                 'SwagPayPal.settings.merchantPayerIdSandbox': '',
             });
@@ -212,13 +214,39 @@ describe('swag-paypal-settings-general', () => {
             expect(wrapper.find(notice).exists()).toBe(false);
         });
 
-        it('should not show the notice with sandbox credentials', async () => {
+        it.each([
+            ['client ID', { 'SwagPayPal.settings.clientIdSandbox': '' }],
+            ['client secret', { 'SwagPayPal.settings.clientSecretSandbox': '' }],
+        ])('should show the notice while the sandbox account has no %s', async (_, config) => {
             setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...SettingsFixture.WithSandboxCredentials });
+            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...SettingsFixture.WithSandboxCredentials, ...config });
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(true);
+        });
+
+        it.each([
+            ['without a live account', { 'SwagPayPal.settings.clientSecret': '' }],
+            ['while set to sandbox', { 'SwagPayPal.settings.sandbox': true }],
+        ])('should not show the notice %s', async (_, config) => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...config });
 
             const wrapper = await createWrapper();
 
             expect(wrapper.find(notice).exists()).toBe(false);
+        });
+
+        it('should show the notice for a sales channel that inherits the live account', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, SettingsFixture.WithCredentials);
+            store.setConfig('some-sales-channel', {});
+            store.salesChannel = 'some-sales-channel';
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find(notice).exists()).toBe(true);
         });
 
         it('should not show the notice without test orders', async () => {
