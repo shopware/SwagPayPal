@@ -17,8 +17,8 @@ use Shopware\Storefront\Page\Account\Order\AccountEditOrderPage;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
-use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
+use Swag\PayPal\Checkout\TestMode\TestSessionHintSubscriber;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
@@ -30,12 +30,12 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(TestModeHintSubscriber::class)]
-class TestModeHintSubscriberTest extends TestCase
+#[CoversClass(TestSessionHintSubscriber::class)]
+class TestSessionHintSubscriberTest extends TestCase
 {
     public function testGetSubscribedEvents(): void
     {
-        $events = TestModeHintSubscriber::getSubscribedEvents();
+        $events = TestSessionHintSubscriber::getSubscribedEvents();
 
         static::assertCount(3, $events);
         static::assertSame('addHintToConfirmPage', $events[CheckoutConfirmPageLoadedEvent::class]);
@@ -49,7 +49,7 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([])->addHintToConfirmPage(new CheckoutConfirmPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
 
-        static::assertTrue($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertTrue($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testTestSessionWithSandboxAccountShowsNoHint(): void
@@ -61,7 +61,7 @@ class TestModeHintSubscriberTest extends TestCase
             Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret',
         ])->addHintToConfirmPage(new CheckoutConfirmPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
 
-        static::assertFalse($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testOtherSessionsShowNoHint(): void
@@ -70,7 +70,7 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([])->addHintToConfirmPage(new CheckoutConfirmPageLoadedEvent($page, $this->createContext(testSession: false), new Request()));
 
-        static::assertFalse($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testSalesChannelWithoutPayPalShowsNoHint(): void
@@ -79,7 +79,7 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([], payPalActive: false)->addHintToConfirmPage(new CheckoutConfirmPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
 
-        static::assertFalse($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testTestOrderPaidAgainInATestSessionShowsTheHint(): void
@@ -89,7 +89,7 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([])->addHintToEditOrderPage(new AccountEditOrderPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
 
-        static::assertTrue($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertTrue($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testTestOrderPaidAgainOutsideATestSessionShowsNoHint(): void
@@ -100,7 +100,7 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([])->addHintToEditOrderPage(new AccountEditOrderPageLoadedEvent($page, $this->createContext(testSession: false), new Request()));
 
-        static::assertFalse($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     public function testLiveOrderPaidAgainInATestSessionShowsNoHint(): void
@@ -110,13 +110,13 @@ class TestModeHintSubscriberTest extends TestCase
 
         $this->createSubscriber([])->addHintToEditOrderPage(new AccountEditOrderPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
 
-        static::assertFalse($page->hasExtension(TestModeHintSubscriber::EXTENSION_NAME));
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
     /**
      * @param array<string, string> $settings
      */
-    private function createSubscriber(array $settings, bool $payPalActive = true): TestModeHintSubscriber
+    private function createSubscriber(array $settings, bool $payPalActive = true): TestSessionHintSubscriber
     {
         $paymentMethodUtil = static::createStub(PaymentMethodUtil::class);
         $paymentMethodUtil->method('isPaymentMethodActive')->willReturn($payPalActive);
@@ -124,7 +124,7 @@ class TestModeHintSubscriberTest extends TestCase
         // the subscriber and the validation share the scope, as in the service container
         $testModeScope = new TestModeScope();
 
-        return new TestModeHintSubscriber(
+        return new TestSessionHintSubscriber(
             $testModeScope,
             new SettingsValidationService(SystemConfigServiceMock::createWithoutCredentials($settings), new NullLogger(), $testModeScope),
             $paymentMethodUtil,
