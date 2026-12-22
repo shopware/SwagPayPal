@@ -37,6 +37,12 @@ class SettingsSaveTest extends TestCase
         Settings::MERCHANT_PAYER_ID => 'merchantPayerId',
     ];
 
+    private const OTHER_CREDENTIALS = [
+        Settings::CLIENT_ID => 'otherClientId',
+        Settings::CLIENT_SECRET => 'otherClientSecret',
+        Settings::MERCHANT_PAYER_ID => 'otherMerchant',
+    ];
+
     public function testSavingCredentialsRegistersAWebhookPayPalCanDeliverTo(): void
     {
         $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1']);
@@ -70,19 +76,37 @@ class SettingsSaveTest extends TestCase
     {
         $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1']);
         $this->save($this->getBrowser(), self::CREDENTIALS);
+        $registered = $this->sentPayPalRequestBody('POST', '/v1/notifications/webhooks');
         $requestsBefore = \count($this->sentPayPalRequests());
 
-        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], [], ['id' => 'WEBHOOK-2']);
-        $information = $this->save($this->getBrowser(), [
-            Settings::CLIENT_ID => 'otherClientId',
-            Settings::CLIENT_SECRET => 'otherClientSecret',
-            Settings::MERCHANT_PAYER_ID => 'otherMerchant',
-        ]);
+        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], ['id' => 'WEBHOOK-1', 'url' => $registered['url']], [], ['id' => 'WEBHOOK-2']);
+        $information = $this->save($this->getBrowser(), self::OTHER_CREDENTIALS);
 
         static::assertSame([], $information['null']['webhookErrors']);
         static::assertSame([
             'GET /v1/customer/partners/' . PartnerId::LIVE . '/merchant-integrations/otherMerchant',
+            'GET /v1/notifications/webhooks/WEBHOOK-1',
             'DELETE /v1/notifications/webhooks/WEBHOOK-1',
+            'POST /v1/notifications/webhooks',
+        ], \array_slice($this->sentPayPalRequests(), $requestsBefore));
+        static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID));
+    }
+
+    public function testSavingOtherCredentialsInACopyOfTheShopKeepsTheWebhookOfTheOriginal(): void
+    {
+        $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1']);
+        $this->save($this->getBrowser(), self::CREDENTIALS);
+        $requestsBefore = \count($this->sentPayPalRequests());
+
+        // the copied database has the original's webhook, which PayPal knows with the original's URL
+        $url = 'https://original.example/api/_action/paypal/webhook/execute?sw-token=token';
+        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], ['id' => 'WEBHOOK-1', 'url' => $url], ['id' => 'WEBHOOK-2']);
+        $information = $this->save($this->getBrowser(), self::OTHER_CREDENTIALS);
+
+        static::assertSame([], $information['null']['webhookErrors']);
+        static::assertSame([
+            'GET /v1/customer/partners/' . PartnerId::LIVE . '/merchant-integrations/otherMerchant',
+            'GET /v1/notifications/webhooks/WEBHOOK-1',
             'POST /v1/notifications/webhooks',
         ], \array_slice($this->sentPayPalRequests(), $requestsBefore));
         static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID));
