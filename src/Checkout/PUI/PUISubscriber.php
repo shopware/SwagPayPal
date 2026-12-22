@@ -17,6 +17,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
+use Swag\PayPal\Storefront\Data\SelectedPaymentMethodContext;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -55,11 +56,12 @@ class PUISubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
-        if (!$this->checkSettings($event->getSalesChannelContext())) {
+        $context = SelectedPaymentMethodContext::fromEvent($event);
+        if ($context === null || !$this->checkSettings($context)) {
             return;
         }
 
-        $buttonData = $this->puiFraudNetDataService->buildCheckoutData($event->getSalesChannelContext());
+        $buttonData = $this->puiFraudNetDataService->buildCheckoutData($context);
 
         $event->getPage()->addExtension(self::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID, $buttonData);
     }

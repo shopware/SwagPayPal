@@ -432,7 +432,12 @@ class CheckoutSubscriberTest extends TestCase
         $paymentCollection = new PaymentMethodCollection([$paypalPaymentMethod]);
         $salesChannelContext = $this->createSalesChannelContext($this->getContainer(), $paymentCollection, $paymentMethodId, true, $paymentMethodId === null);
 
-        $page->setPaymentMethods($paymentCollection);
+        $page->setPaymentMethods(new PaymentMethodCollection([$salesChannelContext->getPaymentMethod()]));
+        // @deprecated tag:v11.0.0 - remove if condition with min-version of 6.7.15.0, keep content
+        // @phpstan-ignore-next-line method may or may not exist depending on Shopware version
+        if (method_exists($page, 'setSelectedPaymentMethodId')) {
+            $page->setSelectedPaymentMethodId($salesChannelContext->getPaymentMethod()->getId());
+        }
 
         return new AccountEditOrderPageLoadedEvent(
             $page,

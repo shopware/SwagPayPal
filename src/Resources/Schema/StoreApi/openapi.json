@@ -148,6 +148,11 @@
                         "application/json": {
                             "schema": {
                                 "properties": {
+                                    "paymentMethodId": {
+                                        "description": "Identifier of the payment method to clear the vault of, by default the one of the current context",
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$"
+                                    },
                                     "type": {
                                         "type": "string",
                                         "enum": [

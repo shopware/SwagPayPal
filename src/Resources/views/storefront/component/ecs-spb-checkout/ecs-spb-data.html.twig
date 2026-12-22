@@ -25,7 +25,7 @@
             <input type="hidden" name="{{ constant('Swag\\PayPal\\Checkout\\Payment\\Method\\AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME') }}" value="{{ expressCheckoutData.paypalOrderId }}">
         {% endblock %}
 
-    {% elseif spbCheckoutButtonData and spbCheckoutButtonData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif spbCheckoutButtonData %}
 
         {% block swag_paypal_ecs_spb_data_smart_payment_button %}
             <div data-swag-paypal-smart-payment-buttons="true"
@@ -33,7 +33,7 @@
             </div>
         {% endblock %}
 
-    {% elseif acdcFieldData and acdcFieldData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif acdcFieldData %}
 
         {% block swag_paypal_ecs_spb_data_acdc_fields %}
             <div data-swag-paypal-acdc-fields="true"
@@ -41,7 +41,7 @@
             </div>
         {% endblock %}
 
-    {% elseif puiFraudnetData and puiFraudnetData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif puiFraudnetData %}
 
         {% block swag_paypal_ecs_spb_data_pui_fraudnet %}
             <script type="application/json" fncls="fnparams-dede7cc5-15fd-4c75-a9f4-36c430ee3a99">
@@ -56,7 +56,7 @@
             <input type="hidden" name="{{ constant('Swag\\PayPal\\Checkout\\Payment\\Method\\PUIHandler::PUI_FRAUD_NET_SESSION_ID') }}" value="{{ puiFraudnetData.sessionIdentifier }}">
         {% endblock %}
 
-    {% elseif sepaData and sepaData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif sepaData %}
 
         {% block swag_paypal_ecs_spb_data_sepa_fields %}
             <div data-swag-paypal-sepa="true"
@@ -64,7 +64,7 @@
             </div>
         {% endblock %}
 
-    {% elseif venmoData and venmoData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif venmoData %}
 
         {% block swag_paypal_ecs_spb_data_venmo_fields %}
             <div data-swag-paypal-venmo="true"
@@ -72,7 +72,7 @@
             </div>
         {% endblock %}
 
-    {% elseif payLaterData and payLaterData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif payLaterData %}
 
         {% block swag_paypal_ecs_spb_data_pay_later_fields %}
             <div data-swag-paypal-pay-later="true"
@@ -80,7 +80,7 @@
             </div>
         {% endblock %}
 
-    {% elseif applePayData and applePayData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif applePayData %}
 
         {% block swag_paypal_ecs_spb_data_apple_pay_fields %}
             <div
@@ -90,7 +90,7 @@
             </div>
         {% endblock %}
 
-    {% elseif googlePayData and googlePayData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif googlePayData %}
 
         {% block swag_paypal_ecs_spb_data_google_pay_fields %}
             <div
