@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Resource;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Payment;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\CancellationPolicy;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
@@ -134,9 +135,11 @@ abstract class AbstractWebhookHandler implements WebhookHandler
 
         throw new WebhookOrderTransactionInvalidIdException(
             \sprintf(
-                '"%s": the event comes from the PayPal %s, the order is paid in the other environment',
+                '"%s": %s',
                 $orderTransaction->getId(),
-                $environment->isSandbox() ? 'sandbox' : 'live environment',
+                TestModeScope::isTestOrder($order)
+                    ? 'a test order only takes events from the PayPal sandbox'
+                    : 'the sandbox webhook only updates test orders',
             ),
             $this->getEventType()
         );

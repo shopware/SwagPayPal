@@ -68,7 +68,7 @@ class CaptureDeniedTest extends AbstractWebhookHandlerTestCase
             $this->webhookHandler->invoke($webhook, $context);
             static::fail('The event of the sandbox changed a live order');
         } catch (WebhookOrderTransactionInvalidIdException $e) {
-            static::assertStringContainsString('the event comes from the PayPal sandbox', $e->getMessage());
+            static::assertStringContainsString('the sandbox webhook only updates test orders', $e->getMessage());
         }
 
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_OPEN, $transactionId, $context);

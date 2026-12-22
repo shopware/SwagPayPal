@@ -310,6 +310,12 @@ class WebhookSystemConfigHelperTest extends TestCase
             [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...$sandboxAccount, Settings::IS_LOCAL_ENVIRONMENT => true, Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id']],
         ];
 
+        // PayPal can't be asked to remove it
+        yield 'sandbox account removed' => [
+            null,
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id']],
+        ];
+
         yield 'inherited sandbox webhook' => [
             null,
             [
@@ -366,15 +372,17 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     /**
      * @param array<string, mixed> $newSettings
+     * @param array<string, mixed> $storedSettings
      */
     #[DataProvider('providerCheckSandboxWebhookBefore')]
-    public function testCheckSandboxWebhookBefore(bool $expected, array $newSettings): void
+    public function testCheckSandboxWebhookBefore(bool $expected, array $newSettings, array $storedSettings = []): void
     {
         $this->systemConfigService->setMultiple([
             ...self::VALID_SETTINGS,
             Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id',
             Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret',
             Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id',
+            ...$storedSettings,
         ], self::SALES_CHANNEL_ID);
 
         // with the old sandbox account, before the new one is saved
@@ -396,6 +404,12 @@ class WebhookSystemConfigHelperTest extends TestCase
         yield 'same sandbox account' => [
             false,
             [Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret'],
+        ];
+
+        yield 'new sandbox account after the old one was removed' => [
+            false,
+            [Settings::CLIENT_ID_SANDBOX => 'new-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'new-sandbox-client-secret'],
+            [Settings::CLIENT_ID_SANDBOX => '', Settings::CLIENT_SECRET_SANDBOX => ''],
         ];
 
         yield 'other settings' => [
