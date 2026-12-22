@@ -904,7 +904,7 @@ class VaultTokenServiceTest extends TestCase
             Context::createDefaultContext(),
         ));
 
-        // the token row is for the test subscriptions of the order
+        // stored, but not as the customer's saved payment method
         static::assertSame('sandbox-vault-id', $vaultTokenRepository->upserts[0][0]['token']);
         static::assertSame([], $customerRepository->upserts);
     }
