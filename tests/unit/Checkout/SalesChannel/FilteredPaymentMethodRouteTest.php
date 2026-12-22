@@ -84,6 +84,9 @@ class FilteredPaymentMethodRouteTest extends TestCase
         $cartService = static::createStub(CartService::class);
         $cartService->method('getCart')->willReturn(new Cart('token'));
 
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
+
         // only the live credentials are complete
         $testModeScope = new TestModeScope();
         $route = new FilteredPaymentMethodRoute(
@@ -95,7 +98,7 @@ class FilteredPaymentMethodRouteTest extends TestCase
             static::createStub(ExcludedProductValidator::class),
             new RequestStack(),
             static::createStub(AvailabilityService::class),
-            new StaticEntityRepository([new OrderCollection([$order])]),
+            $orderRepository,
             static::createStub(MethodEligibilityStateService::class),
             $testModeScope,
         );
