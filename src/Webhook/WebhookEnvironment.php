@@ -32,11 +32,6 @@ final class WebhookEnvironment extends Struct
     ) {
     }
 
-    public function isSandbox(): bool
-    {
-        return $this->sandbox;
-    }
-
     /**
      * Test orders take only sandbox events, other orders none from the sandbox webhook of a live sales channel
      */

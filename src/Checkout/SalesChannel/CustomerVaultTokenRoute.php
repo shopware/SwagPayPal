@@ -117,7 +117,7 @@ class CustomerVaultTokenRoute
         $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
         $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
 
-        // test orders and test sessions never use the live saved payment methods of the customer
+        // test orders and test sessions never use the saved payment methods of the customer
         /** @var VaultTokenEntity|null $vault */
         $vault = $this->testModeScope->isActive() ? null : $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
 

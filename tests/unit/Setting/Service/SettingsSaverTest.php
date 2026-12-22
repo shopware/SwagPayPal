@@ -374,10 +374,8 @@ class SettingsSaverTest extends TestCase
         ];
     }
 
-    public function testEnvironmentSwitchChecksTheSandboxWebhook(): void
+    public function testEverySaveChecksTheSandboxWebhook(): void
     {
-        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::SANDBOX ? true : null);
-
         $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
         $this->webhookSystemConfigHelper
             ->expects($this->once())
@@ -385,18 +383,22 @@ class SettingsSaverTest extends TestCase
             ->with(TestDefaults::SALES_CHANNEL)
             ->willReturn([new \RuntimeException('PayPal is unreachable')]);
 
-        $information = $this->settingsSaver->save([Settings::SANDBOX => false], TestDefaults::SALES_CHANNEL);
+        $information = $this->settingsSaver->save([Settings::BRAND_NAME => 'Shop'], TestDefaults::SALES_CHANNEL);
 
-        static::assertSame(['PayPal is unreachable'], $information->getWebhookErrors());
+        // the helper logs it, a warning would read like a problem with live payments
+        static::assertSame([], $information->getWebhookErrors());
     }
 
-    public function testOtherChangesLeaveTheSandboxWebhook(): void
+    public function testSaveKeepsTheStoredSandboxWebhook(): void
     {
-        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::SANDBOX ? false : null);
+        $this->systemConfigService->expects($this->once())->method('setMultiple')->with([Settings::BRAND_NAME => 'Shop'], null);
 
-        $this->webhookSystemConfigHelper->expects($this->never())->method('checkSandboxWebhook');
-
-        $this->settingsSaver->save([Settings::SANDBOX => false, Settings::BRAND_NAME => 'Shop'], TestDefaults::SALES_CHANNEL);
+        // the settings page still has the webhook an earlier save replaced
+        $this->settingsSaver->save([
+            Settings::BRAND_NAME => 'Shop',
+            Settings::WEBHOOK_ID_SANDBOX => 'old-webhook-id',
+            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX => 'old-token',
+        ]);
     }
 
     public function testSaveReturnsTheWebhookErrorsFromBeforeAndAfterTheSave(): void

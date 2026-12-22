@@ -79,6 +79,15 @@ class TestModeScopeTest extends TestCase
         static::assertSame([true, false, true], $states);
     }
 
+    public function testIsDecidedInsideAScope(): void
+    {
+        static::assertFalse($this->scope->isDecided());
+        // "not a test" is a decision too
+        static::assertTrue($this->scope->run(false, $this->scope->isDecided(...)));
+        static::assertTrue($this->scope->run(true, $this->scope->isDecided(...)));
+        static::assertFalse($this->scope->isDecided());
+    }
+
     public function testScopeEndsWhenTheCallbackThrows(): void
     {
         try {
@@ -165,6 +174,8 @@ class TestModeScopeTest extends TestCase
     public function testRunForPageInATestSession(): void
     {
         $context = Generator::generateSalesChannelContext();
+        static::assertFalse($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
+
         $context->addState(TestModeScope::CONTEXT_STATE);
 
         static::assertTrue($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));

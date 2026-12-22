@@ -24,9 +24,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * @internal
  */
 #[Package('checkout')]
-class TestModeHintSubscriber implements EventSubscriberInterface
+class TestSessionHintSubscriber implements EventSubscriberInterface
 {
-    public const EXTENSION_NAME = 'swagPayPalTestModeHint';
+    public const EXTENSION_NAME = 'swagPayPalTestSessionHint';
 
     public function __construct(
         private readonly TestModeScope $testModeScope,

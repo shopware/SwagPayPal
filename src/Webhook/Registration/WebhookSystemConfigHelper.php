@@ -191,6 +191,12 @@ class WebhookSystemConfigHelper
      */
     public function deregisterSandboxWebhook(?string $salesChannelId): array
     {
+        $sandboxSettings = [...$this->fetchSettings($salesChannelId, true), Settings::SANDBOX => true];
+        if ($this->settingsValidationService->checkForMissingSetting($sandboxSettings) !== null) {
+            // PayPal only removes it with the credentials of its sandbox account
+            return [];
+        }
+
         try {
             $this->sandboxWebhookService->deregisterWebhook($salesChannelId);
         } catch (\Throwable $e) {

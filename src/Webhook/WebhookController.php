@@ -277,7 +277,7 @@ class WebhookController extends AbstractController
             );
         } catch (WebhookOrderTransactionInvalidIdException $exception) {
             $this->logger->notice(
-                'Ignored PayPal webhook event {webhookEventType}: it belongs to a PayPal order this shop didn\'t create',
+                'Ignored PayPal webhook event {webhookEventType}: it belongs to a PayPal order that this shop didn\'t create or that another webhook handles',
                 Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_UNRELATED, exception: $exception),
             );
         } catch (WebhookOrderTransactionNotFoundException|ParentPaymentNotFoundException $webhookException) {

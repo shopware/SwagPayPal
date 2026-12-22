@@ -36,6 +36,9 @@ class SettingsSaver implements SettingsSaverInterface
      */
     public function save(array $settings, ?string $salesChannelId = null): SettingsInformationStruct
     {
+        // the settings page posts the sandbox webhook it was loaded with, an earlier save may have replaced it
+        unset($settings[Settings::WEBHOOK_ID_SANDBOX], $settings[Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX]);
+
         $information = new SettingsInformationStruct();
 
         $old = $this->getCredentials($salesChannelId);
@@ -87,9 +90,9 @@ class SettingsSaver implements SettingsSaverInterface
                 $webhookErrors,
                 $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
             );
-        } elseif (\array_intersect($changedKeys, [Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT]) !== []) {
-            // the sandbox webhook for test orders exists only while the sales channel is live
-            $webhookErrors = $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
+        } else {
+            // sandbox credentials older than test orders have no webhook yet, so every save checks it; errors are only logged
+            $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
         }
 
         $information->setWebhookErrors(\array_map(static fn (\Throwable $e) => $e->getMessage(), $webhookErrors));
