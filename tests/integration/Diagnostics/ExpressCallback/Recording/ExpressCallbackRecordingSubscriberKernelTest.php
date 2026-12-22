@@ -7,7 +7,10 @@
 
 namespace Swag\PayPal\Test\Integration\Diagnostics\ExpressCallback\Recording;
 
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
@@ -20,6 +23,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Diagnostics\ExpressCallback\Recording\ExpressCallbackStorage;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
@@ -29,6 +33,17 @@ class ExpressCallbackRecordingSubscriberKernelTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+
+    // The storage keeps what it loaded beyond the rolled back transactions, so a test can see recordings of another one
+    #[Before]
+    #[After]
+    public function resetKeyValueStorage(): void
+    {
+        $storage = static::getContainer()->get(AbstractKeyValueStorage::class);
+        if ($storage instanceof ResetInterface) {
+            $storage->reset();
+        }
+    }
 
     public function testRecordsTheCallbackOfAValidPayload(): void
     {
