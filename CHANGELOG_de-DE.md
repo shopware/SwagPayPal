@@ -11,7 +11,6 @@
 - Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
 - Behebt ein Problem, bei dem der Zettle-Lagerbestands-Webhook eines Verkaufskanals nicht erneut registriert werden konnte, wenn Zettle die vorherige Registrierung noch kannte
 - Behebt ein Problem, bei dem Zettle-Bilder mit Sonderzeichen im Dateinamen nach dem Hochladen nicht zugeordnet wurden, wenn Shopware Medien-URLs kodiert
-- Behebt ein Problem, bei dem sich die Zahlungsarten in der PayPal-Karte der Zahlungsübersicht auch von Benutzern ohne die Berechtigung zum Bearbeiten von Zahlungsarten umschalten ließen, was nur zu einer Fehlermeldung führte
 
 # 10.10.1
 - Behebt ein Problem, bei dem abgeschlossene PayPal-Bestellungen im PayPal Express Checkout wiederverwendet werden konnten, um sich als Gastkunde anzumelden (GHSA-8j9c-4v95-332r)
