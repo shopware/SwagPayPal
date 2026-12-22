@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Checkout\PUI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -35,6 +36,7 @@ use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -63,8 +65,11 @@ class PUISubscriberTest extends TestCase
 
     private SalesChannelContext $salesChannelContext;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
+        $this->testModeScope = new TestModeScope();
         $this->settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
         $this->puiFraudNetDataService = $this->createMock(PUIFraudNetDataService::class);
         $this->puiPaymentInstructionDataService = $this->createMock(PUIPaymentInstructionDataService::class);
@@ -75,7 +80,7 @@ class PUISubscriberTest extends TestCase
             $this->settingsValidationService,
             $this->puiFraudNetDataService,
             $this->puiPaymentInstructionDataService,
-            new TestModeScope(),
+            $this->testModeScope,
         );
     }
 
@@ -107,6 +112,34 @@ class PUISubscriberTest extends TestCase
         $this->subscriber->onAccountOrderEditLoaded($event);
         $extension = $page->getExtension(PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID);
         static::assertSame($fraudNetData, $extension);
+    }
+
+    #[DataProvider('editedOrderProvider')]
+    public function testEditedOrderDecidesTheEnvironment(bool $isTestOrder, bool $isTestSession): void
+    {
+        $this->salesChannelContext->getPaymentMethod()->setHandlerIdentifier(PUIHandler::class);
+        if ($isTestSession) {
+            $this->salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+        }
+
+        $usesSandbox = null;
+        $this->puiFraudNetDataService->expects($this->once())->method('buildCheckoutData')->willReturnCallback(function () use (&$usesSandbox): PUIFraudNetData {
+            $usesSandbox = $this->testModeScope->isActive();
+
+            return new PUIFraudNetData();
+        });
+
+        $page = new AccountEditOrderPage();
+        $page->setOrder(TestOrderFactory::createOrder($isTestOrder));
+        $this->subscriber->onAccountOrderEditLoaded(new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request()));
+
+        static::assertSame($isTestOrder, $usesSandbox);
+    }
+
+    public static function editedOrderProvider(): \Generator
+    {
+        yield 'test order outside a test session' => [true, false];
+        yield 'live order in a test session' => [false, true];
     }
 
     public function testOnAccountOrderEditLoadedWithInvalidPaymentMethod(): void
