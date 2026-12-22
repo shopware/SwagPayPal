@@ -47,6 +47,10 @@ updates:
       # so typescript@6.1+ / @7 cannot resolve. Drop once typescript-eslint supports newer versions.
       - dependency-name: 'typescript'
         versions: ['>=6.1.0']
+      # @babel/* is pinned to v7: jest@30.5.2 (latest) runs @babel/core@7, so @babel/preset-typescript@8
+      # cannot resolve (peer conflict). Drop once jest runs @babel/core@8.
+      - dependency-name: '@babel/*'
+        update-types: ['version-update:semver-major']
     labels:
       - 'dependencies'
       - 'javascript'

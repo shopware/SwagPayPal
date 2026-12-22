@@ -2,14 +2,14 @@ import { describe, expect, it } from '@jest/globals';
 import PayPalPluginError from './paypal-plugin.error';
 
 describe('PayPalPluginError.api', () => {
-    it('takes the last error code of a JSON body', async () => {
-        const body = { errors: [{ code: 'SWAG_PAYPAL__FIRST' }, { code: 42 }, { code: 'SWAG_PAYPAL__LAST' }, {}] };
+    it('takes the last error code of a JSON body and puts the body into the message', async () => {
+        const body = JSON.stringify({ errors: [{ code: 'SWAG_PAYPAL__FIRST' }, { code: 42 }, { code: 'SWAG_PAYPAL__LAST' }, {}] });
 
-        const error = await PayPalPluginError.api('create-order', new Response(JSON.stringify(body), { status: 400 }));
+        const error = await PayPalPluginError.api('create-order', new Response(body, { status: 400 }));
 
         expect(error).toBeInstanceOf(PayPalPluginError);
         expect(error.code).toBe('SWAG_PAYPAL__LAST');
-        expect(error.message).toContain('API call "create-order" failed (400)');
+        expect(error.message).toBe(`SWAG_PAYPAL__LAST occurred: API call "create-order" failed (400): ${body}`);
     });
 
     it('puts a body that is not JSON into the message', async () => {

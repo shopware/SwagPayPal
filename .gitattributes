@@ -19,3 +19,6 @@
 /src/Resources/app/administration/*.mjs export-ignore
 *.spec.ts export-ignore
 *.spec.js export-ignore
+
+; storefront
+/src/Resources/app/storefront/*.mjs export-ignore
