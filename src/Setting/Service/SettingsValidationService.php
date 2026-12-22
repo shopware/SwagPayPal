@@ -42,7 +42,7 @@ class SettingsValidationService implements SettingsValidationServiceInterface
         $testMode = $this->testModeScope->isActive();
 
         $settings = $this->fetchSettings($salesChannelId);
-        // they are paid in the sandbox, so they need what a sales channel set to sandbox needs
+        // test orders and test sessions are paid in the sandbox, so they need its credentials
         $settings[Settings::SANDBOX] = $settings[Settings::SANDBOX] || $testMode;
 
         $missingSetting = $this->checkForMissingSetting($settings);

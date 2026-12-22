@@ -19,7 +19,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class TestModeScope implements ResetInterface
 {
     /**
-     * `OrderEntity::isTest()`, which 6.7 minors before test orders do not have
+     * `OrderEntity::$isTest`, which 6.7 minors before test orders do not have
      */
     private const IS_TEST_PROPERTY = 'isTest';
 
