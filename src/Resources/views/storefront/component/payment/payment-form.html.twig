@@ -5,8 +5,8 @@
 
 {% block component_payment_form_list %}
     {# shown only in test sessions, so only the merchant sees it #}
-    {% block component_payment_form_paypal_test_mode_hint %}
-        {% if page.extensions[constant('Swag\\PayPal\\Checkout\\TestMode\\TestModeHintSubscriber::EXTENSION_NAME')] %}
+    {% block component_payment_form_paypal_test_session_hint %}
+        {% if page.extensions[constant('Swag\\PayPal\\Checkout\\TestMode\\TestSessionHintSubscriber::EXTENSION_NAME')] %}
             {% sw_include '@Storefront/storefront/utilities/alert.html.twig' with {
                 type: 'info',
                 content: 'paypal.testSession.unavailable'|trans|sw_sanitize
