@@ -33,6 +33,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -118,6 +119,20 @@ class LogTest extends TestCase
             Log::ORDER_NUMBER => '10023',
             Log::SALES_CHANNEL_ID => $order->getSalesChannelId(),
             Log::PAYMENT_METHOD => 'swag_paypal_acdc',
+        ], Log::context(orderTransaction: $transaction));
+    }
+
+    public function testOrderTransactionOfATestOrderIsMarked(): void
+    {
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId('transaction-id');
+        $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'order-id', 'salesChannelId' => 'sales-channel-id']));
+
+        static::assertSame([
+            Log::ORDER_TRANSACTION_ID => 'transaction-id',
+            Log::ORDER_ID => 'order-id',
+            Log::SALES_CHANNEL_ID => 'sales-channel-id',
+            Log::TEST_MODE => true,
         ], Log::context(orderTransaction: $transaction));
     }
 
