@@ -11,7 +11,7 @@ Shopware.Component.register('sw-order-detail-details', {
     },
 });
 
-async function createWrapper(resourceId: unknown, customFields = {}) {
+async function createWrapper(resourceId: unknown, customFields = {}, sandbox = false) {
     const order = {
         salesChannelId: 'sales-channel-id',
         transactions: { last: () => ({ customFields: { swag_paypal_resource_id: resourceId, ...customFields } }) },
@@ -21,7 +21,7 @@ async function createWrapper(resourceId: unknown, customFields = {}) {
         props: { order },
         global: {
             provide: {
-                systemConfigApiService: { getValues: jest.fn(() => Promise.resolve({ 'SwagPayPal.settings.sandbox': false })) },
+                systemConfigApiService: { getValues: jest.fn(() => Promise.resolve({ 'SwagPayPal.settings.sandbox': sandbox })) },
             },
             stubs: {
                 'mt-text-field': true,
@@ -44,11 +44,15 @@ describe('sw-order-detail-details', () => {
         });
     });
 
-    it('should link a test order to the sandbox on a live sales channel', async () => {
-        const wrapper = await createWrapper('5O190127TN364715T', { swag_paypal_is_sandbox: true });
+    it.each([
+        { order: 'a test order on a live sales channel', customFields: { swag_paypal_is_sandbox: true }, sandbox: false, host: 'sandbox' },
+        { order: 'a live order after the switch to the sandbox', customFields: { swag_paypal_is_sandbox: false }, sandbox: true, host: 'www' },
+        { order: 'an order without a recorded environment', customFields: {}, sandbox: true, host: 'sandbox' },
+    ])('should link $order to $host', async ({ customFields, sandbox, host }) => {
+        const wrapper = await createWrapper('5O190127TN364715T', customFields, sandbox);
         await flushPromises();
 
-        expect(wrapper.get('.swag-paypal-order-carrier__description a').attributes('href')).toBe('https://sandbox.paypal.com/activity/payment/5O190127TN364715T');
+        expect(wrapper.get('.swag-paypal-order-carrier__description a').attributes('href')).toBe(`https://${host}.paypal.com/activity/payment/5O190127TN364715T`);
     });
 
     it.each([

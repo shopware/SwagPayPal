@@ -33,8 +33,8 @@ Component.override('sw-order-user-card', {
         },
 
         payPalOrderLink() {
-            // a test order is paid in the sandbox, also on a live sales channel
-            const prefix = this.transaction?.customFields?.swag_paypal_is_sandbox === true || this.isPayPalSandbox ? 'sandbox' : 'www';
+            // the environment recorded with the payment decides, the setting only without a record
+            const prefix = (this.transaction?.customFields?.swag_paypal_is_sandbox ?? this.isPayPalSandbox) ? 'sandbox' : 'www';
 
             return `https://${prefix}.paypal.com/activity/payment/${this.payPalResourceId}`;
         },

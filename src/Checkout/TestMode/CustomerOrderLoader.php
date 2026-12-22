@@ -18,13 +18,13 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
  * Loads the order a customer pays again, which decides about the sandbox instead of the session
+ *
+ * @internal
  */
 #[Package('checkout')]
 class CustomerOrderLoader
 {
     /**
-     * @internal
-     *
      * @param EntityRepository<OrderCollection> $orderRepository
      */
     public function __construct(
