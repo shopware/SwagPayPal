@@ -829,6 +829,8 @@ class ACDCHandlerTest extends TestCase
         $transaction = $this->createOrderTransaction();
         $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'orderId', 'salesChannelId' => self::SALES_CHANNEL_ID]));
         $this->orderTransactionRepository->addSearch([$transaction]);
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
 
         $payPalOrder = $this->createPayPalOrder();
         $orderBuilder = static::createStub(ACDCOrderBuilder::class);
@@ -848,7 +850,7 @@ class ACDCHandlerTest extends TestCase
         $this->createHandler(
             orderResource: $orderResource,
             orderBuilder: $orderBuilder,
-            subscriptionRepository: new StaticEntityRepository([], new SubscriptionDefinition()),
+            subscriptionRepository: $subscriptionRepository,
             testModeScope: $testModeScope,
         )->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
 
