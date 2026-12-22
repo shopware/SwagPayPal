@@ -21,6 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Authorization;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Swag\PayPal\AgenticCommerce\Exception\AgentHttpException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 
 /**
@@ -304,6 +305,10 @@ final class Log
         }
 
         $context[self::SALES_CHANNEL_ID] = $order->getSalesChannelId();
+
+        if (TestModeScope::isTestOrder($order)) {
+            $context[self::TEST_MODE] = true;
+        }
 
         return $context;
     }

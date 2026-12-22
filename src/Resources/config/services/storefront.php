@@ -23,8 +23,8 @@ use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
 use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
-use Swag\PayPal\Checkout\TestMode\TestModeHintSubscriber;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
+use Swag\PayPal\Checkout\TestMode\TestSessionHintSubscriber;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Storefront\Controller\ApplePayController;
@@ -81,7 +81,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->call('setContainer', [service('service_container')]);
 
-    $services->set(TestModeHintSubscriber::class)
+    $services->set(TestSessionHintSubscriber::class)
         ->args([
             service(TestModeScope::class),
             service(SettingsValidationService::class),
