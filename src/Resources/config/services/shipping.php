@@ -9,6 +9,7 @@ use Psr\Clock\ClockInterface;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessageHandler;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationRetryStrategy;
 use Swag\PayPal\Checkout\Order\Shipping\ShippingSubscriber;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -28,6 +29,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('order_delivery.repository'),
             service(OrderResource::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ])
         ->tag('messenger.message_handler');
 
