@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -33,6 +34,7 @@ class WebhookSystemConfigHelper
         Settings::CLIENT_ID_SANDBOX,
         Settings::CLIENT_SECRET_SANDBOX,
         Settings::SANDBOX,
+        Settings::IS_LOCAL_ENVIRONMENT,
     ];
 
     private LoggerInterface $logger;
@@ -122,8 +124,8 @@ class WebhookSystemConfigHelper
                 $processesRoot = true;
             }
 
-            if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
-                // has no own valid configuration
+            if ($this->fetchSettings($salesChannelId) === []) {
+                // has no own configuration
                 continue;
             }
 
@@ -146,7 +148,7 @@ class WebhookSystemConfigHelper
     }
 
     /**
-     * Their webhook belongs to the root's credentials or URL source, but they have no own setting that triggers the check.
+     * Their webhook depends on the root's credentials, environment or URL source, but they have no own setting that triggers the check.
      *
      * @param \Throwable[] $errors
      */
@@ -216,7 +218,8 @@ class WebhookSystemConfigHelper
     private function findSalesChannelsWithOwnWebhookSettings(): array
     {
         $criteria = (new Criteria())->addFilter(
-            new EqualsFilter('configurationKey', Settings::WEBHOOK_ID),
+            // own credentials without a webhook need one once the root switches to their environment
+            new EqualsAnyFilter('configurationKey', [Settings::WEBHOOK_ID, Settings::CLIENT_ID, Settings::CLIENT_ID_SANDBOX]),
             new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
         );
 
@@ -224,11 +227,11 @@ class WebhookSystemConfigHelper
 
         $rootWebhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID);
 
-        return \array_values($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
+        return \array_values(\array_unique($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
             $value = $config->getConfigurationValue();
 
             return \is_string($value) && $value !== '' && $value !== $rootWebhookId ? $config->getSalesChannelId() : null;
-        }));
+        })));
     }
 
     private function fetchSettings(?string $salesChannelId, bool $inherit = false): array

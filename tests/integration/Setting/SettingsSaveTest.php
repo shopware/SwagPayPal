@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\PartnerId;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\PayPalApiTrait;
@@ -114,6 +115,26 @@ class SettingsSaveTest extends TestCase
         static::assertSame([], $this->sentPayPalRequests());
     }
 
+    public function testSwitchingTheSandboxOffRegistersTheWebhooksOfTheLiveAccounts(): void
+    {
+        $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['merchant_id' => 'channelMerchant']);
+        $this->save($this->getBrowser(), [...self::CREDENTIALS, Settings::SANDBOX => true]);
+        $this->save($this->getBrowser(), [
+            Settings::CLIENT_ID => 'channelClientId',
+            Settings::CLIENT_SECRET => 'channelClientSecret',
+            Settings::MERCHANT_PAYER_ID => 'channelMerchant',
+        ], salesChannelId: TestDefaults::SALES_CHANNEL);
+        static::assertNull($this->config(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+
+        $this->queuePayPalResponses(['id' => 'WEBHOOK-1'], ['id' => 'WEBHOOK-2']);
+        $information = $this->save($this->getBrowser(), [...self::CREDENTIALS, Settings::SANDBOX => false]);
+
+        static::assertFalse($information['null']['liveCredentialsChanged']);
+        static::assertSame([], $information['null']['webhookErrors']);
+        static::assertSame('WEBHOOK-1', $this->config(Settings::WEBHOOK_ID));
+        static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+    }
+
     public function testUserWithoutThePayPalPrivilegeCanNotSave(): void
     {
         $viewer = $this->createClient(null, false, true, [], ['swag_paypal.viewer', 'system_config:read']);
@@ -126,9 +147,9 @@ class SettingsSaveTest extends TestCase
         static::assertSame([], $this->sentPayPalRequests());
     }
 
-    private function config(string $key): mixed
+    private function config(string $key, ?string $salesChannelId = null): mixed
     {
-        return static::getContainer()->get(SystemConfigService::class)->get($key);
+        return static::getContainer()->get(SystemConfigService::class)->get($key, $salesChannelId);
     }
 
     /**
@@ -136,9 +157,9 @@ class SettingsSaveTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function save(KernelBrowser $browser, array $settings, int $expectedStatus = Response::HTTP_OK): array
+    private function save(KernelBrowser $browser, array $settings, int $expectedStatus = Response::HTTP_OK, ?string $salesChannelId = null): array
     {
-        $browser->request(Request::METHOD_POST, '/api/_action/paypal/save-settings', [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode(['null' => $settings], \JSON_THROW_ON_ERROR));
+        $browser->request(Request::METHOD_POST, '/api/_action/paypal/save-settings', [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode([$salesChannelId ?? 'null' => $settings], \JSON_THROW_ON_ERROR));
         $content = (string) $browser->getResponse()->getContent();
         static::assertSame($expectedStatus, $browser->getResponse()->getStatusCode(), $content);
 
