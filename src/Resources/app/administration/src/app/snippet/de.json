@@ -82,6 +82,7 @@
       "spbAlternativePaymentMethodsEnabled": "Aktiviert die alternativen Zahlungsarten der Smart Payment Buttons.",
       "spbShowPayLater": "'Später Bezahlen'-Button neben PayPal-Button anzeigen",
       "spbAppSwitchEnabled": "App Switch für Smart Payment Buttons aktivieren",
+      "spbOrderCompletionEnabled": "Bestellungen abschließen, wenn Kunden nicht in den Shop zurückkehren",
       "spbButtonColor": "Buttonfarbe",
       "spbButtonShape": "Buttonform",
       "vaultingEnabledWallet": "Vaulting für PayPal-Zahlungen aktivieren",
@@ -127,6 +128,7 @@
       "spbButtonLanguageIso": "Wenn nicht gesetzt, wird die Sprache des Verkaufskanals verwendet.",
       "spbAlternativePaymentMethodsEnabled": "Die alternativen Zahlungsarten sind Kredit- und Debitkarten und weitere.",
       "spbAppSwitchEnabled": "Ermöglicht geeigneten mobilen PayPal-Checkouts, in der PayPal-App fortzufahren und anschließend in die Storefront zurückzukehren. Erfordert PayPal-App-Switch-Unterstützung für Gerät und Browser des Käufers.",
+      "spbOrderCompletionEnabled": "Geben Kunden eine Zahlung im PayPal-Fenster frei, kehren aber nicht in den Shop zurück, z. B. nach dem Wechsel in die App ihrer Bank, wird die Bestellung im Hintergrund angelegt und bezahlt. Gilt für PayPal, Später Bezahlen und SEPA-Lastschrift.",
       "webhookUrlSource": "Gilt für alle Verkaufskanäle. PayPal sendet die Webhook-Ereignisse an diesen Host. Beim Speichern einer Änderung werden die registrierten Webhooks angepasst.",
       "logLevel": "Gilt für alle Verkaufskanäle. Debug speichert zusätzlich jede Anfrage an PayPal; stelle es nur zur Analyse eines Problems ein."
     },

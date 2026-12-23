@@ -49,6 +49,7 @@ export declare type SystemConfig = {
     'SwagPayPal.settings.spbCheckoutEnabled'?: boolean;
     'SwagPayPal.settings.spbAlternativePaymentMethodsEnabled'?: boolean;
     'SwagPayPal.settings.spbAppSwitchEnabled'?: boolean;
+    'SwagPayPal.settings.spbOrderCompletionEnabled'?: boolean;
     'SwagPayPal.settings.vaultingEnabled'?: boolean;
     'SwagPayPal.settings.vaultingEnableAlways'?: boolean;
     'SwagPayPal.settings.vaultingEnabledWallet'?: boolean;
@@ -115,6 +116,7 @@ export const SystemConfigDefinition: Record<SYSTEM_CONFIG, 'string' | 'password'
     'SwagPayPal.settings.spbCheckoutEnabled': 'boolean',
     'SwagPayPal.settings.spbAlternativePaymentMethodsEnabled': 'boolean',
     'SwagPayPal.settings.spbAppSwitchEnabled': 'boolean',
+    'SwagPayPal.settings.spbOrderCompletionEnabled': 'boolean',
     'SwagPayPal.settings.vaultingEnabled': 'boolean',
     'SwagPayPal.settings.vaultingEnableAlways': 'boolean',
     'SwagPayPal.settings.vaultingEnabledWallet': 'boolean',

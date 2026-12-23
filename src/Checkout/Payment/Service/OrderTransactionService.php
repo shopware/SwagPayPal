@@ -37,6 +37,18 @@ class OrderTransactionService
         );
     }
 
+    public function getTransactionId(string $paypalOrderId): ?string
+    {
+        $transactionId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(`order_transaction_id`))
+             FROM `swag_paypal_order_transactions`
+             WHERE `paypal_order_id` = :paypalOrderId',
+            ['paypalOrderId' => $paypalOrderId],
+        );
+
+        return $transactionId !== false ? $transactionId : null;
+    }
+
     public function reserve(string $paypalOrderId, string $transactionId): void
     {
         try {

@@ -23,6 +23,7 @@ const Default = {
     'SwagPayPal.settings.spbCheckoutEnabled': true,
     'SwagPayPal.settings.spbAlternativePaymentMethodsEnabled': false,
     'SwagPayPal.settings.spbAppSwitchEnabled': false,
+    'SwagPayPal.settings.spbOrderCompletionEnabled': true,
 
     'SwagPayPal.settings.installmentBannerLogoType': 'primary',
     'SwagPayPal.settings.installmentBannerTextColor': 'monochrome',

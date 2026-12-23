@@ -634,5 +634,6 @@ class Update
     {
         $this->setSettingToDefaultValue(Settings::WEBHOOK_URL_SOURCE);
         $this->setSettingToDefaultValue(Settings::LOG_LEVEL);
+        $this->setSettingToDefaultValue(Settings::SPB_ORDER_COMPLETION_ENABLED);
     }
 }

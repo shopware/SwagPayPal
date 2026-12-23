@@ -281,6 +281,7 @@ class UpdateTest extends TestCase
         yield 'installment banner text size' => ['10.6.0', '10.7.0', Settings::INSTALLMENT_BANNER_TEXT_SIZE, 16];
         yield 'webhook url source' => ['10.10.1', '10.11.0', Settings::WEBHOOK_URL_SOURCE, 'app_url'];
         yield 'log level' => ['10.10.1', '10.11.0', Settings::LOG_LEVEL, 0];
+        yield 'order completion' => ['10.10.1', '10.11.0', Settings::SPB_ORDER_COMPLETION_ENABLED, false];
     }
 
     public function testUpdateTo10110SetsTheDefaultWebhookUrlSource(): void
@@ -301,6 +302,16 @@ class UpdateTest extends TestCase
         $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
 
         static::assertSame(Level::Warning->value, $systemConfig->get(Settings::LOG_LEVEL));
+    }
+
+    public function testUpdateTo10110TurnsOnOrderCompletion(): void
+    {
+        $systemConfig = SystemConfigServiceMock::createWithoutCredentials();
+        $systemConfig->delete(Settings::SPB_ORDER_COMPLETION_ENABLED);
+
+        $this->createUpdateService($systemConfig)->update($this->createUpdateContext('10.10.1', '10.11.0'));
+
+        static::assertTrue($systemConfig->get(Settings::SPB_ORDER_COMPLETION_ENABLED));
     }
 
     public function testUpdateSkipsNonNumericCurrentPluginVersion(): void

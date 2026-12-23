@@ -43,6 +43,24 @@ parameters:
 			path: src/Checkout/Payment/MessageQueue/TransactionStatusSyncMessageHandler.php
 
 		-
+			message: '#^Call to method get\(\) of internal interface Shopware\\Core\\System\\SalesChannel\\Context\\SalesChannelContextServiceInterface from outside its root namespace Shopware\.$#'
+			identifier: method.internalInterface
+			count: 1
+			path: src/Checkout/Payment/Service/CartOrderCompletionService.php
+
+		-
+			message: '#^Parameter \$salesChannelContextService of method Swag\\PayPal\\Checkout\\Payment\\Service\\CartOrderCompletionService\:\:__construct\(\) has typehint with internal interface Shopware\\Core\\System\\SalesChannel\\Context\\SalesChannelContextServiceInterface\.$#'
+			identifier: parameter.internalInterface
+			count: 1
+			path: src/Checkout/Payment/Service/CartOrderCompletionService.php
+
+		-
+			message: '#^Property \$salesChannelContextService references internal interface Shopware\\Core\\System\\SalesChannel\\Context\\SalesChannelContextServiceInterface in its type\.$#'
+			identifier: property.internalInterface
+			count: 1
+			path: src/Checkout/Payment/Service/CartOrderCompletionService.php
+
+		-
 			message: '#^Call to internal static method Shopware\\Core\\Framework\\Context\:\:createDefaultContext\(\) from outside its root namespace Shopware\.$#'
 			identifier: staticMethod.internal
 			count: 1

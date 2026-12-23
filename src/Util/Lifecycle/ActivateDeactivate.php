@@ -9,6 +9,7 @@ namespace Swag\PayPal\Util\Lifecycle;
 
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Checkout\Payment\Service\PendingCartOrderService;
 use Swag\PayPal\Util\Lifecycle\State\AgenticCommerceService;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
 use Swag\PayPal\Util\Lifecycle\State\PosStateService;
@@ -26,6 +27,7 @@ class ActivateDeactivate
         private readonly PaymentMethodStateService $paymentMethodStateService,
         private readonly PosStateService $posStateService,
         private readonly AgenticCommerceService $agenticCommerceService,
+        private readonly PendingCartOrderService $pendingCartOrderService,
     ) {
     }
 
@@ -41,5 +43,6 @@ class ActivateDeactivate
         $this->paymentMethodStateService->setAllPaymentMethodsState(false, $context);
         $this->posStateService->deactivatePosSalesChannel($context);
         $this->agenticCommerceService->deactivateAgenticSalesChannelState($context);
+        $this->pendingCartOrderService->clear();
     }
 }

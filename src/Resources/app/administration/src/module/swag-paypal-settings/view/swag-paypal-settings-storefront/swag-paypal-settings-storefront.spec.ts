@@ -98,6 +98,7 @@ describe('swag-paypal-settings-storefront', () => {
             'SwagPayPal.settings.spbAlternativePaymentMethodsEnabled',
             'SwagPayPal.settings.spbShowPayLater',
             'SwagPayPal.settings.spbAppSwitchEnabled',
+            'SwagPayPal.settings.spbOrderCompletionEnabled',
             'SwagPayPal.settings.spbButtonColor',
             'SwagPayPal.settings.spbButtonShape',
             'SwagPayPal.settings.spbButtonLanguageIso',

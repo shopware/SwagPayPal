@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\Checkout\Payment\Service\PendingCartOrderService;
 use Swag\PayPal\Util\Lifecycle\ActivateDeactivate;
 use Swag\PayPal\Util\Lifecycle\State\AgenticCommerceService;
 use Swag\PayPal\Util\Lifecycle\State\PaymentMethodStateService;
@@ -29,6 +30,7 @@ class ActivateDeactivateTest extends TestCase
         $paymentMethodStateService = $this->createMock(PaymentMethodStateService::class);
         $posStateService = $this->createMock(PosStateService::class);
         $agenticCommerceService = $this->createMock(AgenticCommerceService::class);
+        $pendingCartOrderService = $this->createMock(PendingCartOrderService::class);
 
         $paymentMethodStateService
             ->expects($this->once())
@@ -42,8 +44,9 @@ class ActivateDeactivateTest extends TestCase
             ->expects($this->once())
             ->method('addAgenticSalesChannelType')
             ->with(static::identicalTo($context));
+        $pendingCartOrderService->expects($this->never())->method('clear');
 
-        (new ActivateDeactivate($paymentMethodStateService, $posStateService, $agenticCommerceService))->activate($context);
+        (new ActivateDeactivate($paymentMethodStateService, $posStateService, $agenticCommerceService, $pendingCartOrderService))->activate($context);
     }
 
     public function testDeactivateDeactivatesPaymentMethodsAndSalesChannels(): void
@@ -52,6 +55,7 @@ class ActivateDeactivateTest extends TestCase
         $paymentMethodStateService = $this->createMock(PaymentMethodStateService::class);
         $posStateService = $this->createMock(PosStateService::class);
         $agenticCommerceService = $this->createMock(AgenticCommerceService::class);
+        $pendingCartOrderService = $this->createMock(PendingCartOrderService::class);
 
         $paymentMethodStateService
             ->expects($this->once())
@@ -65,7 +69,8 @@ class ActivateDeactivateTest extends TestCase
             ->expects($this->once())
             ->method('deactivateAgenticSalesChannelState')
             ->with(static::identicalTo($context));
+        $pendingCartOrderService->expects($this->once())->method('clear');
 
-        (new ActivateDeactivate($paymentMethodStateService, $posStateService, $agenticCommerceService))->deactivate($context);
+        (new ActivateDeactivate($paymentMethodStateService, $posStateService, $agenticCommerceService, $pendingCartOrderService))->deactivate($context);
     }
 }
