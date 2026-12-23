@@ -59,8 +59,13 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
             return;
         }
 
+        $context = SelectedPaymentMethodContext::fromEvent($event);
+        if ($context === null) {
+            return;
+        }
+
         foreach ($this->apmCheckoutMethods as $checkoutMethod) {
-            if (!$this->checkSettings($event->getSalesChannelContext(), $checkoutMethod->getHandler())) {
+            if (!$this->checkSettings($context, $checkoutMethod->getHandler())) {
                 continue;
             }
 
@@ -69,7 +74,7 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
                 return;
             }
 
-            $this->addExtension($checkoutMethod, $event, null, $event->getPage()->getOrder());
+            $this->addExtension($checkoutMethod, $event, $context, null, $event->getPage()->getOrder());
         }
     }
 
@@ -89,7 +94,7 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
                 return;
             }
 
-            $this->addExtension($checkoutMethod, $event, $event->getPage()->getCart());
+            $this->addExtension($checkoutMethod, $event, $event->getSalesChannelContext(), $event->getPage()->getCart());
         }
     }
 
@@ -114,19 +119,20 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
     /**
      * @param CheckoutConfirmPageLoadedEvent|AccountEditOrderPageLoadedEvent $event
      */
-    private function addExtension(CheckoutDataMethodInterface $methodData, PageLoadedEvent $event, ?Cart $cart = null, ?OrderEntity $order = null): void
+    private function addExtension(CheckoutDataMethodInterface $methodData, PageLoadedEvent $event, SalesChannelContext $context, ?Cart $cart = null, ?OrderEntity $order = null): void
     {
         $page = $event->getPage();
         if ($page->hasExtension($methodData->getCheckoutTemplateExtensionId())) {
             return;
         }
 
-        $checkoutData = $methodData->getCheckoutDataService()->buildCheckoutData($event->getSalesChannelContext(), $cart, $order);
+        $checkoutData = $methodData->getCheckoutDataService()->buildCheckoutData($context, $cart, $order);
 
         if (!$checkoutData) {
             return;
         }
 
+        // the controller only knows the payment method of the session
         $checkoutData->setPreventErrorReload($this->isErrorReload($event->getSalesChannelContext()));
 
         $page->addExtension($methodData->getCheckoutTemplateExtensionId(), $checkoutData);

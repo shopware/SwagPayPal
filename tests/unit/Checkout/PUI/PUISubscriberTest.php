@@ -16,7 +16,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionColl
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\Error\PaymentMethodBlockedError;
+use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
+use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\PayUponInvoice;
@@ -98,7 +101,7 @@ class PUISubscriberTest extends TestCase
         $fraudNetData = new PUIFraudNetData();
         $this->puiFraudNetDataService->method('buildCheckoutData')->willReturn($fraudNetData);
 
-        $page = new AccountEditOrderPage();
+        $page = $this->createEditOrderPage($paymentMethod);
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -112,7 +115,7 @@ class PUISubscriberTest extends TestCase
         $paymentMethod->setHandlerIdentifier('InvalidHandler');
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
-        $page = new AccountEditOrderPage();
+        $page = $this->createEditOrderPage($paymentMethod);
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -126,11 +129,37 @@ class PUISubscriberTest extends TestCase
         $this->settingsValidationService->method('validate')->willThrowException(new PayPalSettingsInvalidException('Invalid settings'));
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
-        $page = new AccountEditOrderPage();
+        $page = $this->createEditOrderPage($paymentMethod);
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
         static::assertNull($page->getExtension(PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID));
+    }
+
+    public function testOnAccountOrderEditLoadedUsesThePaymentMethodOfThePage(): void
+    {
+        // @deprecated tag:v11.0.0 - remove skip with min-version of 6.7.15.0
+        // @phpstan-ignore-next-line method may or may not exist depending on Shopware version
+        if (!method_exists(AccountEditOrderPage::class, 'getSelectedPaymentMethodId')) {
+            static::markTestSkipped('The page has no payment method of its own');
+        }
+
+        $this->salesChannelContext->getPaymentMethod()->setHandlerIdentifier('InvalidHandler');
+        $paymentMethod = new PaymentMethodEntity();
+        $paymentMethod->setId(Uuid::randomHex());
+        $paymentMethod->setHandlerIdentifier(PUIHandler::class);
+
+        $fraudNetData = new PUIFraudNetData();
+        $this->puiFraudNetDataService
+            ->expects($this->once())
+            ->method('buildCheckoutData')
+            ->with(static::callback(static fn (SalesChannelContext $context) => $context->getPaymentMethod() === $paymentMethod))
+            ->willReturn($fraudNetData);
+
+        $page = $this->createEditOrderPage($paymentMethod);
+        $this->subscriber->onAccountOrderEditLoaded(new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request()));
+
+        static::assertSame($fraudNetData, $page->getExtension(PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID));
     }
 
     public function testOnCheckoutConfirmLoadedWithValidSettings(): void
@@ -309,6 +338,21 @@ class PUISubscriberTest extends TestCase
 
         $this->subscriber->onCheckoutFinishLoaded($event);
         static::assertNull($page->getExtension(PUISubscriber::PAYPAL_PUI_PAYMENT_INSTRUCTIONS_PAGE_EXTENSION_ID));
+    }
+
+    private function createEditOrderPage(PaymentMethodEntity $selectedPaymentMethod): AccountEditOrderPage
+    {
+        $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
+        $page->setPaymentMethods(new PaymentMethodCollection([$selectedPaymentMethod]));
+
+        // @deprecated tag:v11.0.0 - remove if condition with min-version of 6.7.15.0, keep content
+        // @phpstan-ignore-next-line method may or may not exist depending on Shopware version
+        if (method_exists($page, 'setSelectedPaymentMethodId')) {
+            $page->setSelectedPaymentMethodId($selectedPaymentMethod->getId());
+        }
+
+        return $page;
     }
 
     private function createFinishPage(): CheckoutFinishPage

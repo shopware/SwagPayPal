@@ -2,7 +2,8 @@
 
 {% block page_checkout_confirm_header %}
     {% set snippetGeneric = 'paypal.error.%s'|format(page.errorCode) %}
-    {% set snippetByMethod = 'paypal.error.%s.%s'|format(context.paymentMethod.formattedHandlerIdentifier, page.errorCode) %}
+    {# the error belongs to the last payment attempt #}
+    {% set snippetByMethod = 'paypal.error.%s.%s'|format(page.order.transactions.last.paymentMethod.formattedHandlerIdentifier ?? '', page.errorCode) %}
 
     {% set transSnippetGeneric = snippetGeneric|trans|sw_sanitize %}
     {% set transSnippetByMethod = snippetByMethod|trans|sw_sanitize %}
@@ -26,7 +27,7 @@
     {% block page_checkout_confirm_form_pui_disclaimer %}
         {# @var \Swag\PayPal\Checkout\PUI\PUIFraudNetData puiFraudnetData #}
         {% set puiFraudnetData = page.extensions[constant('Swag\\PayPal\\Checkout\\PUI\\PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID')] %}
-        {% if puiFraudnetData and puiFraudnetData.paymentMethodId is same as(context.paymentMethod.id) %}
+        {% if puiFraudnetData %}
             <div class="text-muted mb-3">{{ "paypal.payUponInvoice.checkout.confirmDisclaimer"|trans|raw }}</div>
         {% endif %}
     {% endblock %}

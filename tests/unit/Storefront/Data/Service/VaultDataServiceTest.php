@@ -105,6 +105,7 @@ class VaultDataServiceTest extends TestCase
 
         $data = $service->buildData($salesChannelContext);
         static::assertNotNull($data);
+        static::assertSame($salesChannelContext->getPaymentMethod()->getId(), $data->getPaymentMethodId());
         static::assertNull($data->getIdentifier());
         static::assertSame('account', $data->getSnippetType());
     }

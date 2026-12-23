@@ -10,7 +10,7 @@
     {% set payPalVaultData = page.extensions[constant('Swag\\PayPal\\Storefront\\Data\\VaultSubscriber::VAULT_EXTENSION')] %}
     {% set subscriptionContext = context.extensions.subscription is defined or (context.extensions.subscriptionManagedContexts.all|length > 0) or (page.order.extensions.initialSubscriptions|length > 0) %}
 
-    {% if payment.id is same as(context.paymentMethod.id) and payPalVaultData is not null %}
+    {% if payPalVaultData and payPalVaultData.paymentMethodId is same as(payment.id) %}
         {# @diagnostics vault #}
         {% block component_payment_method_description_paypal_vault %}
         {% if payPalVaultData.identifier %}
@@ -87,7 +87,7 @@
             {% endblock %}
         {% endif %}
 
-    {% elseif puiFraudnetData and puiFraudnetData.paymentMethodId is same as(payment.id) and puiFraudnetData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif puiFraudnetData and puiFraudnetData.paymentMethodId is same as(payment.id) %}
 
         {# @diagnostics pui_fields #}
         {% block swag_paypal_pui_customer_data_form %}

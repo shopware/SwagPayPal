@@ -7,10 +7,12 @@
 
 namespace Swag\PayPal\Test\Integration\Checkout\SalesChannel;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\SalesChannel\ClearVaultRoute;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,7 +26,8 @@ class ClearVaultRouteTest extends TestCase
 {
     use KernelTestBehaviour;
 
-    public function testClearVaultDeletesTheVaultEntryOfTheCustomerAndPaymentMethod(): void
+    #[DataProvider('dataProviderRequests')]
+    public function testClearVaultDeletesTheVaultEntryOfTheCustomerAndPaymentMethod(Request $request, ?string $paymentMethodId): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $repo = $this->createMock(EntityRepository::class);
@@ -32,7 +35,7 @@ class ClearVaultRouteTest extends TestCase
             ->method('delete')
             ->with(
                 [[
-                    'paymentMethodId' => $salesChannelContext->getPaymentMethod()->getId(),
+                    'paymentMethodId' => $paymentMethodId ?? $salesChannelContext->getPaymentMethod()->getId(),
                     'customerId' => $salesChannelContext->getCustomerId(),
                 ]],
                 $salesChannelContext->getContext()
@@ -40,7 +43,19 @@ class ClearVaultRouteTest extends TestCase
 
         $route = new ClearVaultRoute($repo);
 
-        $route->clearVault(new Request(), $salesChannelContext);
+        $route->clearVault($request, $salesChannelContext);
+    }
+
+    /**
+     * @return iterable<string, array{0: Request, 1: string|null}>
+     */
+    public static function dataProviderRequests(): iterable
+    {
+        $paymentMethodId = Uuid::randomHex();
+
+        yield 'payment method of the context' => [new Request(), null];
+        yield 'payment method in the body' => [new Request(request: ['paymentMethodId' => $paymentMethodId]), $paymentMethodId];
+        yield 'payment method in the URL' => [new Request(query: ['paymentMethodId' => $paymentMethodId]), $paymentMethodId];
     }
 
     public function testSubscriptionRouteUsesSubscriptionContext(): void

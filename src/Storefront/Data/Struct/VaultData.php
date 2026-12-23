@@ -16,9 +16,21 @@ class VaultData extends Struct
     public const SNIPPET_TYPE_ACCOUNT = 'account';
     public const SNIPPET_TYPE_CARD = 'card';
 
+    protected ?string $paymentMethodId = null;
+
     protected ?string $identifier = null;
 
     protected string $snippetType = self::SNIPPET_TYPE_ACCOUNT;
+
+    public function getPaymentMethodId(): ?string
+    {
+        return $this->paymentMethodId;
+    }
+
+    public function setPaymentMethodId(?string $paymentMethodId): void
+    {
+        $this->paymentMethodId = $paymentMethodId;
+    }
 
     public function getIdentifier(): ?string
     {

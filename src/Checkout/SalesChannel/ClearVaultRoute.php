@@ -42,6 +42,7 @@ class ClearVaultRoute extends AbstractClearVaultRoute
         operationId: 'paypalVaultClear',
         description: 'Clears the vault for the current customer',
         requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [
+            new OA\Property(property: 'paymentMethodId', type: 'string', description: 'Identifier of the payment method to clear the vault of, by default the one of the current context', pattern: '^[0-9a-f]{32}$'),
             new OA\Property(property: 'type', type: 'string', enum: ['cancel', 'browser', 'error']),
         ])),
         tags: ['Store API', 'PayPal'],
@@ -80,9 +81,11 @@ class ClearVaultRoute extends AbstractClearVaultRoute
     #[Route(path: '/store-api/subscription/paypal/vault/clear', name: 'store-api.subscription.paypal.vault.clear', methods: ['POST'], defaults: ['_loginRequired' => true, '_subscriptionCart' => true, '_subscriptionContext' => true])]
     public function clearVault(Request $request, SalesChannelContext $salesChannelContext): Response
     {
+        $paymentMethodId = $request->request->getAlnum('paymentMethodId') ?: $request->query->getAlnum('paymentMethodId');
+
         $this->tokenMappingRepository->delete([[
             'customerId' => $salesChannelContext->getCustomerId(),
-            'paymentMethodId' => $salesChannelContext->getPaymentMethod()->getId(),
+            'paymentMethodId' => $paymentMethodId ?: $salesChannelContext->getPaymentMethod()->getId(),
         ]], $salesChannelContext->getContext());
 
         return new NoContentResponse();

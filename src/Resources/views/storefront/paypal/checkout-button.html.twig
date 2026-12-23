@@ -26,7 +26,7 @@
         <input type="hidden" name="{{ constant('Swag\\PayPal\\Checkout\\Payment\\Method\\AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME') }}" value="{{ expressData.paypalOrderId }}">
         {% endblock %}
 
-    {% elseif spbData and spbData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif spbData %}
 
         {% block swag_paypal_paypal %}
         <paypal-button
@@ -52,7 +52,7 @@
             {% endblock %}
         {% endif %}
 
-    {% elseif payLaterData and payLaterData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif payLaterData %}
 
         {% block swag_paypal_pay_later %}
         <paypal-pay-later-button
@@ -64,7 +64,7 @@
         </paypal-pay-later-button>
         {% endblock %}
 
-    {% elseif acdcData and acdcData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif acdcData %}
 
         {% block swag_paypal_acdc %}
         <div
@@ -74,7 +74,7 @@
         </div>
         {% endblock %}
 
-    {% elseif puiFraudnetData and puiFraudnetData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif puiFraudnetData %}
 
         {% block swag_paypal_pui %}
         <script type="application/json" fncls="fnparams-dede7cc5-15fd-4c75-a9f4-36c430ee3a99">
@@ -89,7 +89,7 @@
         <input type="hidden" name="{{ constant('Swag\\PayPal\\Checkout\\Payment\\Method\\PUIHandler::PUI_FRAUD_NET_SESSION_ID') }}" value="{{ puiFraudnetData.sessionIdentifier }}">
         {% endblock %}
 
-    {% elseif sepaData and sepaData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif sepaData %}
 
         {% block swag_paypal_sepa %}
         <sepa-button
@@ -102,7 +102,7 @@
         </sepa-button>
         {% endblock %}
 
-    {% elseif venmoData and venmoData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif venmoData %}
 
         {% block swag_paypal_venmo %}
         <venmo-button
@@ -115,7 +115,7 @@
         {% endblock %}
 
 
-    {% elseif applePayData and applePayData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif applePayData %}
 
         {% block swag_paypal_apple_pay %}
         <apple-pay-button
@@ -128,7 +128,7 @@
         </apple-pay-button>
         {% endblock %}
 
-    {% elseif googlePayData and googlePayData.paymentMethodId is same as(context.paymentMethod.id) %}
+    {% elseif googlePayData %}
 
         {% block swag_paypal_google_pay %}
         <google-pay-button

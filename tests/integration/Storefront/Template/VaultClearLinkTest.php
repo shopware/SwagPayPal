@@ -39,6 +39,7 @@ class VaultClearLinkTest extends TestCase
     private const FORM_BLOCK = 'component_payment_form_paypal_vault_clear';
     private const FORM_ID = 'swagPayPalVaultClearForm';
     private const SUBSCRIPTION_TOKEN = '9b1c3a7e5d2f4086a1e3c5b7d9f02468';
+    private const PAYMENT_METHOD_ID = 'c4d2e6f8a0b14c3d9e5f7a1b3c5d7e9f';
 
     public function testClearButtonSubmitsClearForm(): void
     {
@@ -100,6 +101,7 @@ class VaultClearLinkTest extends TestCase
         }
 
         $vaultData = new VaultData();
+        $vaultData->setPaymentMethodId(self::PAYMENT_METHOD_ID);
         $vaultData->setIdentifier('Visa **1881');
         $vaultData->setSnippetType(VaultData::SNIPPET_TYPE_CARD);
         $page->addExtension(VaultSubscriber::VAULT_EXTENSION, $vaultData);
@@ -127,6 +129,7 @@ class VaultClearLinkTest extends TestCase
         static::assertSame($expectedClearPath, \parse_url($clearUrl, \PHP_URL_PATH));
 
         \parse_str((string) \parse_url($clearUrl, \PHP_URL_QUERY), $query);
+        static::assertSame(self::PAYMENT_METHOD_ID, $query['paymentMethodId'] ?? null);
         static::assertSame($routeName, $query['redirectTo'] ?? null);
         static::assertIsString($query['redirectParameters'] ?? null);
 
@@ -156,7 +159,7 @@ class VaultClearLinkTest extends TestCase
             'b8bf1d9f9a6a4d0a8e3c1f2e4d5c6b7a',
             null,
             '/paypal/vault/clear',
-            '/account/order/edit/b8bf1d9f9a6a4d0a8e3c1f2e4d5c6b7a',
+            '/account/order/edit/b8bf1d9f9a6a4d0a8e3c1f2e4d5c6b7a?paymentMethodId=' . self::PAYMENT_METHOD_ID,
         ];
 
         yield 'route with another mandatory parameter' => [

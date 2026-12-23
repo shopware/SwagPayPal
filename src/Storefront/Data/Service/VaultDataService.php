@@ -50,6 +50,7 @@ class VaultDataService
         $vault = $this->fetchVaultData($customer, $context);
 
         $struct = new VaultData();
+        $struct->setPaymentMethodId($context->getPaymentMethod()->getId());
         $struct->setIdentifier($vault ? $vault->getIdentifier() : null);
 
         if ($paymentMethod instanceof ACDCMethodData) {

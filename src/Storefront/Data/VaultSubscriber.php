@@ -47,7 +47,8 @@ class VaultSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $data = $this->vaultDataService->buildData($event->getSalesChannelContext());
+        $context = SelectedPaymentMethodContext::fromEvent($event);
+        $data = $context === null ? null : $this->vaultDataService->buildData($context);
         if ($data === null) {
             return;
         }
