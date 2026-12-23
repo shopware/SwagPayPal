@@ -479,17 +479,18 @@ class ShippingInformationMessageHandlerTest extends TestCase
         static::assertSame([], $this->getPayPalLogRecords());
     }
 
-    public function testInvokeForATestOrderSendsTheTrackingCodesInTestMode(): void
+    #[DataProvider('provideEnvironments')]
+    public function testInvokeUsesTheEnvironmentOfTheOrder(bool $isTest): void
     {
         $testModeScope = $this->testModeScope;
 
-        $this->orderDeliveryRepository->addSearch(self::createSearchResult(self::createOrderDelivery(self::createOrder(isTest: true), trackingCodes: ['code-a'])));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult(self::createOrderDelivery(self::createOrder(isTest: $isTest), trackingCodes: ['code-a'])));
 
         $this->orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test order must be fetched in the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $isTest): Order {
+                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::get');
 
                 return self::createPayPalOrder(trackingCodes: ['code-b']);
             });
@@ -497,8 +498,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('addTracker')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'The tracking codes of a test order must go to the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $isTest): Order {
+                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::addTracker');
 
                 return new Order();
             });
@@ -506,13 +507,22 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('removeTracker')
-            ->willReturnCallback(static function () use ($testModeScope): void {
-                static::assertTrue($testModeScope->isActive(), 'The tracking codes of a test order must be removed in the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $isTest): void {
+                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::removeTracker');
             });
 
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
         static::assertFalse($testModeScope->isActive());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideEnvironments(): iterable
+    {
+        yield 'test order in the sandbox' => [true];
+        yield 'live order in live' => [false];
     }
 
     private static function createPayPalOrder(

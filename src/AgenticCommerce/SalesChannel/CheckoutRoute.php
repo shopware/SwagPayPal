@@ -22,7 +22,6 @@ use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Validation\CartTokenValidator;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
 use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,7 +40,6 @@ class CheckoutRoute extends AbstractAgenticCommerceRoute
         private readonly OrderResource $orderResource,
         private readonly PayPalPaymentHandler $paymentHandler,
         private readonly PayPalCartTransformer $cartTransformer,
-        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -73,8 +71,7 @@ class CheckoutRoute extends AbstractAgenticCommerceRoute
         }
 
         $body = \json_decode($request->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        // the order exists, so it decides the environment
-        $payPalOrder = $this->testModeScope->runForOrder($order, fn () => $this->orderResource->get($body['payment_method']['token'], $context->getSalesChannelId()));
+        $payPalOrder = $this->orderResource->get($body['payment_method']['token'], $context->getSalesChannelId());
 
         $request->request->set(AbstractPaymentMethodHandler::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME, $payPalOrder->getId());
 

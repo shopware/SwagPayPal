@@ -35,6 +35,7 @@ use Swag\PayPal\RestApi\V2\Resource\AuthorizationResource;
 use Swag\PayPal\RestApi\V2\Resource\CaptureResource;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\RestApi\V2\Resource\RefundResource;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureAuthorization;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetAuthorization;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetCapture;
@@ -368,21 +369,22 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
     /**
      * @param list<string> $expectedCalls
      */
-    #[DataProvider('provideActionsOfATestOrder')]
-    public function testActionOfATestOrderRunsInTestMode(string $action, array $expectedCalls): void
+    #[DataProvider('provideActions')]
+    public function testActionUsesTheEnvironmentOfThePayment(string $action, array $expectedCalls, bool $isTest, bool $recordedSandbox, bool $expectSandbox): void
     {
-        $order = TestOrderFactory::createOrder();
+        $order = TestOrderFactory::createOrder($isTest);
         $order->setId('orderId');
         $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
         $transaction = new OrderTransactionEntity();
         $transaction->setId('orderTransactionId');
         $transaction->setOrder($order);
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $recordedSandbox]);
 
         $testModeScope = new TestModeScope();
         $calls = [];
-        $inSandbox = static function (string $call, ?object $response = null) use ($testModeScope, &$calls): \Closure {
-            return static function () use ($testModeScope, &$calls, $call, $response): ?object {
-                static::assertTrue($testModeScope->isActive(), $call . ' of a test order must use the sandbox');
+        $payPalCall = static function (string $call, ?object $response = null) use ($testModeScope, &$calls, $expectSandbox): \Closure {
+            return static function () use ($testModeScope, &$calls, $call, $response, $expectSandbox): ?object {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), $call);
                 $calls[] = $call;
 
                 return $response;
@@ -390,16 +392,16 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         };
 
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('get')->willReturnCallback($inSandbox('OrderResource::get', new Order()));
+        $orderResource->method('get')->willReturnCallback($payPalCall('OrderResource::get', new Order()));
         $authorizationResource = static::createStub(AuthorizationResource::class);
-        $authorizationResource->method('get')->willReturnCallback($inSandbox('AuthorizationResource::get', new Authorization()));
-        $authorizationResource->method('capture')->willReturnCallback($inSandbox('AuthorizationResource::capture', (new Capture())->assign(CaptureAuthorization::get())));
-        $authorizationResource->method('void')->willReturnCallback($inSandbox('AuthorizationResource::void'));
+        $authorizationResource->method('get')->willReturnCallback($payPalCall('AuthorizationResource::get', new Authorization()));
+        $authorizationResource->method('capture')->willReturnCallback($payPalCall('AuthorizationResource::capture', (new Capture())->assign(CaptureAuthorization::get())));
+        $authorizationResource->method('void')->willReturnCallback($payPalCall('AuthorizationResource::void'));
         $captureResource = static::createStub(CaptureResource::class);
-        $captureResource->method('get')->willReturnCallback($inSandbox('CaptureResource::get', new Capture()));
-        $captureResource->method('refund')->willReturnCallback($inSandbox('CaptureResource::refund', (new Refund())->assign(RefundCapture::get())));
+        $captureResource->method('get')->willReturnCallback($payPalCall('CaptureResource::get', new Capture()));
+        $captureResource->method('refund')->willReturnCallback($payPalCall('CaptureResource::refund', (new Refund())->assign(RefundCapture::get())));
         $refundResource = static::createStub(RefundResource::class);
-        $refundResource->method('get')->willReturnCallback($inSandbox('RefundResource::get', new Refund()));
+        $refundResource->method('get')->willReturnCallback($payPalCall('RefundResource::get', new Refund()));
 
         $controller = new PayPalOrdersController(
             $orderResource,
@@ -428,12 +430,31 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         static::assertTrue($response->isSuccessful());
         static::assertSame($expectedCalls, $calls);
         static::assertFalse($testModeScope->isActive());
+
+        if ($expectSandbox) {
+            foreach ($this->getPayPalLogRecords() as $record) {
+                static::assertTrue($record->context[Log::TEST_MODE] ?? null, $record->message);
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>, bool, bool, bool}>
+     */
+    public static function provideActions(): iterable
+    {
+        foreach (self::actions() as $name => $action) {
+            yield $name . ' of a test order' => [...$action, true, true, true];
+            // charged live by an older plugin version
+            yield $name . ' of a test order paid live' => [...$action, true, false, false];
+            yield $name . ' of a live order' => [...$action, false, false, false];
+        }
     }
 
     /**
      * @return iterable<string, array{string, list<string>}>
      */
-    public static function provideActionsOfATestOrder(): iterable
+    private static function actions(): iterable
     {
         yield 'order details' => ['orderDetails', ['OrderResource::get']];
         yield 'authorization details' => ['authorizationDetails', ['AuthorizationResource::get']];
@@ -487,7 +508,7 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
     private function createOrderTransactions(bool $withOrder = true): OrderTransactionCollection
     {
         $orderTransaction = new OrderTransactionEntity();
-        $orderTransaction->setId('orderTransactionTestId');
+        $orderTransaction->setId('orderTransactionId');
 
         if ($withOrder) {
             $order = new OrderEntity();
