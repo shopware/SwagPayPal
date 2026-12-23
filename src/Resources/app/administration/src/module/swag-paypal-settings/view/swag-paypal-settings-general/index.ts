@@ -2,8 +2,15 @@ import type * as PayPal from 'SwagPayPal/types';
 import template from './swag-paypal-settings-general.html.twig';
 import './swag-paypal-settings-general.scss';
 import { INTENTS, LANDING_PAGES } from 'SwagPayPal/constant/swag-paypal-settings.constant';
+import { supportsTestOrders } from 'SwagPayPal/app/util/test-orders';
 
 const { Criteria } = Shopware.Data;
+
+// like a sales channel set to sandbox, test orders need no merchant ID, see SettingsValidationService::validate()
+const SANDBOX_CREDENTIALS = [
+    'SwagPayPal.settings.clientIdSandbox',
+    'SwagPayPal.settings.clientSecretSandbox',
+] as const;
 
 export default Shopware.Component.wrapComponentConfig({
     template,
@@ -61,6 +68,19 @@ export default Shopware.Component.wrapComponentConfig({
 
         excludedProductCriteria() {
             return (new Criteria(1, 25)).addAssociation('options.group');
+        },
+
+        supportsTestOrders(): boolean {
+            return supportsTestOrders();
+        },
+
+        // without a live account, its onboarding would turn on the sandbox
+        showTestOrderNotice(): boolean {
+            return this.supportsTestOrders
+                && !this.settingsStore.isLoading
+                && !this.settingsStore.isSandbox
+                && !!this.settingsStore.get('SwagPayPal.settings.clientSecret')
+                && SANDBOX_CREDENTIALS.some((key) => !this.settingsStore.get(key));
         },
     },
 

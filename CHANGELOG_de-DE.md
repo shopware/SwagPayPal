@@ -1,4 +1,5 @@
 # REPLACE_GLOBALLY_WITH_NEXT_VERSION
+- Fügt Unterstützung für Testbestellungen hinzu, die in der PayPal-Sandbox bezahlt werden, weshalb PayPal in Testsitzungen ausgeblendet wird, bis ein Sandbox-Konto verbunden ist (shopware/shopware#20227, benötigt Shopware 6.7.19.0 oder höher)
 - Fügt dem Tab "Diagnose" ein Log der PayPal-Logeinträge und dem Tab "Fortgeschritten" die Einstellung "Log-Level" hinzu. Die Umgebungsvariable `PAYPAL_DB_LOGGER=0` schaltet das Log für Shops aus, die ihre Logs anderswo sammeln (shopware/SwagPayPal#1003)
 - Fügt dem Tab "Diagnose" eine Webhook-Prüfung hinzu, die die Registrierung und den letzten Webhook anzeigt, von PayPal gesendete, aber nicht angekommene Ereignisse findet und Test-Webhooks sendet (shopware/SwagPayPal#1002)
 - Fügt dem Tab "Diagnose" eine Prüfung des Express-Checkout-Callbacks hinzu, die den letzten Callback von PayPal anzeigt und testet, ob seine URLs erreichbar sind (shopware/SwagPayPal#1001)

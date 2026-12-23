@@ -80,19 +80,35 @@
         </sw-button-process>
     </template>
 
+    {% block swag_paypal_settings_sandbox_credentials_test_orders %}
+    <mt-banner
+        v-if="showTestOrderNotice"
+        class="swag-paypal-settings-sandbox-credentials__test-orders"
+        variant="info"
+    >
+        {{ $t('swag-paypal-settings.credentialsSandbox.testOrders') }}
+
+        <swag-paypal-onboarding-button
+            mode="sandbox"
+            variant="link"
+        />
+    </mt-banner>
+    {% endblock %}
+
+    {# test orders use the sandbox account, also while the sales channel is live #}
     <swag-paypal-setting
         path="SwagPayPal.settings.clientIdSandbox"
-        :disabled="!settingsStore.isSandbox && !settingsStore.salesChannel"
+        :disabled="!supportsTestOrders && !settingsStore.isSandbox && !settingsStore.salesChannel"
     />
 
     <swag-paypal-setting
         path="SwagPayPal.settings.clientSecretSandbox"
-        :disabled="!settingsStore.isSandbox && !settingsStore.salesChannel"
+        :disabled="!supportsTestOrders && !settingsStore.isSandbox && !settingsStore.salesChannel"
     />
 
     <swag-paypal-setting
         path="SwagPayPal.settings.merchantPayerIdSandbox"
-        :disabled="!settingsStore.isSandbox && !settingsStore.salesChannel"
+        :disabled="!supportsTestOrders && !settingsStore.isSandbox && !settingsStore.salesChannel"
     />
 </mt-card>
 {% endblock %}

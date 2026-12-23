@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import SwagPayPalOnboardingButton from '.';
+import { setOrderProperties } from '../../store/order-definition.fixture';
 
 Shopware.Component.register('swag-paypal-onboarding-button', Promise.resolve(SwagPayPalOnboardingButton));
 
@@ -104,6 +105,37 @@ describe('swag-paypal-onboarding-button', () => {
                 'SwagPayPal.settings.merchantPayerIdSandbox': 'payer-id',
                 'SwagPayPal.settings.sandbox': true,
             },
+        });
+    });
+
+    describe('test orders', () => {
+        it('should keep a live sales channel live when connecting a sandbox account for them', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            const wrapper = await createWrapper();
+            const store = Shopware.Store.get('swagPayPalSettings');
+
+            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
+            wrapper.setProps({ mode: 'sandbox' });
+            await wrapper.vm.$nextTick();
+
+            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+
+            expect(store.get('SwagPayPal.settings.sandbox')).toBe(false);
+            expect(store.get('SwagPayPal.settings.clientIdSandbox')).toBe('client-id');
+        });
+
+        it('should switch to sandbox when connecting a sandbox account without them', async () => {
+            setOrderProperties({});
+            const wrapper = await createWrapper();
+            const store = Shopware.Store.get('swagPayPalSettings');
+
+            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
+            wrapper.setProps({ mode: 'sandbox' });
+            await wrapper.vm.$nextTick();
+
+            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+
+            expect(store.get('SwagPayPal.settings.sandbox')).toBe(true);
         });
     });
 
