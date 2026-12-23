@@ -157,7 +157,7 @@ class ExpressCheckoutSubscriber implements EventSubscriberInterface
 
     public function addExpressCheckoutDataToBuyBoxSwitch(SwitchBuyBoxVariantEvent $event): void
     {
-        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event);
+        $expressCheckoutButtonData = $this->getExpressCheckoutButtonData($event, true);
 
         if ($expressCheckoutButtonData === null) {
             return;
