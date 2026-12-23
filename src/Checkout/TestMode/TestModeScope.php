@@ -12,6 +12,7 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Swag\PayPal\SwagPayPal;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -49,6 +50,18 @@ class TestModeScope implements ResetInterface
     public static function isTestOrder(OrderEntity $order): bool
     {
         return $order->has(self::IS_TEST_PROPERTY) && $order->get(self::IS_TEST_PROPERTY) === true;
+    }
+
+    /**
+     * Whether a transaction was paid as a test order. Older plugin versions charged test orders live and recorded that.
+     */
+    public static function isTestPayment(OrderTransactionEntity $transaction): bool
+    {
+        $order = $transaction->getOrder();
+
+        return $order !== null
+            && self::isTestOrder($order)
+            && $transaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX) !== false;
     }
 
     /**
@@ -113,7 +126,7 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for the order of a transaction. Without the order loaded, the environment stays as it is.
+     * Runs the callback for the payment of a transaction. Without the order loaded, the environment stays as it is.
      *
      * @template T
      *
@@ -123,9 +136,7 @@ class TestModeScope implements ResetInterface
      */
     public function runForTransaction(OrderTransactionEntity $transaction, \Closure $callback): mixed
     {
-        $order = $transaction->getOrder();
-
-        return $order !== null ? $this->runForOrder($order, $callback) : $callback();
+        return $transaction->getOrder() !== null ? $this->run(self::isTestPayment($transaction), $callback) : $callback();
     }
 
     /**

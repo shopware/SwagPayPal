@@ -74,15 +74,10 @@ class SPBCheckoutDataServiceTest extends TestCase
             ->with(PayPalMethodData::class)
             ->willReturn(new PayPalMethodData($container));
 
-        $router = static::createStub(RouterInterface::class);
-        $router
-            ->method('generate')
-            ->willReturnCallback(static fn (string $name, array $parameters = []): string => $parameters === [] ? $name : $name . '?' . \http_build_query($parameters));
-
         $this->checkoutDataService = new SPBCheckoutDataService(
             $this->paymentMethodDataRegistry,
             static::createStub(LocaleCodeProvider::class),
-            $router,
+            static::createStub(RouterInterface::class),
             $this->systemConfigService,
             static::createStub(CredentialsUtilInterface::class),
             $this->customerVaultTokenRoute,
@@ -127,12 +122,12 @@ class SPBCheckoutDataServiceTest extends TestCase
         static::assertTrue($data?->getAppSwitchEnabled());
     }
 
-    public function testClientTokenUrlFollowsAnExistingOrder(): void
+    public function testAnExistingOrderIsPartOfTheData(): void
     {
         $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
 
         $data = $this->checkoutDataService->buildCheckoutData($context, new Cart(Uuid::randomHex()));
-        static::assertSame('frontend.paypal.client_token', $data?->getClientTokenUrl());
+        static::assertNull($data?->getOrderId());
 
         $order = new OrderEntity();
         $order->setId(Uuid::randomHex());
@@ -140,7 +135,7 @@ class SPBCheckoutDataServiceTest extends TestCase
         $order->setCurrency($this->createCurrency());
 
         $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
-        static::assertSame('frontend.paypal.client_token?orderId=' . $order->getId(), $data?->getClientTokenUrl());
+        static::assertSame($order->getId(), $data?->getOrderId());
     }
 
     public function testCheckoutPagesHaveNoScriptConfigUrl(): void

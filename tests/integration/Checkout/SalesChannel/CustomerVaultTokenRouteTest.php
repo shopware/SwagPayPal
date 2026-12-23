@@ -128,6 +128,29 @@ class CustomerVaultTokenRouteTest extends TestCase
         static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
     }
 
+    public function testTestOrderPaidAgainInANormalSessionNeverUsesTheSavedPaymentMethod(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->getCustomer()?->setGuest(false);
+
+        $order = TestOrderFactory::createOrder();
+        $order->setId(Uuid::randomHex());
+        $this->orderRepository->addSearch(new OrderCollection([$order]));
+
+        $token = new Token();
+        $token->assign(['idToken' => 'sandbox-token', 'expiresIn' => 45000]);
+
+        // no search for the saved token, which is a live one
+        $this->tokenResource->expects($this->once())
+            ->method('getUserIdToken')
+            ->with($salesChannelContext->getSalesChannelId(), null)
+            ->willReturn($token);
+
+        $this->requestStack->push(new Request(['orderId' => $order->getId()]));
+
+        static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
+    }
+
     public function testLiveOrderPaidAgainInATestSessionUsesTheSavedPaymentMethod(): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();

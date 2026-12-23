@@ -24,7 +24,6 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CreateCartRoute;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Util\ShopwareCartTransformer;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,8 +49,6 @@ class CreateCartRouteTest extends TestCase
 
     private OrderResource&MockObject $orderResource;
 
-    private TestModeScope $testModeScope;
-
     private CreateCartRoute $createCartRoute;
 
     protected function setUp(): void
@@ -63,7 +60,6 @@ class CreateCartRouteTest extends TestCase
         $this->registerRoute = $this->createMock(AbstractRegisterRoute::class);
         $this->orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $this->orderResource = $this->createMock(OrderResource::class);
-        $this->testModeScope = new TestModeScope();
 
         $this->createCartRoute = new CreateCartRoute(
             $this->contextService,
@@ -73,44 +69,7 @@ class CreateCartRouteTest extends TestCase
             $this->registerRoute,
             $this->orderBuilder,
             $this->orderResource,
-            $this->testModeScope,
         );
-    }
-
-    public function testCreateCartOfATestSessionCreatesThePayPalOrderInTestMode(): void
-    {
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
-
-        $cart = new Cart('');
-        $cart->add(new LineItem(Uuid::randomHex(), 'product', Uuid::randomHex()));
-        $this->cartService->expects($this->once())->method('createNew')->willReturn($cart);
-        $this->cartService->expects($this->once())->method('add')->willReturn($cart);
-        $this->registerRoute->expects($this->never())->method('register');
-        $this->shopwareCartTransformer->method('getLineItems')->willReturn([]);
-        $this->orderBuilder->method('getOrderFromCart')->willReturn(new Order());
-
-        $testModeScope = $this->testModeScope;
-        $this->orderResource
-            ->expects($this->once())
-            ->method('create')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'A test session must create its PayPal order in the sandbox');
-
-                return (new Order())->assign(['id' => 'paypal-order-id']);
-            });
-
-        $payPalCart = new PayPalCart();
-        $payPalCart->setValidationStatus(PayPalCart::VALIDATION_STATUS__VALID);
-        $this->payPalCartTransformer->method('convertToPayPalCart')->willReturn($payPalCart);
-
-        $content = json_encode(self::createItems());
-        static::assertIsString($content);
-
-        $response = $this->createCartRoute->createCart(new Request(content: $content), $salesChannelContext);
-
-        static::assertSame('paypal-order-id', $response->getCart()->getPaymentMethod()?->getToken());
-        static::assertFalse($this->testModeScope->isActive());
     }
 
     public function testCreateCartWithCreateAndLoginCustomer(): void

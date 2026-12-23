@@ -42,14 +42,12 @@ class ClientTokenRoute extends AbstractClientTokenRoute
         path: '/paypal/client-token',
         operationId: 'paypalClientToken',
         description: 'Retrieves a client ID token for the current sales channel',
-        tags: ['Store API', 'PayPal'],
-        parameters: [new OA\Parameter(
-            name: 'orderId',
+        requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [new OA\Property(
+            property: 'orderId',
             description: 'Identifier of an order of the customer to pay, whose environment the token follows',
-            in: 'query',
-            required: false,
-            schema: new OA\Schema(type: 'string', pattern: '^[0-9a-f]{32}$')
-        )],
+            type: 'string',
+        )])),
+        tags: ['Store API', 'PayPal'],
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'Client ID token',
@@ -62,7 +60,7 @@ class ClientTokenRoute extends AbstractClientTokenRoute
     #[Route(path: '/store-api/paypal/client-token', name: 'store-api.paypal.client-token', methods: ['POST'], defaults: ['_loginRequired' => false])]
     public function getClientToken(Request $request, SalesChannelContext $salesChannelContext): Response
     {
-        $order = $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $salesChannelContext);
+        $order = $this->customerOrderLoader->load($request->request->getAlnum('orderId'), $salesChannelContext);
         $clientToken = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, fn () => $this->tokenResource->getClientToken($salesChannelContext)->getAccessToken());
 
         return new TokenResponse($clientToken);

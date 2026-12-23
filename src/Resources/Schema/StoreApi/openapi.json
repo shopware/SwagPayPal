@@ -214,18 +214,21 @@
                 ],
                 "description": "Retrieves a client ID token for the current sales channel",
                 "operationId": "paypalClientToken",
-                "parameters": [
-                    {
-                        "name": "orderId",
-                        "in": "query",
-                        "description": "Identifier of an order of the customer to pay, whose environment the token follows",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$"
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "orderId": {
+                                        "description": "Identifier of an order of the customer to pay, whose environment the token follows",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
                         }
                     }
-                ],
+                },
                 "responses": {
                     "200": {
                         "description": "Client ID token",
