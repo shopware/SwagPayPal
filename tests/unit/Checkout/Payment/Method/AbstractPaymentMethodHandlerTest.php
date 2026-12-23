@@ -44,11 +44,13 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -119,6 +121,44 @@ class AbstractPaymentMethodHandlerTest extends TestCase
         $this->payerActionRequired = PayerActionRequiredException::payerActionRequired(self::PAYPAL_ORDER_ID, previous: $captureRejection);
 
         $this->handler = $this->createHandler(PayPalPaymentHandler::class);
+    }
+
+    public function testPayOfATestOrderCreatesThePayPalOrderInTestMode(): void
+    {
+        $order = TestOrderFactory::createOrder();
+        $order->setId('order-id');
+        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $this->orderTransaction->setOrder($order);
+        $testModeScope = new TestModeScope();
+        $handler = $this->createHandler(PayPalPaymentHandler::class, $testModeScope);
+
+        $link = new Link();
+        $link->setRel(Link::RELATION_PAYER_ACTION);
+        $link->setHref('https://www.sandbox.paypal.com/checkoutnow');
+        $response = new Order();
+        $response->setId(self::PAYPAL_ORDER_ID);
+        $response->setLinks(new LinkCollection([$link]));
+
+        $this->orderExecuteService
+            ->expects($this->once())
+            ->method('createOrder')
+            ->willReturnCallback(static function () use ($testModeScope, $response): Order {
+                static::assertTrue($testModeScope->isActive(), 'A test order must be paid in the sandbox');
+
+                return $response;
+            });
+        $this->transactionDataService
+            ->expects($this->once())
+            ->method('setOrderId')
+            ->willReturnCallback(static function () use ($testModeScope): void {
+                // stamps swag_paypal_is_sandbox from the resolved environment
+                static::assertTrue($testModeScope->isActive());
+            });
+
+        $redirect = $handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, self::RETURN_URL), Context::createDefaultContext(), null);
+
+        static::assertNotNull($redirect);
+        static::assertFalse($testModeScope->isActive());
     }
 
     /**
@@ -499,7 +539,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
      *
      * @return T
      */
-    private function createHandler(string $handlerClass): AbstractPaymentMethodHandler
+    private function createHandler(string $handlerClass, ?TestModeScope $testModeScope = null): AbstractPaymentMethodHandler
     {
         $orderBuilder = static::createStub(AbstractOrderBuilder::class);
         $orderBuilder->method('getOrder')->willReturn($this->paypalOrder);
@@ -514,6 +554,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             $this->vaultTokenService,
             new StaticEntityRepository([new OrderTransactionCollection([$this->orderTransaction])]),
             $this->createPayPalLogger(),
+            $testModeScope ?? new TestModeScope(),
             $orderBuilder,
         );
     }
@@ -551,6 +592,7 @@ class AbstractPaymentMethodHandlerTest extends TestCase
             static::createStub(VaultTokenService::class),
             new StaticEntityRepository([], new OrderTransactionDefinition()),
             new NullLogger(),
+            new TestModeScope(),
             $orderBuilder ?? static::createStub(AbstractOrderBuilder::class),
         ];
     }

@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
@@ -39,6 +40,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderAPM;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -68,39 +70,43 @@ class APMHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $order = new OrderEntity();
-        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $this->handler = $this->createHandler(new OrderEntity(), new TestModeScope());
+    }
 
-        $orderTransaction = new OrderTransactionEntity();
-        $orderTransaction->setId(self::TRANSACTION_ID);
-        $orderTransaction->setOrder($order);
-        $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderAPM::ID]);
+    public function testFinalizeOfATestOrderRunsInTestMode(): void
+    {
+        $testModeScope = new TestModeScope();
+        $handler = $this->createHandler(TestOrderFactory::createOrder(), $testModeScope);
 
-        $this->orderResource = $this->createMock(OrderResource::class);
-        $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
-        $this->orderTransactionRepository = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
+        $this->orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(function () use ($testModeScope): Order {
+                static::assertTrue($testModeScope->isActive(), 'A test order must be finalized in the sandbox');
 
-        $this->handler = new APMHandler(
-            static::createStub(SettingsValidationServiceInterface::class),
-            static::createStub(StateMachineRegistry::class),
-            new OrderExecuteService(
-                $this->orderResource,
-                $this->orderTransactionStateHandler,
-                static::createStub(OrderNumberPatchBuilder::class),
-                new NullLogger(),
-            ),
-            static::createStub(OrderPatchService::class),
-            new TransactionDataService(
-                $this->orderTransactionRepository,
-                static::createStub(CredentialsUtilInterface::class),
-                static::createStub(OrderTransactionService::class),
-            ),
-            $this->orderResource,
-            static::createStub(VaultTokenService::class),
-            $this->orderTransactionRepository,
-            new NullLogger(),
-            static::createStub(AbstractOrderBuilder::class),
-        );
+                return $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED);
+            });
+
+        $handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+
+        static::assertFalse($testModeScope->isActive());
+    }
+
+    public function testFinalizeOfALiveOrderInATestSessionRunsLive(): void
+    {
+        $testModeScope = new TestModeScope();
+        $handler = $this->createHandler(TestOrderFactory::createOrder(false), $testModeScope);
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(function () use ($testModeScope): Order {
+                static::assertFalse($testModeScope->isActive(), 'Only the order decides');
+
+                return $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED);
+            });
+
+        $testModeScope->run(true, static fn () => $handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext()));
     }
 
     public function testFinalizeSetsCompletedCaptureToPaid(): void
@@ -192,5 +198,42 @@ class APMHandlerTest extends TestCase
         $orderData['purchase_units'][0]['payments']['captures'][0]['status'] = $captureStatus;
 
         return (new Order())->assign($orderData);
+    }
+
+    private function createHandler(OrderEntity $order, TestModeScope $testModeScope): APMHandler
+    {
+        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId(self::TRANSACTION_ID);
+        $orderTransaction->setOrder($order);
+        $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderAPM::ID]);
+
+        $this->orderResource = $this->createMock(OrderResource::class);
+        $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $this->orderTransactionRepository = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
+
+        return new APMHandler(
+            static::createStub(SettingsValidationServiceInterface::class),
+            static::createStub(StateMachineRegistry::class),
+            new OrderExecuteService(
+                $this->orderResource,
+                $this->orderTransactionStateHandler,
+                static::createStub(OrderNumberPatchBuilder::class),
+                new NullLogger(),
+            ),
+            static::createStub(OrderPatchService::class),
+            new TransactionDataService(
+                $this->orderTransactionRepository,
+                static::createStub(CredentialsUtilInterface::class),
+                static::createStub(OrderTransactionService::class),
+            ),
+            $this->orderResource,
+            static::createStub(VaultTokenService::class),
+            $this->orderTransactionRepository,
+            new NullLogger(),
+            $testModeScope,
+            static::createStub(AbstractOrderBuilder::class),
+        );
     }
 }

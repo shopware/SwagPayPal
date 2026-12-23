@@ -320,9 +320,11 @@ abstract class AbstractTestSyncAPMHandler extends TestCase
                 $vaultTokenRepository,
                 $customerRepository,
                 null,
+                new TestModeScope(),
             ),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             static::createStub(AbstractOrderBuilder::class),
         );
 

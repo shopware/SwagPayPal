@@ -54,6 +54,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\Extension\CustomerExtension;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
@@ -68,6 +69,7 @@ use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -817,6 +819,44 @@ class ACDCHandlerTest extends TestCase
         );
     }
 
+    public function testRecurringOfATestOrderRunsInTestMode(): void
+    {
+        if (!\class_exists(SubscriptionDefinition::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $testModeScope = new TestModeScope();
+        $transaction = $this->createOrderTransaction();
+        $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'orderId', 'salesChannelId' => self::SALES_CHANNEL_ID]));
+        $this->orderTransactionRepository->addSearch([$transaction]);
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
+
+        $payPalOrder = $this->createPayPalOrder();
+        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
+        $orderBuilder->method('getRecurringOrder')->willReturn($payPalOrder);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('create')
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
+                static::assertTrue($testModeScope->isActive(), 'A renewal of a test subscription must be charged in the sandbox');
+
+                return $payPalOrder;
+            });
+        $orderResource->method('capture')->willReturn($this->createCapturedPayPalOrder());
+
+        $this->createHandler(
+            orderResource: $orderResource,
+            orderBuilder: $orderBuilder,
+            subscriptionRepository: $subscriptionRepository,
+            testModeScope: $testModeScope,
+        )->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
+
+        static::assertFalse($testModeScope->isActive());
+    }
+
     #[DataProvider('successfulTransactionStateProvider')]
     public function testRecurringRetryPersistsExistingSuccessfulPayment(string $stateName): void
     {
@@ -964,8 +1004,10 @@ Subscription not found', '/') . '\z/');
         ?CardValidatorInterface $cardValidator = null,
         ?PurchaseUnitPatchBuilder $purchaseUnitPatchBuilder = null,
         ?StaticEntityRepository $subscriptionRepository = null,
+        ?TestModeScope $testModeScope = null,
     ): ACDCHandler {
         $orderResource ??= static::createStub(OrderResource::class);
+        $testModeScope ??= new TestModeScope();
         $credentialsUtil = static::createStub(CredentialsUtilInterface::class);
         $credentialsUtil->method('isSandbox')->willReturnMap([[self::SALES_CHANNEL_ID, true]]);
 
@@ -989,9 +1031,10 @@ Subscription not found', '/') . '\z/');
                 static::createStub(OrderTransactionService::class),
             ),
             $orderResource,
-            $vaultTokenService ?? new VaultTokenService($this->vaultTokenRepository, $this->customerRepository, $subscriptionRepository),
+            $vaultTokenService ?? new VaultTokenService($this->vaultTokenRepository, $this->customerRepository, $subscriptionRepository, $testModeScope),
             $this->orderTransactionRepository,
             new NullLogger(),
+            $testModeScope,
             $orderBuilder ?? static::createStub(ACDCOrderBuilder::class),
             $cardValidator ?? static::createStub(CardValidatorInterface::class),
         );

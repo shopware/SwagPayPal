@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
 use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
@@ -40,6 +41,7 @@ use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUICompleted;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIPending;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIVoided;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetRefundedOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PUIMethodData;
 
@@ -57,6 +59,37 @@ class PUIInstructionsFetchServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->orderTransactionRepository = $this->getContainer()->get('order_transaction.repository');
+    }
+
+    public function testFetchPUIInstructionsOfATestOrderFetchesThePayPalOrderInTestMode(): void
+    {
+        $testModeScope = new TestModeScope();
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope): Order {
+                static::assertTrue($testModeScope->isActive(), 'The instructions of a test order must come from the sandbox');
+
+                return (new Order())->assign(GetOrderPUIPending::get());
+            });
+
+        $service = new PUIInstructionsFetchService(
+            $this->orderTransactionRepository,
+            $orderResource,
+            $this->getContainer()->get(OrderTransactionStateHandler::class),
+            $this->getContainer()->get(TransactionDataService::class),
+            $testModeScope,
+        );
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId(Uuid::randomHex());
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderPUIPending::ID]);
+        $transaction->setOrder(TestOrderFactory::createOrder());
+
+        $this->expectException(PaymentInstructionsNotReadyException::class);
+
+        $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
     }
 
     public function testFetchPUIInstructionsPending(): void
@@ -180,7 +213,8 @@ class PUIInstructionsFetchServiceTest extends TestCase
             $this->orderTransactionRepository,
             $orderResource,
             $this->getContainer()->get(OrderTransactionStateHandler::class),
-            $this->getContainer()->get(TransactionDataService::class)
+            $this->getContainer()->get(TransactionDataService::class),
+            new TestModeScope(),
         );
     }
 

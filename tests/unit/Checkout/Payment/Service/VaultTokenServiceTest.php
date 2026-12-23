@@ -39,12 +39,14 @@ use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\Vault;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Paypal;
 use Swag\PayPal\Checkout\Exception\SubscriptionTypeNotSupportedException;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\Extension\CustomerExtension;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\SwagPayPal;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Symfony\Component\HttpFoundation\ParameterBag;
 
 /**
  * @internal
@@ -100,6 +102,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         /** @deprecated tag:v11.0.0 - Condition will always be true */
@@ -162,6 +165,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         /** @deprecated tag:v11.0.0 - Condition will always be true */
@@ -217,6 +221,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             null,
+            new TestModeScope(),
         );
 
         static::assertSame($token, $vaultTokenService->getAvailableToken(
@@ -244,6 +249,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         static::assertNull($vaultTokenService->getAvailableToken(
@@ -287,7 +293,7 @@ class VaultTokenServiceTest extends TestCase
         /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
         $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
-        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null);
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, new TestModeScope());
 
         static::assertSame($savedToken, $vaultTokenService->getTokenForPayment(
             new PaymentTransactionStruct($transaction->getId(), recurring: $this->createRecurring($subscription)),
@@ -321,7 +327,7 @@ class VaultTokenServiceTest extends TestCase
         /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
         $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
-        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null);
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, new TestModeScope());
 
         static::assertSame($subscriptionToken, $vaultTokenService->getTokenForPayment(
             new PaymentTransactionStruct($transaction->getId(), recurring: $this->createRecurring($subscription)),
@@ -361,6 +367,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         $vaultTokenService->requestVaulting($paymentSource);
@@ -390,6 +397,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         /** @deprecated tag:v11.0.0 - Condition will always be true */
@@ -417,6 +425,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         static::assertNull($vaultTokenService->getSubscriptions(
@@ -437,6 +446,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         $this->expectException(SubscriptionTypeNotSupportedException::class);
@@ -456,6 +466,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         $transaction = new OrderTransactionEntity();
@@ -512,6 +523,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         $transaction = new OrderTransactionEntity();
@@ -575,6 +587,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             null,
+            new TestModeScope(),
         );
 
         $transaction = new OrderTransactionEntity();
@@ -630,6 +643,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             $subscriptionRepository,
+            new TestModeScope(),
         );
 
         $transaction = $this->createOrderTransaction('token-id');
@@ -739,6 +753,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             null,
+            new TestModeScope(),
         );
 
         $result = $vaultTokenService->shouldRequestVaulting(...$args);
@@ -810,6 +825,7 @@ class VaultTokenServiceTest extends TestCase
             $vaultTokenRepository,
             $customerRepository,
             null,
+            new TestModeScope(),
         );
 
         static::assertSame($expected, $vaultTokenService->isSubscriptionContext($salesChannelContext));
@@ -837,6 +853,118 @@ class VaultTokenServiceTest extends TestCase
         yield 'regular checkout with subscription items' => [$salesChannelContext, true];
     }
 
+    public function testTestOrderNeverPaysWithASavedToken(): void
+    {
+        $testModeScope = new TestModeScope();
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
+        $transaction = $this->createOrderTransaction(null);
+
+        // saved payment methods may be live tokens
+        static::assertNull($testModeScope->run(true, fn () => $vaultTokenService->getTokenForPayment(
+            new PaymentTransactionStruct($transaction->getId()),
+            $transaction,
+            $this->createOrder(),
+            Context::createDefaultContext(),
+            false,
+        )));
+        static::assertNull($testModeScope->run(true, fn () => $vaultTokenService->getAvailableToken(
+            new PaymentTransactionStruct($transaction->getId()),
+            $transaction,
+            $this->createOrder(),
+            Context::createDefaultContext(),
+        )));
+    }
+
+    public function testTestOrderSavesNoTokenForTheCustomer(): void
+    {
+        $testModeScope = new TestModeScope();
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([[]], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
+
+        $transaction = $this->createOrderTransaction(null);
+        $vault = (new Vault())->assign(['id' => 'sandbox-vault-id', 'customer' => ['id' => 'sandbox-customer-id']]);
+        $attributes = new Attributes();
+        $attributes->setVault($vault);
+        $paymentSource = new Paypal();
+        $paymentSource->setEmailAddress('test@example.com');
+        $paymentSource->setAttributes($attributes);
+
+        $testModeScope->run(true, static fn () => $vaultTokenService->saveToken(
+            new PaymentTransactionStruct($transaction->getId()),
+            $transaction,
+            $paymentSource,
+            'customer-id',
+            Context::createDefaultContext(),
+        ));
+
+        // stored, but not as the customer's saved payment method
+        static::assertSame('sandbox-vault-id', $vaultTokenRepository->upserts[0][0]['token']);
+        static::assertSame([], $customerRepository->upserts);
+    }
+
+    public function testTestSessionDoesNotOfferSavingAPaymentMethod(): void
+    {
+        $testModeScope = new TestModeScope();
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, null, $testModeScope);
+        $bag = new ParameterBag([VaultTokenService::REQUEST_CREATE_VAULT => true]);
+
+        static::assertTrue($vaultTokenService->shouldRequestVaulting(bag: $bag));
+        static::assertFalse($testModeScope->run(true, static fn () => $vaultTokenService->shouldRequestVaulting(bag: $bag)));
+    }
+
+    public function testTestSubscriptionKeepsItsSandboxToken(): void
+    {
+        if (!\class_exists(SubscriptionDefinition::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $testModeScope = new TestModeScope();
+        $subscriptionToken = new VaultTokenEntity();
+        $subscriptionToken->setId(Uuid::randomHex());
+        $subscription = $this->createSubscription();
+        $subscription->setCustomFields(['swagPaypalVaultToken_payment-method-id' => $subscriptionToken->getId()]);
+        $transaction = $this->createOrderTransaction(null);
+        $struct = new PaymentTransactionStruct($transaction->getId(), recurring: $this->createRecurring($subscription));
+        $order = $this->createOrder();
+
+        /** @var StaticEntityRepository<VaultTokenCollection> $vaultTokenRepository */
+        $vaultTokenRepository = new StaticEntityRepository([new VaultTokenCollection([$subscriptionToken]), []], new VaultTokenDefinition());
+        /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
+        $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
+        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
+        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
+        $vaultTokenService = new VaultTokenService($vaultTokenRepository, $customerRepository, $subscriptionRepository, $testModeScope);
+
+        $attributes = new Attributes();
+        $attributes->setVault((new Vault())->assign(['id' => 'sandbox-vault-id', 'customer' => ['id' => 'sandbox-customer-id']]));
+        $paymentSource = new Paypal();
+        $paymentSource->setEmailAddress('test@example.com');
+        $paymentSource->setAttributes($attributes);
+
+        $testModeScope->run(true, static function () use ($vaultTokenService, $struct, $transaction, $order, $subscriptionToken, $paymentSource): void {
+            static::assertSame($subscriptionToken, $vaultTokenService->getTokenForPayment($struct, $transaction, $order, Context::createDefaultContext(), true));
+            static::assertTrue($vaultTokenService->shouldRequestVaulting(paymentTransaction: $struct));
+            $vaultTokenService->saveToken($struct, $transaction, $paymentSource, 'customer-id', Context::createDefaultContext());
+        });
+
+        static::assertSame([
+            'id' => $subscription->getId(),
+            'customFields' => ['swagPaypalVaultToken_payment-method-id' => $vaultTokenRepository->upserts[0][0]['id']],
+        ], $subscriptionRepository->upserts[0][0]);
+        static::assertSame([], $customerRepository->upserts);
+    }
+
     /**
      * @param StaticEntityRepository<SubscriptionCollection> $subscriptionRepository
      */
@@ -847,7 +975,7 @@ class VaultTokenServiceTest extends TestCase
         /** @var StaticEntityRepository<CustomerCollection> $customerRepository */
         $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
-        return new VaultTokenService($vaultTokenRepository, $customerRepository, $subscriptionRepository);
+        return new VaultTokenService($vaultTokenRepository, $customerRepository, $subscriptionRepository, new TestModeScope());
     }
 
     private function createOrderTransaction(?string $usedTokenId): OrderTransactionEntity
