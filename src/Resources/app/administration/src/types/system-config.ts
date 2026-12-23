@@ -13,6 +13,8 @@ export declare type SystemConfig = {
     'SwagPayPal.settings.submitCart'?: boolean;
     'SwagPayPal.settings.webhookId'?: string;
     'SwagPayPal.settings.webhookExecuteToken'?: string;
+    'SwagPayPal.settings.webhookIdSandbox'?: string;
+    'SwagPayPal.settings.webhookExecuteTokenSandbox'?: string;
     'SwagPayPal.settings.webhookUrlSource'?: 'administration' | 'app_url';
     'SwagPayPal.settings.brandName'?: string;
     'SwagPayPal.settings.landingPage'?: typeof LANDING_PAGES[number];
@@ -79,6 +81,8 @@ export const SystemConfigDefinition: Record<SYSTEM_CONFIG, 'string' | 'password'
     'SwagPayPal.settings.submitCart': 'boolean',
     'SwagPayPal.settings.webhookId': 'string',
     'SwagPayPal.settings.webhookExecuteToken': 'string',
+    'SwagPayPal.settings.webhookIdSandbox': 'string',
+    'SwagPayPal.settings.webhookExecuteTokenSandbox': 'string',
     'SwagPayPal.settings.webhookUrlSource': 'string',
     'SwagPayPal.settings.brandName': 'string',
     'SwagPayPal.settings.landingPage': 'string',

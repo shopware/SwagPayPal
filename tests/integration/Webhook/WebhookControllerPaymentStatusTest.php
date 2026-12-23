@@ -26,6 +26,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
@@ -41,6 +42,7 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Util\Log\PaymentStatusChangeSubscriber;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
@@ -82,6 +84,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
             $container->get(PUIInstructionsFetchService::class),
             static::createStub(TransactionDataService::class),
             static::createStub(OrderResource::class),
+            new TestModeScope(),
         );
 
         $webhookService = static::createStub(WebhookServiceInterface::class);
@@ -109,6 +112,7 @@ class WebhookControllerPaymentStatusTest extends TestCase
             static::createStub(WebhookSignatureValidator::class),
             new WebhookStorage(new KeyValueStorageMock(), new MockClock(), new NullLogger()),
             $urlBuilder,
+            static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 

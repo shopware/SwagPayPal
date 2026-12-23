@@ -36,6 +36,14 @@ class SettingsSaver implements SettingsSaverInterface
      */
     public function save(array $settings, ?string $salesChannelId = null): SettingsInformationStruct
     {
+        // the settings page posts the webhooks it was loaded with, an earlier save may have replaced them
+        unset(
+            $settings[Settings::WEBHOOK_ID],
+            $settings[Settings::WEBHOOK_EXECUTE_TOKEN],
+            $settings[Settings::WEBHOOK_ID_SANDBOX],
+            $settings[Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX],
+        );
+
         $information = new SettingsInformationStruct();
 
         $old = $this->getCredentials($salesChannelId);
@@ -80,6 +88,13 @@ class SettingsSaver implements SettingsSaverInterface
                 changedKeys: \str_replace(Settings::SYSTEM_CONFIG_DOMAIN, '', \implode(', ', $changedKeys)),
                 sandbox: $this->systemConfigService->getBool(Settings::SANDBOX, $salesChannelId),
             ));
+        }
+
+        // sandbox credentials older than test orders have no webhook yet, so every save checks it
+        $sandboxWebhookErrors = $this->webhookSystemConfigHelper->checkSandboxWebhook($salesChannelId);
+        if ($information->getSandboxCredentialsValid()) {
+            // otherwise they are only logged, a warning would read like a problem with live payments
+            $webhookErrors = \array_merge($webhookErrors, $sandboxWebhookErrors);
         }
 
         if ($checkWebhook) {

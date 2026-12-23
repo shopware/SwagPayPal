@@ -44,6 +44,7 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookRejectedException;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\CertificateRetriever;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
@@ -213,6 +214,7 @@ class WebhookControllerTest extends TestCase
             static::createStub(WebhookSignatureValidator::class),
             $this->webhookStorage,
             new WebhookUrlBuilder(static::createStub(Router::class), new RequestStack(), $systemConfig, ''),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
 
         try {
@@ -512,6 +514,7 @@ class WebhookControllerTest extends TestCase
             new WebhookSignatureValidator($certificateRetriever, WebhookSignatureFixture::createClock()),
             $this->webhookStorage,
             new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $this->systemConfigService, ''),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 
@@ -549,6 +552,7 @@ class WebhookControllerTest extends TestCase
             $this->createMock(WebhookSignatureValidator::class),
             $this->webhookStorage,
             new WebhookUrlBuilder($router, $requestStack, $config, $appUrl),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 

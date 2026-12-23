@@ -19,11 +19,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Resource;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Payment;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\CancellationPolicy;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
+use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookHandler;
 
 #[Package('checkout')]
@@ -75,6 +77,8 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
     }
 
@@ -111,7 +115,33 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
+    }
+
+    /**
+     * An event never changes an order paid in the other PayPal environment, and nothing retries it in the other one
+     *
+     * @throws WebhookOrderTransactionInvalidIdException
+     */
+    protected function checkEnvironment(OrderTransactionEntity $orderTransaction, Context $context): void
+    {
+        $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
+        if (!$environment instanceof WebhookEnvironment || $orderTransaction->getOrder() === null || $environment->accepts($orderTransaction)) {
+            return;
+        }
+
+        throw new WebhookOrderTransactionInvalidIdException(
+            \sprintf(
+                '"%s": %s',
+                $orderTransaction->getId(),
+                TestModeScope::isTestPayment($orderTransaction)
+                    ? 'a test order only takes events from the PayPal sandbox'
+                    : 'the sandbox webhook only updates test orders',
+            ),
+            $this->getEventType()
+        );
     }
 
     protected function isChangeAllowed(OrderTransactionEntity $orderTransaction, string $invalidStatus): bool
