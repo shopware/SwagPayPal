@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V1\MerchantIntegrations;
 use Shopware\PayPalSDK\Struct\V1\Token;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResourceInterface;
 use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
@@ -169,7 +170,7 @@ class MerchantIntegrationsServiceTest extends TestCase
         return new MerchantIntegrationsService(
             $merchantIntegrationsResource,
             $tokenResource,
-            new CredentialsUtil($systemConfigService),
+            new CredentialsUtil($systemConfigService, new TestModeScope()),
             $dataRegistry,
             $sdkV6EligibilityService,
             $logger,

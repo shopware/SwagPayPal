@@ -13,10 +13,13 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Context\CredentialsOAuthContext;
+use Swag\PayPal\Checkout\TestMode\TestModeException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactory;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
@@ -28,6 +31,13 @@ use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 #[CoversClass(ApiContextFactory::class)]
 class ApiContextFactoryTest extends TestCase
 {
+    private TestModeScope $testModeScope;
+
+    protected function setUp(): void
+    {
+        $this->testModeScope = new TestModeScope();
+    }
+
     public function testUsesLiveCredentials(): void
     {
         $context = $this->createFactory(SystemConfigServiceMock::createWithCredentials([Settings::MERCHANT_PAYER_ID => null]))
@@ -72,12 +82,49 @@ class ApiContextFactoryTest extends TestCase
         $this->createFactory(SystemConfigServiceMock::createWithoutCredentials())->getApiContext(TestDefaults::SALES_CHANNEL);
     }
 
-    private function createFactory(SystemConfigServiceMock $systemConfigService): ApiContextFactory
+    public function testTestModeUsesTheSandboxCredentials(): void
+    {
+        $factory = $this->createFactory(SystemConfigServiceMock::createWithCredentials([
+            Settings::CLIENT_ID_SANDBOX => 'SandboxClientId',
+            Settings::CLIENT_SECRET_SANDBOX => 'SandboxClientSecret',
+        ]));
+        $context = $this->testModeScope->run(true, static fn () => $factory->getApiContext(TestDefaults::SALES_CHANNEL));
+
+        static::assertTrue($context->isSandbox());
+        static::assertSame(
+            (new CredentialsOAuthContext('SandboxClientId', 'SandboxClientSecret'))->getHeaders(),
+            $context->getOAuthContext()->getHeaders(),
+        );
+    }
+
+    public function testTestModeWithoutSandboxCredentialsFails(): void
+    {
+        $factory = $this->createFactory(SystemConfigServiceMock::createWithCredentials([Settings::CLIENT_ID_SANDBOX => 'SandboxClientId']));
+
+        $this->expectException(PayPalSettingsInvalidException::class);
+        $this->testModeScope->run(true, static fn () => $factory->getApiContext(TestDefaults::SALES_CHANNEL));
+    }
+
+    public function testTestModeRefusesALiveContextOfAReplacedCredentialsUtil(): void
+    {
+        $credentialsUtil = static::createStub(CredentialsUtilInterface::class);
+        $credentialsUtil->method('isSandbox')->willReturn(false);
+        $factory = $this->createFactory(SystemConfigServiceMock::createWithCredentials([
+            Settings::CLIENT_ID_SANDBOX => 'SandboxClientId',
+            Settings::CLIENT_SECRET_SANDBOX => 'SandboxClientSecret',
+        ]), $credentialsUtil);
+
+        $this->expectExceptionObject(TestModeException::liveEnvironmentRefused(TestDefaults::SALES_CHANNEL));
+        $this->testModeScope->run(true, static fn () => $factory->getApiContext(TestDefaults::SALES_CHANNEL));
+    }
+
+    private function createFactory(SystemConfigServiceMock $systemConfigService, ?CredentialsUtilInterface $credentialsUtil = null): ApiContextFactory
     {
         return new ApiContextFactory(
-            new SettingsValidationService($systemConfigService, new NullLogger()),
+            new SettingsValidationService($systemConfigService, new NullLogger(), $this->testModeScope),
             $systemConfigService,
-            new CredentialsUtil($systemConfigService),
+            $credentialsUtil ?? new CredentialsUtil($systemConfigService, $this->testModeScope),
+            $this->testModeScope,
         );
     }
 }
