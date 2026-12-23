@@ -96,11 +96,10 @@ class PayPalOrdersController extends AbstractController
     #[Route(path: '/api/paypal-v2/order/{orderTransactionId}/{paypalOrderId}', name: 'api.paypal_v2.order_details', defaults: ['_acl' => ['order.viewer']], methods: ['GET'])]
     public function orderDetails(string $orderTransactionId, string $paypalOrderId, Context $context): JsonResponse
     {
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
+
         try {
-            $paypalOrder = $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->orderResource->get(
-                $paypalOrderId,
-                $salesChannelId
-            ));
+            $paypalOrder = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->orderResource->get($paypalOrderId, $salesChannelId));
         } catch (PayPalApiException $e) {
             if ($e->getStatusCode() === Response::HTTP_NOT_FOUND) {
                 throw new OrderNotFoundException($paypalOrderId);
@@ -144,10 +143,8 @@ class PayPalOrdersController extends AbstractController
     #[Route(path: '/api/paypal-v2/authorization/{orderTransactionId}/{authorizationId}', name: 'api.paypal_v2.authorization_details', defaults: ['_acl' => ['order.viewer']], methods: ['GET'])]
     public function authorizationDetails(string $orderTransactionId, string $authorizationId, Context $context): JsonResponse
     {
-        $authorization = $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->authorizationResource->get(
-            $authorizationId,
-            $salesChannelId
-        ));
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
+        $authorization = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->authorizationResource->get($authorizationId, $salesChannelId));
 
         return new JsonResponse($authorization);
     }
@@ -184,10 +181,8 @@ class PayPalOrdersController extends AbstractController
     #[Route(path: '/api/paypal-v2/capture/{orderTransactionId}/{captureId}', name: 'api.paypal_v2.capture_details', defaults: ['_acl' => ['order.viewer']], methods: ['GET'])]
     public function captureDetails(string $orderTransactionId, string $captureId, Context $context): JsonResponse
     {
-        $capture = $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->captureResource->get(
-            $captureId,
-            $salesChannelId
-        ));
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
+        $capture = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->captureResource->get($captureId, $salesChannelId));
 
         return new JsonResponse($capture);
     }
@@ -224,10 +219,8 @@ class PayPalOrdersController extends AbstractController
     #[Route(path: '/api/paypal-v2/refund/{orderTransactionId}/{refundId}', name: 'api.paypal_v2.refund_details', defaults: ['_acl' => ['order_refund.viewer']], methods: ['GET'])]
     public function refundDetails(string $orderTransactionId, string $refundId, Context $context): JsonResponse
     {
-        $refund = $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->refundResource->get(
-            $refundId,
-            $salesChannelId
-        ));
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
+        $refund = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->refundResource->get($refundId, $salesChannelId));
 
         return new JsonResponse($refund);
     }
@@ -285,36 +278,34 @@ class PayPalOrdersController extends AbstractController
         Request $request,
     ): JsonResponse {
         $refund = $this->captureRefundCreator->createRefund($request);
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
 
-        return $this->runForTransaction($orderTransactionId, $context, function (string $salesChannelId) use ($orderTransactionId, $captureId, $paypalOrderId, $context, $request, $refund): JsonResponse {
-            $refundResponse = $this->captureResource->refund(
-                $captureId,
-                $refund,
-                $salesChannelId,
-                $this->getPartnerAttributionId($request),
-                false
-            );
+        $refundResponse = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->captureResource->refund(
+            $captureId,
+            $refund,
+            $salesChannelId,
+            $this->getPartnerAttributionId($request),
+            false
+        ));
 
-            $logContext = [
-                Log::PAYMENT => $refundResponse,
-                Log::SALES_CHANNEL_ID => $salesChannelId,
-                Log::ORDER_TRANSACTION_ID => $orderTransactionId,
-                Log::PAYPAL_ORDER_ID => $paypalOrderId,
-                Log::CAPTURE_ID => $captureId,
-            ];
+        $logContext = [
+            Log::PAYMENT => $refundResponse,
+            Log::ORDER_TRANSACTION => $orderTransaction,
+            Log::PAYPAL_ORDER_ID => $paypalOrderId,
+            Log::CAPTURE_ID => $captureId,
+        ];
 
-            if ($refundResponse->getStatus() === ConstantsV2::ORDER_REFUND_COMPLETED) {
-                // before the status update, so a failing update can't hide a refund PayPal completed
-                $this->logger->info('Refunded {amount} {currency} of capture {captureId} in the Administration', Log::context(...$logContext, code: LogCode::ADMIN_REFUND_CREATED));
+        if ($refundResponse->getStatus() === ConstantsV2::ORDER_REFUND_COMPLETED) {
+            // before the status update, so a failing update can't hide a refund PayPal completed
+            $this->logger->info('Refunded {amount} {currency} of capture {captureId} in the Administration', Log::context(...$logContext, code: LogCode::ADMIN_REFUND_CREATED));
 
-                $order = $this->orderResource->get($paypalOrderId, $salesChannelId);
-                $this->paymentStatusUtil->applyRefundState($orderTransactionId, $refundResponse, $order, $context);
-            } else {
-                $this->logger->notice('PayPal answered the refund of capture {captureId} with status {refundStatus}', Log::context(...$logContext, code: LogCode::ADMIN_REFUND_NOT_COMPLETED));
-            }
+            $order = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->orderResource->get($paypalOrderId, $salesChannelId));
+            $this->paymentStatusUtil->applyRefundState($orderTransactionId, $refundResponse, $order, $context);
+        } else {
+            $this->logger->notice('PayPal answered the refund of capture {captureId} with status {refundStatus}', Log::context(...$logContext, code: LogCode::ADMIN_REFUND_NOT_COMPLETED));
+        }
 
-            return new JsonResponse($refundResponse);
-        });
+        return new JsonResponse($refundResponse);
     }
 
     #[OA\Post(
@@ -362,33 +353,31 @@ class PayPalOrdersController extends AbstractController
         Request $request,
     ): JsonResponse {
         $capture = $this->captureRefundCreator->createCapture($request);
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
 
-        return $this->runForTransaction($orderTransactionId, $context, function (string $salesChannelId) use ($orderTransactionId, $authorizationId, $context, $request, $capture): JsonResponse {
-            $captureResponse = $this->authorizationResource->capture(
-                $authorizationId,
-                $capture,
-                $salesChannelId,
-                $this->getPartnerAttributionId($request),
-                false
-            );
+        $captureResponse = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->authorizationResource->capture(
+            $authorizationId,
+            $capture,
+            $salesChannelId,
+            $this->getPartnerAttributionId($request),
+            false
+        ));
 
-            $logContext = [
-                Log::PAYMENT => $captureResponse,
-                Log::SALES_CHANNEL_ID => $salesChannelId,
-                Log::ORDER_TRANSACTION_ID => $orderTransactionId,
-                Log::AUTHORIZATION_ID => $authorizationId,
-            ];
+        $logContext = [
+            Log::PAYMENT => $captureResponse,
+            Log::ORDER_TRANSACTION => $orderTransaction,
+            Log::AUTHORIZATION_ID => $authorizationId,
+        ];
 
-            if ($captureResponse->getStatus() === ConstantsV2::ORDER_CAPTURE_COMPLETED) {
-                $this->logger->info('Captured {amount} {currency} of authorization {authorizationId} in the Administration', Log::context(...$logContext, code: LogCode::ADMIN_AUTHORIZATION_CAPTURED));
+        if ($captureResponse->getStatus() === ConstantsV2::ORDER_CAPTURE_COMPLETED) {
+            $this->logger->info('Captured {amount} {currency} of authorization {authorizationId} in the Administration', Log::context(...$logContext, code: LogCode::ADMIN_AUTHORIZATION_CAPTURED));
 
-                $this->paymentStatusUtil->applyCaptureState($orderTransactionId, $captureResponse, $context);
-            } else {
-                $this->logger->notice('PayPal answered the capture of authorization {authorizationId} with status {captureStatus}', Log::context(...$logContext, code: LogCode::ADMIN_AUTHORIZATION_CAPTURE_NOT_COMPLETED));
-            }
+            $this->paymentStatusUtil->applyCaptureState($orderTransactionId, $captureResponse, $context);
+        } else {
+            $this->logger->notice('PayPal answered the capture of authorization {authorizationId} with status {captureStatus}', Log::context(...$logContext, code: LogCode::ADMIN_AUTHORIZATION_CAPTURE_NOT_COMPLETED));
+        }
 
-            return new JsonResponse($captureResponse);
-        });
+        return new JsonResponse($captureResponse);
     }
 
     #[OA\Post(
@@ -429,17 +418,13 @@ class PayPalOrdersController extends AbstractController
         Context $context,
         Request $request,
     ): Response {
-        return $this->runForTransaction($orderTransactionId, $context, fn (string $salesChannelId) => $this->sendVoid($orderTransactionId, $authorizationId, $salesChannelId, $context, $request));
-    }
+        [$orderTransaction, $salesChannelId] = $this->fetchOrderTransaction($orderTransactionId, $context);
 
-    private function sendVoid(string $orderTransactionId, string $authorizationId, string $salesChannelId, Context $context, Request $request): Response
-    {
-        $this->authorizationResource->void($authorizationId, $salesChannelId, $this->getPartnerAttributionId($request));
+        $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->authorizationResource->void($authorizationId, $salesChannelId, $this->getPartnerAttributionId($request)));
 
         $this->logger->info('Voided authorization {authorizationId} in the Administration', Log::context(
             code: LogCode::ADMIN_AUTHORIZATION_VOIDED,
-            salesChannelId: $salesChannelId,
-            orderTransactionId: $orderTransactionId,
+            orderTransaction: $orderTransaction,
             authorizationId: $authorizationId,
         ));
 
@@ -449,13 +434,9 @@ class PayPalOrdersController extends AbstractController
     }
 
     /**
-     * @template T
-     *
-     * @param \Closure(string): T $callback receives the sales channel ID of the order
-     *
-     * @return T
+     * @return array{OrderTransactionEntity, string} the transaction with its order, and the order's sales channel ID
      */
-    private function runForTransaction(string $orderTransactionId, Context $context, \Closure $callback): mixed
+    private function fetchOrderTransaction(string $orderTransactionId, Context $context): array
     {
         $criteria = new Criteria([$orderTransactionId]);
         $criteria->addAssociation('order');
@@ -472,7 +453,7 @@ class PayPalOrdersController extends AbstractController
             throw new OrderNotFoundException($orderTransactionId);
         }
 
-        return $this->testModeScope->runForOrder($order, static fn () => $callback($order->getSalesChannelId()));
+        return [$orderTransaction, $order->getSalesChannelId()];
     }
 
     private function getPartnerAttributionId(Request $request): string
