@@ -78,7 +78,8 @@ class TestModeScope implements ResetInterface
     }
 
     /**
-     * Runs the callback for a page: cacheable output is shared by all visitors, so it uses the configured environment.
+     * Runs the callback for a page: cacheable output is shared by all visitors, so nothing is decided for it and the
+     * configured environment applies.
      *
      * @template T
      *
@@ -88,7 +89,7 @@ class TestModeScope implements ResetInterface
      */
     public function runForPage(SalesChannelContext $context, ?Request $request, \Closure $callback): mixed
     {
-        return $this->run(!$this->isCacheable($request) && $this->isTestContext($context), $callback);
+        return $this->isCacheable($request) ? $callback() : $this->run($this->isTestContext($context), $callback);
     }
 
     /**

@@ -202,6 +202,17 @@ class TestModeScopeTest extends TestCase
         yield 'disabled from XML' => ['false', false];
     }
 
+    public function testCacheablePageDecidesNothing(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        // elsewhere, a normal visitor is a decision too: not a test
+        static::assertTrue($this->scope->runForPage($context, new Request(), $this->scope->isDecided(...)));
+
+        $context->addState(TestModeScope::CONTEXT_STATE);
+        $cacheable = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]);
+        static::assertFalse($this->scope->runForPage($context, $cacheable, $this->scope->isDecided(...)));
+    }
+
     public function testRunForAppScriptPageUsesTheConfiguredEnvironment(): void
     {
         $context = Generator::generateSalesChannelContext();
