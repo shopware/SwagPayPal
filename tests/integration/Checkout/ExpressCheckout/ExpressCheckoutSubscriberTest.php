@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Integration\Checkout\ExpressCheckout;
 
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
@@ -387,9 +388,13 @@ class ExpressCheckoutSubscriberTest extends TestCase
         static::assertNull($actualExpressCheckoutButtonData);
     }
 
-    public function testAddExpressCheckoutDataToBuyBoxSwitchEvent(): void
+    #[DataProvider('dataProviderTestAddExpressCheckoutDataToBuyBoxSwitchEvent')]
+    public function testAddExpressCheckoutDataToBuyBoxSwitchEvent(bool $emptyCart): void
     {
         $event = $this->createBuyBoxSwitchEvent();
+        if ($emptyCart) {
+            $this->cartService->createNew($event->getSalesChannelContext()->getToken());
+        }
 
         $this->getExpressCheckoutSubscriber()->addExpressCheckoutDataToBuyBoxSwitch($event);
 
@@ -399,6 +404,14 @@ class ExpressCheckoutSubscriberTest extends TestCase
             $this->getExpectedExpressCheckoutButtonDataForAddProductEvents(),
             $actualExpressCheckoutButtonData
         );
+        static::assertTrue($actualExpressCheckoutButtonData?->getAddProductToCart());
+        static::assertTrue($actualExpressCheckoutButtonData->isShowPayLater());
+    }
+
+    public static function dataProviderTestAddExpressCheckoutDataToBuyBoxSwitchEvent(): \Generator
+    {
+        yield 'filled cart' => [false];
+        yield 'empty cart' => [true];
     }
 
     public function testAddExpressCheckoutDataToBuyBoxSwitchWithInactivePaymentMethod(): void

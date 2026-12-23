@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Event\ShopwareSalesChannelEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Storefront\Event\SwitchBuyBoxVariantEvent;
 use Shopware\Storefront\Page\Product\ProductPageLoadedEvent;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutButtonData;
@@ -73,6 +74,8 @@ class PayPalExpressCheckoutDataService extends AbstractScriptDataService
                 $event->getPage()->getProduct(),
                 $salesChannelContext
             );
+        } elseif ($addProductToCart && $event instanceof SwitchBuyBoxVariantEvent) {
+            $availabilityContext = AvailabilityContextBuilder::buildFromProduct($event->getProduct(), $salesChannelContext);
         } elseif (!$addProductToCart) {
             $availabilityContext = AvailabilityContextBuilder::buildFromCart($cart, $salesChannelContext);
         }
