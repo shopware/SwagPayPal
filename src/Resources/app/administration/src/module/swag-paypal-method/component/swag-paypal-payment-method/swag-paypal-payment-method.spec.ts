@@ -120,8 +120,19 @@ describe('swag-paypal-payment-method', () => {
         expect(wrapper.find('.swag-paypal-payment-method__dynamic').exists()).toBe(false);
     });
 
+    it.each([
+        { roles: ['swag_paypal.editor', 'payment_method:update'], disabled: false },
+        { roles: ['swag_paypal.editor'], disabled: true },
+        { roles: ['payment_method:update'], disabled: true },
+    ])('should set the disabled state of the switch to $disabled with $roles', async ({ roles, disabled }) => {
+        global.activeAclRoles = roles;
+        const wrapper = await createWrapper({ active: true });
+
+        expect(wrapper.find<HTMLInputElement>('input[type="checkbox"]').element.disabled).toBe(disabled);
+    });
+
     it('should toggle payment method active state', async () => {
-        global.activeAclRoles = ['swag_paypal.editor'];
+        global.activeAclRoles = ['swag_paypal.editor', 'payment_method:update'];
         const wrapper = await createWrapper({ active: true });
 
         const switchField = wrapper.find('input[type="checkbox"]');
