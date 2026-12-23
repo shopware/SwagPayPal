@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Exception\OrderZeroValueException;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -65,6 +66,7 @@ class ExpressCreateOrderRouteTaxedCartTest extends TestCase
             static::createStub(SystemConfigService::class),
             static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         static::expectException(OrderZeroValueException::class);

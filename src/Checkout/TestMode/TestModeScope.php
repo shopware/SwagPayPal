@@ -10,6 +10,7 @@ namespace Swag\PayPal\Checkout\TestMode;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\SwagPayPal;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -20,6 +21,11 @@ use Symfony\Contracts\Service\ResetInterface;
 class TestModeScope implements ResetInterface
 {
     /**
+     * `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have
+     */
+    public const CONTEXT_STATE = 'test-mode';
+
+    /**
      * `OrderEntity::$isTest`, which 6.7 minors before test orders do not have
      */
     private const IS_TEST_PROPERTY = 'isTest';
@@ -28,6 +34,11 @@ class TestModeScope implements ResetInterface
      * @var list<bool>
      */
     private array $scopes = [];
+
+    public function isTestContext(SalesChannelContext $context): bool
+    {
+        return $context->hasState(self::CONTEXT_STATE);
+    }
 
     public static function isTestOrder(OrderEntity $order): bool
     {
@@ -47,6 +58,24 @@ class TestModeScope implements ResetInterface
     }
 
     /**
+     * Runs the callback for work before an order exists: a test session uses the sandbox, an outer scope still decides.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForContext(SalesChannelContext $context, \Closure $callback): mixed
+    {
+        if ($this->isDecided()) {
+            return $callback();
+        }
+
+        return $this->run($this->isTestContext($context), $callback);
+    }
+
+    /**
      * Runs the callback for work on an existing order: a test order runs in the sandbox.
      *
      * @template T
@@ -58,6 +87,20 @@ class TestModeScope implements ResetInterface
     public function runForOrder(OrderEntity $order, \Closure $callback): mixed
     {
         return $this->run(self::isTestOrder($order), $callback);
+    }
+
+    /**
+     * Runs the callback for an existing order, whatever the session, else for work before an order exists.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForOrderOrContext(?OrderEntity $order, SalesChannelContext $context, \Closure $callback): mixed
+    {
+        return $order !== null ? $this->runForOrder($order, $callback) : $this->runForContext($context, $callback);
     }
 
     /**
@@ -100,6 +143,14 @@ class TestModeScope implements ResetInterface
         $last = \array_key_last($this->scopes);
 
         return $last !== null && $this->scopes[$last];
+    }
+
+    /**
+     * Whether an order, a page or a session already decided if this is a test. `isActive()` is also false before that.
+     */
+    public function isDecided(): bool
+    {
+        return $this->scopes !== [];
     }
 
     public function reset(): void

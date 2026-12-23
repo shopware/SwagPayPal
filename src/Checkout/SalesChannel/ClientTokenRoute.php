@@ -11,6 +11,8 @@ use OpenApi\Attributes as OA;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,6 +28,8 @@ class ClientTokenRoute extends AbstractClientTokenRoute
      */
     public function __construct(
         private readonly TokenResource $tokenResource,
+        private readonly TestModeScope $testModeScope,
+        private readonly CustomerOrderLoader $customerOrderLoader,
     ) {
     }
 
@@ -38,6 +42,11 @@ class ClientTokenRoute extends AbstractClientTokenRoute
         path: '/paypal/client-token',
         operationId: 'paypalClientToken',
         description: 'Retrieves a client ID token for the current sales channel',
+        requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [new OA\Property(
+            property: 'orderId',
+            description: 'Identifier of an order of the customer to pay, whose environment the token follows',
+            type: 'string',
+        )])),
         tags: ['Store API', 'PayPal'],
         responses: [new OA\Response(
             response: Response::HTTP_OK,
@@ -51,7 +60,8 @@ class ClientTokenRoute extends AbstractClientTokenRoute
     #[Route(path: '/store-api/paypal/client-token', name: 'store-api.paypal.client-token', methods: ['POST'], defaults: ['_loginRequired' => false])]
     public function getClientToken(Request $request, SalesChannelContext $salesChannelContext): Response
     {
-        $clientToken = $this->tokenResource->getClientToken($salesChannelContext)->getAccessToken();
+        $order = $this->customerOrderLoader->load($request->request->getAlnum('orderId'), $salesChannelContext);
+        $clientToken = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, fn () => $this->tokenResource->getClientToken($salesChannelContext)->getAccessToken());
 
         return new TokenResponse($clientToken);
     }

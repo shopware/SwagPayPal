@@ -39,6 +39,7 @@ use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
@@ -98,6 +99,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             new NullLogger(),
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
         );
 
         static::expectExceptionObject($exception);
@@ -129,6 +131,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             new NullLogger(),
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
         );
 
         $response = $route->createPayPalOrder($salesChannelContext, new Request([], ['product' => $product]));
@@ -254,6 +257,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             new NullLogger(),
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
         );
     }
 

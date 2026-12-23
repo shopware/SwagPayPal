@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
@@ -157,8 +158,36 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $this->assertNoState(['admin_area_1' => 'XY']);
     }
 
-    private function createRoute(?CartService $cartService = null, ?Order $paypalOrder = null): ExpressPrepareCheckoutRoute
+    public function testPrepareLooksUpThePayPalOrderOfATestSessionInTestMode(): void
     {
+        $salesChannelContext = $this->createSalesChannelContextWithCart();
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $testModeScope = new TestModeScope();
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope): Order {
+                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test session must be looked up in the sandbox');
+
+                return (new Order())->assign(GetOrderCapture::get());
+            });
+
+        $response = $this->createRoute(orderResourceMock: $orderResource, testModeScope: $testModeScope)->prepareCheckout($salesChannelContext, new Request([], [
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
+        ]));
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertFalse($testModeScope->isActive());
+    }
+
+    private function createRoute(
+        ?CartService $cartService = null,
+        ?Order $paypalOrder = null,
+        ?OrderResource $orderResourceMock = null,
+        ?TestModeScope $testModeScope = null,
+    ): ExpressPrepareCheckoutRoute {
         $paypalOrder ??= (new Order())->assign(GetOrderCapture::get());
         $orderResource = static::createStub(OrderResource::class);
         $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrder): Order {
@@ -190,10 +219,11 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
             ),
             $this->getContainer()->get(OrderTransactionService::class),
             $this->getContainer()->get(SalesChannelContextFactory::class),
-            $orderResource,
+            $orderResourceMock ?? $orderResource,
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
-            new NullLogger()
+            new NullLogger(),
+            $testModeScope ?? new TestModeScope(),
         );
     }
 
