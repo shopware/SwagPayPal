@@ -87,6 +87,14 @@ class PaymentMethodUtil implements ResetInterface
         return $this->getAllPaymentMethodIds()[$this->intoHandlerIdentifier($handlerIdentifier)] ?? null;
     }
 
+    /**
+     * @internal
+     */
+    public function getActivePaymentMethodId(string $handlerIdentifier, string $salesChannelId): ?string
+    {
+        return $this->getAllPaymentMethodIdsPerSalesChannel($salesChannelId)[$handlerIdentifier] ?? null;
+    }
+
     public function getPayPalPaymentMethodId(Context $context): ?string
     {
         return $this->getPaymentMethodId(PayPalPaymentHandler::class);

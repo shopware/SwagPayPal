@@ -53,6 +53,11 @@ jobs:
           install-storefront: true
           shopware-version: ${{ matrix.PLATFORM_BRANCH }}
 
+      - name: Install UCP SDK
+        run: |
+          version="$(jq -r '."require-dev"["ucp-php-sdk/core"]' custom/plugins/SwagPayPal/composer.json)"
+          composer require --dev "ucp-php-sdk/core:${version}" --no-interaction
+
       # @deprecated tag:v11.0.0 - step can be removed
       - name: Install dependencies
         if: matrix.PLATFORM_BRANCH == 'v6.7.0.0'
