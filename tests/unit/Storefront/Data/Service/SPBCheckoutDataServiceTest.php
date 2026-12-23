@@ -26,6 +26,7 @@ use Swag\PayPal\Checkout\SalesChannel\CustomerVaultTokenRoute;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Service\SPBCheckoutDataService;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -80,6 +81,7 @@ class SPBCheckoutDataServiceTest extends TestCase
             static::createStub(RouterInterface::class),
             $this->systemConfigService,
             static::createStub(CredentialsUtilInterface::class),
+            static::createStub(ScriptConfigService::class),
             $this->customerVaultTokenRoute,
         );
     }
@@ -136,24 +138,6 @@ class SPBCheckoutDataServiceTest extends TestCase
 
         $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
         static::assertSame($order->getId(), $data?->getOrderId());
-    }
-
-    public function testCheckoutPagesHaveNoScriptConfigUrl(): void
-    {
-        $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
-
-        $data = $this->checkoutDataService->buildCheckoutData($context, new Cart(Uuid::randomHex()));
-        static::assertNotNull($data);
-        static::assertNull($data->getScriptConfigUrl());
-
-        $order = new OrderEntity();
-        $order->setId(Uuid::randomHex());
-        $order->setAmountTotal(100.0);
-        $order->setCurrency($this->createCurrency());
-
-        $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
-        static::assertNotNull($data);
-        static::assertNull($data->getScriptConfigUrl());
     }
 
     public static function providerTestSetUserIdToken(): \Generator

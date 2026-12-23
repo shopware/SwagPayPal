@@ -55,6 +55,7 @@ use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -369,8 +370,13 @@ class InstallmentBannerSubscriberTest extends TestCase
         $subscriber->addInstallmentBanner($productEvent);
 
         $id = InstallmentBannerSubscriber::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID;
-        static::assertSame('sandbox', $cartEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
-        static::assertSame('production', $productEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+        $cartBanner = $cartEvent->getPage()->getExtensionOfType($id, BannerData::class);
+        static::assertSame('sandbox', $cartBanner?->getEnvironment());
+        static::assertNull($cartBanner->getScriptConfigUrl());
+
+        $productBanner = $productEvent->getPage()->getExtensionOfType($id, BannerData::class);
+        static::assertSame('production', $productBanner?->getEnvironment());
+        static::assertSame('frontend.paypal.script_config', $productBanner->getScriptConfigUrl());
     }
 
     private function assertBannerData(Struct $page, float $price): void
@@ -399,6 +405,9 @@ class InstallmentBannerSubscriberTest extends TestCase
             ...$settings,
         ]);
         $testModeScope = new TestModeScope();
+        $credentialsUtil = new CredentialsUtil($settings, $testModeScope);
+        $router = static::createStub(RouterInterface::class);
+        $router->method('generate')->willReturnArgument(0);
 
         return new InstallmentBannerSubscriber(
             new SettingsValidationService($settings, new NullLogger(), $testModeScope),
@@ -406,8 +415,9 @@ class InstallmentBannerSubscriberTest extends TestCase
             new BannerDataService(
                 $this->localeCodeProvider,
                 $settings,
-                new CredentialsUtil($settings, $testModeScope),
-                $this->createMock(RouterInterface::class),
+                $credentialsUtil,
+                $router,
+                new ScriptConfigService($credentialsUtil, $router, $testModeScope),
                 $this->paymentMethodUtil,
                 $this->languageRepository
             ),

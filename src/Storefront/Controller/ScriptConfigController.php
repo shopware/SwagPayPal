@@ -13,9 +13,8 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Controller\StorefrontController;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
-use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
-use Swag\PayPal\Storefront\Data\Service\AbstractScriptDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -32,7 +31,7 @@ class ScriptConfigController extends StorefrontController
     public function __construct(
         private readonly TestModeScope $testModeScope,
         private readonly SettingsValidationServiceInterface $settingsValidationService,
-        private readonly CredentialsUtilInterface $credentialsUtil,
+        private readonly ScriptConfigService $scriptConfigService,
     ) {
     }
 
@@ -71,6 +70,6 @@ class ScriptConfigController extends StorefrontController
             return ['available' => false];
         }
 
-        return ['available' => true, ...AbstractScriptDataService::getEnvironmentData($this->credentialsUtil, $salesChannelId)];
+        return ['available' => true, ...$this->scriptConfigService->getConfig($salesChannelId)];
     }
 }

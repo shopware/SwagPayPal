@@ -27,6 +27,7 @@ use Shopware\Core\Test\Generator;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\ApplePayCheckoutDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Struct\ApplePayCheckoutData;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Lifecycle\Method\ApplePayMethodData;
@@ -64,6 +65,7 @@ class ApplePayCheckoutDataServiceTest extends TestCase
             static::createStub(RouterInterface::class),
             $this->systemConfigService,
             static::createStub(CredentialsUtilInterface::class),
+            static::createStub(ScriptConfigService::class),
         );
     }
 

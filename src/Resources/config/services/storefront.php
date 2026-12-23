@@ -38,6 +38,7 @@ use Swag\PayPal\Storefront\Data\Service\ApplePayCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\FundingEligibilityDataService;
 use Swag\PayPal\Storefront\Data\Service\GooglePayCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\PayLaterCheckoutDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Service\SEPACheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\SPBCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\VaultDataService;
@@ -95,9 +96,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(TestModeScope::class),
             service(SettingsValidationService::class),
-            service(CredentialsUtil::class),
+            service(ScriptConfigService::class),
         ])
         ->call('setContainer', [service('service_container')]);
+
+    $services->set(ScriptConfigService::class)
+        ->args([
+            service(CredentialsUtil::class),
+            service('router'),
+            service(TestModeScope::class),
+        ]);
 
     $services->set(ReturnTokenService::class)
         ->args([
@@ -154,6 +162,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service(LocaleCodeProvider::class),
             service('router'),
+            service(ScriptConfigService::class),
             service('request_stack'),
             service(MethodEligibilityStateService::class),
             service(PaymentMethodUtil::class),
@@ -174,6 +183,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('router'),
             service(SystemConfigService::class),
             service(CredentialsUtil::class),
+            service(ScriptConfigService::class),
         ]);
 
     $services->set(ACDCCheckoutDataService::class)
