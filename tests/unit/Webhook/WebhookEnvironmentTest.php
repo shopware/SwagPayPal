@@ -10,7 +10,9 @@ namespace Swag\PayPal\Test\Unit\Webhook;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Log\Package;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Webhook\WebhookEnvironment;
 
@@ -22,9 +24,15 @@ use Swag\PayPal\Webhook\WebhookEnvironment;
 class WebhookEnvironmentTest extends TestCase
 {
     #[DataProvider('provideEvents')]
-    public function testAccepts(WebhookEnvironment $environment, bool $testOrder, bool $expected): void
+    public function testAccepts(WebhookEnvironment $environment, bool $testOrder, bool $expected, ?bool $recordedSandbox = null): void
     {
-        static::assertSame($expected, $environment->accepts(TestOrderFactory::createOrder($testOrder)));
+        $transaction = new OrderTransactionEntity();
+        $transaction->setOrder(TestOrderFactory::createOrder($testOrder));
+        if ($recordedSandbox !== null) {
+            $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $recordedSandbox]);
+        }
+
+        static::assertSame($expected, $environment->accepts($transaction));
     }
 
     public static function provideEvents(): \Generator
@@ -39,5 +47,8 @@ class WebhookEnvironmentTest extends TestCase
         yield 'sandbox sales channel, test order' => [$webhookOfASandboxSalesChannel, true, true];
         yield 'sandbox webhook of a live sales channel, live order' => [$sandboxWebhookOfALiveSalesChannel, false, false];
         yield 'sandbox webhook of a live sales channel, test order' => [$sandboxWebhookOfALiveSalesChannel, true, true];
+        // paid by a plugin version before test orders
+        yield 'live event, test order paid live' => [$liveWebhook, true, true, false];
+        yield 'sandbox webhook of a live sales channel, test order paid live' => [$sandboxWebhookOfALiveSalesChannel, true, false, false];
     }
 }

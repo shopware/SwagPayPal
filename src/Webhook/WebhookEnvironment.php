@@ -7,7 +7,7 @@
 
 namespace Swag\PayPal\Webhook;
 
-use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
@@ -33,10 +33,10 @@ final class WebhookEnvironment extends Struct
     }
 
     /**
-     * Test orders take only sandbox events, other orders none from the sandbox webhook of a live sales channel
+     * Test payments take only sandbox events, other payments none from the sandbox webhook of a live sales channel
      */
-    public function accepts(OrderEntity $order): bool
+    public function accepts(OrderTransactionEntity $transaction): bool
     {
-        return TestModeScope::isTestOrder($order) ? $this->sandbox : !$this->sandboxWebhook;
+        return TestModeScope::isTestPayment($transaction) ? $this->sandbox : !$this->sandboxWebhook;
     }
 }

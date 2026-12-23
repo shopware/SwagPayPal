@@ -67,7 +67,7 @@ class CaptureRefunded extends AbstractWebhookHandler
         }
         $paypalOrderId = $customFields[SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID];
         // the PayPal order of a test order is in the sandbox
-        $paypalOrder = $this->testModeScope->runForOrder($shopwareOrder, fn () => $this->orderResource->get($paypalOrderId, $shopwareOrder->getSalesChannelId()));
+        $paypalOrder = $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->orderResource->get($paypalOrderId, $shopwareOrder->getSalesChannelId()));
 
         if ($this->isChangeAllowed($orderTransaction, OrderTransactionStates::STATE_REFUNDED)) {
             $this->paymentStatusUtil->applyRefundState($orderTransaction->getId(), $refund, $paypalOrder, $context);
