@@ -126,7 +126,7 @@
       "acdcForce3DS": "PayPal checks whether 3DS (Strong Customer Authentication) is required based on the credit or debit card presented. Setting this option will reject payment attempts without a 3DS check.",
       "puiCustomerServiceInstructions": "These instructions will be submitted to PayPal & RatePay and shown in emails for the customer.",
       "spbButtonLanguageIso": "If not set, the sales channel language will be used.",
-      "spbAlternativePaymentMethodsEnabled": "Alternative payment methods are credit- and debit cards and more.",
+      "spbAlternativePaymentMethodsEnabled": "Alternative payment methods are credit- and debit cards and more. This option has no effect with PayPal SDK v6 and will be removed in version 11 of this plugin. Activate the separate payment methods instead, e.g. credit or debit card or iDEAL.",
       "spbAppSwitchEnabled": "Allows suitable mobile PayPal checkouts to continue in the PayPal app and return to the storefront. Requires PayPal App Switch support for the buyer's device and browser.",
       "webhookUrlSource": "Applies to all Sales Channels. PayPal sends the webhook events to this host. Saving a change updates the registered webhooks.",
       "logLevel": "Applies to all Sales Channels. Debug also stores every request to PayPal; set it only while analysing a problem."

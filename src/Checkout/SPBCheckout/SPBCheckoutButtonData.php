@@ -15,10 +15,15 @@ class SPBCheckoutButtonData extends AbstractCheckoutData
 {
     protected string $buttonColor;
 
+    /**
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
+     */
     protected bool $useAlternativePaymentMethods;
 
     /**
      * @var string[]
+     *
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
      */
     protected array $disabledAlternativePaymentMethods;
 
@@ -31,6 +36,9 @@ class SPBCheckoutButtonData extends AbstractCheckoutData
         return $this->buttonColor;
     }
 
+    /**
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
+     */
     public function getUseAlternativePaymentMethods(): bool
     {
         return $this->useAlternativePaymentMethods;
@@ -38,6 +46,8 @@ class SPBCheckoutButtonData extends AbstractCheckoutData
 
     /**
      * @return string[]
+     *
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
      */
     public function getDisabledAlternativePaymentMethods(): array
     {
@@ -46,6 +56,8 @@ class SPBCheckoutButtonData extends AbstractCheckoutData
 
     /**
      * @param string[] $disabledAlternativePaymentMethods
+     *
+     * @deprecated tag:v11.0.0 - Will be removed without replacement, as SDK v6 does not show alternative payment methods in the Smart Payment Buttons
      */
     public function setDisabledAlternativePaymentMethods(array $disabledAlternativePaymentMethods): void
     {
