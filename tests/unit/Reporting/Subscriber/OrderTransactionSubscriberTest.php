@@ -38,6 +38,7 @@ use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionRepo
 use Swag\PayPal\Reporting\DataAbstractionLayer\TransactionReport\TransactionReportDefinition;
 use Swag\PayPal\Reporting\Subscriber\OrderTransactionSubscriber;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 
 /**
@@ -135,6 +136,21 @@ class OrderTransactionSubscriberTest extends TestCase
     {
         $transaction = $this->createTransaction('transaction-id');
         $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true]);
+
+        $this->expectTransactionSearch('transaction-id', $transaction);
+
+        $this->subscriber->onTransactionStateChange($this->createEvent('transaction-id', Context::createDefaultContext()));
+
+        $this->assertNothingReported();
+    }
+
+    public function testOnTransactionStateChangeWithTestOrderMarkedAsPaidWithoutPayPalPayment(): void
+    {
+        // e.g. marked as paid in the Administration
+        $transaction = $this->createTransaction('transaction-id');
+        $transaction->setOrder(TestOrderFactory::createOrder()->assign([
+            'currency' => (new CurrencyEntity())->assign(['isoCode' => 'EUR']),
+        ]));
 
         $this->expectTransactionSearch('transaction-id', $transaction);
 
