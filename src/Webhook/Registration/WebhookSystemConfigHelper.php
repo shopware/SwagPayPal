@@ -132,8 +132,6 @@ class WebhookSystemConfigHelper
                 $processesRoot = true;
             }
 
-            \array_push($errors, ...$this->checkSandboxWebhook($salesChannelId));
-
             if (\array_filter($this->fetchSettings($salesChannelId)) === []) {
                 // has no own valid configuration
                 continue;
@@ -290,7 +288,8 @@ class WebhookSystemConfigHelper
         }
 
         foreach ($this->findSalesChannelsWithOwnWebhookSettings(Settings::WEBHOOK_ID_SANDBOX) as $salesChannelId) {
-            \array_push($errors, ...$this->checkSandboxWebhook($salesChannelId));
+            // errors are only logged
+            $this->checkSandboxWebhook($salesChannelId);
         }
     }
 

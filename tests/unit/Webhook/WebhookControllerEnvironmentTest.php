@@ -22,11 +22,13 @@ use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookDataFixture;
 use Swag\PayPal\Test\Integration\Webhook\_fixtures\WebhookSignatureFixture;
+use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
 use Swag\PayPal\Webhook\WebhookController;
 use Swag\PayPal\Webhook\WebhookEnvironment;
+use Swag\PayPal\Webhook\WebhookEventTypes;
 use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -82,6 +84,19 @@ class WebhookControllerEnvironmentTest extends TestCase
         yield 'live webhook' => [Settings::WEBHOOK_EXECUTE_TOKEN, self::SANDBOX_WEBHOOK_ID];
     }
 
+    public function testSandboxWebhookIgnoresTheOrdersOfOtherShops(): void
+    {
+        $response = $this->executeWebhook(
+            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX,
+            'sales-channel-id',
+            self::SANDBOX_WEBHOOK_ID,
+            exception: new WebhookOrderTransactionNotFoundException('of another shop', WebhookEventTypes::PAYMENT_CAPTURE_COMPLETED),
+        );
+
+        // PayPal sends rejected events again for days
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
     public function testRegisterWebhookAlsoChecksTheSandboxWebhook(): void
     {
         $webhookService = $this->createMock(WebhookServiceInterface::class);
@@ -90,7 +105,29 @@ class WebhookControllerEnvironmentTest extends TestCase
         $webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
         $webhookSystemConfigHelper->expects($this->once())->method('checkSandboxWebhook')->with('sales-channel-id');
 
-        $controller = new WebhookController(
+        static::assertSame(
+            \json_encode(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED]),
+            $this->createController($webhookService, $webhookSystemConfigHelper)->registerWebhook('sales-channel-id')->getContent(),
+        );
+    }
+
+    public function testDeregisterWebhookAlsoRemovesTheSandboxWebhook(): void
+    {
+        $webhookService = $this->createMock(WebhookServiceInterface::class);
+        $webhookService->expects($this->once())->method('deregisterWebhook')->with('sales-channel-id')->willReturn(WebhookService::WEBHOOK_DELETED);
+
+        $webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
+        $webhookSystemConfigHelper->expects($this->once())->method('deregisterSandboxWebhook')->with('sales-channel-id');
+
+        static::assertSame(
+            \json_encode(['result' => WebhookService::WEBHOOK_DELETED]),
+            $this->createController($webhookService, $webhookSystemConfigHelper)->deregisterWebhook('sales-channel-id')->getContent(),
+        );
+    }
+
+    private function createController(WebhookServiceInterface $webhookService, WebhookSystemConfigHelper $webhookSystemConfigHelper): WebhookController
+    {
+        return new WebhookController(
             new NullLogger(),
             $webhookService,
             new StaticEntityRepository([]),
@@ -100,15 +137,15 @@ class WebhookControllerEnvironmentTest extends TestCase
             static::createStub(WebhookUrlBuilder::class),
             $webhookSystemConfigHelper,
         );
-
-        static::assertSame(
-            \json_encode(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED]),
-            $controller->registerWebhook('sales-channel-id')->getContent(),
-        );
     }
 
-    private function executeWebhook(string $tokenKey, ?string $salesChannelId, string $signedForWebhookId, bool $sandbox = false): Response
-    {
+    private function executeWebhook(
+        string $tokenKey,
+        ?string $salesChannelId,
+        string $signedForWebhookId,
+        bool $sandbox = false,
+        ?\Throwable $exception = null,
+    ): Response {
         $settings = [
             Settings::SANDBOX => $sandbox,
             Settings::WEBHOOK_ID => self::WEBHOOK_ID,
@@ -124,10 +161,14 @@ class WebhookControllerEnvironmentTest extends TestCase
         $webhookService = static::createStub(WebhookServiceInterface::class);
         $webhookService
             ->method('executeWebhook')
-            ->willReturnCallback(function (Event $webhook, Context $context): void {
+            ->willReturnCallback(function (Event $webhook, Context $context) use ($exception): void {
                 $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
                 static::assertInstanceOf(WebhookEnvironment::class, $environment);
                 $this->environment = $environment;
+
+                if ($exception !== null) {
+                    throw $exception;
+                }
             });
 
         $controller = new WebhookController(

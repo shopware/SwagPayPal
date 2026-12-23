@@ -64,8 +64,6 @@ class WebhookSubscriber implements EventSubscriberInterface
                     exception: $e,
                 ));
             }
-
-            $this->webhookSystemConfigHelper->deregisterSandboxWebhook($salesChannelId);
         }
     }
 
@@ -87,6 +85,7 @@ class WebhookSubscriber implements EventSubscriberInterface
     public function checkWebhookAfter(SystemConfigMultipleChangedEvent $event): void
     {
         if ($this->getConfigToCheck($event)) {
+            $this->webhookSystemConfigHelper->checkSandboxWebhook($event->getSalesChannelId());
             $this->webhookSystemConfigHelper->checkWebhookAfter([$event->getSalesChannelId() ?? '']);
         }
     }

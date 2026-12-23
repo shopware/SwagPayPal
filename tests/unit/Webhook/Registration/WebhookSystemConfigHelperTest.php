@@ -349,7 +349,7 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         $this->sandboxWebhookService->expects($this->once())->method('registerWebhook')->with(null);
 
-        $this->helper->checkWebhookAfter([null]);
+        $this->helper->checkSandboxWebhook(null);
     }
 
     public function testSandboxWebhookFailureIsLogged(): void
@@ -367,10 +367,7 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->testModeScope,
         );
 
-        // the webhook of the configured environment is registered anyway
-        $this->webhookService->expects($this->once())->method('registerWebhook');
-
-        static::assertCount(1, $helper->checkWebhookAfter([null]));
+        static::assertCount(1, $helper->checkSandboxWebhook(null));
         $record = $this->assertPayPalLogged(LogCode::WEBHOOK_REGISTRATION_FAILED, Level::Error);
         static::assertTrue($record->context[Log::SANDBOX] ?? null);
     }
@@ -504,11 +501,12 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->sandboxWebhookService->method('registerWebhook')->willReturnCallback(function (?string $salesChannelId): string {
             $this->registered[] = $salesChannelId;
 
-            return 'registered';
+            throw new \RuntimeException('PayPal is unreachable');
         });
 
+        // the error is only logged
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
-        static::assertSame([null, 'sc-moved'], $this->registered);
+        static::assertSame(['sc-moved'], $this->registered);
     }
 
     /**

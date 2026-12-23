@@ -66,7 +66,7 @@ class WebhookService implements WebhookServiceInterface
 
     public function getStatus(?string $salesChannelId): string
     {
-        return $this->registrationChecker->check($salesChannelId, $this->getWebhookIdKey(), $this->getExecuteTokenKey())->status->value;
+        return $this->registrationChecker->check($salesChannelId)->status->value;
     }
 
     public function registerWebhook(?string $salesChannelId): string

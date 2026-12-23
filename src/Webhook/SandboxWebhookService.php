@@ -20,6 +20,8 @@ use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 /**
  * The webhook of a live sales channel's sandbox account, where PayPal sends the events of its test orders
  *
+ * Nothing asks for its status, so the inherited `getStatus()` still reports the webhook of the configured environment.
+ *
  * @internal
  */
 #[Package('checkout')]
@@ -36,11 +38,6 @@ class SandboxWebhookService extends WebhookService
         private readonly TestModeScope $testModeScope,
     ) {
         parent::__construct($webhookResource, $webhookRegistry, $systemConfigService, $registrationChecker, $urlBuilder, $credentialsUtil, $logger);
-    }
-
-    public function getStatus(?string $salesChannelId): string
-    {
-        return $this->testModeScope->run(true, fn (): string => parent::getStatus($salesChannelId));
     }
 
     public function registerWebhook(?string $salesChannelId): string
