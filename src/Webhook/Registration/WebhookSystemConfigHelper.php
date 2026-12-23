@@ -256,18 +256,19 @@ class WebhookSystemConfigHelper
             return false;
         }
 
-        $ownCredentials = $salesChannelId === null;
+        // a local root registers no webhook to share
+        $ownWebhook = $salesChannelId === null || $this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
         foreach (self::SANDBOX_WEBHOOK_KEYS as $key) {
             $value = $this->systemConfigService->getString($key, $salesChannelId);
             if ($value === '') {
                 return false;
             }
 
-            $ownCredentials = $ownCredentials || $value !== $this->systemConfigService->getString($key);
+            $ownWebhook = $ownWebhook || $value !== $this->systemConfigService->getString($key);
         }
 
         // with the sandbox account of all sales channels, the events reach the webhook of all sales channels
-        return $ownCredentials;
+        return $ownWebhook;
     }
 
     private function hasOwnSandboxWebhook(?string $salesChannelId): bool
