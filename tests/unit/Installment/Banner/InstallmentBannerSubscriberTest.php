@@ -368,9 +368,14 @@ class InstallmentBannerSubscriberTest extends TestCase
         $productEvent->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
         $subscriber->addInstallmentBanner($productEvent);
 
+        $footerEvent = $this->createFooterPageletLoadedEvent();
+        $footerEvent->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+        $subscriber->addInstallmentBannerPagelet($footerEvent);
+
         $id = InstallmentBannerSubscriber::PAYPAL_INSTALLMENT_BANNER_DATA_EXTENSION_ID;
         static::assertSame('sandbox', $cartEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
         static::assertSame('production', $productEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+        static::assertSame('sandbox', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
     }
 
     private function assertBannerData(Struct $page, float $price): void
