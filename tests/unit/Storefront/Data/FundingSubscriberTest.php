@@ -39,6 +39,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\FundingSubscriber;
 use Swag\PayPal\Storefront\Data\Service\FundingEligibilityDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Struct\FundingEligibilityData;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -108,6 +109,7 @@ class FundingSubscriberTest extends TestCase
                 $this->systemConfigService,
                 $localeCodeProvider,
                 $router,
+                new ScriptConfigService($credentialsUtil, static::createStub(RouterInterface::class), $testModeScope),
                 $this->requestStack,
                 new MethodEligibilityStateService(static::createStub(SalesChannelContextPersister::class)),
                 $paymentMethodUtil,
@@ -233,6 +235,7 @@ class FundingSubscriberTest extends TestCase
                 $this->systemConfigService,
                 $this->localeCodeProvider,
                 $this->router,
+                static::createStub(ScriptConfigService::class),
                 $this->requestStack,
                 new MethodEligibilityStateService(static::createStub(SalesChannelContextPersister::class)),
                 $paymentMethodUtil,

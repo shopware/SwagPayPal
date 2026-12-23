@@ -42,6 +42,11 @@ class AbstractScriptData extends Struct
 
     protected string $clientTokenUrl;
 
+    /**
+     * Fetched by the scripts of a test session, as cacheable pages carry the configured environment's values
+     */
+    protected ?string $scriptConfigUrl = null;
+
     protected string $environment;
 
     protected ?string $pageType = null;
@@ -132,6 +137,16 @@ class AbstractScriptData extends Struct
     public function setClientTokenUrl(string $clientTokenUrl): void
     {
         $this->clientTokenUrl = $clientTokenUrl;
+    }
+
+    public function getScriptConfigUrl(): ?string
+    {
+        return $this->scriptConfigUrl;
+    }
+
+    public function setScriptConfigUrl(?string $scriptConfigUrl): void
+    {
+        $this->scriptConfigUrl = $scriptConfigUrl;
     }
 
     public function getEnvironment(): string
