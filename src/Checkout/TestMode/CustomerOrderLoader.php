@@ -9,6 +9,7 @@ namespace Swag\PayPal\Checkout\TestMode;
 
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -33,17 +34,24 @@ class CustomerOrderLoader
     }
 
     /**
-     * Only an order of the logged-in customer, nothing for an unknown, malformed or foreign ID
+     * Only an order of the logged-in customer, nothing without an ID
+     *
+     * @throws OrderException when the ID is unknown, malformed or of another customer
      */
     public function load(string $orderId, SalesChannelContext $salesChannelContext): ?OrderEntity
     {
+        if ($orderId === '') {
+            return null;
+        }
+
         $customerId = $salesChannelContext->getCustomerId();
         if (!Uuid::isValid($orderId) || $customerId === null) {
-            return null;
+            throw OrderException::orderNotFound($orderId);
         }
 
         $criteria = (new Criteria([$orderId]))->addFilter(new EqualsFilter('orderCustomer.customerId', $customerId));
 
-        return $this->orderRepository->search($criteria, $salesChannelContext->getContext())->getEntities()->first();
+        return $this->orderRepository->search($criteria, $salesChannelContext->getContext())->getEntities()->first()
+            ?? throw OrderException::orderNotFound($orderId);
     }
 }
