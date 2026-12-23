@@ -50,7 +50,7 @@
 
     <mt-switch
         :label="$t('swag-paypal-method.switch.label')"
-        :disabled="paymentMethodToggleDisabled || !acl.can('swag_paypal.editor')"
+        :disabled="paymentMethodToggleDisabled || !acl.can('swag_paypal.editor') || !acl.can('payment_method:update')"
         :model-value="paymentMethod.active"
         @update:model-value="onUpdateActive"
     />
