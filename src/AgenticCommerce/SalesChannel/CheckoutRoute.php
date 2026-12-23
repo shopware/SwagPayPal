@@ -9,6 +9,7 @@ namespace Swag\PayPal\AgenticCommerce\SalesChannel;
 
 use Shopware\Core\Checkout\Cart\SalesChannel\AbstractCartOrderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AbstractPaymentHandler;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -21,7 +22,6 @@ use Swag\PayPal\AgenticCommerce\SalesChannel\Response\AgentCartResponse;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Validation\CartTokenValidator;
 use Swag\PayPal\Checkout\Payment\Method\AbstractPaymentMethodHandler;
-use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,7 +38,7 @@ class CheckoutRoute extends AbstractAgenticCommerceRoute
         private readonly AbstractCartOrderRoute $orderRoute,
         private readonly CartService $cartService,
         private readonly OrderResource $orderResource,
-        private readonly PayPalPaymentHandler $paymentHandler,
+        private readonly AbstractPaymentHandler $paymentHandler,
         private readonly PayPalCartTransformer $cartTransformer,
     ) {
     }

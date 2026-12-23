@@ -16,6 +16,7 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AbstractPaymentHandler;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
@@ -24,7 +25,6 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\AgenticCommerce\SalesChannel\CheckoutRoute;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
-use Swag\PayPal\Checkout\Payment\PayPalPaymentHandler;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,7 +42,7 @@ class CheckoutRouteTest extends TestCase
             static::createStub(AbstractCartOrderRoute::class),
             static::createStub(CartService::class),
             static::createStub(OrderResource::class),
-            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(AbstractPaymentHandler::class),
             static::createStub(PayPalCartTransformer::class)
         );
 
@@ -66,7 +66,7 @@ class CheckoutRouteTest extends TestCase
             static::createStub(AbstractCartOrderRoute::class),
             $cartService,
             static::createStub(OrderResource::class),
-            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(AbstractPaymentHandler::class),
             static::createStub(PayPalCartTransformer::class)
         );
 
@@ -101,7 +101,7 @@ class CheckoutRouteTest extends TestCase
             $orderRoute,
             $cartService,
             static::createStub(OrderResource::class),
-            static::createStub(PayPalPaymentHandler::class),
+            static::createStub(AbstractPaymentHandler::class),
             static::createStub(PayPalCartTransformer::class)
         );
 
@@ -166,7 +166,7 @@ class CheckoutRouteTest extends TestCase
             ->with($cart, $context)
             ->willReturn($payPalCart);
 
-        $paymentHandler = $this->createMock(PayPalPaymentHandler::class);
+        $paymentHandler = $this->createMock(AbstractPaymentHandler::class);
         $paymentHandler
             ->expects($this->once())
             ->method('pay')
@@ -248,7 +248,7 @@ class CheckoutRouteTest extends TestCase
 
         $redirect = new RedirectResponse('https://example.com/redirect-url');
 
-        $paymentHandler = $this->createMock(PayPalPaymentHandler::class);
+        $paymentHandler = $this->createMock(AbstractPaymentHandler::class);
         $paymentHandler
             ->expects($this->once())
             ->method('pay')
