@@ -23,7 +23,6 @@ use Swag\PayPal\AgenticCommerce\SalesChannel\Response\AgentCartResponse;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartFactory;
 use Swag\PayPal\AgenticCommerce\Util\PayPalCartTransformer;
 use Swag\PayPal\AgenticCommerce\Util\ShopwareCartTransformer;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
@@ -46,7 +45,6 @@ class CreateCartRoute extends AbstractAgenticCommerceRoute
         private readonly AbstractRegisterRoute $registerRoute,
         private readonly AbstractOrderBuilder $orderBuilder,
         private readonly OrderResource $orderResource,
-        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -65,8 +63,7 @@ class CreateCartRoute extends AbstractAgenticCommerceRoute
             throw AgentException::requiredFieldInvalid('cart.items', 'no valid item found');
         }
 
-        // a test session uses the sandbox
-        $orderId = $this->testModeScope->runForContext($salesChannelContext, fn () => $this->upsertPayPalOrder($payPalCart, $swCart, $request->request->all(), $salesChannelContext));
+        $orderId = $this->upsertPayPalOrder($payPalCart, $swCart, $request->request->all(), $salesChannelContext);
 
         $createdPayPalCart = $this->payPalCartTransformer->convertToPayPalCart($swCart, $salesChannelContext, $payPalCart);
 
