@@ -1,5 +1,5 @@
-import { test as base } from '@shopware-ag/acceptance-test-suite';
-import { readPayPalSetting, savePayPalSettings } from '@services/PayPalSystemConfig';
+import { test as base, expect } from '@shopware-ag/acceptance-test-suite';
+import { readPayPalSetting } from '@services/PayPalSystemConfig';
 
 const WEBHOOK_TOKEN_KEY = 'SwagPayPal.settings.webhookExecuteToken';
 
@@ -10,6 +10,17 @@ export type ReplacedWebhookToken = {
 
 export type ReplaceWebhookTokenTask = () => () => Promise<ReplacedWebhookToken>;
 
+async function writeWebhookToken(AdminApiContext: FixtureTypes['AdminApiContext'], token: unknown): Promise<void> {
+    // the PayPal save route ignores the token
+    const response = await AdminApiContext.post('./_action/system-config', {
+        data: {
+            [WEBHOOK_TOKEN_KEY]: token,
+        },
+    });
+
+    expect(response.ok(), 'Should write the webhook token').toBeTruthy();
+}
+
 export const ReplaceWebhookToken = base.extend<FixtureTypes>({
     ReplaceWebhookToken: async ({ AdminApiContext, IdProvider }, use) => {
         const task: ReplaceWebhookTokenTask = () => {
@@ -17,16 +28,12 @@ export const ReplaceWebhookToken = base.extend<FixtureTypes>({
                 const previous = await readPayPalSetting(AdminApiContext, WEBHOOK_TOKEN_KEY);
                 const value = IdProvider.getIdPair().uuid;
 
-                await savePayPalSettings(AdminApiContext, {
-                    [WEBHOOK_TOKEN_KEY]: value,
-                });
+                await writeWebhookToken(AdminApiContext, value);
 
                 return {
                     value,
                     restore: async () => {
-                        await savePayPalSettings(AdminApiContext, {
-                            [WEBHOOK_TOKEN_KEY]: previous ?? null,
-                        });
+                        await writeWebhookToken(AdminApiContext, previous ?? null);
                     },
                 };
             };
