@@ -27,6 +27,7 @@ use Shopware\Storefront\Pagelet\PageletLoadedEvent;
 use Swag\CmsExtensions\Storefront\Pagelet\Quickview\QuickviewPagelet;
 use Swag\CmsExtensions\Storefront\Pagelet\Quickview\QuickviewPageletLoadedEvent;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Installment\Banner\Service\BannerDataServiceInterface;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
@@ -52,6 +53,7 @@ class InstallmentBannerSubscriber implements EventSubscriberInterface
         private readonly BannerDataServiceInterface $bannerDataService,
         private readonly ExcludedProductValidator $excludedProductValidator,
         private readonly PayLaterMethodData $payLaterMethodData,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -70,6 +72,16 @@ class InstallmentBannerSubscriber implements EventSubscriberInterface
     }
 
     public function addInstallmentBanner(PageLoadedEvent $pageLoadedEvent): void
+    {
+        $this->testModeScope->runForPage($pageLoadedEvent->getSalesChannelContext(), $pageLoadedEvent->getRequest(), fn () => $this->addBannerToPage($pageLoadedEvent));
+    }
+
+    public function addInstallmentBannerPagelet(PageletLoadedEvent $pageletLoadedEvent): void
+    {
+        $this->testModeScope->runForPage($pageletLoadedEvent->getSalesChannelContext(), $pageletLoadedEvent->getRequest(), fn () => $this->addBannerToPagelet($pageletLoadedEvent));
+    }
+
+    private function addBannerToPage(PageLoadedEvent $pageLoadedEvent): void
     {
         $salesChannelContext = $pageLoadedEvent->getSalesChannelContext();
         if (!$this->checkSettings($salesChannelContext)) {
@@ -117,7 +129,7 @@ class InstallmentBannerSubscriber implements EventSubscriberInterface
         );
     }
 
-    public function addInstallmentBannerPagelet(PageletLoadedEvent $pageletLoadedEvent): void
+    private function addBannerToPagelet(PageletLoadedEvent $pageletLoadedEvent): void
     {
         $salesChannelContext = $pageletLoadedEvent->getSalesChannelContext();
         if (!$this->checkSettings($salesChannelContext)) {

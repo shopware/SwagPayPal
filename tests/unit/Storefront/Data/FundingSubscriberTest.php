@@ -14,6 +14,7 @@ use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -75,7 +76,8 @@ class FundingSubscriberTest extends TestCase
     {
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
 
-        $credentialsUtil = new CredentialsUtil($this->systemConfigService, new TestModeScope());
+        $testModeScope = new TestModeScope();
+        $credentialsUtil = new CredentialsUtil($this->systemConfigService, $testModeScope);
 
         $localeCodeProvider = $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $localeCodeProvider->method('getFormattedLocaleCode')->willReturn('en_GB');
@@ -100,7 +102,7 @@ class FundingSubscriberTest extends TestCase
                 || $handlerIdentifier === [SEPAHandler::class]);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), $testModeScope),
             $this->dataService = new FundingEligibilityDataService(
                 $credentialsUtil,
                 $this->systemConfigService,
@@ -111,6 +113,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            $testModeScope,
         );
     }
 
@@ -181,6 +184,7 @@ class FundingSubscriberTest extends TestCase
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -234,6 +238,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -260,6 +265,45 @@ class FundingSubscriberTest extends TestCase
 
         static::assertInstanceOf(FundingEligibilityData::class, $extension);
         static::assertSame([], $extension->getFilteredPaymentMethods());
+    }
+
+    public function testTestSessionUsesTheSandboxExceptOnCacheablePages(): void
+    {
+        // without live credentials, only the sandbox has data
+        $this->systemConfigService->set(Settings::CLIENT_ID_SANDBOX, 'testClientIdSandbox');
+        $this->systemConfigService->set(Settings::CLIENT_SECRET_SANDBOX, 'testClientSecretSandbox');
+        $event = $this->createGenericPageLoadedEvent();
+        $event->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+
+        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $this->subscriber->addFundingAvailabilityDataToPage($event);
+        static::assertFalse($event->getPage()->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
+
+        $event->getRequest()->attributes->remove(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
+        $this->subscriber->addFundingAvailabilityDataToPage($event);
+        $data = $event->getPage()->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
+        static::assertSame('sandbox', $data?->getEnvironment());
+    }
+
+    /**
+     * @deprecated tag:v11.0.0 - Will be removed.
+     */
+    public function testTestSessionUsesTheSandboxExceptInCacheableFooters(): void
+    {
+        // without live credentials, only the sandbox has data
+        $this->systemConfigService->set(Settings::CLIENT_ID_SANDBOX, 'testClientIdSandbox');
+        $this->systemConfigService->set(Settings::CLIENT_SECRET_SANDBOX, 'testClientSecretSandbox');
+        $event = $this->createFooterPageletLoadedEvent();
+        $event->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+
+        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $this->subscriber->addFundingAvailabilityDataToFooter($event);
+        static::assertFalse($event->getPagelet()->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
+
+        $event->getRequest()->attributes->remove(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
+        $this->subscriber->addFundingAvailabilityDataToFooter($event);
+        $data = $event->getPagelet()->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
+        static::assertSame('sandbox', $data?->getEnvironment());
     }
 
     public function testRemoveFundingAvailabilityDataFromCheckoutConfirmPage(): void

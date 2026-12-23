@@ -14,6 +14,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Shopware\Storefront\Page\PageLoadedEvent;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Controller\PayPalController;
@@ -35,6 +36,7 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly RequestStack $requestStack,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly TestModeScope $testModeScope,
         private ?iterable $apmCheckoutMethods = null,
     ) {
         if ($this->apmCheckoutMethods !== null) {
@@ -55,6 +57,16 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
 
     public function onAccountOrderEditLoaded(AccountEditOrderPageLoadedEvent $event): void
     {
+        $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addCheckoutDataToEditOrderPage($event));
+    }
+
+    public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
+    {
+        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->addCheckoutDataToConfirmPage($event));
+    }
+
+    private function addCheckoutDataToEditOrderPage(AccountEditOrderPageLoadedEvent $event): void
+    {
         if ($this->apmCheckoutMethods === null) {
             return;
         }
@@ -73,7 +85,7 @@ class CheckoutDataSubscriber implements EventSubscriberInterface
         }
     }
 
-    public function onCheckoutConfirmLoaded(CheckoutConfirmPageLoadedEvent $event): void
+    private function addCheckoutDataToConfirmPage(CheckoutConfirmPageLoadedEvent $event): void
     {
         if ($this->apmCheckoutMethods === null || $event->getPage()->getCart()->getErrors()->blockOrder()) {
             return;

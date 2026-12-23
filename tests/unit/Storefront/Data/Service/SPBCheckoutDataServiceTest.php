@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
@@ -119,6 +120,22 @@ class SPBCheckoutDataServiceTest extends TestCase
         );
 
         static::assertTrue($data?->getAppSwitchEnabled());
+    }
+
+    public function testAnExistingOrderIsPartOfTheData(): void
+    {
+        $context = Generator::generateSalesChannelContext(currency: $this->createCurrency(), customer: $this->createCustomer(false));
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, new Cart(Uuid::randomHex()));
+        static::assertNull($data?->getOrderId());
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setAmountTotal(100.0);
+        $order->setCurrency($this->createCurrency());
+
+        $data = $this->checkoutDataService->buildCheckoutData($context, null, $order);
+        static::assertSame($order->getId(), $data?->getOrderId());
     }
 
     public static function providerTestSetUserIdToken(): \Generator

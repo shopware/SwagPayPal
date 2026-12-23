@@ -7,7 +7,6 @@ import { ElementHelper } from '../helper/element.helper';
 import { RequestHelper } from '../helper/request.helper';
 
 export interface SwagPaypalCheckoutOptions extends SwagPaypalPaymentOptions {
-    orderId: string|null;
     confirmOrderFormSelector: string;
     confirmOrderButtonSelector: string;
     createOrderUrl: string;
@@ -22,11 +21,6 @@ export default abstract class SwagPaypalCheckout<FS extends PayPalCoreJS.Funding
         ...SwagPaypalPayment.options,
 
         pageType: 'checkout' as const,
-
-        /**
-         * Is set, if the plugin is used on the order edit page
-         */
-        orderId: null,
 
         /**
          * Selector of the order confirm form

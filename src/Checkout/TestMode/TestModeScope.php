@@ -10,8 +10,10 @@ namespace Swag\PayPal\Checkout\TestMode;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\SwagPayPal;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -29,6 +31,11 @@ class TestModeScope implements ResetInterface
      * `OrderEntity::$isTest`, which 6.7 minors before test orders do not have
      */
     private const IS_TEST_PROPERTY = 'isTest';
+
+    /**
+     * Routes that enable the HTTP cache only after their page was loaded, e.g. by an app script
+     */
+    private const LATE_CACHEABLE_ROUTES = ['frontend.script_endpoint'];
 
     /**
      * @var list<bool>
@@ -73,6 +80,21 @@ class TestModeScope implements ResetInterface
         }
 
         return $this->run($this->isTestContext($context), $callback);
+    }
+
+    /**
+     * Runs the callback for a page: cacheable output is shared by all visitors, so nothing is decided for it and the
+     * configured environment applies.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    public function runForPage(SalesChannelContext $context, Request $request, \Closure $callback): mixed
+    {
+        return $this->isCacheable($request) ? $callback() : $this->run($this->isTestContext($context), $callback);
     }
 
     /**
@@ -156,5 +178,23 @@ class TestModeScope implements ResetInterface
     public function reset(): void
     {
         $this->scopes = [];
+    }
+
+    /**
+     * The way core reads the attribute: settings or an attribute object enable the HTTP cache, other values as booleans
+     */
+    private function isCacheable(Request $request): bool
+    {
+        if (\in_array($request->attributes->get('_route'), self::LATE_CACHEABLE_ROUTES, true)) {
+            return true;
+        }
+
+        $httpCache = $request->attributes->get(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
+
+        if (\is_array($httpCache) || \is_object($httpCache)) {
+            return true;
+        }
+
+        return \filter_var($httpCache, \FILTER_VALIDATE_BOOLEAN);
     }
 }
