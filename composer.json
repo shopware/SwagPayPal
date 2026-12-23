@@ -41,6 +41,7 @@
             "npm run unit-setup --prefix ../../../src/Administration/Resources/app/administration",
             "npm run unit --prefix src/Resources/app/administration"
         ],
+        "jest:storefront": "npm run unit --prefix src/Resources/app/storefront",
         "jest:watch": [
             "npm run unit-setup --prefix ../../../src/Administration/Resources/app/administration",
             "npm run unit-watch --prefix src/Resources/app/administration"

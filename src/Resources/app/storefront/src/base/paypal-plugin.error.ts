@@ -64,14 +64,15 @@ export default class PayPalPluginError extends Error {
 
     public static async api(name: string, response: Response): Promise<PayPalPluginError> {
         let code = this.CODE_GENERIC;
-        let error = undefined;
+        let body = '';
 
         try {
+            // a body can only be read once, so parse the text instead of calling `json()`
+            body = await response.text();
             // eslint-disable-next-line
-            const errors = (await response.json())?.errors;
+            const errors = JSON.parse(body)?.errors;
 
             if (Array.isArray(errors)) {
-                // eslint-disable-next-line
                 for (const error of errors) {
                     if (typeof error !== 'object') {
                         continue;
@@ -85,10 +86,10 @@ export default class PayPalPluginError extends Error {
                 }
             }
         } catch {
-            error = await response.text();
+            // not JSON, e.g. an HTML error page
         }
 
-        return this.create(code, null, `API call "${name}" failed (${response.status}): ${error}`);
+        return this.create(code, null, `API call "${name}" failed (${response.status}): ${body}`);
     }
 
     public static stringifyError(error: unknown): string {
