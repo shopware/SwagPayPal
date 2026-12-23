@@ -81,7 +81,7 @@ class OrderTransactionSubscriber implements EventSubscriberInterface
 
             $this->transactionReportRepository->upsert([[
                 'orderTransactionId' => $transaction->getId(),
-                'currencyIso' => $transaction->getOrder()?->getCurrency()?->getIsoCode(),
+                'currencyIso' => $order?->getCurrency()?->getIsoCode(),
                 'totalPrice' => \round($transaction->getAmount()->getTotalPrice(), 2),
             ]], $context);
         });
