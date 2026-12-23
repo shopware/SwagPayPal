@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 
 /**
@@ -94,5 +95,16 @@ class TestModeScopeTest extends TestCase
 
         $transaction->setOrder(TestOrderFactory::createOrder());
         static::assertTrue($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
+
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true]);
+        static::assertTrue($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
+
+        // charged live by an older plugin version
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false]);
+        static::assertFalse($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
+
+        $transaction->setOrder(TestOrderFactory::createOrder(false));
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true]);
+        static::assertFalse($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
     }
 }

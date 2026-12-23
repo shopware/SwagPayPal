@@ -81,12 +81,7 @@ class VaultTokenService
         }
 
         if (!$criteria->getIds()) {
-            // saved payment methods may be live tokens
-            if ($this->testModeScope->isActive()) {
-                return null;
-            }
-
-            $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
+            return $this->getSavedToken($customerId, $orderTransaction->getPaymentMethodId(), $context);
         }
 
         return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
@@ -105,20 +100,12 @@ class VaultTokenService
             return $this->getAvailableToken($struct, $orderTransaction, $order, $context);
         }
 
-        // saved payment methods may be live tokens
-        if ($this->testModeScope->isActive()) {
-            return null;
-        }
-
         $customerId = $order->getOrderCustomer()?->getCustomerId();
         if (!$customerId) {
             return null;
         }
 
-        $criteria = $this->createTokenCriteria($customerId, $orderTransaction->getPaymentMethodId());
-        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
-
-        return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
+        return $this->getSavedToken($customerId, $orderTransaction->getPaymentMethodId(), $context);
     }
 
     public function saveToken(PaymentTransactionStruct $struct, OrderTransactionEntity $orderTransaction, VaultablePaymentSourceInterface $paymentSource, string $customerId, Context $context): void
@@ -253,6 +240,19 @@ class VaultTokenService
     {
         return $context->hasExtension('subscription')
             || (\class_exists(PlanIntervalMappingStruct::class) && $context->getExtensionOfType('subscriptionManagedContexts', PlanIntervalMappingStruct::class)?->all());
+    }
+
+    private function getSavedToken(string $customerId, string $paymentMethodId, Context $context): ?VaultTokenEntity
+    {
+        // saved payment methods may be live tokens
+        if ($this->testModeScope->isActive()) {
+            return null;
+        }
+
+        $criteria = $this->createTokenCriteria($customerId, $paymentMethodId);
+        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
+
+        return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
     }
 
     private function saveTokenToSubscriptions(SubscriptionCollection $subscriptions, string $tokenId, string $paymentMethodId, Context $context): void
