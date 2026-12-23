@@ -21,6 +21,8 @@ use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Controller\ScriptConfigController;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -82,7 +84,7 @@ class ScriptConfigControllerTest extends TestCase
         $controller = new ScriptConfigController(
             $testModeScope,
             new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope),
-            new CredentialsUtil($systemConfigService, $testModeScope),
+            new ScriptConfigService(new CredentialsUtil($systemConfigService, $testModeScope), static::createStub(RouterInterface::class), $testModeScope),
         );
 
         $content = $controller->scriptConfig($this->createContext($testSession))->getContent();

@@ -47,6 +47,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\Service\PayPalExpressCheckoutDataServic
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Test\Integration\Helper\ServicesTrait;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -104,6 +105,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
             $this->paymentMethodUtil,
             $this->systemConfigService,
             new CredentialsUtil($this->systemConfigService, new TestModeScope()),
+            new ScriptConfigService(new CredentialsUtil($this->systemConfigService, new TestModeScope()), $router, new TestModeScope()),
             new CartPriceService(new PriceFormatter()),
             $this->payLaterMethodData
         );
@@ -274,6 +276,7 @@ class PayPalExpressCheckoutDataServiceTest extends TestCase
             $this->paymentMethodUtil,
             $this->systemConfigService,
             new CredentialsUtil($this->systemConfigService, new TestModeScope()),
+            $this->getContainer()->get(ScriptConfigService::class),
             $this->getContainer()->get(CartPriceService::class),
             $payLaterMethodData
         );

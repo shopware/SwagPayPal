@@ -11,7 +11,6 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Swag\PayPal\RestApi\PartnerAttributionId;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\LocaleCodeProvider;
@@ -28,24 +27,8 @@ abstract class AbstractScriptDataService
         protected readonly SystemConfigService $systemConfigService,
         protected readonly CredentialsUtilInterface $credentialsUtil,
         protected readonly RouterInterface $router,
+        private readonly ScriptConfigService $scriptConfigService,
     ) {
-    }
-
-    /**
-     * @internal
-     *
-     * @return array{clientId: string, environment: string, merchantPayerId: string, partnerAttributionId: string}
-     */
-    public static function getEnvironmentData(CredentialsUtilInterface $credentialsUtil, string $salesChannelId): array
-    {
-        $merchantPayerId = $credentialsUtil->getMerchantPayerId($salesChannelId);
-
-        return [
-            'clientId' => $credentialsUtil->getClientId($salesChannelId),
-            'environment' => $credentialsUtil->isSandbox($salesChannelId) ? 'sandbox' : 'production',
-            'merchantPayerId' => $merchantPayerId,
-            'partnerAttributionId' => $merchantPayerId ? PartnerAttributionId::PAYPAL_PPCP : PartnerAttributionId::PAYPAL_CLASSIC,
-        ];
     }
 
     protected function getBaseData(SalesChannelContext $context, ?OrderEntity $order = null): array
@@ -54,9 +37,9 @@ abstract class AbstractScriptDataService
 
         return [
             '_v6Enabled' => $this->systemConfigService->getBool(Settings::SDK_V6_ENABLED, $salesChannelId),
-            ...self::getEnvironmentData($this->credentialsUtil, $salesChannelId),
+            ...$this->scriptConfigService->getConfig($salesChannelId),
             'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token'),
-            'scriptConfigUrl' => $this->router->generate('frontend.paypal.script_config'),
+            'scriptConfigUrl' => $this->scriptConfigService->getUrl(),
             'languageIso' => $this->getButtonLanguage($context),
             'currency' => $context->getCurrency()->getIsoCode(),
             'intent' => \mb_strtolower($this->systemConfigService->getString(Settings::INTENT, $salesChannelId)),

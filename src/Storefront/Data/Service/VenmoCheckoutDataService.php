@@ -33,9 +33,10 @@ class VenmoCheckoutDataService extends AbstractCheckoutDataService
         RouterInterface $router,
         SystemConfigService $systemConfigService,
         CredentialsUtilInterface $credentialsUtil,
+        ScriptConfigService $scriptConfigService,
         private readonly CustomerVaultTokenRoute $customerVaultTokenRoute,
     ) {
-        parent::__construct($paymentMethodDataRegistry, $localeCodeProvider, $router, $systemConfigService, $credentialsUtil);
+        parent::__construct($paymentMethodDataRegistry, $localeCodeProvider, $router, $systemConfigService, $credentialsUtil, $scriptConfigService);
     }
 
     public function buildCheckoutData(SalesChannelContext $context, ?Cart $cart = null, ?OrderEntity $order = null): ?VenmoCheckoutData

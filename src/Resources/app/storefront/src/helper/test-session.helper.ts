@@ -28,7 +28,7 @@ export class TestSessionHelper {
      */
     private static readonly MARKER_COOKIE = 'sw-test-session';
 
-    private static configs: Record<string, Promise<ScriptConfig>> = {};
+    private static config: Promise<ScriptConfig> | null = null;
 
     public static isTestSession(): boolean {
         return Boolean(CookieStorageHelper.getItem(this.MARKER_COOKIE));
@@ -63,11 +63,11 @@ export class TestSessionHelper {
             return Promise.resolve(null);
         }
 
-        this.configs[url] ??= RequestHelper.fetch(url)
+        this.config ??= RequestHelper.fetch(url)
             .then((response) => (response.ok ? response.json() as Promise<ScriptConfig> : { available: false as const }))
             // without the values for the sandbox, PayPal stays hidden
             .catch(() => ({ available: false as const }));
 
-        return this.configs[url];
+        return this.config;
     }
 }

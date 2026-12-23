@@ -31,6 +31,7 @@ use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -71,6 +72,7 @@ class BannerDataServiceTest extends TestCase
             $this->systemConfigService,
             new CredentialsUtil($this->systemConfigService, new TestModeScope()),
             static::createStub(RouterInterface::class),
+            static::createStub(ScriptConfigService::class),
             $this->paymentMethodUtil,
             $this->languageRepository
         );

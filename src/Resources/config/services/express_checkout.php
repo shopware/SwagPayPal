@@ -30,6 +30,7 @@ use Swag\PayPal\OrdersApi\Builder\Util\ShippingOptionsProvider;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Util\Lifecycle\Method\PayLaterMethodData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -48,6 +49,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentMethodUtil::class),
             service(SystemConfigService::class),
             service(CredentialsUtil::class),
+            service(ScriptConfigService::class),
             service(CartPriceService::class),
             service(PayLaterMethodData::class),
         ]);
