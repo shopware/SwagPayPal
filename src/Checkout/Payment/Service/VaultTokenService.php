@@ -86,6 +86,19 @@ class VaultTokenService
     }
 
     /**
+     * @internal
+     */
+    public function getCustomerToken(string $customerId, string $paymentMethodId, Context $context): ?VaultTokenEntity
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(1);
+        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
+        $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $paymentMethodId));
+
+        return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
      * Renewals keep using the token of their subscriptions. A payment of the customer, e.g. of a failed renewal, uses
      * the one they saved last for the payment method instead, as the storefront shows them that one, and their
      * subscriptions keep it afterwards.

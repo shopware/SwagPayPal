@@ -40,6 +40,7 @@
 - Fixes an issue, where renewals of subscriptions paid with a saved PayPal account or card failed after the customer removed it, or used one added later instead
 - Changed the label "Remove account" or "Remove card" of saved PayPal accounts and cards to "Don't use for future purchases", as subscriptions keep using them for their renewals (shopware/SwagPayPal#847)
 - Reworked the plugin's log messages: clearer wording, stable log codes, consistent context and levels, and names, addresses, email addresses and tokens redacted from logged API requests, responses and webhook events. Monitoring based on the old message texts needs to be adjusted
+- With the PayPal JS SDK v6, customers with a saved PayPal account now pay with the regular order button and can choose another payment method from their PayPal account for an order
 
 # 10.9.0
 - Added support for the PayPal JS SDK v6, which can be enabled in the "Storefront presentation" settings once it is activated for the PayPal merchant account. It is more performant and displays payment buttons and Pay Later banners faster. Template customisations may need to be adapted if enabled. SDK v6 will become the default in version 11 (shopware/SwagPayPal#257)

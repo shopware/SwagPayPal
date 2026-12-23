@@ -25,6 +25,7 @@ use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\JWT\JWTException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -53,6 +54,7 @@ use Swag\PayPal\Storefront\Controller\PayPalController;
 use Swag\PayPal\Storefront\Data\Struct\AbstractScriptData;
 use Swag\PayPal\Storefront\Service\ReturnToken;
 use Swag\PayPal\Storefront\Service\ReturnTokenService;
+use Swag\PayPal\Storefront\Service\SavedPaymentMethodEditService;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
@@ -106,6 +108,8 @@ class PayPalControllerTest extends TestCase
 
     private SystemConfigServiceMock $systemConfigService;
 
+    private SavedPaymentMethodEditService&MockObject $savedPaymentMethodEditService;
+
     protected function setUp(): void
     {
         $this->createOrderRoute = $this->createMock(AbstractCreateOrderRoute::class);
@@ -120,6 +124,7 @@ class PayPalControllerTest extends TestCase
         $this->contextSwitchRoute = $this->createMock(AbstractContextSwitchRoute::class);
         $this->cartDeleteRoute = $this->createMock(AbstractCartDeleteRoute::class);
         $this->cartService = $this->createMock(CartService::class);
+        $this->savedPaymentMethodEditService = $this->createMock(SavedPaymentMethodEditService::class);
         $this->returnTokenService
             ->method('generate')
             ->willReturn('return-token');
@@ -152,6 +157,7 @@ class PayPalControllerTest extends TestCase
                 $this->returnTokenService,
                 $this->router,
                 $this->systemConfigService,
+                $this->savedPaymentMethodEditService,
             ])
             ->getMock();
     }
@@ -445,6 +451,9 @@ class PayPalControllerTest extends TestCase
         $this->clearVaultRoute
             ->expects($expectCleared ? $this->once() : $this->never())
             ->method('clearVault');
+        $this->savedPaymentMethodEditService
+            ->expects($expectCleared ? $this->once() : $this->never())
+            ->method('forgetAll');
 
         $this->controller->clearVault($request, $this->generateSalesChannelContext());
     }
@@ -460,6 +469,66 @@ class PayPalControllerTest extends TestCase
         yield 'GET without fetch metadata from the shop' => [Request::METHOD_GET, ['Referer' => 'https://example.test/checkout/confirm'], true];
         yield 'GET without fetch metadata from another website' => [Request::METHOD_GET, ['Referer' => 'https://example.test.attacker.test/'], false];
         yield 'GET without fetch metadata and referer' => [Request::METHOD_GET, [], false];
+    }
+
+    public function testEditSavedPaymentMethodRemembersTheApprovedOrderForTheOrderEditPage(): void
+    {
+        $salesChannelContext = $this->generateSalesChannelContext();
+
+        $this->savedPaymentMethodEditService
+            ->expects($this->once())
+            ->method('remember')
+            ->with($salesChannelContext, 'orderId', 'paypalOrderId')
+            ->willReturn(true);
+
+        $response = $this->controller->editSavedPaymentMethod(
+            new Request(request: ['paypalOrderId' => 'paypalOrderId', 'orderId' => 'orderId']),
+            $salesChannelContext,
+        );
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
+    public function testEditSavedPaymentMethodRemembersTheApprovedOrderForTheCart(): void
+    {
+        $salesChannelContext = $this->generateSalesChannelContext();
+
+        $this->savedPaymentMethodEditService
+            ->expects($this->once())
+            ->method('remember')
+            ->with($salesChannelContext, null, 'paypalOrderId')
+            ->willReturn(true);
+
+        $response = $this->controller->editSavedPaymentMethod(
+            new Request(request: ['paypalOrderId' => 'paypalOrderId', 'orderId' => null]),
+            $salesChannelContext,
+        );
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
+    public function testEditSavedPaymentMethodRejectsARequestWithoutPayPalOrder(): void
+    {
+        $this->savedPaymentMethodEditService->expects($this->never())->method('remember');
+
+        $this->expectException(RoutingException::class);
+
+        $this->controller->editSavedPaymentMethod(new Request(), $this->generateSalesChannelContext());
+    }
+
+    public function testEditSavedPaymentMethodRejectsAPayPalOrderThatIsNotApproved(): void
+    {
+        $this->savedPaymentMethodEditService
+            ->expects($this->once())
+            ->method('remember')
+            ->willReturn(false);
+
+        $this->expectException(RoutingException::class);
+
+        $this->controller->editSavedPaymentMethod(
+            new Request(request: ['paypalOrderId' => 'paypalOrderId']),
+            $this->generateSalesChannelContext(),
+        );
     }
 
     public function testRestoreContextRedirectsToConfirmPage(): void

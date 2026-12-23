@@ -40,6 +40,7 @@
 - Behebt ein Problem, bei dem Verlängerungen von Abonnements, die mit einem gespeicherten PayPal-Konto oder einer Karte bezahlt wurden, fehlschlugen, nachdem der Kunde diese entfernt hatte, oder stattdessen später hinzugefügte Zahlungsdaten verwendeten
 - Ändert die Beschriftung "Konto entfernen" bzw. "Karte entfernen" gespeicherter PayPal-Konten und Karten zu "Nicht für zukünftige Käufe verwenden", da Abonnements diese für ihre Verlängerungen weiterhin verwenden (shopware/SwagPayPal#847)
 - Überarbeitet die Log-Meldungen des Plugins: verständlichere Texte, stabile Log-Codes, einheitlicher Kontext und Log-Level sowie unkenntlich gemachte Namen, Adressen, E-Mail-Adressen und Tokens in geloggten API-Anfragen, API-Antworten und Webhook-Ereignissen. Monitoring, das auf den alten Meldungstexten basiert, muss angepasst werden
+- Mit dem PayPal JS SDK v6 bezahlen Kunden mit gespeichertem PayPal-Konto nun über den regulären Bestellbutton und können für eine Bestellung eine andere Zahlungsmethode aus ihrem PayPal-Konto wählen
 
 # 10.9.0
 - Fügt Unterstützung für das PayPal JS SDK v6 hinzu, das in den Einstellungen unter "Storefront-Darstellung" aktiviert werden kann, sobald es für das PayPal-Händlerkonto freigeschaltet ist. Es ist performanter und zeigt Zahlungsbuttons und "Später bezahlen"-Banner schneller an. Template-Anpassungen müssen gegebenenfalls angepasst werden wenn aktiviert. SDK v6 wird ab Version 11 die Standardimplementierung (shopware/SwagPayPal#257)
