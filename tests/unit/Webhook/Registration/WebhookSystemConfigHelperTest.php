@@ -299,6 +299,11 @@ class WebhookSystemConfigHelperTest extends TestCase
             ['null' => $sandboxAccount, self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...$sandboxAccount]],
         ];
 
+        yield 'live sales channel with the sandbox account of all sales channels, which are a local environment' => [
+            'register',
+            ['null' => [...$sandboxAccount, Settings::IS_LOCAL_ENVIRONMENT => true], self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...$sandboxAccount]],
+        ];
+
         // its own webhook already belongs to the sandbox account
         yield 'sales channel switched to sandbox' => [
             'deregister',
