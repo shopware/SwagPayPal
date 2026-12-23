@@ -437,20 +437,50 @@ class WebhookServiceTest extends TestCase
 
     public function testDeregisterWebhookWithExistingId(): void
     {
+        [$service] = $this->createServiceWithAppUrl('https://app.example');
         $this->systemConfig->set(Settings::WEBHOOK_ID, self::ALREADY_EXISTING_WEBHOOK_ID);
         $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, self::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
 
+        $this->webhookResource->method('getWebhookUrl')->willReturn('https://shop.example/api/_action/paypal/webhook/execute?sw-token=previousToken');
         $this->webhookResource
             ->expects($this->once())
             ->method('deleteWebhook')
             ->with(self::ALREADY_EXISTING_WEBHOOK_ID, null);
 
-        $result = $this->webhookService->deregisterWebhook(null);
+        $result = $service->deregisterWebhook(null);
 
         static::assertSame(WebhookService::WEBHOOK_DELETED, $result);
         static::assertNull($this->systemConfig->get(Settings::WEBHOOK_ID));
         static::assertNull($this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN));
         $this->assertSingleLog('Removed PayPal webhook {webhookId}', LogCode::WEBHOOK_DEREGISTERED, self::ALREADY_EXISTING_WEBHOOK_ID);
+    }
+
+    #[DataProvider('provideWebhooksOfAnotherShop')]
+    public function testDeregisterWebhookOnlyForgetsTheWebhookOfAnotherShop(string $appUrl, string $urlSource, string $registeredUrl): void
+    {
+        [$service] = $this->createServiceWithAppUrl($appUrl);
+        $this->systemConfig->set(Settings::WEBHOOK_URL_SOURCE, $urlSource);
+        $this->systemConfig->set(Settings::WEBHOOK_ID, self::ALREADY_EXISTING_WEBHOOK_ID);
+        $this->systemConfig->set(Settings::WEBHOOK_EXECUTE_TOKEN, self::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
+
+        $this->webhookResource->method('getWebhookUrl')->willReturn($registeredUrl);
+        $this->webhookResource->expects($this->never())->method('deleteWebhook');
+
+        $result = $service->deregisterWebhook(null);
+
+        static::assertSame(WebhookService::NO_WEBHOOK_ACTION_REQUIRED, $result);
+        static::assertNull($this->systemConfig->get(Settings::WEBHOOK_ID));
+        static::assertNull($this->systemConfig->get(Settings::WEBHOOK_EXECUTE_TOKEN));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideWebhooksOfAnotherShop(): iterable
+    {
+        yield 'another host' => ['https://app.example', 'administration', 'https://original.example/api/_action/paypal/webhook/execute?sw-token=t'];
+        yield 'another path on the same host' => ['https://app.example/staging', 'app_url', 'https://app.example/api/_action/paypal/webhook/execute?sw-token=t'];
+        yield 'own URL unknown' => ['', 'app_url', 'https://app.example/api/_action/paypal/webhook/execute?sw-token=t'];
     }
 
     public function testDeregisterWebhookWithoutExistingId(): void
@@ -479,9 +509,10 @@ class WebhookServiceTest extends TestCase
 
         $this->webhookResource
             ->expects($this->once())
-            ->method('deleteWebhook')
+            ->method('getWebhookUrl')
             ->with(self::THROW_WEBHOOK_ID_INVALID, null)
             ->willThrowException(new WebhookIdInvalidException(self::THROW_WEBHOOK_ID_INVALID));
+        $this->webhookResource->expects($this->never())->method('deleteWebhook');
 
         $result = $this->webhookService->deregisterWebhook(null);
 

@@ -7,6 +7,7 @@
 - Fixes an issue, where some payments failed, if PayPal already had a payment with the same order number
 - Fixes an issue, where Zettle products with deactivated or missing variant combinations were not synchronized (shopware/SwagPayPal#1041)
 - Fixes an issue, where other payment methods could be selected again during PayPal Express Checkout
+- Fixes an issue, where entering other PayPal credentials in a copy of the shop, e.g. a staging shop, removed the webhook of the original shop
 - SEPA direct debit now also uses the PayPal JS SDK v6, if it is enabled
 - Fixes an issue, where refreshing the webhook of a Sales Channel without own credentials registered an additional webhook
 - Fixes an issue, where the Zettle inventory webhook of a Sales Channel could not be registered again, if Zettle still knew the previous registration
