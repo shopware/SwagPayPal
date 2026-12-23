@@ -100,7 +100,7 @@ class TestModeScope implements ResetInterface
      *
      * @return T
      */
-    public function runForPage(SalesChannelContext $context, ?Request $request, \Closure $callback): mixed
+    public function runForPage(SalesChannelContext $context, Request $request, \Closure $callback): mixed
     {
         return $this->isCacheable($request) ? $callback() : $this->run($this->isTestContext($context), $callback);
     }
@@ -191,13 +191,13 @@ class TestModeScope implements ResetInterface
     /**
      * The way core reads the attribute: settings or an attribute object enable the HTTP cache, other values as booleans
      */
-    private function isCacheable(?Request $request): bool
+    private function isCacheable(Request $request): bool
     {
-        if (\in_array($request?->attributes->get('_route'), self::LATE_CACHEABLE_ROUTES, true)) {
+        if (\in_array($request->attributes->get('_route'), self::LATE_CACHEABLE_ROUTES, true)) {
             return true;
         }
 
-        $httpCache = $request?->attributes->get(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
+        $httpCache = $request->attributes->get(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
 
         if (\is_array($httpCache) || \is_object($httpCache)) {
             return true;

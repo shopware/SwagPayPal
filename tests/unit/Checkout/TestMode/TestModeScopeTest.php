@@ -191,7 +191,6 @@ class TestModeScopeTest extends TestCase
         $context->addState(TestModeScope::CONTEXT_STATE);
 
         static::assertTrue($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
-        static::assertTrue($this->scope->runForPage($context, null, fn () => $this->scope->isActive()));
     }
 
     #[DataProvider('cacheableAttributeProvider')]

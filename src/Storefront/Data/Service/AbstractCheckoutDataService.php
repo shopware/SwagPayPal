@@ -37,8 +37,9 @@ abstract class AbstractCheckoutDataService extends AbstractScriptDataService
         RouterInterface $router,
         SystemConfigService $systemConfigService,
         CredentialsUtilInterface $credentialsUtil,
+        ScriptConfigService $scriptConfigService,
     ) {
-        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router);
+        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router, $scriptConfigService);
         $this->methodData = $this->paymentMethodDataRegistry->getPaymentMethod($this->getMethodDataClass());
     }
 
@@ -61,8 +62,6 @@ abstract class AbstractCheckoutDataService extends AbstractScriptDataService
 
         $data = [
             ...parent::getBaseData($context, $order),
-            // checkout pages are never cached, and their values already follow the session or the order
-            'scriptConfigUrl' => null,
             'buttonShape' => $this->systemConfigService->getString(Settings::SPB_BUTTON_SHAPE, $salesChannelId),
             'paymentMethodId' => $paymentMethodId,
             'createOrderUrl' => $context->hasExtension('subscription')
