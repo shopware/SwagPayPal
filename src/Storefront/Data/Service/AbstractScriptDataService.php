@@ -51,13 +51,11 @@ abstract class AbstractScriptDataService
     protected function getBaseData(SalesChannelContext $context, ?OrderEntity $order = null): array
     {
         $salesChannelId = $context->getSalesChannelId();
-        // the client token of an existing order follows the order, like its payment
-        $orderParameters = $order !== null ? ['orderId' => $order->getId()] : [];
 
         return [
             '_v6Enabled' => $this->systemConfigService->getBool(Settings::SDK_V6_ENABLED, $salesChannelId),
             ...self::getEnvironmentData($this->credentialsUtil, $salesChannelId),
-            'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token', $orderParameters),
+            'clientTokenUrl' => $this->router->generate('frontend.paypal.client_token'),
             'scriptConfigUrl' => $this->router->generate('frontend.paypal.script_config'),
             'languageIso' => $this->getButtonLanguage($context),
             'currency' => $context->getCurrency()->getIsoCode(),

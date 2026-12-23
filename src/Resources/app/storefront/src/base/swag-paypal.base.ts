@@ -13,6 +13,7 @@ export interface SwagPaypalBaseOptions {
     scriptConfigUrl: string | null;
     environment: 'production' | 'sandbox';
     pageType?: PayPalCoreJS.PageTypes;
+    orderId: string | null;
     partnerAttributionId: string;
     languageIso: string;
     currency: string;
@@ -66,6 +67,11 @@ export default abstract class SwagPaypalBase extends Plugin {
          * This option specifies the page type where the PayPal SDK is loaded
          */
         pageType: undefined,
+
+        /**
+         * Is set, if the plugin is used on the order edit page
+         */
+        orderId: null,
 
         /**
          * This option holds the partner attribution id
@@ -215,6 +221,8 @@ export default abstract class SwagPaypalBase extends Plugin {
         const response = await RequestHelper.fetch(this.options.clientTokenUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            // the client token of an existing order follows the order, like its payment
+            body: JSON.stringify({ orderId: this.options.orderId ?? undefined }),
         });
 
         if (!response.ok) {

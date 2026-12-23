@@ -80,12 +80,13 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         );
     }
 
-    public function testInvokeForATestOrderFetchesThePayPalOrderInTestMode(): void
+    #[DataProvider('dataProviderTestOrderEnvironment')]
+    public function testInvokeForATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
     {
         $testModeScope = $this->testModeScope;
 
         $this->orderTransactionRepository->addSearch(
-            static function (Criteria $criteria, Context $context): EntitySearchResult {
+            static function (Criteria $criteria, Context $context) use ($isSandbox): EntitySearchResult {
                 static::assertTrue($criteria->hasAssociation('order'));
 
                 $stateMachineState = new StateMachineStateEntity();
@@ -95,6 +96,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
                 $orderTransactionEntity->setId('transaction-id');
                 $orderTransactionEntity->setStateMachineState($stateMachineState);
                 $orderTransactionEntity->setOrder(TestOrderFactory::createOrder());
+                $orderTransactionEntity->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
 
                 return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
             }
@@ -103,16 +105,27 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                // a sandbox order fetched with live credentials would be failed as unknown
-                static::assertTrue($testModeScope->isActive(), 'A test order must be synced from the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $isSandbox): Order {
+                // PayPal doesn't know the order in the other environment
+                if ($testModeScope->isActive() !== $isSandbox) {
+                    throw new PayPalApiException(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND, '404 Not found', issue: PayPalApiException::ISSUE_INVALID_RESOURCE_ID);
+                }
 
                 return (new Order())->assign(['intent' => ConstantsV2::INTENT_CAPTURE, 'purchaseUnits' => [['payments' => ['captures' => [['status' => ConstantsV2::ORDER_CAPTURE_COMPLETED]]]]]]);
             });
 
+        $this->orderTransactionStateHandler->expects($this->once())->method('paid')->with('transaction-id');
+        $this->orderTransactionStateHandler->expects($this->never())->method('fail');
+
         ($this->handler)(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
 
         static::assertFalse($testModeScope->isActive());
+    }
+
+    public static function dataProviderTestOrderEnvironment(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
     }
 
     #[DataProvider('dataProviderInvokeWithAllMatchingStatus')]

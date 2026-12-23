@@ -11,6 +11,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -51,38 +52,38 @@ class ShippingInformationMessageHandler
         /** @var OrderDeliveryEntity|null $orderDelivery */
         $orderDelivery = $this->orderDeliveryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
         $order = $orderDelivery?->getOrder();
-        if ($order === null) {
+        if ($orderDelivery === null || $order === null) {
             return;
         }
 
-        $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery));
+        $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery, $order));
     }
 
-    private function sendTrackingCodes(?OrderDeliveryEntity $orderDelivery): void
+    private function sendTrackingCodes(OrderDeliveryEntity $orderDelivery, OrderEntity $order): void
     {
-        $orderTransaction = $orderDelivery?->getOrder()?->getTransactions()?->last();
-        $orderLineItems = $orderDelivery?->getOrder()?->getLineItems() ?? new OrderLineItemCollection();
-        $salesChannelId = $orderDelivery?->getOrder()?->getSalesChannelId();
-        $shippingMethodName = $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? $orderDelivery?->getShippingMethod()?->getId() ?? '';
-        $carrier = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
-        $carrierOtherName = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? '';
+        $orderTransaction = $order->getTransactions()?->last();
+        $orderLineItems = $order->getLineItems() ?? new OrderLineItemCollection();
+        $salesChannelId = $order->getSalesChannelId();
+        $shippingMethodName = $orderDelivery->getShippingMethod()?->getTranslation('name') ?? $orderDelivery->getShippingMethod()?->getId() ?? '';
+        $carrier = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
+        $carrierOtherName = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery->getShippingMethod()?->getTranslation('name') ?? '';
         $orderId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
         $partnerAttributionId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
 
-        if (!$orderDelivery || !$orderTransaction || !\is_string($salesChannelId) || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
+        if (!$orderTransaction || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
             return;
         }
 
         $logContext = [
             Log::SALES_CHANNEL_ID => $salesChannelId,
             Log::ORDER_DELIVERY_ID => $orderDelivery->getId(),
-            Log::ORDER_ID => $orderDelivery->getOrder()?->getId(),
-            Log::ORDER_NUMBER => $orderDelivery->getOrder()?->getOrderNumber(),
+            Log::ORDER_ID => $order->getId(),
+            Log::ORDER_NUMBER => $order->getOrderNumber(),
             Log::PAYPAL_ORDER_ID => $orderId,
         ];
 
         try {
-            $order = $this->orderResource->get($orderId, $salesChannelId);
+            $payPalOrder = $this->orderResource->get($orderId, $salesChannelId);
         } catch (PayPalApiException $e) {
             if ($e->is(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND)) {
                 $this->logger->warning(
@@ -96,13 +97,13 @@ class ShippingInformationMessageHandler
             throw $e;
         }
 
-        $captureId = $order->getPurchaseUnits()->first()?->getPayments()?->getCaptures()?->last()?->getId();
+        $captureId = $payPalOrder->getPurchaseUnits()->first()?->getPayments()?->getCaptures()?->last()?->getId();
 
         if (!$captureId) {
             return;
         }
 
-        $orderTrackers = $order->getPurchaseUnits()->first()?->getShipping()?->getTrackers()?->getTrackerCodes() ?? [];
+        $orderTrackers = $payPalOrder->getPurchaseUnits()->first()?->getShipping()?->getTrackers()?->getTrackerCodes() ?? [];
         $deliveryTrackers = $this->trimTrackers($orderDelivery->getTrackingCodes());
         $itemCollection = $this->createItemCollection($orderLineItems);
 
