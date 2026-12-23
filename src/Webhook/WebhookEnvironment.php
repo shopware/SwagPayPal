@@ -28,7 +28,7 @@ final class WebhookEnvironment extends Struct
      */
     public function __construct(
         private readonly bool $sandbox,
-        private readonly bool $sandboxWebhook,
+        public readonly bool $sandboxWebhook,
     ) {
     }
 

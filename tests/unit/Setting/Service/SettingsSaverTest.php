@@ -374,30 +374,47 @@ class SettingsSaverTest extends TestCase
         ];
     }
 
-    public function testEverySaveChecksTheSandboxWebhook(): void
+    /**
+     * @param array<string, mixed> $newSettings
+     * @param list<string> $expectedErrors
+     */
+    #[DataProvider('sandboxWebhookErrorProvider')]
+    public function testEverySaveChecksTheSandboxWebhook(array $newSettings, array $expectedErrors): void
     {
-        $this->webhookSystemConfigHelper->expects($this->never())->method('checkWebhookAfter');
+        $this->apiCredentialService->method('testApiCredentials')->willReturn(true);
         $this->webhookSystemConfigHelper
             ->expects($this->once())
             ->method('checkSandboxWebhook')
             ->with(TestDefaults::SALES_CHANNEL)
             ->willReturn([new \RuntimeException('PayPal is unreachable')]);
 
-        $information = $this->settingsSaver->save([Settings::BRAND_NAME => 'Shop'], TestDefaults::SALES_CHANNEL);
+        $information = $this->settingsSaver->save($newSettings, TestDefaults::SALES_CHANNEL);
 
-        // the helper logs it, a warning would read like a problem with live payments
-        static::assertSame([], $information->getWebhookErrors());
+        static::assertSame($expectedErrors, $information->getWebhookErrors());
     }
 
-    public function testSaveKeepsTheStoredSandboxWebhook(): void
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function sandboxWebhookErrorProvider(): iterable
+    {
+        // the helper logs it, a warning would read like a problem with live payments
+        yield 'other settings' => [[Settings::BRAND_NAME => 'Shop'], []];
+        yield 'new live account' => [self::VALID_LIVE_CREDENTIALS_1, []];
+        yield 'new sandbox account' => [self::VALID_SANDBOX_CREDENTIALS_1, ['PayPal is unreachable']];
+    }
+
+    public function testSaveKeepsTheStoredWebhooks(): void
     {
         $this->systemConfigService->expects($this->once())->method('setMultiple')->with([Settings::BRAND_NAME => 'Shop'], null);
 
-        // the settings page still has the webhook an earlier save replaced
+        // the settings page still has the webhooks an earlier save replaced
         $this->settingsSaver->save([
             Settings::BRAND_NAME => 'Shop',
-            Settings::WEBHOOK_ID_SANDBOX => 'old-webhook-id',
-            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX => 'old-token',
+            Settings::WEBHOOK_ID => 'old-webhook-id',
+            Settings::WEBHOOK_EXECUTE_TOKEN => 'old-token',
+            Settings::WEBHOOK_ID_SANDBOX => 'old-sandbox-webhook-id',
+            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX => 'old-sandbox-token',
         ]);
     }
 

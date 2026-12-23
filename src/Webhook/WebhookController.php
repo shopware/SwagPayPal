@@ -159,7 +159,11 @@ class WebhookController extends AbstractController
     #[Route(path: '/api/_action/paypal/webhook/deregister/{salesChannelId}', name: 'api.action.paypal.webhook.deregister', methods: ['DELETE'], defaults: ['_acl' => ['swag_paypal.editor']])]
     public function deregisterWebhook(string $salesChannelId): JsonResponse
     {
-        $result = $this->webhookService->deregisterWebhook($salesChannelId !== 'null' ? $salesChannelId : null);
+        $salesChannelId = $salesChannelId !== 'null' ? $salesChannelId : null;
+        $result = $this->webhookService->deregisterWebhook($salesChannelId);
+
+        // errors are logged, the result describes the webhook of the configured environment
+        $this->webhookSystemConfigHelper->deregisterSandboxWebhook($salesChannelId);
 
         return new JsonResponse(['result' => $result]);
     }
@@ -281,6 +285,16 @@ class WebhookController extends AbstractController
                 Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_UNRELATED, exception: $exception),
             );
         } catch (WebhookOrderTransactionNotFoundException|ParentPaymentNotFoundException $webhookException) {
+            if ($context->getExtensionOfType(WebhookEnvironment::EXTENSION_NAME, WebhookEnvironment::class)?->sandboxWebhook) {
+                // a staging shop often uses the same sandbox account, and PayPal sends its events here too
+                $this->logger->notice(
+                    'Ignored PayPal webhook event {webhookEventType}: no order of this shop matches, another shop may use the same sandbox account',
+                    Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_UNRELATED, exception: $webhookException),
+                );
+
+                return;
+            }
+
             $this->logger->warning(
                 'Could not match PayPal webhook event {webhookEventType} to an order of this shop, PayPal sends it again up to 25 times over 3 days',
                 Log::context(...$logContext, code: LogCode::WEBHOOK_TRANSACTION_UNKNOWN, exception: $webhookException),

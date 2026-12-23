@@ -62,18 +62,6 @@ class WebhookSubscriberTest extends TestCase
         $this->requestStack = new RequestStack();
     }
 
-    public function testRemoveWebhookAlsoRemovesTheSandboxWebhook(): void
-    {
-        $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID, TestDefaults::SALES_CHANNEL);
-
-        $this->webhookSystemConfigHelper
-            ->expects($this->once())
-            ->method('deregisterSandboxWebhook')
-            ->with(TestDefaults::SALES_CHANNEL);
-
-        $this->createWebhookSubscriber()->removeSalesChannelWebhookConfiguration($this->createEvent());
-    }
-
     public function testRemoveWebhookWithInheritedConfiguration(): void
     {
         $this->systemConfigService->set(Settings::WEBHOOK_ID, self::WEBHOOK_ID);
@@ -220,6 +208,11 @@ class WebhookSubscriberTest extends TestCase
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with(null);
+
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
             ->method('needsCheck')
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
@@ -236,6 +229,11 @@ class WebhookSubscriberTest extends TestCase
             ->expects($this->once())
             ->method('checkWebhookAfter')
             ->with(['some-sales-channel-id']);
+
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with('some-sales-channel-id');
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())

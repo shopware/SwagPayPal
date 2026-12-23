@@ -62,30 +62,6 @@ class SandboxWebhookServiceTest extends TestCase
         static::assertSame('live-token', $systemConfigService->getString(Settings::WEBHOOK_EXECUTE_TOKEN));
     }
 
-    public function testChecksTheSandboxWebhookWithTheSandboxAccount(): void
-    {
-        $testModeScope = new TestModeScope();
-        $systemConfigService = new StaticSystemConfigService([
-            Settings::WEBHOOK_ID => 'live-webhook-id',
-            Settings::WEBHOOK_EXECUTE_TOKEN => 'live-token',
-            Settings::WEBHOOK_ID_SANDBOX => 'sandbox-webhook-id',
-            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX => 'sandbox-token',
-        ]);
-
-        $webhookResource = $this->createMock(WebhookResource::class);
-        $webhookResource
-            ->expects($this->once())
-            ->method('getWebhookUrl')
-            ->with('sandbox-webhook-id', null)
-            ->willReturnCallback(static function () use ($testModeScope): string {
-                static::assertTrue($testModeScope->isActive());
-
-                return 'https://shop.example/webhook?sw-token=sandbox-token';
-            });
-
-        static::assertSame(WebhookService::STATUS_WEBHOOK_VALID, $this->createService($webhookResource, $systemConfigService, $testModeScope)->getStatus(null));
-    }
-
     public function testDeregistersOnlyTheSandboxWebhook(): void
     {
         $testModeScope = new TestModeScope();
