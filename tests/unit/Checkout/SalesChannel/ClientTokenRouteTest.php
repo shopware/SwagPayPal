@@ -8,9 +8,11 @@
 namespace Swag\PayPal\Test\Unit\Checkout\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
@@ -68,46 +70,45 @@ class ClientTokenRouteTest extends TestCase
             return new OrderCollection([$order]);
         }]);
 
-        $response = $this->createRoute($orderRepository)->getClientToken(new Request(['orderId' => $orderId]), $this->createContext(testSession: false));
+        $response = $this->createRoute($orderRepository)->getClientToken(new Request(request: ['orderId' => $orderId]), $this->createContext(testSession: false));
 
         static::assertInstanceOf(TokenResponse::class, $response);
         static::assertTrue($this->testModeOfToken);
     }
 
-    public function testTokenForAnOrderOfSomeoneElseFollowsTheSession(): void
+    /**
+     * A live token for a test order would be the wrong answer to a wrong ID
+     *
+     * @param list<OrderCollection> $searches
+     */
+    #[DataProvider('provideWrongOrders')]
+    public function testNoTokenForAWrongOrder(string $orderId, array $searches, bool $loggedIn): void
     {
-        // the criteria filters by the customer, so another customer's order is not found
         /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository([new OrderCollection()]);
-        $route = $this->createRoute($orderRepository);
+        $orderRepository = new StaticEntityRepository($searches);
+        $tokenResource = $this->createMock(TokenResource::class);
+        $tokenResource->expects($this->never())->method('getClientToken');
+        $route = new ClientTokenRoute($tokenResource, $this->testModeScope, new CustomerOrderLoader($orderRepository));
 
-        $route->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $this->createContext(testSession: true));
+        $context = $this->createContext(testSession: false);
+        if (!$loggedIn) {
+            $context->assign(['customer' => null]);
+        }
 
-        static::assertTrue($this->testModeOfToken);
+        $this->expectExceptionObject(OrderException::orderNotFound($orderId));
+
+        $route->getClientToken(new Request(request: ['orderId' => $orderId]), $context);
     }
 
-    public function testInvalidOrderIdIsIgnored(): void
+    /**
+     * @return iterable<string, array{string, list<OrderCollection>, bool}>
+     */
+    public static function provideWrongOrders(): iterable
     {
-        // no search: a malformed ID would fail in the database
-        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository([]);
-
-        $this->createRoute($orderRepository)->getClientToken(new Request(['orderId' => 'abc']), $this->createContext(testSession: true));
-
-        static::assertTrue($this->testModeOfToken);
-    }
-
-    public function testOrderIdOfAVisitorWithoutCustomerIsIgnored(): void
-    {
-        // no search: only an order of the logged-in customer decides
-        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository([]);
-        $context = $this->createContext(testSession: true);
-        $context->assign(['customer' => null]);
-
-        $this->createRoute($orderRepository)->getClientToken(new Request(['orderId' => Uuid::randomHex()]), $context);
-
-        static::assertTrue($this->testModeOfToken);
+        // the criteria filters by the customer, so another customer's order is not found either
+        yield 'unknown or of another customer' => [Uuid::randomHex(), [new OrderCollection()], true];
+        yield 'malformed, not searched' => ['abc', [], true];
+        yield 'without a customer, not searched' => [Uuid::randomHex(), [], false];
     }
 
     /**
