@@ -128,8 +128,7 @@ abstract class AbstractWebhookHandler implements WebhookHandler
     protected function checkEnvironment(OrderTransactionEntity $orderTransaction, Context $context): void
     {
         $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
-        $order = $orderTransaction->getOrder();
-        if (!$environment instanceof WebhookEnvironment || $order === null || $environment->accepts($order)) {
+        if (!$environment instanceof WebhookEnvironment || $orderTransaction->getOrder() === null || $environment->accepts($orderTransaction)) {
             return;
         }
 
@@ -137,7 +136,7 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             \sprintf(
                 '"%s": %s',
                 $orderTransaction->getId(),
-                TestModeScope::isTestOrder($order)
+                TestModeScope::isTestPayment($orderTransaction)
                     ? 'a test order only takes events from the PayPal sandbox'
                     : 'the sandbox webhook only updates test orders',
             ),

@@ -16,18 +16,14 @@ Shopware.Component.register('sw-order-user-card', {
     },
 });
 
-async function createWrapper(resourceId: unknown, customFields = {}, sandbox = false) {
+async function createWrapper(resourceId: unknown, customFields = {}) {
     const currentOrder = {
-        salesChannelId: 'sales-channel-id',
         transactions: { last: () => ({ customFields: { swag_paypal_resource_id: resourceId, ...customFields } }) },
     };
 
     return mount(await Shopware.Component.build('sw-order-user-card') as never, {
         props: { currentOrder },
         global: {
-            provide: {
-                systemConfigApiService: { getValues: jest.fn(() => Promise.resolve({ 'SwagPayPal.settings.sandbox': sandbox })) },
-            },
             stubs: {
                 'sw-help-text': true,
                 'i18n-t': { template: '<div class="i18n-t"><slot name="orderLink" /></div>' },
@@ -50,12 +46,10 @@ describe('sw-order-user-card', () => {
     });
 
     it.each([
-        { order: 'a test order on a live sales channel', customFields: { swag_paypal_is_sandbox: true }, sandbox: false, host: 'sandbox' },
-        { order: 'a live order after the switch to the sandbox', customFields: { swag_paypal_is_sandbox: false }, sandbox: true, host: 'www' },
-        { order: 'an order without a recorded environment', customFields: {}, sandbox: true, host: 'sandbox' },
-    ])('should link $order to $host', async ({ customFields, sandbox, host }) => {
-        const wrapper = await createWrapper('5O190127TN364715T', customFields, sandbox);
-        await flushPromises();
+        { order: 'an order paid in the sandbox', customFields: { swag_paypal_is_sandbox: true }, host: 'sandbox' },
+        { order: 'an order paid live', customFields: { swag_paypal_is_sandbox: false }, host: 'www' },
+    ])('should link $order to $host', async ({ customFields, host }) => {
+        const wrapper = await createWrapper('5O190127TN364715T', customFields);
 
         expect(wrapper.get('.sw-user-card__paypal-carrier-description a').attributes('href')).toBe(`https://${host}.paypal.com/activity/payment/5O190127TN364715T`);
     });

@@ -136,7 +136,11 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
                 default => $this->payPalOrderBuilder,
             };
 
-            $order = $orderId ? $this->loadOrder($orderId, $customer, $request, $salesChannelContext) : null;
+            $order = null;
+            if ($orderId) {
+                $this->paymentOrderRoute->setPayment($request, $salesChannelContext);
+                $order = $this->loadOrder($orderId, $customer, $salesChannelContext);
+            }
 
             // a test order or a test session pays in the sandbox, an existing order decides itself
             $response = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, function () use ($orderBuilder, $orderId, $order, $request, $salesChannelContext, $requestDataBag, $product): Order {
@@ -169,14 +173,8 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
         return $orderBuilder->getOrderFromCart($cart, $salesChannelContext, $requestDataBag);
     }
 
-    private function loadOrder(
-        string $orderId,
-        CustomerEntity $customer,
-        Request $request,
-        SalesChannelContext $salesChannelContext,
-    ): OrderEntity {
-        $this->paymentOrderRoute->setPayment($request, $salesChannelContext);
-
+    private function loadOrder(string $orderId, CustomerEntity $customer, SalesChannelContext $salesChannelContext): OrderEntity
+    {
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('transactions');
         $criteria->addAssociation('lineItems');
