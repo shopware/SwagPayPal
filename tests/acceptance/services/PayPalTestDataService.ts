@@ -191,4 +191,26 @@ export class PayPalTestDataService extends TestDataService {
 
         return deleteOperationsResponse;
     }
+
+    async assignTransactionPaymentMethod(transactionId: string, paymentMethodId: string): Promise<void> {
+        const update = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: { paymentMethodId },
+        });
+
+        if (!update.ok()) {
+            throw new Error(`Could not assign payment method ${paymentMethodId} to ${transactionId}, HTTP ${update.status()}.`);
+        }
+    }
+
+    async setTransactionCustomFields(transactionId: string, customFields: Record<string, unknown>): Promise<void> {
+        const response = await this.AdminApiClient.patch(`order-transaction/${transactionId}`, {
+            data: {
+                customFields,
+            },
+        });
+
+        if (!response.ok()) {
+            throw new Error(`Could not update order transaction ${transactionId}, HTTP ${response.status()}.`);
+        }
+    }
 }
