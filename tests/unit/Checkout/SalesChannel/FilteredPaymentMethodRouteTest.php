@@ -11,7 +11,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\InvoicePayment;
@@ -83,9 +82,6 @@ class FilteredPaymentMethodRouteTest extends TestCase
         $methodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $methodDataRegistry->method('isPayPalPaymentMethod')->willReturnCallback(static fn (PaymentMethodEntity $method): bool => $method === $payPal);
 
-        $cartService = static::createStub(CartService::class);
-        $cartService->method('getCart')->willReturn(new Cart('token'));
-
         /** @var StaticEntityRepository<OrderCollection> $orderRepository */
         $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
 
@@ -94,7 +90,7 @@ class FilteredPaymentMethodRouteTest extends TestCase
             $decorated,
             $methodDataRegistry,
             new SettingsValidationService(SystemConfigServiceMock::createWithoutCredentials($credentials), new NullLogger(), $testModeScope),
-            $cartService,
+            static::createStub(CartService::class),
             static::createStub(CartPriceService::class),
             static::createStub(ExcludedProductValidator::class),
             new RequestStack(),

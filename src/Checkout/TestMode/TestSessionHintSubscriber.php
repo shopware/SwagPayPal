@@ -9,10 +9,8 @@ namespace Swag\PayPal\Checkout\TestMode;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
-use Shopware\Storefront\Page\Page;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -38,39 +36,30 @@ class TestSessionHintSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            CheckoutConfirmPageLoadedEvent::class => 'addHintToConfirmPage',
-            'subscription.' . CheckoutConfirmPageLoadedEvent::class => 'addHintToConfirmPage',
-            AccountEditOrderPageLoadedEvent::class => 'addHintToEditOrderPage',
+            CheckoutConfirmPageLoadedEvent::class => 'addHint',
+            'subscription.' . CheckoutConfirmPageLoadedEvent::class => 'addHint',
+            AccountEditOrderPageLoadedEvent::class => 'addHint',
         ];
     }
 
-    public function addHintToConfirmPage(CheckoutConfirmPageLoadedEvent $event): void
+    public function addHint(CheckoutConfirmPageLoadedEvent|AccountEditOrderPageLoadedEvent $event): void
     {
-        if ($this->testModeScope->isTestContext($event->getSalesChannelContext())) {
-            $this->addHint($event->getPage(), $event->getSalesChannelContext());
-        }
-    }
-
-    public function addHintToEditOrderPage(AccountEditOrderPageLoadedEvent $event): void
-    {
+        $context = $event->getSalesChannelContext();
         // customers pay test orders created in the Administration outside a test session
-        if (TestModeScope::isTestOrder($event->getPage()->getOrder())
-            && $this->testModeScope->isTestContext($event->getSalesChannelContext())) {
-            $this->addHint($event->getPage(), $event->getSalesChannelContext());
+        if (!$this->testModeScope->isTestContext($context)
+            || ($event instanceof AccountEditOrderPageLoadedEvent && !TestModeScope::isTestOrder($event->getPage()->getOrder()))) {
+            return;
         }
-    }
 
-    private function addHint(Page $page, SalesChannelContext $salesChannelContext): void
-    {
-        if (!$this->paymentMethodUtil->isPaymentMethodActive($salesChannelContext)) {
+        if (!$this->paymentMethodUtil->isPaymentMethodActive($context)) {
             return;
         }
 
         try {
             // the check that hides PayPal in test sessions and for test orders
-            $this->testModeScope->run(true, fn () => $this->settingsValidationService->validate($salesChannelContext->getSalesChannelId()));
+            $this->testModeScope->run(true, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException) {
-            $page->addExtension(self::EXTENSION_NAME, new ArrayStruct());
+            $event->getPage()->addExtension(self::EXTENSION_NAME, new ArrayStruct());
         }
     }
 }
