@@ -17,7 +17,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Exception\IllegalTransitionException;
 use Shopware\Core\System\StateMachine\Exception\UnnecessaryTransitionException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
-use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\PayUponInvoice;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
@@ -58,7 +57,7 @@ class PUIInstructionsFetchService
             throw OrderException::orderTransactionNotFound($transaction->getId());
         }
 
-        $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($paypalOrderId, $salesChannelId));
+        $order = $this->testModeScope->runForTransaction($transaction, fn () => $this->orderResource->get($paypalOrderId, $salesChannelId));
 
         // the checkout may pass any PayPal order, which must not change the state unless it is a PUI one
         $instructions = $order->getPaymentSource()?->getPayUponInvoice();

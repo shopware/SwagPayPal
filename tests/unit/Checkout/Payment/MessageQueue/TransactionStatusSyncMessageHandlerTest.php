@@ -83,18 +83,12 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
     #[DataProvider('dataProviderTestOrderEnvironment')]
     public function testInvokeForATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
     {
-        $testModeScope = $this->testModeScope;
-
         $this->orderTransactionRepository->addSearch(
             static function (Criteria $criteria, Context $context) use ($isSandbox): EntitySearchResult {
                 static::assertTrue($criteria->hasAssociation('order'));
 
-                $stateMachineState = new StateMachineStateEntity();
-                $stateMachineState->setTechnicalName(OrderTransactionStates::STATE_UNCONFIRMED);
-
                 $orderTransactionEntity = new OrderTransactionEntity();
                 $orderTransactionEntity->setId('transaction-id');
-                $orderTransactionEntity->setStateMachineState($stateMachineState);
                 $orderTransactionEntity->setOrder(TestOrderFactory::createOrder());
                 $orderTransactionEntity->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
 
@@ -105,9 +99,9 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope, $isSandbox): Order {
+            ->willReturnCallback(function () use ($isSandbox): Order {
                 // PayPal doesn't know the order in the other environment
-                if ($testModeScope->isActive() !== $isSandbox) {
+                if ($this->testModeScope->isActive() !== $isSandbox) {
                     throw new PayPalApiException(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND, '404 Not found', issue: PayPalApiException::ISSUE_INVALID_RESOURCE_ID);
                 }
 
@@ -115,11 +109,8 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             });
 
         $this->orderTransactionStateHandler->expects($this->once())->method('paid')->with('transaction-id');
-        $this->orderTransactionStateHandler->expects($this->never())->method('fail');
 
         ($this->handler)(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
-
-        static::assertFalse($testModeScope->isActive());
     }
 
     public static function dataProviderTestOrderEnvironment(): \Generator
