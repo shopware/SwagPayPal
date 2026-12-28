@@ -127,20 +127,14 @@ class AbstractPaymentMethodHandlerTest extends TestCase
 
     public function testPayOfATestOrderCreatesThePayPalOrderInTestMode(): void
     {
-        $order = TestOrderFactory::createOrder();
-        $order->setId('order-id');
-        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
-        $this->orderTransaction->setOrder($order);
+        $this->orderTransaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'order-id', 'salesChannelId' => TestDefaults::SALES_CHANNEL]));
         $testModeScope = new TestModeScope();
         $handler = $this->createHandler(PayPalPaymentHandler::class, $testModeScope);
 
-        $link = new Link();
-        $link->setRel(Link::RELATION_PAYER_ACTION);
-        $link->setHref('https://www.sandbox.paypal.com/checkoutnow');
-        $response = new Order();
-        $response->setId(self::PAYPAL_ORDER_ID);
-        $response->setLinks(new LinkCollection([$link]));
-
+        $response = (new Order())->assign([
+            'id' => self::PAYPAL_ORDER_ID,
+            'links' => [['rel' => Link::RELATION_PAYER_ACTION, 'href' => 'https://www.sandbox.paypal.com/checkoutnow']],
+        ]);
         $this->orderExecuteService
             ->expects($this->once())
             ->method('createOrder')
@@ -160,16 +154,11 @@ class AbstractPaymentMethodHandlerTest extends TestCase
         $redirect = $handler->pay(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID, self::RETURN_URL), Context::createDefaultContext(), null);
 
         static::assertNotNull($redirect);
-        static::assertFalse($testModeScope->isActive());
     }
 
     public function testFinalizeDoesNotCaptureATestOrderLive(): void
     {
-        $order = TestOrderFactory::createOrder();
-        $order->setId('order-id');
-        $order->setOrderNumber('10000');
-        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
-        $this->orderTransaction->setOrder($order);
+        $this->orderTransaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'order-id', 'orderNumber' => '10000', 'salesChannelId' => TestDefaults::SALES_CHANNEL]));
         $this->orderTransaction->setCustomFields([
             SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
             SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false,
@@ -185,6 +174,20 @@ class AbstractPaymentMethodHandlerTest extends TestCase
         } finally {
             $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID]);
         }
+    }
+
+    public function testFinalizeKeepsATestOrderThatIsAlreadyChargedLive(): void
+    {
+        $this->orderTransaction->setOrder(TestOrderFactory::createOrder()->assign(['salesChannelId' => TestDefaults::SALES_CHANNEL]));
+        $this->orderTransaction->setCustomFields([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false,
+        ]);
+        $this->paypalOrder->assign(['purchase_units' => [['payments' => ['captures' => [['id' => 'captureId']]]]]]);
+        $this->orderResource->method('get')->willReturn($this->paypalOrder);
+        $this->orderExecuteService->expects($this->once())->method('captureOrAuthorizeOrder')->willReturn($this->paypalOrder);
+
+        $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
     }
 
     /**

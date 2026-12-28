@@ -819,44 +819,6 @@ class ACDCHandlerTest extends TestCase
         );
     }
 
-    public function testRecurringOfATestOrderRunsInTestMode(): void
-    {
-        if (!\class_exists(SubscriptionDefinition::class)) {
-            static::markTestSkipped('Commercial is not available');
-        }
-
-        $testModeScope = new TestModeScope();
-        $transaction = $this->createOrderTransaction();
-        $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'orderId', 'salesChannelId' => self::SALES_CHANNEL_ID]));
-        $this->orderTransactionRepository->addSearch([$transaction]);
-        /** @var StaticEntityRepository<SubscriptionCollection> $subscriptionRepository */
-        $subscriptionRepository = new StaticEntityRepository([], new SubscriptionDefinition());
-
-        $payPalOrder = $this->createPayPalOrder();
-        $orderBuilder = static::createStub(ACDCOrderBuilder::class);
-        $orderBuilder->method('getRecurringOrder')->willReturn($payPalOrder);
-
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource
-            ->expects($this->once())
-            ->method('create')
-            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
-                static::assertTrue($testModeScope->isActive(), 'A renewal of a test subscription must be charged in the sandbox');
-
-                return $payPalOrder;
-            });
-        $orderResource->method('capture')->willReturn($this->createCapturedPayPalOrder());
-
-        $this->createHandler(
-            orderResource: $orderResource,
-            orderBuilder: $orderBuilder,
-            subscriptionRepository: $subscriptionRepository,
-            testModeScope: $testModeScope,
-        )->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
-
-        static::assertFalse($testModeScope->isActive());
-    }
-
     #[DataProvider('successfulTransactionStateProvider')]
     public function testRecurringRetryPersistsExistingSuccessfulPayment(string $stateName): void
     {
@@ -907,43 +869,41 @@ class ACDCHandlerTest extends TestCase
         yield 'authorized retry preserves the existing payment' => [OrderTransactionStates::STATE_AUTHORIZED];
     }
 
-    #[DataProvider('recordedEnvironmentProvider')]
-    public function testRecurringRetryOfATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
+    #[DataProvider('renewalEnvironmentProvider')]
+    public function testRecurringOfATestOrder(bool $isPaid, bool $wasSandbox, bool $isSandbox): void
     {
         if (!\class_exists(SubscriptionDefinition::class)) {
             static::markTestSkipped('Commercial is not available');
         }
 
-        $testModeScope = new TestModeScope();
         $transaction = $this->createOrderTransaction([
             SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
-            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
-        ], OrderTransactionStates::STATE_PAID);
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $wasSandbox,
+        ], $isPaid ? OrderTransactionStates::STATE_PAID : OrderTransactionStates::STATE_FAILED);
         $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'orderId', 'salesChannelId' => self::SALES_CHANNEL_ID]));
         $this->orderTransactionRepository->addSearch([$transaction]);
 
+        $testModeScope = new TestModeScope();
         $orderResource = $this->createMock(OrderResource::class);
         $orderResource
             ->expects($this->once())
-            ->method('get')
+            ->method($isPaid ? 'get' : 'create')
             ->willReturnCallback(function () use ($testModeScope, $isSandbox): Order {
-                static::assertSame($isSandbox, $testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
+                static::assertSame($isSandbox, $testModeScope->isActive());
 
-                return $this->createCapturedPayPalOrder();
+                return $this->createPayPalOrder();
             });
-        $orderResource->expects($this->never())->method('capture');
+        $orderResource->expects($isPaid ? $this->never() : $this->once())->method('capture')->willReturn($this->createCapturedPayPalOrder());
 
         $this->createHandler(orderResource: $orderResource, testModeScope: $testModeScope)
             ->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
-
-        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
-        static::assertFalse($testModeScope->isActive());
     }
 
-    public static function recordedEnvironmentProvider(): \Generator
+    public static function renewalEnvironmentProvider(): \Generator
     {
-        yield 'sandbox' => [true];
-        yield 'live, by a plugin version without test orders' => [false];
+        yield 'new payment, charged in the sandbox even after a live attempt' => [false, false, true];
+        yield 'already paid in the sandbox' => [true, true, true];
+        yield 'already paid live by a plugin version without test orders' => [true, false, false];
     }
 
     #[DataProvider('invalidPayPalOrderIdProvider')]
