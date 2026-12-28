@@ -44,10 +44,10 @@ class ScriptConfigService
     }
 
     /**
-     * Null if the values already follow the session or the order, as in the cart and the checkout
+     * Null if core has no test sessions, or if the values already follow the session or the order, as in the cart and the checkout
      */
     public function getUrl(): ?string
     {
-        return $this->testModeScope->isDecided() ? null : $this->router->generate('frontend.paypal.script_config');
+        return $this->testModeScope->isDecided() || !$this->testModeScope->supportsTestOrders() ? null : $this->router->generate('frontend.paypal.script_config');
     }
 }

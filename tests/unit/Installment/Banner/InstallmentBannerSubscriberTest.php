@@ -380,7 +380,7 @@ class InstallmentBannerSubscriberTest extends TestCase
 
         $productBanner = $productEvent->getPage()->getExtensionOfType($id, BannerData::class);
         static::assertSame('production', $productBanner?->getEnvironment());
-        static::assertSame('frontend.paypal.script_config', $productBanner->getScriptConfigUrl());
+        static::assertSame((new TestModeScope())->supportsTestOrders() ? 'frontend.paypal.script_config' : null, $productBanner->getScriptConfigUrl());
 
         static::assertSame('sandbox', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
 
