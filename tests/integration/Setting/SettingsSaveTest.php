@@ -102,6 +102,25 @@ class SettingsSaveTest extends TestCase
         static::assertSame($requestsBefore, $this->sentPayPalRequests());
     }
 
+    public function testSavingAgainDoesNotPutThePreviousWebhookBack(): void
+    {
+        $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1']);
+        $this->save($this->getBrowser(), self::CREDENTIALS);
+        $token = $this->config(Settings::WEBHOOK_EXECUTE_TOKEN);
+
+        // the settings page sends everything back as it was loaded, before the first save registered the new webhook
+        $this->save($this->getBrowser(), [
+            ...self::CREDENTIALS,
+            Settings::BRAND_NAME => 'Shop',
+            Settings::WEBHOOK_ID => 'WEBHOOK-0',
+            Settings::WEBHOOK_EXECUTE_TOKEN => 'token-0',
+        ]);
+
+        static::assertSame('Shop', $this->config(Settings::BRAND_NAME));
+        static::assertSame('WEBHOOK-1', $this->config(Settings::WEBHOOK_ID));
+        static::assertSame($token, $this->config(Settings::WEBHOOK_EXECUTE_TOKEN));
+    }
+
     public function testCredentialsPayPalRejectsAreReportedAndGetNoWebhook(): void
     {
         $this->payPalRejectsCredentials = true;

@@ -36,6 +36,9 @@ class SettingsSaver implements SettingsSaverInterface
      */
     public function save(array $settings, ?string $salesChannelId = null): SettingsInformationStruct
     {
+        // the settings page posts the webhook it was loaded with, an earlier save may have replaced it
+        unset($settings[Settings::WEBHOOK_ID], $settings[Settings::WEBHOOK_EXECUTE_TOKEN]);
+
         $information = new SettingsInformationStruct();
 
         $old = $this->getCredentials($salesChannelId);
