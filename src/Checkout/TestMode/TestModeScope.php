@@ -14,13 +14,12 @@ use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\SwagPayPal;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Makes the PayPal calls of a test order or a test session use the sandbox.
  */
 #[Package('checkout')]
-class TestModeScope implements ResetInterface
+class TestModeScope
 {
     /**
      * `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have
@@ -75,11 +74,7 @@ class TestModeScope implements ResetInterface
      */
     public function runForContext(SalesChannelContext $context, \Closure $callback): mixed
     {
-        if ($this->isDecided()) {
-            return $callback();
-        }
-
-        return $this->run($this->isTestContext($context), $callback);
+        return $this->isDecided() ? $callback() : $this->run($this->isTestContext($context), $callback);
     }
 
     /**
@@ -173,11 +168,6 @@ class TestModeScope implements ResetInterface
     public function isDecided(): bool
     {
         return $this->scopes !== [];
-    }
-
-    public function reset(): void
-    {
-        $this->scopes = [];
     }
 
     /**
