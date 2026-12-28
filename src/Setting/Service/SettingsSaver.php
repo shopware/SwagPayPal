@@ -85,7 +85,7 @@ class SettingsSaver implements SettingsSaverInterface
         if ($checkWebhook) {
             $webhookErrors = \array_merge(
                 $webhookErrors,
-                $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? '']),
+                $this->webhookSystemConfigHelper->checkWebhookAfter([$salesChannelId ?? ''], \in_array(Settings::WEBHOOK_URL_SOURCE, $changedKeys, true)),
             );
         }
 

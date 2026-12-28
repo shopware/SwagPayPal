@@ -10,6 +10,7 @@ namespace Swag\PayPal\Webhook\Registration;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
@@ -24,6 +25,7 @@ class WebhookRegistrationChecker
         private readonly WebhookResource $webhookResource,
         private readonly SystemConfigService $systemConfigService,
         private readonly WebhookUrlBuilder $urlBuilder,
+        private readonly CredentialsUtilInterface $credentialsUtil,
     ) {
     }
 
@@ -37,7 +39,7 @@ class WebhookRegistrationChecker
         }
 
         $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId);
-        if ($webhookId === '') {
+        if ($webhookId === '' || $this->isInheritedFromAnotherApp($webhookId, $salesChannelId)) {
             return new WebhookRegistration(WebhookRegistrationStatus::Missing);
         }
 
@@ -57,6 +59,16 @@ class WebhookRegistrationChecker
             $registeredUrl,
             $expectedUrl !== null && WebhookUrlBuilder::maskToken($registeredUrl) === WebhookUrlBuilder::maskToken($expectedUrl),
         );
+    }
+
+    /**
+     * Webhooks belong to the PayPal app of the client ID: a sales channel with its own can't use the root's webhook.
+     */
+    private function isInheritedFromAnotherApp(string $webhookId, ?string $salesChannelId): bool
+    {
+        return $salesChannelId !== null
+            && $webhookId === $this->systemConfigService->getString(Settings::WEBHOOK_ID)
+            && $this->credentialsUtil->getClientId($salesChannelId) !== $this->credentialsUtil->getClientId();
     }
 
     private function buildExpectedUrl(?string $salesChannelId): ?string

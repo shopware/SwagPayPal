@@ -84,8 +84,8 @@ class WebhookSubscriber implements EventSubscriberInterface
      */
     public function checkWebhookAfter(SystemConfigMultipleChangedEvent $event): void
     {
-        if ($this->getConfigToCheck($event)) {
-            $this->webhookSystemConfigHelper->checkWebhookAfter([$event->getSalesChannelId() ?? '']);
+        if ($config = $this->getConfigToCheck($event)) {
+            $this->webhookSystemConfigHelper->checkWebhookAfter([$event->getSalesChannelId() ?? ''], \array_key_exists(Settings::WEBHOOK_URL_SOURCE, $config));
         }
     }
 

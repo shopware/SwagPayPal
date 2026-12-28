@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\RestApi\PartnerId;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\PayPalApiTrait;
@@ -35,6 +36,12 @@ class SettingsSaveTest extends TestCase
         Settings::CLIENT_ID => 'clientId',
         Settings::CLIENT_SECRET => 'clientSecret',
         Settings::MERCHANT_PAYER_ID => 'merchantPayerId',
+    ];
+
+    private const OTHER_CREDENTIALS = [
+        Settings::CLIENT_ID => 'otherClientId',
+        Settings::CLIENT_SECRET => 'otherClientSecret',
+        Settings::MERCHANT_PAYER_ID => 'otherMerchant',
     ];
 
     public function testSavingCredentialsRegistersAWebhookPayPalCanDeliverTo(): void
@@ -70,22 +77,47 @@ class SettingsSaveTest extends TestCase
     {
         $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1']);
         $this->save($this->getBrowser(), self::CREDENTIALS);
+        $registered = $this->sentPayPalRequestBody('POST', '/v1/notifications/webhooks');
         $requestsBefore = \count($this->sentPayPalRequests());
 
-        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], [], ['id' => 'WEBHOOK-2']);
-        $information = $this->save($this->getBrowser(), [
-            Settings::CLIENT_ID => 'otherClientId',
-            Settings::CLIENT_SECRET => 'otherClientSecret',
-            Settings::MERCHANT_PAYER_ID => 'otherMerchant',
-        ]);
+        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], ['id' => 'WEBHOOK-1', 'url' => $registered['url']], [], ['id' => 'WEBHOOK-2']);
+        $information = $this->save($this->getBrowser(), self::OTHER_CREDENTIALS);
 
         static::assertSame([], $information['null']['webhookErrors']);
         static::assertSame([
             'GET /v1/customer/partners/' . PartnerId::LIVE . '/merchant-integrations/otherMerchant',
+            'GET /v1/notifications/webhooks/WEBHOOK-1',
             'DELETE /v1/notifications/webhooks/WEBHOOK-1',
             'POST /v1/notifications/webhooks',
         ], \array_slice($this->sentPayPalRequests(), $requestsBefore));
         static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID));
+    }
+
+    public function testSavingOtherCredentialsInACopyOfTheShopKeepsTheWebhooksOfTheOriginal(): void
+    {
+        $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId'], ['id' => 'WEBHOOK-1'], ['merchant_id' => 'channelMerchant'], ['id' => 'WEBHOOK-2']);
+        $this->save($this->getBrowser(), self::CREDENTIALS);
+        $this->save($this->getBrowser(), [
+            Settings::CLIENT_ID => 'channelClientId',
+            Settings::CLIENT_SECRET => 'channelClientSecret',
+            Settings::MERCHANT_PAYER_ID => 'channelMerchant',
+        ], salesChannelId: TestDefaults::SALES_CHANNEL);
+        $requestsBefore = \count($this->sentPayPalRequests());
+
+        // the copied database has the original's webhooks, which PayPal knows with the original's URL
+        $url = 'https://original.example/api/_action/paypal/webhook/execute?sw-token=token';
+        $this->queuePayPalResponses(['merchant_id' => 'otherMerchant'], ['id' => 'WEBHOOK-1', 'url' => $url], ['id' => 'WEBHOOK-3'], ['id' => 'WEBHOOK-2', 'url' => $url]);
+        $information = $this->save($this->getBrowser(), self::OTHER_CREDENTIALS);
+
+        static::assertSame([], $information['null']['webhookErrors']);
+        static::assertSame([
+            'GET /v1/customer/partners/' . PartnerId::LIVE . '/merchant-integrations/otherMerchant',
+            'GET /v1/notifications/webhooks/WEBHOOK-1',
+            'POST /v1/notifications/webhooks',
+            'GET /v1/notifications/webhooks/WEBHOOK-2',
+        ], \array_slice($this->sentPayPalRequests(), $requestsBefore));
+        static::assertSame('WEBHOOK-3', $this->config(Settings::WEBHOOK_ID));
+        static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
     }
 
     public function testSavingOtherSettingsLeavesTheWebhookAlone(): void
@@ -126,9 +158,9 @@ class SettingsSaveTest extends TestCase
         static::assertSame([], $this->sentPayPalRequests());
     }
 
-    private function config(string $key): mixed
+    private function config(string $key, ?string $salesChannelId = null): mixed
     {
-        return static::getContainer()->get(SystemConfigService::class)->get($key);
+        return static::getContainer()->get(SystemConfigService::class)->get($key, $salesChannelId);
     }
 
     /**
@@ -136,9 +168,9 @@ class SettingsSaveTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function save(KernelBrowser $browser, array $settings, int $expectedStatus = Response::HTTP_OK): array
+    private function save(KernelBrowser $browser, array $settings, int $expectedStatus = Response::HTTP_OK, ?string $salesChannelId = null): array
     {
-        $browser->request(Request::METHOD_POST, '/api/_action/paypal/save-settings', [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode(['null' => $settings], \JSON_THROW_ON_ERROR));
+        $browser->request(Request::METHOD_POST, '/api/_action/paypal/save-settings', [], [], ['CONTENT_TYPE' => 'application/json'], \json_encode([$salesChannelId ?? 'null' => $settings], \JSON_THROW_ON_ERROR));
         $content = (string) $browser->getResponse()->getContent();
         static::assertSame($expectedStatus, $browser->getResponse()->getStatusCode(), $content);
 

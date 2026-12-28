@@ -20,6 +20,7 @@ use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookAlreadyExistsException;
+use Swag\PayPal\Webhook\Exception\WebhookAppUrlMissingException;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationChecker;
 use Swag\PayPal\Webhook\Registration\WebhookRegistrationStatus;
@@ -141,14 +142,17 @@ class WebhookService implements WebhookServiceInterface
         }
 
         try {
-            $this->webhookResource->deleteWebhook($webhookId, $salesChannelId);
-            $deleted = true;
+            $deleted = $this->isOwnWebhook($webhookId, $salesChannelId);
 
-            $this->logger->info('Removed PayPal webhook {webhookId}', Log::context(
-                code: LogCode::WEBHOOK_DEREGISTERED,
-                salesChannelId: $salesChannelId,
-                webhookId: $webhookId,
-            ));
+            if ($deleted) {
+                $this->webhookResource->deleteWebhook($webhookId, $salesChannelId);
+
+                $this->logger->info('Removed PayPal webhook {webhookId}', Log::context(
+                    code: LogCode::WEBHOOK_DEREGISTERED,
+                    salesChannelId: $salesChannelId,
+                    webhookId: $webhookId,
+                ));
+            }
         } catch (WebhookIdInvalidException) {
             $deleted = false;
         }
@@ -167,6 +171,22 @@ class WebhookService implements WebhookServiceInterface
         return $this->systemConfigService->getString(Settings::WEBHOOK_ID, $salesChannelId) === $this->systemConfigService->getString(Settings::WEBHOOK_ID)
             && $this->credentialsUtil->getClientId($salesChannelId) === $this->credentialsUtil->getClientId()
             && !$this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
+    }
+
+    /**
+     * The database of a copied shop still has the webhook of the original, which keeps using it.
+     *
+     * @throws WebhookIdInvalidException
+     */
+    private function isOwnWebhook(string $webhookId, ?string $salesChannelId): bool
+    {
+        $registeredUrl = $this->webhookResource->getWebhookUrl($webhookId, $salesChannelId);
+
+        try {
+            return WebhookUrlBuilder::maskToken($registeredUrl) === WebhookUrlBuilder::maskToken($this->urlBuilder->build('token'));
+        } catch (WebhookAppUrlMissingException) {
+            return false;
+        }
     }
 
     private function createWebhook(

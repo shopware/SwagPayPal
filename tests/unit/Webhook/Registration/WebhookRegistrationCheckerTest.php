@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
+use Swag\PayPal\Setting\Service\CredentialsUtil;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Webhook\Exception\WebhookIdInvalidException;
@@ -67,6 +68,18 @@ class WebhookRegistrationCheckerTest extends TestCase
         $this->webhookResource->expects($this->never())->method('getWebhookUrl');
 
         $registration = $this->createChecker([Settings::WEBHOOK_EXECUTE_TOKEN => self::TOKEN])->check(null);
+
+        static::assertEquals(new WebhookRegistration(WebhookRegistrationStatus::Missing), $registration);
+    }
+
+    public function testMissingWhenASalesChannelWithItsOwnAccountOnlyInheritsAWebhook(): void
+    {
+        $this->webhookResource->expects($this->never())->method('getWebhookUrl');
+
+        $registration = $this->createChecker(
+            [Settings::CLIENT_ID => 'client-id', Settings::WEBHOOK_ID => self::WEBHOOK_ID, Settings::WEBHOOK_EXECUTE_TOKEN => self::TOKEN],
+            [Settings::CLIENT_ID => 'own-client-id'],
+        )->check($this->salesChannelId);
 
         static::assertEquals(new WebhookRegistration(WebhookRegistrationStatus::Missing), $registration);
     }
@@ -225,6 +238,6 @@ class WebhookRegistrationCheckerTest extends TestCase
         $stack = new RequestStack();
         $stack->push(new Request());
 
-        return new WebhookRegistrationChecker($this->webhookResource, $config, new WebhookUrlBuilder($router, $stack, $config, $this->appUrl));
+        return new WebhookRegistrationChecker($this->webhookResource, $config, new WebhookUrlBuilder($router, $stack, $config, $this->appUrl), new CredentialsUtil($config));
     }
 }

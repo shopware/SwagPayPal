@@ -198,17 +198,18 @@ class WebhookSubscriberTest extends TestCase
 
     public function testCheckWebhookAfter(): void
     {
-        $event = new SystemConfigMultipleChangedEvent(['some-key' => 'some-value'], null);
+        $config = ['some-key' => 'some-value', Settings::WEBHOOK_URL_SOURCE => 'app_url'];
+        $event = new SystemConfigMultipleChangedEvent($config, null);
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())
             ->method('checkWebhookAfter')
-            ->with(['']);
+            ->with([''], true);
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())
             ->method('needsCheck')
-            ->with(['some-key' => 'some-value'])
+            ->with($config)
             ->willReturn(true);
 
         $this->createWebhookSubscriber()
@@ -222,7 +223,7 @@ class WebhookSubscriberTest extends TestCase
         $this->webhookSystemConfigHelper
             ->expects($this->once())
             ->method('checkWebhookAfter')
-            ->with(['some-sales-channel-id']);
+            ->with(['some-sales-channel-id'], false);
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())

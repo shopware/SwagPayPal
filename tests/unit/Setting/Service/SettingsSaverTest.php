@@ -106,7 +106,7 @@ class SettingsSaverTest extends TestCase
         $this->webhookSystemConfigHelper
             ->expects($liveValid || $sandboxValid ? $this->once() : $this->never())
             ->method('checkWebhookAfter')
-            ->with([$salesChannelId ?? ''])
+            ->with([$salesChannelId ?? ''], false)
             ->willReturn([]);
 
         $this->systemConfigService
@@ -669,7 +669,7 @@ class SettingsSaverTest extends TestCase
         $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => $key === Settings::WEBHOOK_URL_SOURCE ? 'administration' : null);
 
         $this->webhookSystemConfigHelper->method('checkWebhookBefore')->willReturn([]);
-        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''])->willReturn([new \RuntimeException('failed')]);
+        $this->webhookSystemConfigHelper->expects($this->once())->method('checkWebhookAfter')->with([''], true)->willReturn([new \RuntimeException('failed')]);
 
         $information = $this->settingsSaver->save([Settings::WEBHOOK_URL_SOURCE => 'app_url']);
 

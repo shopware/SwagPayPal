@@ -192,6 +192,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WebhookResource::class),
             service(SystemConfigService::class),
             service(WebhookUrlBuilder::class),
+            service(CredentialsUtil::class),
         ]);
 
     $services->set(WebhookSystemConfigHelper::class)

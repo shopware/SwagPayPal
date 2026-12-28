@@ -25,6 +25,7 @@ use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookValidationError;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
+use Swag\PayPal\Webhook\WebhookService;
 use Swag\PayPal\Webhook\WebhookServiceInterface;
 
 /**
@@ -72,6 +73,11 @@ class WebhookSystemConfigHelperTest extends TestCase
     /**
      * @var list<?string>
      */
+    private array $existingWebhooks = [];
+
+    /**
+     * @var list<?string>
+     */
     private array $registered = [];
 
     private WebhookSystemConfigHelper $helper;
@@ -89,6 +95,10 @@ class WebhookSystemConfigHelperTest extends TestCase
                 new NullLogger(),
             ),
             $this->systemConfigRepository,
+        );
+        // in a copied shop, an existing webhook has the URL of the original
+        $this->webhookService->method('getStatus')->willReturnCallback(
+            fn (?string $salesChannelId): string => \in_array($salesChannelId, $this->existingWebhooks, true) ? WebhookService::STATUS_WEBHOOK_INVALID : WebhookService::STATUS_WEBHOOK_MISSING,
         );
     }
 
@@ -316,9 +326,14 @@ class WebhookSystemConfigHelperTest extends TestCase
         yield 'only turns the sandbox off' => [$sandboxSettings, [...$sandboxSettings, Settings::SANDBOX => false]];
     }
 
+    /**
+     * @param list<?string> $existing
+     * @param list<?string> $registered
+     */
     #[DataProvider('provideRootIds')]
-    public function testCascadesWhenTheRootIsProcessed(?string $rootId): void
+    public function testCascadesWhenTheRootIsProcessed(?string $rootId, array $existing = [], bool $urlSourceChanged = false, array $registered = [null, 'sc-moved']): void
     {
+        $this->existingWebhooks = $existing;
         $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, Settings::WEBHOOK_ID => 'root-id']);
         $this->systemConfigService->setMultiple(self::OWN_CREDENTIALS, 'sc-moved');
         $this->ownWebhooks = new SystemConfigCollection([
@@ -326,19 +341,22 @@ class WebhookSystemConfigHelperTest extends TestCase
         ]);
         $this->recordRegistrations();
 
-        $this->helper->checkWebhookAfter([$rootId]);
+        $this->helper->checkWebhookAfter([$rootId], $urlSourceChanged);
 
-        static::assertSame([null, 'sc-moved'], $this->registered);
+        static::assertSame($registered, $this->registered);
     }
 
     /**
-     * @return iterable<string, array{?string}>
+     * @return iterable<string, array{0: ?string, 1?: list<?string>, 2?: bool, 3?: list<?string>}>
      */
     public static function provideRootIds(): iterable
     {
         yield 'null' => [null];
         yield 'empty id of the subscriber' => [''];
         yield 'null as string' => ['null'];
+        yield 'existing webhooks stay' => [null, [null, 'sc-moved'], false, []];
+        yield 'only the missing webhook is registered' => [null, [null], false, ['sc-moved']];
+        yield 'another url source updates existing webhooks' => [null, [null, 'sc-moved'], true];
     }
 
     public function testDoesNotCascadeForASalesChannel(): void
@@ -410,6 +428,14 @@ class WebhookSystemConfigHelperTest extends TestCase
         $this->webhookService->method('registerWebhook')->willThrowException($error);
 
         static::assertSame([$error, $error, $error], $this->helper->checkWebhookAfter([null]));
+    }
+
+    public function testReportsAFailedStatusCheck(): void
+    {
+        $this->systemConfigService->setMultiple(self::VALID_SETTINGS);
+        $this->webhookService->method('getStatus')->willThrowException($error = new \RuntimeException('PayPal is unreachable'));
+
+        static::assertSame([$error], $this->helper->checkWebhookAfter([null]));
     }
 
     private function recordRegistrations(): void

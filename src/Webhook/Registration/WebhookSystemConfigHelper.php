@@ -107,12 +107,15 @@ class WebhookSystemConfigHelper
     }
 
     /**
+     * @deprecated tag:v11.0.0 - reason:new-optional-parameter - Parameter $urlSourceChanged will be added
+     *
      * @param array<?string> $salesChannelIds
      *
      * @return \Throwable[]
      */
-    public function checkWebhookAfter(array $salesChannelIds): array
+    public function checkWebhookAfter(array $salesChannelIds /* , bool $urlSourceChanged = false */): array
     {
+        $urlSourceChanged = \func_num_args() > 1 && \func_get_arg(1) === true;
         $errors = [];
         $processesRoot = false;
 
@@ -127,11 +130,11 @@ class WebhookSystemConfigHelper
                 continue;
             }
 
-            $this->registerIfConfigured($salesChannelId, $errors);
+            $this->registerIfConfigured($salesChannelId, $urlSourceChanged, $errors);
         }
 
         if ($processesRoot) {
-            $this->registerSalesChannelsWithOwnWebhookSettings($errors);
+            $this->registerSalesChannelsWithOwnWebhookSettings($urlSourceChanged, $errors);
         }
 
         return $errors;
@@ -150,17 +153,17 @@ class WebhookSystemConfigHelper
      *
      * @param \Throwable[] $errors
      */
-    private function registerSalesChannelsWithOwnWebhookSettings(array &$errors): void
+    private function registerSalesChannelsWithOwnWebhookSettings(bool $urlSourceChanged, array &$errors): void
     {
         foreach ($this->findSalesChannelsWithOwnWebhookSettings() as $salesChannelId) {
-            $this->registerIfConfigured($salesChannelId, $errors);
+            $this->registerIfConfigured($salesChannelId, $urlSourceChanged, $errors);
         }
     }
 
     /**
      * @param \Throwable[] $errors
      */
-    private function registerIfConfigured(?string $salesChannelId, array &$errors): void
+    private function registerIfConfigured(?string $salesChannelId, bool $urlSourceChanged, array &$errors): void
     {
         if ($this->systemConfigService->get(Settings::IS_LOCAL_ENVIRONMENT, $salesChannelId)) {
             return;
@@ -171,7 +174,7 @@ class WebhookSystemConfigHelper
             return;
         }
 
-        $this->register($salesChannelId, $errors);
+        $this->register($salesChannelId, $urlSourceChanged, $errors);
     }
 
     /**
@@ -196,10 +199,13 @@ class WebhookSystemConfigHelper
     /**
      * @param \Throwable[] $errors
      */
-    private function register(?string $salesChannelId, array &$errors): void
+    private function register(?string $salesChannelId, bool $urlSourceChanged, array &$errors): void
     {
         try {
-            $this->webhookService->registerWebhook($salesChannelId);
+            // in a copy of the shop, an existing webhook belongs to the original
+            if ($urlSourceChanged || $this->webhookService->getStatus($salesChannelId) === WebhookRegistrationStatus::Missing->value) {
+                $this->webhookService->registerWebhook($salesChannelId);
+            }
         } catch (\Throwable $e) {
             $errors[] = $e;
             $this->logger->error('Could not register the PayPal webhook, payment status changes only arrive through the status sync', Log::context(
