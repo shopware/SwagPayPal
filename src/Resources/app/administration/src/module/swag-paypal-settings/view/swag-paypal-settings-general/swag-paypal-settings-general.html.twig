@@ -63,7 +63,6 @@
             class="swag-paypal-settings-credentials__title"
             path="SwagPayPal.settings.sandbox"
             :label="$t('swag-paypal-settings.credentialsSandbox.title')"
-            :help-text="null"
             :bordered="false"
         />
     </template>
@@ -91,6 +90,8 @@
         <swag-paypal-onboarding-button
             mode="sandbox"
             variant="link"
+            keep-environment
+            @onboarded="settingsStoreSaveSettings"
         />
     </mt-banner>
     {% endblock %}

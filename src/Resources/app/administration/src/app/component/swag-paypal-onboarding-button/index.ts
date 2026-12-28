@@ -1,7 +1,6 @@
 import template from './swag-paypal-onboarding-button.html.twig';
 import './swag-paypal-onboarding-button.scss';
 import type * as PayPal from 'SwagPayPal/types';
-import { supportsTestOrders } from 'SwagPayPal/app/util/test-orders';
 
 /**
  * @private - The component has a stable public API (props), but expect that implementation details may change.
@@ -32,6 +31,12 @@ export default Shopware.Component.wrapComponentConfig({
             default: 'ghost',
         },
         disabled: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+        // Only connects the account, e.g. a sandbox account for the test orders of a live Sales Channel
+        keepEnvironment: {
             type: Boolean,
             required: false,
             default: false,
@@ -264,7 +269,7 @@ export default Shopware.Component.wrapComponentConfig({
                 sharedId,
                 this.requestParams.sellerNonce,
                 this.isSandbox,
-            ).catch((error: PayPal.ServiceError): PayPal.Api.Operations<'getApiCredentials'> => {
+            ).catch((error: PayPal.ServiceError) => {
                 this.createNotificationError({
                     title: this.$t('swag-paypal.notifications.credentials.title'),
                     message: this.$t('swag-paypal.notifications.credentials.errorMessage', {
@@ -272,10 +277,12 @@ export default Shopware.Component.wrapComponentConfig({
                     }),
                 });
 
-                return {};
+                return null;
             });
 
-            this.setConfig(response.client_id, response.client_secret, response.payer_id);
+            if (response) {
+                this.setConfig(response.client_id, response.client_secret, response.payer_id);
+            }
 
             this.isLoading = false;
         },
@@ -285,9 +292,8 @@ export default Shopware.Component.wrapComponentConfig({
             this.settingsStore.set(`SwagPayPal.settings.clientSecret${this.suffix}`, clientSecret);
             this.settingsStore.set(`SwagPayPal.settings.merchantPayerId${this.suffix}`, merchantPayerId);
 
-            // First time onboarding. A sandbox account for the test orders of a live sales channel keeps it live
-            const testOrderAccount = this.isSandbox && supportsTestOrders() && !!this.settingsStore.get('SwagPayPal.settings.clientSecret');
-            if (!this.merchantInformationStore.canPPCP && !testOrderAccount) {
+            // First time onboarding
+            if (!this.merchantInformationStore.canPPCP && !this.keepEnvironment) {
                 this.settingsStore.set('SwagPayPal.settings.sandbox', this.isSandbox);
             }
 

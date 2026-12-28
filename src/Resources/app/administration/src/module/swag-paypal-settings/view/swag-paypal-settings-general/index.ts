@@ -2,15 +2,8 @@ import type * as PayPal from 'SwagPayPal/types';
 import template from './swag-paypal-settings-general.html.twig';
 import './swag-paypal-settings-general.scss';
 import { INTENTS, LANDING_PAGES } from 'SwagPayPal/constant/swag-paypal-settings.constant';
-import { supportsTestOrders } from 'SwagPayPal/app/util/test-orders';
 
 const { Criteria } = Shopware.Data;
-
-// like a sales channel set to sandbox, test orders need no merchant ID, see SettingsValidationService::validate()
-const SANDBOX_CREDENTIALS = [
-    'SwagPayPal.settings.clientIdSandbox',
-    'SwagPayPal.settings.clientSecretSandbox',
-] as const;
 
 export default Shopware.Component.wrapComponentConfig({
     template,
@@ -18,6 +11,7 @@ export default Shopware.Component.wrapComponentConfig({
     inject: [
         'acl',
         'repositoryFactory',
+        'settingsStoreSaveSettings',
         'SwagPayPalSettingsService',
     ],
 
@@ -70,17 +64,25 @@ export default Shopware.Component.wrapComponentConfig({
             return (new Criteria(1, 25)).addAssociation('options.group');
         },
 
+        // Shopware versions before test orders have no `order.isTest`
         supportsTestOrders(): boolean {
-            return supportsTestOrders();
+            return Shopware.EntityDefinition.has('order')
+                && Object.hasOwn(Shopware.EntityDefinition.get('order').properties, 'isTest');
         },
 
-        // without a live account, its onboarding would turn on the sandbox
+        // like a sales channel set to sandbox, test orders need no merchant ID
+        hasSandboxCredentials(): boolean {
+            return !!this.settingsStore.get('SwagPayPal.settings.clientIdSandbox')
+                && !!this.settingsStore.get('SwagPayPal.settings.clientSecretSandbox');
+        },
+
+        // without a live account, PayPal is missing everywhere, not only in test sessions
         showTestOrderNotice(): boolean {
             return this.supportsTestOrders
                 && !this.settingsStore.isLoading
                 && !this.settingsStore.isSandbox
                 && !!this.settingsStore.get('SwagPayPal.settings.clientSecret')
-                && SANDBOX_CREDENTIALS.some((key) => !this.settingsStore.get(key));
+                && !this.hasSandboxCredentials;
         },
     },
 

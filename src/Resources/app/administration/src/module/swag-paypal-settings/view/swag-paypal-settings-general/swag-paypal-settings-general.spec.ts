@@ -1,11 +1,18 @@
 import { mount } from '@vue/test-utils';
 import SwagPayPalSettingsGeneral from '.';
 import SettingsFixture from '../../../../app/store/settings.fixture';
-import { setOrderProperties } from '../../../../app/store/order-definition.fixture';
 import type SwagPayPalSetting from 'SwagPayPal/app/component/swag-paypal-setting';
+import type SwagPayPalOnboardingButton from 'SwagPayPal/app/component/swag-paypal-onboarding-button';
 
 Shopware.Component.register('swag-paypal-settings-general', Promise.resolve(SwagPayPalSettingsGeneral));
 Shopware.Component.register('swag-paypal-setting', () => import('SwagPayPal/app/component/swag-paypal-setting'));
+
+const saveSettings = jest.fn();
+
+// test orders came with `order.isTest`, the definition of the admin under test may have it or not
+function setOrderProperties(properties: Record<string, unknown>): void {
+    Shopware.EntityDefinition.add('order', { entity: 'order', properties });
+}
 
 async function createWrapper() {
     return mount(
@@ -13,6 +20,7 @@ async function createWrapper() {
         {
             global: {
                 provide: {
+                    settingsStoreSaveSettings: saveSettings,
                     SwagPayPalSettingsService: {},
                 },
                 mocks: { $t: (key: string) => key },
@@ -95,6 +103,16 @@ describe('swag-paypal-settings-general', () => {
             'SwagPayPal.settings.acdcForce3DS',
             'SwagPayPal.settings.puiCustomerServiceInstructions',
         ]);
+    });
+
+    it('should explain the sandbox switch, but not the inverted one of the live card', async () => {
+        const wrapper = await createWrapper();
+
+        const [live, sandbox] = wrapper.findAllComponents<typeof SwagPayPalSetting>('.swag-paypal-settings-credentials__title');
+
+        // null hides the help text of the setting
+        expect(live.vm.attrs).toHaveProperty('helpText', null);
+        expect(sandbox.vm.attrs).not.toHaveProperty('helpText');
     });
 
     it('should invert sandbox toggle for live and sandbox', async () => {
@@ -184,18 +202,33 @@ describe('swag-paypal-settings-general', () => {
             const wrapper = await createWrapper();
 
             expect(wrapper.find(notice).text()).toContain('swag-paypal-settings.credentialsSandbox.testOrders');
-            expect(wrapper.find(`${notice} swag-paypal-onboarding-button-stub`).attributes('mode')).toBe('sandbox');
         });
 
-        it('should wait for the settings before showing the notice', async () => {
+        it('should connect the sandbox account without leaving live, and save it', async () => {
             setOrderProperties({ isTest: { type: 'boolean' } });
-            store.$reset();
+            store.setConfig(null, SettingsFixture.WithCredentials);
+
+            const wrapper = await createWrapper();
+            const button = wrapper.findComponent<typeof SwagPayPalOnboardingButton>(`${notice} swag-paypal-onboarding-button-stub`);
+
+            expect(button.attributes()).toMatchObject({ mode: 'sandbox', 'keep-environment': '' });
+            expect(saveSettings).not.toHaveBeenCalled();
+
+            button.vm.$emit('onboarded');
+
+            expect(saveSettings).toHaveBeenCalledTimes(1);
+        });
+
+        it('should show the notice for a sales channel that inherits the live account, once it is loaded', async () => {
+            setOrderProperties({ isTest: { type: 'boolean' } });
+            store.setConfig(null, SettingsFixture.WithCredentials);
+            store.salesChannel = 'some-sales-channel';
 
             const wrapper = await createWrapper();
 
             expect(wrapper.find(notice).exists()).toBe(false);
 
-            store.setConfig(null, SettingsFixture.WithCredentials);
+            store.setConfig('some-sales-channel', {});
             await wrapper.vm.$nextTick();
 
             expect(wrapper.find(notice).exists()).toBe(true);
@@ -236,17 +269,6 @@ describe('swag-paypal-settings-general', () => {
             const wrapper = await createWrapper();
 
             expect(wrapper.find(notice).exists()).toBe(false);
-        });
-
-        it('should show the notice for a sales channel that inherits the live account', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, SettingsFixture.WithCredentials);
-            store.setConfig('some-sales-channel', {});
-            store.salesChannel = 'some-sales-channel';
-
-            const wrapper = await createWrapper();
-
-            expect(wrapper.find(notice).exists()).toBe(true);
         });
 
         it('should not show the notice without test orders', async () => {

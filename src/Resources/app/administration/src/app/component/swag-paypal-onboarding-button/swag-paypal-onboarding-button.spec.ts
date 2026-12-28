@@ -1,6 +1,5 @@
 import { mount } from '@vue/test-utils';
 import SwagPayPalOnboardingButton from '.';
-import { setOrderProperties } from '../../store/order-definition.fixture';
 
 Shopware.Component.register('swag-paypal-onboarding-button', Promise.resolve(SwagPayPalOnboardingButton));
 
@@ -108,35 +107,39 @@ describe('swag-paypal-onboarding-button', () => {
         });
     });
 
-    describe('test orders', () => {
-        it('should keep a live sales channel live when connecting a sandbox account for them', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            const wrapper = await createWrapper();
-            const store = Shopware.Store.get('swagPayPalSettings');
+    it('should keep the environment if told so', async () => {
+        const wrapper = await createWrapper();
+        const store = Shopware.Store.get('swagPayPalSettings');
 
-            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
-            wrapper.setProps({ mode: 'sandbox' });
-            await wrapper.vm.$nextTick();
+        store.setConfig(null, { 'SwagPayPal.settings.sandbox': false });
+        await wrapper.setProps({ mode: 'sandbox', keepEnvironment: true });
 
-            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+        wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
 
-            expect(store.get('SwagPayPal.settings.sandbox')).toBe(false);
-            expect(store.get('SwagPayPal.settings.clientIdSandbox')).toBe('client-id');
+        expect(store.allConfigs).toStrictEqual({
+            null: {
+                'SwagPayPal.settings.clientIdSandbox': 'client-id',
+                'SwagPayPal.settings.clientSecretSandbox': 'client-secret',
+                'SwagPayPal.settings.merchantPayerIdSandbox': 'payer-id',
+                'SwagPayPal.settings.sandbox': false,
+            },
         });
+    });
 
-        it('should switch to sandbox when connecting a sandbox account without them', async () => {
-            setOrderProperties({});
-            const wrapper = await createWrapper();
-            const store = Shopware.Store.get('swagPayPalSettings');
+    it('should change nothing if the credentials could not be fetched', async () => {
+        const wrapper = await createWrapper();
+        const store = Shopware.Store.get('swagPayPalSettings');
+        const getApiCredentials = jest.spyOn(wrapper.vm.SwagPayPalSettingsService, 'getApiCredentials')
+            .mockRejectedValue(new Error('some error'));
 
-            store.setConfig(null, { 'SwagPayPal.settings.clientSecret': 'live-client-secret', 'SwagPayPal.settings.sandbox': false });
-            wrapper.setProps({ mode: 'sandbox' });
-            await wrapper.vm.$nextTick();
+        store.setConfig(null, {});
+        await wrapper.setData({ isLoading: false });
 
-            wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+        await wrapper.vm.fetchCredentials('auth-code', 'shared-id');
 
-            expect(store.get('SwagPayPal.settings.sandbox')).toBe(true);
-        });
+        expect(getApiCredentials).toHaveBeenCalledTimes(1);
+        expect(store.allConfigs).toStrictEqual({ null: {} });
+        expect(wrapper.emitted('onboarded')).toBeUndefined();
     });
 
     it('should have right onboarding url', async () => {
