@@ -25,12 +25,17 @@ use Swag\PayPal\Util\CancellationPolicy;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
-use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookHandler;
 
 #[Package('checkout')]
 abstract class AbstractWebhookHandler implements WebhookHandler
 {
+    /**
+     * Context states of an event: it came to a webhook in the live environment, or to the sandbox webhook of a live sales channel
+     */
+    public const LIVE_WEBHOOK = 'swag-paypal-live-webhook';
+    public const SANDBOX_WEBHOOK = 'swag-paypal-sandbox-webhook';
+
     /**
      * @param EntityRepository<OrderTransactionCollection> $orderTransactionRepository
      *
@@ -127,8 +132,8 @@ abstract class AbstractWebhookHandler implements WebhookHandler
      */
     protected function checkEnvironment(OrderTransactionEntity $orderTransaction, Context $context): void
     {
-        $environment = $context->getExtension(WebhookEnvironment::EXTENSION_NAME);
-        if (!$environment instanceof WebhookEnvironment || $orderTransaction->getOrder() === null || $environment->accepts($orderTransaction)) {
+        $isTestPayment = TestModeScope::isTestPayment($orderTransaction);
+        if (!$context->hasState($isTestPayment ? self::LIVE_WEBHOOK : self::SANDBOX_WEBHOOK)) {
             return;
         }
 
@@ -136,9 +141,7 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             \sprintf(
                 '"%s": %s',
                 $orderTransaction->getId(),
-                TestModeScope::isTestPayment($orderTransaction)
-                    ? 'a test order only takes events from the PayPal sandbox'
-                    : 'the sandbox webhook only updates test orders',
+                $isTestPayment ? 'a test order only takes events from the PayPal sandbox' : 'the sandbox webhook only updates test orders',
             ),
             $this->getEventType()
         );

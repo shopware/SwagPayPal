@@ -18,8 +18,8 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Util\PriceFormatter;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
+use Swag\PayPal\Webhook\Handler\AbstractWebhookHandler;
 use Swag\PayPal\Webhook\Handler\CaptureDenied;
-use Swag\PayPal\Webhook\WebhookEnvironment;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
 /**
@@ -62,7 +62,7 @@ class CaptureDeniedTest extends AbstractWebhookHandlerTestCase
         $context = Context::createDefaultContext();
         $transactionId = $this->getTransactionId($context, $this->getContainer());
         $webhook = $this->createWebhookV2(Event::RESOURCE_TYPE_CAPTURE, $transactionId);
-        $context->addExtension(WebhookEnvironment::EXTENSION_NAME, new WebhookEnvironment(true, true));
+        $context->addState(AbstractWebhookHandler::SANDBOX_WEBHOOK);
 
         try {
             $this->webhookHandler->invoke($webhook, $context);

@@ -144,11 +144,6 @@ class AbstractScriptData extends Struct
         return $this->scriptConfigUrl;
     }
 
-    public function setScriptConfigUrl(?string $scriptConfigUrl): void
-    {
-        $this->scriptConfigUrl = $scriptConfigUrl;
-    }
-
     public function getEnvironment(): string
     {
         return $this->environment;

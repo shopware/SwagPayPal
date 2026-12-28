@@ -8,9 +8,9 @@
 namespace Swag\PayPal\Test\Unit\Storefront\Data;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPage;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
@@ -31,69 +31,30 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(VaultSubscriber::class)]
 class VaultSubscriberTest extends TestCase
 {
-    private TestModeScope $testModeScope;
-
-    private ?bool $testModeOfVaultData = null;
-
-    protected function setUp(): void
+    #[DataProvider('pageProvider')]
+    public function testOnlyLiveOrdersOfferSavedPaymentMethods(CheckoutConfirmPageLoadedEvent|AccountEditOrderPageLoadedEvent $event, bool $isOffered): void
     {
-        $this->testModeScope = new TestModeScope();
+        $vaultDataService = static::createStub(VaultDataService::class);
+        $vaultDataService->method('buildData')->willReturn(new VaultData());
+
+        (new VaultSubscriber(static::createStub(SettingsValidationServiceInterface::class), $vaultDataService, new TestModeScope()))->addVaultData($event);
+
+        static::assertSame($isOffered, $event->getPage()->hasExtension(VaultSubscriber::VAULT_EXTENSION));
     }
 
-    public function testConfirmPageOfATestSessionRunsInTestMode(): void
+    public static function pageProvider(): \Generator
     {
-        $page = new CheckoutConfirmPage();
+        $normalSession = Generator::generateSalesChannelContext();
+        $testSession = Generator::generateSalesChannelContext();
+        $testSession->addState(TestModeScope::CONTEXT_STATE);
+        $testOrderPage = new AccountEditOrderPage();
+        $testOrderPage->setOrder(TestOrderFactory::createOrder());
+        $liveOrderPage = new AccountEditOrderPage();
+        $liveOrderPage->setOrder(TestOrderFactory::createOrder(false));
 
-        $this->createSubscriber()->addVaultData(new CheckoutConfirmPageLoadedEvent($page, $this->createTestSessionContext(), new Request()));
-
-        static::assertTrue($this->testModeOfVaultData);
-    }
-
-    public function testLiveOrderPaidAgainInATestSessionOffersTheSavedPaymentMethod(): void
-    {
-        $page = new AccountEditOrderPage();
-        $page->setOrder(TestOrderFactory::createOrder(false));
-
-        $this->createSubscriber()->addVaultData(new AccountEditOrderPageLoadedEvent($page, $this->createTestSessionContext(), new Request()));
-
-        static::assertFalse($this->testModeOfVaultData);
-        static::assertTrue($page->hasExtension(VaultSubscriber::VAULT_EXTENSION));
-    }
-
-    public function testTestOrderPaidAgainOutsideATestSessionRunsInTestMode(): void
-    {
-        $page = new AccountEditOrderPage();
-        $page->setOrder(TestOrderFactory::createOrder());
-
-        $this->createSubscriber()->addVaultData(new AccountEditOrderPageLoadedEvent($page, Generator::generateSalesChannelContext(), new Request()));
-
-        static::assertTrue($this->testModeOfVaultData);
-    }
-
-    private function createSubscriber(): VaultSubscriber
-    {
-        $vaultDataService = $this->createMock(VaultDataService::class);
-        $vaultDataService
-            ->expects($this->once())
-            ->method('buildData')
-            ->willReturnCallback(function (): VaultData {
-                $this->testModeOfVaultData = $this->testModeScope->isActive();
-
-                return new VaultData();
-            });
-
-        return new VaultSubscriber(
-            static::createStub(SettingsValidationServiceInterface::class),
-            $vaultDataService,
-            $this->testModeScope,
-        );
-    }
-
-    private function createTestSessionContext(): SalesChannelContext
-    {
-        $context = Generator::generateSalesChannelContext();
-        $context->addState(TestModeScope::CONTEXT_STATE);
-
-        return $context;
+        yield 'checkout' => [new CheckoutConfirmPageLoadedEvent(new CheckoutConfirmPage(), $normalSession, new Request()), true];
+        yield 'checkout of a test session' => [new CheckoutConfirmPageLoadedEvent(new CheckoutConfirmPage(), $testSession, new Request()), false];
+        yield 'live order paid again in a test session' => [new AccountEditOrderPageLoadedEvent($liveOrderPage, $testSession, new Request()), true];
+        yield 'test order paid again outside a test session' => [new AccountEditOrderPageLoadedEvent($testOrderPage, $normalSession, new Request()), false];
     }
 }

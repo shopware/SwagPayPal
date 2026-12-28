@@ -91,14 +91,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(SandboxWebhookService::class)
+        ->parent(WebhookService::class)
+        ->private()
         ->args([
-            service(WebhookResource::class),
-            service(WebhookRegistry::class),
-            service(SystemConfigService::class),
-            service(WebhookRegistrationChecker::class),
-            service(WebhookUrlBuilder::class),
-            service(CredentialsUtil::class),
-            service('monolog.logger.paypal'),
             service(TestModeScope::class),
         ]);
 

@@ -29,9 +29,9 @@ class ExposedWebhookHandler extends AbstractWebhookHandler
     {
     }
 
-    public function fetchV2(Payment $payment): OrderTransactionEntity
+    public function fetchV2(Payment $payment, ?Context $context = null): OrderTransactionEntity
     {
-        return $this->getOrderTransactionV2($payment, Context::createDefaultContext());
+        return $this->getOrderTransactionV2($payment, $context ?? Context::createDefaultContext());
     }
 
     public function changeAllowed(OrderTransactionEntity $transaction, string $invalidStatus): bool

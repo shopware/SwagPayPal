@@ -31,6 +31,7 @@ use Swag\PayPal\Webhook\Exception\WebhookHandlerNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookRejectedException;
+use Swag\PayPal\Webhook\Handler\AbstractWebhookHandler;
 use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureException;
@@ -222,7 +223,11 @@ class WebhookController extends AbstractController
         }
 
         $webhook = $this->createWebhookFromPostData($request);
-        $context->addExtension(WebhookEnvironment::EXTENSION_NAME, $this->getWebhookEnvironment($tokenConfigs[0]));
+        if ($tokenConfigs[0]->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX) {
+            $context->addState(AbstractWebhookHandler::SANDBOX_WEBHOOK);
+        } elseif (!$this->systemConfigService->getBool(Settings::SANDBOX, $tokenConfigs[0]->getSalesChannelId())) {
+            $context->addState(AbstractWebhookHandler::LIVE_WEBHOOK);
+        }
 
         try {
             $this->tryToExecuteWebhook($context, $webhook);
@@ -285,7 +290,7 @@ class WebhookController extends AbstractController
                 Log::context(...$logContext, code: LogCode::WEBHOOK_EVENT_UNRELATED, exception: $exception),
             );
         } catch (WebhookOrderTransactionNotFoundException|ParentPaymentNotFoundException $webhookException) {
-            if ($context->getExtensionOfType(WebhookEnvironment::EXTENSION_NAME, WebhookEnvironment::class)?->sandboxWebhook) {
+            if ($context->hasState(AbstractWebhookHandler::SANDBOX_WEBHOOK)) {
                 // a staging shop often uses the same sandbox account, and PayPal sends its events here too
                 $this->logger->notice(
                     'Ignored PayPal webhook event {webhookEventType}: no order of this shop matches, another shop may use the same sandbox account',
@@ -377,17 +382,5 @@ class WebhookController extends AbstractController
         }
 
         return \array_values(\array_unique(\array_filter($webhookIds)));
-    }
-
-    private function getWebhookEnvironment(SystemConfigEntity $tokenConfig): WebhookEnvironment
-    {
-        if ($tokenConfig->getConfigurationKey() === Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX) {
-            return new WebhookEnvironment(true, true);
-        }
-
-        return new WebhookEnvironment(
-            $this->systemConfigService->getBool(Settings::SANDBOX, $tokenConfig->getSalesChannelId()),
-            false,
-        );
     }
 }

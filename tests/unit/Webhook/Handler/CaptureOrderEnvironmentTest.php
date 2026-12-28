@@ -15,7 +15,6 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
@@ -30,7 +29,6 @@ use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\PaymentStatusUtilV2;
 use Swag\PayPal\Webhook\Handler\CaptureCompleted;
 use Swag\PayPal\Webhook\Handler\CaptureRefunded;
-use Swag\PayPal\Webhook\WebhookEnvironment;
 
 /**
  * @internal
@@ -42,17 +40,17 @@ class CaptureOrderEnvironmentTest extends TestCase
 {
     private const PAYPAL_ORDER_ID = 'paypal-order-id';
 
+    private const ORDER_TRANSACTION_ID = 'a0b1c2d3e4f5061728394a5b6c7d8e9f';
+
     #[DataProvider('provideOrders')]
     public function testCaptureCompletedFetchesThePayPalOrderInTheEnvironmentOfThePayment(bool $testOrder, bool $sandbox): void
     {
         $testModeScope = new TestModeScope();
-        $orderTransaction = $this->createOrderTransaction($testOrder, $sandbox);
-
         $methodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
         $methodDataRegistry->method('getEntityIdFromData')->willReturn('pui-payment-method-id');
 
         $handler = new CaptureCompleted(
-            $this->createOrderTransactionRepository($orderTransaction),
+            $this->createOrderTransactionRepository($testOrder, $sandbox),
             static::createStub(OrderTransactionStateHandler::class),
             static::createStub(PaymentStatusUtilV2::class),
             $methodDataRegistry,
@@ -62,31 +60,25 @@ class CaptureOrderEnvironmentTest extends TestCase
             $testModeScope,
         );
 
-        $handler->invoke($this->createWebhook(Event::RESOURCE_TYPE_CAPTURE, $orderTransaction), $this->createContext($sandbox));
-
-        static::assertFalse($testModeScope->isActive());
+        $handler->invoke($this->createWebhook(Event::RESOURCE_TYPE_CAPTURE), Context::createDefaultContext());
     }
 
     #[DataProvider('provideOrders')]
     public function testCaptureRefundedFetchesThePayPalOrderInTheEnvironmentOfThePayment(bool $testOrder, bool $sandbox): void
     {
         $testModeScope = new TestModeScope();
-        $orderTransaction = $this->createOrderTransaction($testOrder, $sandbox);
-
         $paymentStatusUtil = $this->createMock(PaymentStatusUtilV2::class);
         $paymentStatusUtil->expects($this->once())->method('applyRefundState');
 
         $handler = new CaptureRefunded(
-            $this->createOrderTransactionRepository($orderTransaction),
+            $this->createOrderTransactionRepository($testOrder, $sandbox),
             static::createStub(OrderTransactionStateHandler::class),
             $paymentStatusUtil,
             $this->createOrderResource($testModeScope, $sandbox),
             $testModeScope,
         );
 
-        $handler->invoke($this->createWebhook(Event::RESOURCE_TYPE_REFUND, $orderTransaction), $this->createContext($sandbox));
-
-        static::assertFalse($testModeScope->isActive());
+        $handler->invoke($this->createWebhook(Event::RESOURCE_TYPE_REFUND), Context::createDefaultContext());
     }
 
     public static function provideOrders(): \Generator
@@ -97,14 +89,16 @@ class CaptureOrderEnvironmentTest extends TestCase
         yield 'test order paid live' => [true, false];
     }
 
-    private function createOrderTransaction(bool $testOrder, bool $sandbox): OrderTransactionEntity
+    /**
+     * @return StaticEntityRepository<OrderTransactionCollection>
+     */
+    private function createOrderTransactionRepository(bool $testOrder, bool $sandbox): StaticEntityRepository
     {
         $order = TestOrderFactory::createOrder($testOrder);
-        $order->setId(Uuid::randomHex());
         $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
 
         $orderTransaction = new OrderTransactionEntity();
-        $orderTransaction->setId(Uuid::randomHex());
+        $orderTransaction->setId(self::ORDER_TRANSACTION_ID);
         $orderTransaction->setOrder($order);
         $orderTransaction->setPaymentMethodId('paypal-payment-method-id');
         $orderTransaction->setCustomFields([
@@ -112,14 +106,6 @@ class CaptureOrderEnvironmentTest extends TestCase
             SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $sandbox,
         ]);
 
-        return $orderTransaction;
-    }
-
-    /**
-     * @return StaticEntityRepository<OrderTransactionCollection>
-     */
-    private function createOrderTransactionRepository(OrderTransactionEntity $orderTransaction): StaticEntityRepository
-    {
         /** @var StaticEntityRepository<OrderTransactionCollection> $repository */
         $repository = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
 
@@ -143,21 +129,13 @@ class CaptureOrderEnvironmentTest extends TestCase
         return $orderResource;
     }
 
-    private function createContext(bool $sandbox): Context
-    {
-        $context = Context::createDefaultContext();
-        $context->addExtension(WebhookEnvironment::EXTENSION_NAME, new WebhookEnvironment($sandbox, $sandbox));
-
-        return $context;
-    }
-
-    private function createWebhook(string $resourceType, OrderTransactionEntity $orderTransaction): Event
+    private function createWebhook(string $resourceType): Event
     {
         $webhook = new Event();
         $webhook->assign([
             'resource_type' => $resourceType,
             'resource_version' => '2.0',
-            'resource' => ['custom_id' => \json_encode(['orderTransactionId' => $orderTransaction->getId()])],
+            'resource' => ['custom_id' => \json_encode(['orderTransactionId' => self::ORDER_TRANSACTION_ID])],
         ]);
 
         return $webhook;

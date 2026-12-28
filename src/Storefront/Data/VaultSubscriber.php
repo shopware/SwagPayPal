@@ -43,13 +43,9 @@ class VaultSubscriber implements EventSubscriberInterface
 
     public function addVaultData(PageLoadedEvent $event): void
     {
-        if ($event instanceof AccountEditOrderPageLoadedEvent) {
-            $this->testModeScope->runForOrder($event->getPage()->getOrder(), fn () => $this->addVaultDataToPage($event));
+        $order = $event instanceof AccountEditOrderPageLoadedEvent ? $event->getPage()->getOrder() : null;
 
-            return;
-        }
-
-        $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->addVaultDataToPage($event));
+        $this->testModeScope->runForOrderOrContext($order, $event->getSalesChannelContext(), fn () => $this->addVaultDataToPage($event));
     }
 
     private function addVaultDataToPage(PageLoadedEvent $event): void
@@ -60,7 +56,8 @@ class VaultSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $data = $this->vaultDataService->buildData($event->getSalesChannelContext());
+        // test orders and the checkout of a test session never offer or save payment methods of the customer
+        $data = $this->testModeScope->isActive() ? null : $this->vaultDataService->buildData($event->getSalesChannelContext());
         if ($data === null) {
             return;
         }

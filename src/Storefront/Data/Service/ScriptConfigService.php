@@ -44,7 +44,7 @@ class ScriptConfigService
     }
 
     /**
-     * Null if the values already follow the session or the order, as on all pages that are never cached
+     * Null if the values already follow the session or the order, as in the cart and the checkout
      */
     public function getUrl(): ?string
     {

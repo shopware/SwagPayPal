@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -176,6 +177,7 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
     private function loadOrder(string $orderId, CustomerEntity $customer, SalesChannelContext $salesChannelContext): OrderEntity
     {
         $criteria = new Criteria([$orderId]);
+        $criteria->addFilter(new EqualsFilter('salesChannelId', $salesChannelContext->getSalesChannelId()));
         $criteria->addAssociation('transactions');
         $criteria->addAssociation('lineItems');
         $criteria->addAssociation('billingAddress.country');
