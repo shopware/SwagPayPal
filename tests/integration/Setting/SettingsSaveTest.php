@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Integration\Setting;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -133,6 +134,30 @@ class SettingsSaveTest extends TestCase
         static::assertSame([], $information['null']['webhookErrors']);
         static::assertSame('WEBHOOK-1', $this->config(Settings::WEBHOOK_ID));
         static::assertSame('WEBHOOK-2', $this->config(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+    }
+
+    #[DataProvider('provideEnvironmentSettings')]
+    public function testASalesChannelThatStaysLiveGetsItsOwnWebhookWhenAllOthersSwitch(string $setting, string $previousSetting): void
+    {
+        $this->queuePayPalResponses(['merchant_id' => 'merchantPayerId']);
+        $this->save($this->getBrowser(), [...self::CREDENTIALS, $setting => false, $previousSetting => true]);
+        $this->save($this->getBrowser(), [$setting => false], salesChannelId: TestDefaults::SALES_CHANNEL);
+
+        $this->queuePayPalResponses(['id' => 'WEBHOOK-1']);
+        $information = $this->save($this->getBrowser(), [$setting => true, $previousSetting => false]);
+
+        static::assertSame([], $information['null']['webhookErrors']);
+        static::assertNull($this->config(Settings::WEBHOOK_ID));
+        static::assertSame('WEBHOOK-1', $this->config(Settings::WEBHOOK_ID, TestDefaults::SALES_CHANNEL));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideEnvironmentSettings(): iterable
+    {
+        yield 'sandbox' => [Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT];
+        yield 'local environment' => [Settings::IS_LOCAL_ENVIRONMENT, Settings::SANDBOX];
     }
 
     public function testUserWithoutThePayPalPrivilegeCanNotSave(): void

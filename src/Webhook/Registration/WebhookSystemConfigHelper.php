@@ -218,8 +218,14 @@ class WebhookSystemConfigHelper
     private function findSalesChannelsWithOwnWebhookSettings(): array
     {
         $criteria = (new Criteria())->addFilter(
-            // own credentials without a webhook need one once the root switches to their environment
-            new EqualsAnyFilter('configurationKey', [Settings::WEBHOOK_ID, Settings::CLIENT_ID, Settings::CLIENT_ID_SANDBOX]),
+            // own credentials or an own environment may need a webhook once the root switches the environment
+            new EqualsAnyFilter('configurationKey', [
+                Settings::WEBHOOK_ID,
+                Settings::CLIENT_ID,
+                Settings::CLIENT_ID_SANDBOX,
+                Settings::SANDBOX,
+                Settings::IS_LOCAL_ENVIRONMENT,
+            ]),
             new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('salesChannelId', null)]),
         );
 
@@ -230,7 +236,7 @@ class WebhookSystemConfigHelper
         return \array_values(\array_unique($configs->fmap(static function (SystemConfigEntity $config) use ($rootWebhookId): ?string {
             $value = $config->getConfigurationValue();
 
-            return \is_string($value) && $value !== '' && $value !== $rootWebhookId ? $config->getSalesChannelId() : null;
+            return !\in_array($value, [null, '', $rootWebhookId], true) ? $config->getSalesChannelId() : null;
         })));
     }
 
