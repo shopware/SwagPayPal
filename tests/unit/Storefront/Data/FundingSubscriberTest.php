@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Storefront\Data;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
@@ -43,6 +44,7 @@ use Swag\PayPal\Storefront\Data\Struct\FundingEligibilityData;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -267,43 +269,33 @@ class FundingSubscriberTest extends TestCase
         static::assertSame([], $extension->getFilteredPaymentMethods());
     }
 
-    public function testTestSessionUsesTheSandboxExceptOnCacheablePages(): void
+    #[DataProvider('eventProvider')]
+    public function testTestSessionUsesTheSandboxExceptOnCacheablePages(GenericPageLoadedEvent|FooterPageletLoadedEvent $event): void
     {
         // without live credentials, only the sandbox has data
         $this->systemConfigService->set(Settings::CLIENT_ID_SANDBOX, 'testClientIdSandbox');
         $this->systemConfigService->set(Settings::CLIENT_SECRET_SANDBOX, 'testClientSecretSandbox');
-        $event = $this->createGenericPageLoadedEvent();
+        $page = $event instanceof FooterPageletLoadedEvent ? $event->getPagelet() : $event->getPage();
+        $event->getSalesChannelContext()->getCurrency()->setIsoCode('EUR');
         $event->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->subscriber);
 
         $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
-        $this->subscriber->addFundingAvailabilityDataToPage($event);
-        static::assertFalse($event->getPage()->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
+        $dispatcher->dispatch($event);
+        static::assertFalse($page->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
 
         $event->getRequest()->attributes->remove(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
-        $this->subscriber->addFundingAvailabilityDataToPage($event);
-        $data = $event->getPage()->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
+        $dispatcher->dispatch($event);
+        $data = $page->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
         static::assertSame('sandbox', $data?->getEnvironment());
     }
 
-    /**
-     * @deprecated tag:v11.0.0 - Will be removed.
-     */
-    public function testTestSessionUsesTheSandboxExceptInCacheableFooters(): void
+    public static function eventProvider(): \Generator
     {
-        // without live credentials, only the sandbox has data
-        $this->systemConfigService->set(Settings::CLIENT_ID_SANDBOX, 'testClientIdSandbox');
-        $this->systemConfigService->set(Settings::CLIENT_SECRET_SANDBOX, 'testClientSecretSandbox');
-        $event = $this->createFooterPageletLoadedEvent();
-        $event->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
-
-        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
-        $this->subscriber->addFundingAvailabilityDataToFooter($event);
-        static::assertFalse($event->getPagelet()->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
-
-        $event->getRequest()->attributes->remove(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
-        $this->subscriber->addFundingAvailabilityDataToFooter($event);
-        $data = $event->getPagelet()->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
-        static::assertSame('sandbox', $data?->getEnvironment());
+        yield 'page' => [new GenericPageLoadedEvent(new Page(), Generator::generateSalesChannelContext(), new Request())];
+        // @deprecated tag:v11.0.0 - Will be removed.
+        yield 'footer' => [new FooterPageletLoadedEvent(new FooterPagelet(null, new CategoryCollection(), new PaymentMethodCollection(), new ShippingMethodCollection()), Generator::generateSalesChannelContext(), new Request())];
     }
 
     public function testRemoveFundingAvailabilityDataFromCheckoutConfirmPage(): void

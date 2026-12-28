@@ -181,10 +181,6 @@ class TestModeScope
     {
         $httpCache = $request->attributes->get(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
 
-        if (\is_array($httpCache) || \is_object($httpCache)) {
-            return true;
-        }
-
-        return \filter_var($httpCache, \FILTER_VALIDATE_BOOLEAN);
+        return \is_array($httpCache) || \is_object($httpCache) || \filter_var($httpCache, \FILTER_VALIDATE_BOOLEAN);
     }
 }

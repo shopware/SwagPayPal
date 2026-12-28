@@ -376,6 +376,10 @@ class InstallmentBannerSubscriberTest extends TestCase
         static::assertSame('sandbox', $cartEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
         static::assertSame('production', $productEvent->getPage()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
         static::assertSame('sandbox', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+
+        $footerEvent->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $subscriber->addInstallmentBannerPagelet($footerEvent);
+        static::assertSame('production', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
     }
 
     private function assertBannerData(Struct $page, float $price): void

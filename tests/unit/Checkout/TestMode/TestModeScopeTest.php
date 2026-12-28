@@ -162,18 +162,36 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
     }
 
-    public function testRunForPageInATestSession(): void
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    #[DataProvider('pageProvider')]
+    public function testRunForPage(bool $isTestSession, array $attributes, ?bool $isTest): void
     {
         $context = Generator::generateSalesChannelContext();
-        $request = new Request();
-        static::assertFalse($this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
-        static::assertFalse($request->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE));
+        if ($isTestSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
+        $request = new Request(attributes: $attributes);
 
-        $context->addState(TestModeScope::CONTEXT_STATE);
+        static::assertSame($isTest, $this->scope->runForPage($context, $request, fn () => $this->scope->isDecided() ? $this->scope->isActive() : null));
+        // sandbox data is not cached for other visitors, even if the route enables the HTTP cache afterwards
+        static::assertSame($isTest ? [...$attributes, PlatformRequest::ATTRIBUTE_NO_STORE => true] : $attributes, $request->attributes->all());
+    }
 
-        static::assertTrue($this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
-        // not cached for other visitors, even if the route enables the HTTP cache afterwards
-        static::assertTrue($request->attributes->get(PlatformRequest::ATTRIBUTE_NO_STORE));
+    public static function pageProvider(): \Generator
+    {
+        yield 'test session' => [true, [], true];
+        yield 'normal visitor' => [false, [], null];
+        yield 'normal visitor on a page that is never cached' => [false, [PlatformRequest::ATTRIBUTE_NO_STORE => 'true'], false];
+        yield 'not cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => false], true];
+        yield 'not cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'false'], true];
+        yield 'cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true], null];
+        yield 'cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'true'], null];
+        yield 'cacheable with settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => ['maxAge' => 60]], null];
+        yield 'cacheable with default settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => []], null];
+        yield 'cacheable with an attribute object' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => new \stdClass()], null];
+        yield 'cacheable 404 page of a request that is never cached' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true, PlatformRequest::ATTRIBUTE_NO_STORE => true], null];
     }
 
     public function testRunForPageKeepsTheDecisionOfAnOuterScope(): void
@@ -182,42 +200,5 @@ class TestModeScopeTest extends TestCase
         $context->addState(TestModeScope::CONTEXT_STATE);
 
         static::assertFalse($this->scope->run(false, fn () => $this->scope->runForPage($context, new Request(), $this->scope->isActive(...))));
-    }
-
-    #[DataProvider('cacheableAttributeProvider')]
-    public function testRunForCacheablePageUsesTheConfiguredEnvironment(mixed $httpCache, bool $cacheable): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        $context->addState(TestModeScope::CONTEXT_STATE);
-        $request = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => $httpCache]);
-
-        static::assertSame(!$cacheable, $this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
-        static::assertSame(!$cacheable, $request->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE));
-    }
-
-    public static function cacheableAttributeProvider(): \Generator
-    {
-        yield 'enabled' => [true, true];
-        yield 'settings' => [['maxAge' => 60], true];
-        yield 'default settings' => [[], true];
-        yield 'from XML' => ['true', true];
-        yield 'disabled' => [false, false];
-        yield 'disabled from XML' => ['false', false];
-    }
-
-    public function testRunForPageDecidesOnlyForPagesThatAreNeverCached(): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        static::assertFalse($this->scope->runForPage($context, new Request(), $this->scope->isDecided(...)));
-
-        $checkout = new Request(attributes: [PlatformRequest::ATTRIBUTE_NO_STORE => 'true']);
-        static::assertTrue($this->scope->runForPage($context, $checkout, $this->scope->isDecided(...)));
-
-        $context->addState(TestModeScope::CONTEXT_STATE);
-        static::assertTrue($this->scope->runForPage($context, new Request(), $this->scope->isDecided(...)));
-
-        // a 404 page is cacheable, whatever the request it belongs to says
-        $notFound = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true, PlatformRequest::ATTRIBUTE_NO_STORE => true]);
-        static::assertFalse($this->scope->runForPage($context, $notFound, $this->scope->isDecided(...)));
     }
 }

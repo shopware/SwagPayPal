@@ -11,7 +11,7 @@ export interface SwagPaypalBaseOptions {
     clientTokenUrl: string;
     environment: 'production' | 'sandbox';
     pageType?: PayPalCoreJS.PageTypes;
-    orderId: string | null;
+    orderId?: string | null;
     partnerAttributionId: string;
     languageIso: string;
     currency: string;
@@ -60,11 +60,6 @@ export default abstract class SwagPaypalBase extends Plugin {
          * This option specifies the page type where the PayPal SDK is loaded
          */
         pageType: undefined,
-
-        /**
-         * Is set, if the plugin is used on the order edit page
-         */
-        orderId: null,
 
         /**
          * This option holds the partner attribution id
