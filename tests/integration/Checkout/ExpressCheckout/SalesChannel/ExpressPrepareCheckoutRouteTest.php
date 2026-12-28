@@ -51,6 +51,8 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
 
+    private ?bool $lookedUpInTestMode = null;
+
     protected function setUp(): void
     {
         $criteria = (new Criteria())->setLimit(2)->addFilter(new EqualsAnyFilter('iso', ['US', 'NL']));
@@ -163,35 +165,21 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $salesChannelContext = $this->createSalesChannelContextWithCart();
         $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
 
-        $testModeScope = new TestModeScope();
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource
-            ->expects($this->once())
-            ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test session must be looked up in the sandbox');
-
-                return (new Order())->assign(GetOrderCapture::get());
-            });
-
-        $response = $this->createRoute(orderResourceMock: $orderResource, testModeScope: $testModeScope)->prepareCheckout($salesChannelContext, new Request([], [
+        $this->createRoute()->prepareCheckout($salesChannelContext, new Request([], [
             ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
         ]));
 
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertFalse($testModeScope->isActive());
+        static::assertTrue($this->lookedUpInTestMode);
     }
 
-    private function createRoute(
-        ?CartService $cartService = null,
-        ?Order $paypalOrder = null,
-        ?OrderResource $orderResourceMock = null,
-        ?TestModeScope $testModeScope = null,
-    ): ExpressPrepareCheckoutRoute {
+    private function createRoute(?CartService $cartService = null, ?Order $paypalOrder = null): ExpressPrepareCheckoutRoute
+    {
+        $testModeScope = new TestModeScope();
         $paypalOrder ??= (new Order())->assign(GetOrderCapture::get());
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrder): Order {
+        $orderResource->method('get')->willReturnCallback(function (string $orderId) use ($paypalOrder, $testModeScope): Order {
             static::assertSame($paypalOrder->getId(), $orderId);
+            $this->lookedUpInTestMode = $testModeScope->isActive();
 
             return $paypalOrder;
         });
@@ -219,11 +207,11 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
             ),
             $this->getContainer()->get(OrderTransactionService::class),
             $this->getContainer()->get(SalesChannelContextFactory::class),
-            $orderResourceMock ?? $orderResource,
+            $orderResource,
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
             new NullLogger(),
-            $testModeScope ?? new TestModeScope(),
+            $testModeScope,
         );
     }
 

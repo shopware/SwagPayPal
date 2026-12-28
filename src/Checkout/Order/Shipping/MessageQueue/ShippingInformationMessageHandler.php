@@ -11,6 +11,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -52,25 +53,27 @@ class ShippingInformationMessageHandler
         /** @var OrderDeliveryEntity|null $orderDelivery */
         $orderDelivery = $this->orderDeliveryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
         $order = $orderDelivery?->getOrder();
-        if ($orderDelivery === null || $order === null) {
+        $orderTransaction = $order?->getTransactions()?->last();
+        if ($orderDelivery === null || $order === null || $orderTransaction === null) {
             return;
         }
 
-        $this->testModeScope->runForOrder($order, fn () => $this->sendTrackingCodes($orderDelivery, $order));
+        // the DAL leaves it out, but the environment depends on it
+        $orderTransaction->setOrder($order);
+        $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->sendTrackingCodes($orderDelivery, $order, $orderTransaction));
     }
 
-    private function sendTrackingCodes(OrderDeliveryEntity $orderDelivery, OrderEntity $order): void
+    private function sendTrackingCodes(OrderDeliveryEntity $orderDelivery, OrderEntity $order, OrderTransactionEntity $orderTransaction): void
     {
-        $orderTransaction = $order->getTransactions()?->last();
         $orderLineItems = $order->getLineItems() ?? new OrderLineItemCollection();
         $salesChannelId = $order->getSalesChannelId();
         $shippingMethodName = $orderDelivery->getShippingMethod()?->getTranslation('name') ?? $orderDelivery->getShippingMethod()?->getId() ?? '';
         $carrier = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
         $carrierOtherName = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery->getShippingMethod()?->getTranslation('name') ?? '';
-        $orderId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
-        $partnerAttributionId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
+        $orderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
+        $partnerAttributionId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
 
-        if (!$orderTransaction || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
+        if (!\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
             return;
         }
 

@@ -20,7 +20,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
-use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
@@ -91,7 +90,7 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
-            $order = $this->testModeScope->runForTransaction($transaction, fn (): Order => $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId()));
+            $order = $this->testModeScope->runForTransaction($transaction, fn () => $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId()));
 
             // Set the resource ID for the transaction
             $this->transactionDataService->setResourceId($order, $message->getTransactionId(), $context);
