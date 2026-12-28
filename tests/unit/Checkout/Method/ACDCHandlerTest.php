@@ -907,6 +907,45 @@ class ACDCHandlerTest extends TestCase
         yield 'authorized retry preserves the existing payment' => [OrderTransactionStates::STATE_AUTHORIZED];
     }
 
+    #[DataProvider('recordedEnvironmentProvider')]
+    public function testRecurringRetryOfATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
+    {
+        if (!\class_exists(SubscriptionDefinition::class)) {
+            static::markTestSkipped('Commercial is not available');
+        }
+
+        $testModeScope = new TestModeScope();
+        $transaction = $this->createOrderTransaction([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
+        ], OrderTransactionStates::STATE_PAID);
+        $transaction->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'orderId', 'salesChannelId' => self::SALES_CHANNEL_ID]));
+        $this->orderTransactionRepository->addSearch([$transaction]);
+
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(function () use ($testModeScope, $isSandbox): Order {
+                static::assertSame($isSandbox, $testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
+
+                return $this->createCapturedPayPalOrder();
+            });
+        $orderResource->expects($this->never())->method('capture');
+
+        $this->createHandler(orderResource: $orderResource, testModeScope: $testModeScope)
+            ->recurring($this->createSubscriptionPayment(), Context::createDefaultContext());
+
+        static::assertSame([[self::RESOURCE_ID_UPDATE]], $this->orderTransactionRepository->updates);
+        static::assertFalse($testModeScope->isActive());
+    }
+
+    public static function recordedEnvironmentProvider(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
+    }
+
     #[DataProvider('invalidPayPalOrderIdProvider')]
     public function testRecurringRetryWithoutValidPayPalOrderIdFails(string|int|null $paypalOrderId): void
     {

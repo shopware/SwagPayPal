@@ -73,23 +73,31 @@ class APMHandlerTest extends TestCase
         $this->handler = $this->createHandler(new OrderEntity(), new TestModeScope());
     }
 
-    public function testFinalizeOfATestOrderRunsInTestMode(): void
+    #[DataProvider('dataProviderTestOrderEnvironment')]
+    public function testFinalizeOfATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
     {
         $testModeScope = new TestModeScope();
-        $handler = $this->createHandler(TestOrderFactory::createOrder(), $testModeScope);
+        $handler = $this->createHandler(TestOrderFactory::createOrder(), $testModeScope, $isSandbox);
 
         $this->orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'A test order must be finalized in the sandbox');
+            ->willReturnCallback(function () use ($testModeScope, $isSandbox): Order {
+                static::assertSame($isSandbox, $testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
 
                 return $this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED);
             });
+        $this->orderTransactionStateHandler->expects($this->once())->method('paid')->with(self::TRANSACTION_ID);
 
         $handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
 
         static::assertFalse($testModeScope->isActive());
+    }
+
+    public static function dataProviderTestOrderEnvironment(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
     }
 
     public function testFinalizeOfALiveOrderInATestSessionRunsLive(): void
@@ -200,14 +208,17 @@ class APMHandlerTest extends TestCase
         return (new Order())->assign($orderData);
     }
 
-    private function createHandler(OrderEntity $order, TestModeScope $testModeScope): APMHandler
+    private function createHandler(OrderEntity $order, TestModeScope $testModeScope, bool $isSandbox = false): APMHandler
     {
         $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
 
         $orderTransaction = new OrderTransactionEntity();
         $orderTransaction->setId(self::TRANSACTION_ID);
         $orderTransaction->setOrder($order);
-        $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderAPM::ID]);
+        $orderTransaction->setCustomFields([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderAPM::ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
+        ]);
 
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);

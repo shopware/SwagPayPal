@@ -187,8 +187,8 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
         try {
             [$orderTransaction, $order] = $this->fetchOrderTransaction($transaction->getOrderTransactionId(), $context);
 
-            // a test order is finalized in the sandbox, whatever session it returns to
-            $this->testModeScope->runForOrder($order, function () use ($request, $transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
+            // a payment is finalized where it was started, whatever session it returns to
+            $this->testModeScope->runForTransaction($orderTransaction, function () use ($request, $transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
                 $isCancelled = $request->query->getBoolean(self::PAYPAL_REQUEST_PARAMETER_CANCEL);
                 if ($isCancelled && $this->isTransactionSuccessful($orderTransaction)) {
                     return;
@@ -255,14 +255,15 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
                         throw CheckoutException::preparedOrderRequired(static::class);
                     }
 
-                    $this->executeOrder(
+                    // already paid, maybe live by an older plugin version
+                    $this->testModeScope->runForTransaction($orderTransaction, fn (): Order => $this->executeOrder(
                         $transaction,
                         $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
                         $order,
                         $orderTransaction,
                         $context,
                         false,
-                    );
+                    ));
 
                     return;
                 }
@@ -313,6 +314,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
     protected function executeOrder(PaymentTransactionStruct $transaction, Order $paypalOrder, OrderEntity $order, OrderTransactionEntity $orderTransaction, Context $context, bool $isUserPresent = true): Order
     {
         if (!$this->isPayPalOrderAlreadyExecuted($paypalOrder, $orderTransaction)) {
+            // started live by an older plugin version, but not charged yet: paid again, it goes to the sandbox
+            if (TestModeScope::isTestOrder($order) && !$this->testModeScope->isActive() && $paypalOrder->getPurchaseUnits()->first()?->getPayments() === null) {
+                throw PaymentException::asyncFinalizeInterrupted($transaction->getOrderTransactionId(), 'A test order is not charged live');
+            }
+
             $paypalOrder = $this->orderExecuteService->captureOrAuthorizeOrder(
                 $transaction->getOrderTransactionId(),
                 $paypalOrder,

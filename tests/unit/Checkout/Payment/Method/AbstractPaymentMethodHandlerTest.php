@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefi
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
+use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
@@ -50,6 +51,7 @@ use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
@@ -159,6 +161,30 @@ class AbstractPaymentMethodHandlerTest extends TestCase
 
         static::assertNotNull($redirect);
         static::assertFalse($testModeScope->isActive());
+    }
+
+    public function testFinalizeDoesNotCaptureATestOrderLive(): void
+    {
+        $order = TestOrderFactory::createOrder();
+        $order->setId('order-id');
+        $order->setOrderNumber('10000');
+        $order->setSalesChannelId(TestDefaults::SALES_CHANNEL);
+        $this->orderTransaction->setOrder($order);
+        $this->orderTransaction->setCustomFields([
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID,
+            SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false,
+        ]);
+        $this->paypalOrder->assign(['purchase_units' => [['reference_id' => 'default']]]);
+        $this->orderResource->method('get')->willReturn($this->paypalOrder);
+        $this->orderExecuteService->expects($this->never())->method('captureOrAuthorizeOrder');
+
+        $this->expectExceptionObject(PaymentException::asyncFinalizeInterrupted(self::TRANSACTION_ID, 'A test order is not charged live'));
+
+        try {
+            $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext());
+        } finally {
+            $this->assertPayPalLogged(LogCode::CHECKOUT_PAYMENT_FAILED, Level::Error, [Log::PAYPAL_ORDER_ID => self::PAYPAL_ORDER_ID]);
+        }
     }
 
     /**

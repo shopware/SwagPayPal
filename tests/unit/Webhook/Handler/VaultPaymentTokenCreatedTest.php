@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Webhook\Handler;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -122,7 +123,8 @@ class VaultPaymentTokenCreatedTest extends TestCase
         static::assertSame('PCIUEjnlWD', $card->getAttributes()->getVault()->getCustomer()?->getId());
     }
 
-    public function testInvokeForATestOrderRunsInTestMode(): void
+    #[DataProvider('dataProviderTestOrderEnvironment')]
+    public function testInvokeForATestOrderRunsWhereItWasPaid(bool $isSandbox): void
     {
         $testModeScope = new TestModeScope();
 
@@ -134,6 +136,7 @@ class VaultPaymentTokenCreatedTest extends TestCase
         $orderTransaction = new OrderTransactionEntity();
         $orderTransaction->setId('orderTransactionId');
         $orderTransaction->setOrder($order);
+        $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
 
         $payPalOrder = new Order();
         $payPalOrder->assign(['payment_source' => ['card' => new Card()]]);
@@ -142,8 +145,8 @@ class VaultPaymentTokenCreatedTest extends TestCase
         $orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
-                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test order must be fetched from the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder, $isSandbox): Order {
+                static::assertSame($isSandbox, $testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
 
                 return $payPalOrder;
             });
@@ -151,9 +154,9 @@ class VaultPaymentTokenCreatedTest extends TestCase
         $vaultTokenService
             ->expects($this->once())
             ->method('saveToken')
-            ->willReturnCallback(static function () use ($testModeScope): void {
-                // keeps the sandbox token away from the customer's saved payment methods
-                static::assertTrue($testModeScope->isActive());
+            ->willReturnCallback(static function () use ($testModeScope, $isSandbox): void {
+                // keeps a sandbox token away from the customer's saved payment methods
+                static::assertSame($isSandbox, $testModeScope->isActive());
             });
         $paymentTransactionStructFactory = static::createStub(PaymentTransactionStructFactory::class);
         $paymentTransactionStructFactory->method('build')->willReturn(new PaymentTransactionStruct($orderTransaction->getId()));
@@ -175,6 +178,12 @@ class VaultPaymentTokenCreatedTest extends TestCase
         $handler->invoke($webhook, Context::createDefaultContext());
 
         static::assertFalse($testModeScope->isActive());
+    }
+
+    public static function dataProviderTestOrderEnvironment(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
     }
 
     public function testInvokeWithoutPayPalOrderId(): void
