@@ -92,6 +92,19 @@ class TestSessionHintSubscriberTest extends TestCase
         static::assertTrue($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
     }
 
+    public function testTestOrderPaidAgainWithSandboxAccountShowsNoHint(): void
+    {
+        $page = new AccountEditOrderPage();
+        $page->setOrder(TestOrderFactory::createOrder());
+
+        $this->createSubscriber([
+            Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id',
+            Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret',
+        ])->addHintToEditOrderPage(new AccountEditOrderPageLoadedEvent($page, $this->createContext(testSession: true), new Request()));
+
+        static::assertFalse($page->hasExtension(TestSessionHintSubscriber::EXTENSION_NAME));
+    }
+
     public function testTestOrderPaidAgainOutsideATestSessionShowsNoHint(): void
     {
         // e.g. the customer of a test order created in the Administration, who must not see test markers

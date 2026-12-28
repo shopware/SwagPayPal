@@ -62,25 +62,15 @@ class TestSessionHintSubscriber implements EventSubscriberInterface
 
     private function addHint(Page $page, SalesChannelContext $salesChannelContext): void
     {
-        if ($this->canPayInSandbox($salesChannelContext->getSalesChannelId())
-            || !$this->paymentMethodUtil->isPaymentMethodActive($salesChannelContext)) {
+        if (!$this->paymentMethodUtil->isPaymentMethodActive($salesChannelContext)) {
             return;
         }
 
-        $page->addExtension(self::EXTENSION_NAME, new ArrayStruct());
-    }
-
-    /**
-     * The check that hides PayPal in test sessions and for test orders
-     */
-    private function canPayInSandbox(string $salesChannelId): bool
-    {
         try {
-            $this->testModeScope->run(true, fn () => $this->settingsValidationService->validate($salesChannelId));
+            // the check that hides PayPal in test sessions and for test orders
+            $this->testModeScope->run(true, fn () => $this->settingsValidationService->validate($salesChannelContext->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException) {
-            return false;
+            $page->addExtension(self::EXTENSION_NAME, new ArrayStruct());
         }
-
-        return true;
     }
 }

@@ -33,6 +33,7 @@ use Swag\PayPal\Checkout\SalesChannel\FilteredPaymentMethodRoute;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Service\SettingsValidationService;
+use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\Availability\AvailabilityService;
@@ -48,10 +49,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class FilteredPaymentMethodRouteTest extends TestCase
 {
     /**
+     * @param array<string, string> $credentials
      * @param string[] $expectedIds
      */
     #[DataProvider('dataProviderExistingOrder')]
-    public function testExistingOrderDecidesWhetherPayPalIsShown(bool $testOrder, bool $testSession, array $expectedIds): void
+    public function testExistingOrderDecidesWhetherPayPalIsShown(bool $testOrder, bool $testSession, array $credentials, array $expectedIds): void
     {
         $order = TestOrderFactory::createOrder($testOrder);
         $order->setId(Uuid::randomHex());
@@ -87,12 +89,11 @@ class FilteredPaymentMethodRouteTest extends TestCase
         /** @var StaticEntityRepository<OrderCollection> $orderRepository */
         $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
 
-        // only the live credentials are complete
         $testModeScope = new TestModeScope();
         $route = new FilteredPaymentMethodRoute(
             $decorated,
             $methodDataRegistry,
-            new SettingsValidationService(SystemConfigServiceMock::createWithCredentials(), new NullLogger(), $testModeScope),
+            new SettingsValidationService(SystemConfigServiceMock::createWithoutCredentials($credentials), new NullLogger(), $testModeScope),
             $cartService,
             static::createStub(CartPriceService::class),
             static::createStub(ExcludedProductValidator::class),
@@ -109,11 +110,16 @@ class FilteredPaymentMethodRouteTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool, bool, string[]}>
+     * @return iterable<string, array{bool, bool, array<string, string>, string[]}>
      */
     public static function dataProviderExistingOrder(): iterable
     {
-        yield 'test order outside a test session' => [true, false, ['invoice']];
-        yield 'live order in a test session' => [false, true, ['paypal', 'invoice']];
+        $live = [Settings::CLIENT_ID => 'live-client-id', Settings::CLIENT_SECRET => 'live-client-secret'];
+        $sandbox = [Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret'];
+
+        yield 'test order outside a test session, only live credentials' => [true, false, $live, ['invoice']];
+        yield 'test order outside a test session, only sandbox credentials' => [true, false, $sandbox, ['paypal', 'invoice']];
+        yield 'live order in a test session, only live credentials' => [false, true, $live, ['paypal', 'invoice']];
+        yield 'live order in a test session, only sandbox credentials' => [false, true, $sandbox, ['invoice']];
     }
 }
