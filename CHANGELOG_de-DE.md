@@ -9,6 +9,7 @@
 - Behebt ein Problem, bei dem während des PayPal Express Checkouts wieder andere Zahlungsarten ausgewählt werden konnten
 - SEPA-Lastschrift nutzt jetzt ebenfalls das PayPal JS SDK v6, wenn es aktiviert ist
 - Behebt ein Problem, bei dem das Aktualisieren des Webhooks eines Verkaufskanals ohne eigene Zugangsdaten einen zusätzlichen Webhook registrierte
+- Behebt ein Problem, bei dem Zahlungsaktualisierungen von PayPal nach dem Ein- oder Ausschalten der Sandbox in den Einstellungen nicht mehr ankamen
 - Behebt ein Problem, bei dem der Zettle-Lagerbestands-Webhook eines Verkaufskanals nicht erneut registriert werden konnte, wenn Zettle die vorherige Registrierung noch kannte
 - Behebt ein Problem, bei dem Zettle-Bilder mit Sonderzeichen im Dateinamen nach dem Hochladen nicht zugeordnet wurden, wenn Shopware Medien-URLs kodiert
 

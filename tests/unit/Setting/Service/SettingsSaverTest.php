@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsSaver;
@@ -662,6 +663,31 @@ class SettingsSaverTest extends TestCase
         $saver->save([Settings::BRAND_NAME => 'brand']);
 
         static::assertSame([], $this->getPayPalLogRecords());
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    #[DataProvider('provideEnvironmentSettings')]
+    public function testSaveMovesTheWebhookOnlyForAChangedEnvironment(array $settings, ?string $salesChannelId, bool $changed): void
+    {
+        $this->systemConfigService->method('get')->willReturnCallback(static fn (string $key) => \in_array($key, [Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT], true) ? false : null);
+
+        $this->webhookSystemConfigHelper->expects($this->exactly((int) $changed))->method('checkWebhookBefore')->with([$salesChannelId ?? '' => $settings])->willReturn([]);
+        $this->webhookSystemConfigHelper->expects($this->exactly((int) $changed))->method('checkWebhookAfter')->with([$salesChannelId ?? ''])->willReturn([]);
+
+        $this->settingsSaver->save($settings, $salesChannelId);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, ?string, bool}>
+     */
+    public static function provideEnvironmentSettings(): iterable
+    {
+        yield 'sandbox' => [[Settings::SANDBOX => true], null, true];
+        yield 'sandbox of a sales channel' => [[Settings::SANDBOX => true], TestDefaults::SALES_CHANNEL, true];
+        yield 'local environment' => [[Settings::IS_LOCAL_ENVIRONMENT => true], null, true];
+        yield 'unchanged' => [[Settings::SANDBOX => false, Settings::IS_LOCAL_ENVIRONMENT => false], null, false];
     }
 
     public function testSaveChecksTheWebhookForAChangedUrlSource(): void

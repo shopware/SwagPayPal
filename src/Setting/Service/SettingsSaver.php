@@ -62,6 +62,7 @@ class SettingsSaver implements SettingsSaverInterface
         $changedKeys = $this->getChangedKeys($settings, $salesChannelId);
         $checkWebhook = $information->getLiveCredentialsValid()
             || $information->getSandboxCredentialsValid()
+            || \array_intersect([Settings::SANDBOX, Settings::IS_LOCAL_ENVIRONMENT], $changedKeys) !== []
             || ($salesChannelId === null && \in_array(Settings::WEBHOOK_URL_SOURCE, $changedKeys, true));
 
         $webhookErrors = [];
