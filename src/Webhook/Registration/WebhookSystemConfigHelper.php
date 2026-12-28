@@ -36,11 +36,6 @@ class WebhookSystemConfigHelper
         Settings::SANDBOX,
     ];
 
-    private const SANDBOX_WEBHOOK_KEYS = [
-        Settings::CLIENT_ID_SANDBOX,
-        Settings::CLIENT_SECRET_SANDBOX,
-    ];
-
     private LoggerInterface $logger;
 
     private WebhookServiceInterface $webhookService;
@@ -89,7 +84,12 @@ class WebhookSystemConfigHelper
                 $salesChannelId = null;
             }
 
-            \array_push($errors, ...$this->checkSandboxWebhookBefore($salesChannelId, $newSettings));
+            $oldActualSettings = $this->fetchSettings($salesChannelId, true);
+            $newSandboxCredentials = \array_intersect_key($newSettings, \array_flip(Settings::SANDBOX_CREDENTIAL_KEYS));
+            if ($this->configHasChangedSettings($newSandboxCredentials, [...$oldActualSettings, Settings::SANDBOX => true], $salesChannelId)) {
+                // the sandbox webhook belongs to the sandbox account: remove it with the credentials it was created with
+                \array_push($errors, ...$this->deregisterSandboxWebhook($salesChannelId));
+            }
 
             $oldDistinctSettings = $this->fetchSettings($salesChannelId);
             if ($oldDistinctSettings === []) {
@@ -97,7 +97,6 @@ class WebhookSystemConfigHelper
                 continue;
             }
 
-            $oldActualSettings = $this->fetchSettings($salesChannelId, true);
             if ($this->settingsValidationService->checkForMissingSetting($oldActualSettings) !== null) {
                 // this sales channel has no valid setting
                 continue;
@@ -163,7 +162,7 @@ class WebhookSystemConfigHelper
     public function checkSandboxWebhook(?string $salesChannelId): array
     {
         if (!$this->needsSandboxWebhook($salesChannelId)) {
-            return $this->hasOwnSandboxWebhook($salesChannelId) ? $this->deregisterSandboxWebhook($salesChannelId) : [];
+            return $this->deregisterSandboxWebhook($salesChannelId);
         }
 
         try {
@@ -189,8 +188,7 @@ class WebhookSystemConfigHelper
      */
     public function deregisterSandboxWebhook(?string $salesChannelId): array
     {
-        $sandboxSettings = [...$this->fetchSettings($salesChannelId, true), Settings::SANDBOX => true];
-        if ($this->settingsValidationService->checkForMissingSetting($sandboxSettings) !== null) {
+        if (!$this->hasSandboxCredentials($salesChannelId)) {
             // PayPal only removes it with the credentials of its sandbox account
             return [];
         }
@@ -213,38 +211,11 @@ class WebhookSystemConfigHelper
     }
 
     /**
-     * The sandbox webhook belongs to the sandbox account: remove it with the credentials it was created with
-     *
-     * @param array<string, mixed> $newSettings
-     *
-     * @return \Throwable[]
-     */
-    private function checkSandboxWebhookBefore(?string $salesChannelId, array $newSettings): array
-    {
-        if (!$this->hasOwnSandboxWebhook($salesChannelId)) {
-            return [];
-        }
-
-        $changed = false;
-        foreach (self::SANDBOX_WEBHOOK_KEYS as $key) {
-            if (!\array_key_exists($key, $newSettings)) {
-                continue;
-            }
-
-            // the Administration sends null for inherited values
-            $newValue = $newSettings[$key] ?? ($salesChannelId === null ? null : $this->systemConfigService->get($key));
-            $changed = $changed || $newValue !== $this->systemConfigService->get($key, $salesChannelId);
-        }
-
-        return $changed ? $this->deregisterSandboxWebhook($salesChannelId) : [];
-    }
-
-    /**
      * Test orders of a live sales channel are paid with its sandbox account, whose events only reach a webhook of that account
      */
     private function needsSandboxWebhook(?string $salesChannelId): bool
     {
-        if (!$this->testModeScope->supportsTestOrders()) {
+        if (!$this->testModeScope->supportsTestOrders() || !$this->hasSandboxCredentials($salesChannelId)) {
             return false;
         }
 
@@ -254,26 +225,16 @@ class WebhookSystemConfigHelper
             return false;
         }
 
-        // a local root registers no webhook to share
-        $ownWebhook = $salesChannelId === null || $this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
-        foreach (self::SANDBOX_WEBHOOK_KEYS as $key) {
-            $value = $this->systemConfigService->getString($key, $salesChannelId);
-            if ($value === '') {
-                return false;
-            }
-
-            $ownWebhook = $ownWebhook || $value !== $this->systemConfigService->getString($key);
-        }
-
-        // with the sandbox account of all sales channels, the events reach the webhook of all sales channels
-        return $ownWebhook;
+        // the sandbox account of all sales channels sends its events to their webhook, a local environment has none to share
+        return \array_intersect_key($this->fetchSettings($salesChannelId), \array_flip(Settings::SANDBOX_CREDENTIAL_KEYS)) !== []
+            || $this->systemConfigService->getBool(Settings::IS_LOCAL_ENVIRONMENT);
     }
 
-    private function hasOwnSandboxWebhook(?string $salesChannelId): bool
+    private function hasSandboxCredentials(?string $salesChannelId): bool
     {
-        $webhookId = $this->systemConfigService->getString(Settings::WEBHOOK_ID_SANDBOX, $salesChannelId);
+        $sandboxSettings = [...$this->fetchSettings($salesChannelId, true), Settings::SANDBOX => true];
 
-        return $webhookId !== '' && ($salesChannelId === null || $webhookId !== $this->systemConfigService->getString(Settings::WEBHOOK_ID_SANDBOX));
+        return $this->settingsValidationService->checkForMissingSetting($sandboxSettings) === null;
     }
 
     /**
