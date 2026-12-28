@@ -9,10 +9,12 @@ namespace Swag\PayPal\Test\Unit\Storefront\Data;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPage;
@@ -64,14 +66,16 @@ class CheckoutDataSubscriberTest extends TestCase
         yield 'live order in a test session' => [false, true];
     }
 
-    public function testConfirmPageOfATestSessionUsesTheSandbox(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testConfirmPageFollowsTheSession(bool $isTestSession): void
     {
         $page = new CheckoutConfirmPage();
         $page->setCart(new Cart(Uuid::randomHex()));
 
-        $this->createSubscriber()->onCheckoutConfirmLoaded(new CheckoutConfirmPageLoadedEvent($page, $this->createContext(true), new Request()));
+        $this->createSubscriber()->onCheckoutConfirmLoaded(new CheckoutConfirmPageLoadedEvent($page, $this->createContext($isTestSession), new Request(attributes: [PlatformRequest::ATTRIBUTE_NO_STORE => true])));
 
-        static::assertTrue($this->usesSandbox);
+        static::assertSame($isTestSession, $this->usesSandbox);
     }
 
     private function createSubscriber(): CheckoutDataSubscriber

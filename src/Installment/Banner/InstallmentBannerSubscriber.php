@@ -78,6 +78,7 @@ class InstallmentBannerSubscriber implements EventSubscriberInterface
 
     public function addInstallmentBannerPagelet(PageletLoadedEvent $pageletLoadedEvent): void
     {
+        // the pages of an order load the footer too, but show its minimal version, which has no banner
         $this->testModeScope->runForPage($pageletLoadedEvent->getSalesChannelContext(), $pageletLoadedEvent->getRequest(), fn () => $this->addBannerToPagelet($pageletLoadedEvent));
     }
 

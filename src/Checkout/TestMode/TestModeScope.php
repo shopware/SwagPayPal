@@ -32,11 +32,6 @@ class TestModeScope
     private const IS_TEST_PROPERTY = 'isTest';
 
     /**
-     * Routes that enable the HTTP cache only after their page was loaded, e.g. by an app script
-     */
-    private const LATE_CACHEABLE_ROUTES = ['frontend.script_endpoint'];
-
-    /**
      * @var list<bool>
      */
     private array $scopes = [];
@@ -78,8 +73,8 @@ class TestModeScope
     }
 
     /**
-     * Runs the callback for a page: cacheable output is shared by all visitors, so nothing is decided for it and the
-     * configured environment applies.
+     * Runs the callback for a page: a test session uses the sandbox. All visitors share a cached page, so nothing is
+     * decided for a page that may be cached and the configured environment applies.
      *
      * @template T
      *
@@ -89,7 +84,16 @@ class TestModeScope
      */
     public function runForPage(SalesChannelContext $context, Request $request, \Closure $callback): mixed
     {
-        return $this->isCacheable($request) ? $callback() : $this->run($this->isTestContext($context), $callback);
+        if ($this->isCacheable($request)) {
+            return $callback();
+        }
+
+        if ($this->isTestContext($context)) {
+            // some routes only enable the HTTP cache after their page was loaded
+            $request->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
+        }
+
+        return $request->attributes->has(PlatformRequest::ATTRIBUTE_NO_STORE) ? $this->runForContext($context, $callback) : $callback();
     }
 
     /**
@@ -175,10 +179,6 @@ class TestModeScope
      */
     private function isCacheable(Request $request): bool
     {
-        if (\in_array($request->attributes->get('_route'), self::LATE_CACHEABLE_ROUTES, true)) {
-            return true;
-        }
-
         $httpCache = $request->attributes->get(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
 
         if (\is_array($httpCache) || \is_object($httpCache)) {
