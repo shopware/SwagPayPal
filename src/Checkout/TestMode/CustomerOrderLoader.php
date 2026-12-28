@@ -34,9 +34,9 @@ class CustomerOrderLoader
     }
 
     /**
-     * Only an order of the logged-in customer, nothing without an ID
+     * Only an order of the logged-in customer in this sales channel, nothing without an ID
      *
-     * @throws OrderException when the ID is unknown, malformed or of another customer
+     * @throws OrderException when the ID is unknown, malformed or of another customer or sales channel
      */
     public function load(string $orderId, SalesChannelContext $salesChannelContext): ?OrderEntity
     {
@@ -49,7 +49,10 @@ class CustomerOrderLoader
             throw OrderException::orderNotFound($orderId);
         }
 
-        $criteria = (new Criteria([$orderId]))->addFilter(new EqualsFilter('orderCustomer.customerId', $customerId));
+        $criteria = (new Criteria([$orderId]))->addFilter(
+            new EqualsFilter('orderCustomer.customerId', $customerId),
+            new EqualsFilter('salesChannelId', $salesChannelContext->getSalesChannelId()),
+        );
 
         return $this->orderRepository->search($criteria, $salesChannelContext->getContext())->getEntities()->first()
             ?? throw OrderException::orderNotFound($orderId);

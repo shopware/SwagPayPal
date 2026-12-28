@@ -14,6 +14,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\StoreApiRouteScope;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Exception\MissingCustomerVaultTokenException;
 use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
@@ -105,10 +107,21 @@ class CustomerVaultTokenRoute
         }
 
         // an order paid again (its ID in the query) decides, else a caller's scope, else the session
-        $orderId = (string) $this->requestStack->getCurrentRequest()?->query->getAlnum('orderId');
-        $order = $this->customerOrderLoader->load($orderId, $context);
+        $order = $this->customerOrderLoader->load($this->getOrderId(), $context);
 
         return $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->fetchVaultToken($context, $customer));
+    }
+
+    private function getOrderId(): string
+    {
+        $request = $this->requestStack->getCurrentRequest();
+
+        // checkout pages call this too, and an `orderId` in their URL isn't meant for it
+        if ($request === null || !\in_array(StoreApiRouteScope::ID, $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []), true)) {
+            return '';
+        }
+
+        return $request->query->getAlnum('orderId');
     }
 
     private function fetchVaultToken(SalesChannelContext $context, CustomerEntity $customer): TokenResponse

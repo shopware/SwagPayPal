@@ -32,6 +32,8 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Order\SalesChannel\AbstractSetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -181,6 +183,21 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             $this->createSalesChannelContextWithCustomer('customer-id'),
             new Request([], ['orderId' => 'foreignorder']),
         );
+    }
+
+    public function testCreatePaymentWithOrderOfAnotherSalesChannelThrowsOrderNotFound(): void
+    {
+        $salesChannelContext = $this->createSalesChannelContextWithCustomer('customer-id');
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([static function (Criteria $criteria) use ($salesChannelContext): OrderCollection {
+            static::assertEquals([new EqualsFilter('salesChannelId', $salesChannelContext->getSalesChannelId())], $criteria->getFilters());
+
+            return new OrderCollection();
+        }]);
+
+        $this->expectExceptionObject(OrderException::orderNotFound('foreignorder'));
+
+        $this->createRouteForOrders($orderRepository)->createPayPalOrder($salesChannelContext, new Request([], ['orderId' => 'foreignorder']));
     }
 
     private function createTaxedCartService(

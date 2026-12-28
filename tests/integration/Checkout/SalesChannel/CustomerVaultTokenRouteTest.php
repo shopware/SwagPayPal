@@ -14,6 +14,7 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V1\Token;
@@ -146,7 +147,7 @@ class CustomerVaultTokenRouteTest extends TestCase
             ->with($salesChannelContext->getSalesChannelId(), null)
             ->willReturn($token);
 
-        $this->requestStack->push(new Request(['orderId' => $order->getId()]));
+        $this->pushRequest('store-api', $order->getId());
 
         static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
     }
@@ -171,10 +172,27 @@ class CustomerVaultTokenRouteTest extends TestCase
             ->with($salesChannelContext->getSalesChannelId(), 'token-customer-id')
             ->willReturn($token);
 
-        $this->requestStack->push(new Request(['orderId' => $order->getId()]));
+        $this->pushRequest('store-api', $order->getId());
         $response = $this->route->getVaultToken($salesChannelContext);
 
         static::assertSame('live-token', $response->getToken());
+    }
+
+    public function testOrderIdInTheUrlOfAPageIsIgnored(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->getCustomer()?->setGuest(false);
+
+        $this->repository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
+
+        $token = new Token();
+        $token->assign(['idToken' => 'dummy-token', 'expiresIn' => 45000]);
+        $this->tokenResource->expects($this->once())->method('getUserIdToken')->willReturn($token);
+
+        // as on `/checkout/confirm?orderId=…`, no order is searched
+        $this->pushRequest('storefront', Uuid::randomHex());
+
+        static::assertSame('dummy-token', $this->route->getVaultToken($salesChannelContext)->getToken());
     }
 
     public function testVaultTokenIsNull(): void
@@ -221,6 +239,11 @@ class CustomerVaultTokenRouteTest extends TestCase
         $defaultRoute = $routes->get('store-api.paypal.vault.token');
         static::assertNotNull($defaultRoute);
         static::assertNull($defaultRoute->getDefault('_subscriptionContext'));
+    }
+
+    private function pushRequest(string $routeScope, string $orderId): void
+    {
+        $this->requestStack->push(new Request(['orderId' => $orderId], attributes: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [$routeScope]]));
     }
 
     private function createVaultToken(): VaultTokenEntity

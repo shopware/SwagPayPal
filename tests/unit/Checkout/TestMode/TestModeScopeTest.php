@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
@@ -38,6 +39,19 @@ class TestModeScopeTest extends TestCase
 
         $context->addState(TestModeScope::CONTEXT_STATE);
         static::assertTrue($this->scope->isTestContext($context));
+    }
+
+    public function testKnowsTheTestSessionsAndOrdersOfCore(): void
+    {
+        if (!\class_exists(CheckoutTestMode::class)) {
+            static::markTestSkipped('Core has no test orders');
+        }
+
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(CheckoutTestMode::STATE);
+        static::assertTrue($this->scope->isTestContext($context));
+
+        static::assertTrue((new OrderEntity())->has('isTest'));
     }
 
     public function testIsTestOrder(): void
