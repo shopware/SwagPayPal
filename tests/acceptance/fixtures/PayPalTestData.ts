@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 import { PayPalTestDataService } from '../services/PayPalTestDataService';
-import { FixtureTypes } from './AcceptanceTest';
+import '../global.types';
 
 export interface PayPalTestDataFixtureTypes {
     TestDataService: PayPalTestDataService
