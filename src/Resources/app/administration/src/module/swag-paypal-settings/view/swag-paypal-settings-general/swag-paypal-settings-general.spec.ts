@@ -181,9 +181,13 @@ describe('swag-paypal-settings-general', () => {
     describe('test orders', () => {
         const notice = '.swag-paypal-settings-sandbox-credentials__test-orders';
 
-        it('should keep sandbox credentials editable while live', async () => {
+        beforeEach(() => {
             setOrderProperties({ isTest: { type: 'boolean' } });
-            store.set('SwagPayPal.settings.sandbox', false);
+            store.setConfig(null, SettingsFixture.WithCredentials);
+        });
+
+        it('should keep sandbox credentials editable while live', async () => {
+            store.setConfig(null, SettingsFixture.WithSandboxCredentials);
 
             const wrapper = await createWrapper();
 
@@ -195,9 +199,11 @@ describe('swag-paypal-settings-general', () => {
             expect(disabled).toStrictEqual(Array(3).fill(false));
         });
 
-        it('should tell why PayPal is missing from test sessions without sandbox credentials', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, SettingsFixture.WithCredentials);
+        it.each([
+            ['client ID', { 'SwagPayPal.settings.clientIdSandbox': '' }],
+            ['client secret', { 'SwagPayPal.settings.clientSecretSandbox': '' }],
+        ])('should tell why PayPal is missing from test sessions while the sandbox account has no %s', async (_, config) => {
+            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...SettingsFixture.WithSandboxCredentials, ...config });
 
             const wrapper = await createWrapper();
 
@@ -205,9 +211,6 @@ describe('swag-paypal-settings-general', () => {
         });
 
         it('should connect the sandbox account without leaving live, and save it', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, SettingsFixture.WithCredentials);
-
             const wrapper = await createWrapper();
             const button = wrapper.findComponent<typeof SwagPayPalOnboardingButton>(`${notice} swag-paypal-onboarding-button-stub`);
 
@@ -220,8 +223,6 @@ describe('swag-paypal-settings-general', () => {
         });
 
         it('should show the notice for a sales channel that inherits the live account, once it is loaded', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, SettingsFixture.WithCredentials);
             store.salesChannel = 'some-sales-channel';
 
             const wrapper = await createWrapper();
@@ -234,36 +235,14 @@ describe('swag-paypal-settings-general', () => {
             expect(wrapper.find(notice).exists()).toBe(true);
         });
 
-        it('should not need the sandbox merchant id', async () => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, {
-                ...SettingsFixture.WithCredentials,
-                ...SettingsFixture.WithSandboxCredentials,
-                'SwagPayPal.settings.merchantPayerIdSandbox': '',
-            });
-
-            const wrapper = await createWrapper();
-
-            expect(wrapper.find(notice).exists()).toBe(false);
-        });
-
-        it.each([
-            ['client ID', { 'SwagPayPal.settings.clientIdSandbox': '' }],
-            ['client secret', { 'SwagPayPal.settings.clientSecretSandbox': '' }],
-        ])('should show the notice while the sandbox account has no %s', async (_, config) => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
-            store.setConfig(null, { ...SettingsFixture.WithCredentials, ...SettingsFixture.WithSandboxCredentials, ...config });
-
-            const wrapper = await createWrapper();
-
-            expect(wrapper.find(notice).exists()).toBe(true);
-        });
-
         it.each([
             ['without a live account', { 'SwagPayPal.settings.clientSecret': '' }],
             ['while set to sandbox', { 'SwagPayPal.settings.sandbox': true }],
+            ['if only the sandbox merchant ID is missing', {
+                ...SettingsFixture.WithSandboxCredentials,
+                'SwagPayPal.settings.merchantPayerIdSandbox': '',
+            }],
         ])('should not show the notice %s', async (_, config) => {
-            setOrderProperties({ isTest: { type: 'boolean' } });
             store.setConfig(null, { ...SettingsFixture.WithCredentials, ...config });
 
             const wrapper = await createWrapper();
@@ -272,8 +251,7 @@ describe('swag-paypal-settings-general', () => {
         });
 
         it('should not show the notice without test orders', async () => {
-            setOrderProperties({ orderNumber: { type: 'string' } });
-            store.setConfig(null, SettingsFixture.WithCredentials);
+            setOrderProperties({});
 
             const wrapper = await createWrapper();
 

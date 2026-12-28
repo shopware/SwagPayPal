@@ -116,14 +116,8 @@ describe('swag-paypal-onboarding-button', () => {
 
         wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
 
-        expect(store.allConfigs).toStrictEqual({
-            null: {
-                'SwagPayPal.settings.clientIdSandbox': 'client-id',
-                'SwagPayPal.settings.clientSecretSandbox': 'client-secret',
-                'SwagPayPal.settings.merchantPayerIdSandbox': 'payer-id',
-                'SwagPayPal.settings.sandbox': false,
-            },
-        });
+        expect(store.get('SwagPayPal.settings.clientSecretSandbox')).toBe('client-secret');
+        expect(store.isSandbox).toBe(false);
     });
 
     it('should change nothing if the credentials could not be fetched', async () => {

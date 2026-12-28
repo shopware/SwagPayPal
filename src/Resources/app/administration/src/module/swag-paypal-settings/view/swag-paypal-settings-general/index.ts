@@ -66,8 +66,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Shopware versions before test orders have no `order.isTest`
         supportsTestOrders(): boolean {
-            return Shopware.EntityDefinition.has('order')
-                && Object.hasOwn(Shopware.EntityDefinition.get('order').properties, 'isTest');
+            return Object.hasOwn(Shopware.EntityDefinition.get('order').properties, 'isTest');
         },
 
         // like a sales channel set to sandbox, test orders need no merchant ID
