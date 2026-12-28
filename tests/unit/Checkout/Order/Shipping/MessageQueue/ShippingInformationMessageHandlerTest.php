@@ -480,17 +480,17 @@ class ShippingInformationMessageHandlerTest extends TestCase
     }
 
     #[DataProvider('provideEnvironments')]
-    public function testInvokeUsesTheEnvironmentOfTheOrder(bool $isTest): void
+    public function testInvokeUsesTheEnvironmentOfThePayment(bool $isTest, bool $recordedSandbox, bool $expectSandbox): void
     {
         $testModeScope = $this->testModeScope;
 
-        $this->orderDeliveryRepository->addSearch(self::createSearchResult(self::createOrderDelivery(self::createOrder(isTest: $isTest), trackingCodes: ['code-a'])));
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult(self::createOrderDelivery(self::createOrder(isTest: $isTest, isSandbox: $recordedSandbox), trackingCodes: ['code-a'])));
 
         $this->orderResource
             ->expects($this->once())
             ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope, $isTest): Order {
-                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::get');
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): Order {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::get');
 
                 return self::createPayPalOrder(trackingCodes: ['code-b']);
             });
@@ -498,8 +498,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('addTracker')
-            ->willReturnCallback(static function () use ($testModeScope, $isTest): Order {
-                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::addTracker');
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): Order {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::addTracker');
 
                 return new Order();
             });
@@ -507,8 +507,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
         $this->orderResource
             ->expects($this->once())
             ->method('removeTracker')
-            ->willReturnCallback(static function () use ($testModeScope, $isTest): void {
-                static::assertSame($isTest, $testModeScope->isActive(), 'OrderResource::removeTracker');
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): void {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::removeTracker');
             });
 
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
@@ -517,12 +517,14 @@ class ShippingInformationMessageHandlerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool}>
+     * @return iterable<string, array{bool, bool, bool}>
      */
     public static function provideEnvironments(): iterable
     {
-        yield 'test order in the sandbox' => [true];
-        yield 'live order in live' => [false];
+        yield 'test order in the sandbox' => [true, true, true];
+        // charged live by an older plugin version
+        yield 'test order paid live in live' => [true, false, false];
+        yield 'live order in live' => [false, false, false];
     }
 
     private static function createPayPalOrder(
@@ -593,6 +595,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
         bool $hasTransaction = true,
         bool $isPayPalTransaction = true,
         bool $isTest = false,
+        bool $isSandbox = false,
     ): OrderEntity {
         $order = TestOrderFactory::createOrder($isTest);
         $order->setId('order-id');
@@ -608,6 +611,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypal-order-id',
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID => 'paypal-partner-id',
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_RESOURCE_ID => 'paypal-resource-id',
+                    SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
                 ]);
             }
 

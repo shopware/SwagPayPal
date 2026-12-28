@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Generator;
@@ -34,13 +35,17 @@ class TestModeScopeTest extends TestCase
         $this->scope = new TestModeScope();
     }
 
-    public function testIsTestContext(): void
+    public function testKnowsTheTestSessionsAndOrdersOfCore(): void
     {
-        $context = Generator::generateSalesChannelContext();
-        static::assertFalse($this->scope->isTestContext($context));
+        if (!\class_exists(CheckoutTestMode::class)) {
+            static::markTestSkipped('Core has no test orders');
+        }
 
-        $context->addState(TestModeScope::CONTEXT_STATE);
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(CheckoutTestMode::STATE);
         static::assertTrue($this->scope->isTestContext($context));
+
+        static::assertTrue((new OrderEntity())->has('isTest'));
     }
 
     public function testIsTestOrder(): void
@@ -94,16 +99,6 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->isActive());
     }
 
-    public function testReset(): void
-    {
-        $this->scope->run(true, function (): void {
-            $this->scope->reset();
-            static::assertFalse($this->scope->isActive());
-        });
-
-        static::assertFalse($this->scope->isActive());
-    }
-
     public function testRunForOrder(): void
     {
         static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));
@@ -124,14 +119,8 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        static::assertFalse($this->scope->runForOrder(
-            TestOrderFactory::createOrder(false),
-            fn () => $this->scope->runForContext($context, fn () => $this->scope->isActive()),
-        ));
-        static::assertTrue($this->scope->runForOrder(
-            TestOrderFactory::createOrder(),
-            fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), fn () => $this->scope->isActive()),
-        ));
+        static::assertFalse($this->scope->run(false, fn () => $this->scope->runForContext($context, $this->scope->isActive(...))));
+        static::assertTrue($this->scope->run(true, fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), $this->scope->isActive(...))));
     }
 
     public function testRunForOrderIgnoresTheSession(): void
@@ -139,12 +128,7 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        $active = $this->scope->runForContext($context, fn () => $this->scope->runForOrder(
-            TestOrderFactory::createOrder(false),
-            fn () => $this->scope->isActive(),
-        ));
-
-        static::assertFalse($active);
+        static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->runForOrder(TestOrderFactory::createOrder(false), $this->scope->isActive(...))));
     }
 
     public function testRunForOrderOrContext(): void
@@ -178,53 +162,43 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
     }
 
-    public function testRunForPageInATestSession(): void
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    #[DataProvider('pageProvider')]
+    public function testRunForPage(bool $isTestSession, array $attributes, ?bool $isTest): void
     {
         $context = Generator::generateSalesChannelContext();
-        static::assertFalse($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
+        if ($isTestSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
+        $request = new Request(attributes: $attributes);
 
-        $context->addState(TestModeScope::CONTEXT_STATE);
-
-        static::assertTrue($this->scope->runForPage($context, new Request(), fn () => $this->scope->isActive()));
+        static::assertSame($isTest, $this->scope->runForPage($context, $request, fn () => $this->scope->isDecided() ? $this->scope->isActive() : null));
+        // sandbox data is not cached for other visitors, even if the route enables the HTTP cache afterwards
+        static::assertSame($isTest ? [...$attributes, PlatformRequest::ATTRIBUTE_NO_STORE => true] : $attributes, $request->attributes->all());
     }
 
-    #[DataProvider('cacheableAttributeProvider')]
-    public function testRunForCacheablePageUsesTheConfiguredEnvironment(mixed $httpCache, bool $cacheable): void
+    public static function pageProvider(): \Generator
     {
-        $context = Generator::generateSalesChannelContext();
-        $context->addState(TestModeScope::CONTEXT_STATE);
-        $request = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => $httpCache]);
-
-        static::assertSame(!$cacheable, $this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
+        yield 'test session' => [true, [], true];
+        yield 'normal visitor' => [false, [], null];
+        yield 'normal visitor on a page that is never cached' => [false, [PlatformRequest::ATTRIBUTE_NO_STORE => 'true'], false];
+        yield 'not cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => false], true];
+        yield 'not cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'false'], true];
+        yield 'cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true], null];
+        yield 'cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'true'], null];
+        yield 'cacheable with settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => ['maxAge' => 60]], null];
+        yield 'cacheable with default settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => []], null];
+        yield 'cacheable with an attribute object' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => new \stdClass()], null];
+        yield 'cacheable 404 page of a request that is never cached' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true, PlatformRequest::ATTRIBUTE_NO_STORE => true], null];
     }
 
-    public static function cacheableAttributeProvider(): \Generator
-    {
-        yield 'enabled' => [true, true];
-        yield 'settings' => [['maxAge' => 60], true];
-        yield 'default settings' => [[], true];
-        yield 'from XML' => ['true', true];
-        yield 'disabled' => [false, false];
-        yield 'disabled from XML' => ['false', false];
-    }
-
-    public function testCacheablePageDecidesNothing(): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        // elsewhere, a normal visitor is a decision too: not a test
-        static::assertTrue($this->scope->runForPage($context, new Request(), $this->scope->isDecided(...)));
-
-        $context->addState(TestModeScope::CONTEXT_STATE);
-        $cacheable = new Request(attributes: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]);
-        static::assertFalse($this->scope->runForPage($context, $cacheable, $this->scope->isDecided(...)));
-    }
-
-    public function testRunForAppScriptPageUsesTheConfiguredEnvironment(): void
+    public function testRunForPageKeepsTheDecisionOfAnOuterScope(): void
     {
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
-        $request = new Request(attributes: ['_route' => 'frontend.script_endpoint']);
 
-        static::assertFalse($this->scope->runForPage($context, $request, fn () => $this->scope->isActive()));
+        static::assertFalse($this->scope->run(false, fn () => $this->scope->runForPage($context, new Request(), $this->scope->isActive(...))));
     }
 }

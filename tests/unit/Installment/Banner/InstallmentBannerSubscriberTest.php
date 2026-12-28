@@ -383,6 +383,10 @@ class InstallmentBannerSubscriberTest extends TestCase
         static::assertSame('frontend.paypal.script_config', $productBanner->getScriptConfigUrl());
 
         static::assertSame('sandbox', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
+
+        $footerEvent->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $subscriber->addInstallmentBannerPagelet($footerEvent);
+        static::assertSame('production', $footerEvent->getPagelet()->getExtensionOfType($id, BannerData::class)?->getEnvironment());
     }
 
     private function assertBannerData(Struct $page, float $price): void

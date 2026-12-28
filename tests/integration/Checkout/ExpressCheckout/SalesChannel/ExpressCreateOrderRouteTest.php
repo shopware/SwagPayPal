@@ -60,6 +60,8 @@ class ExpressCreateOrderRouteTest extends TestCase
 
     private ?Order $createdOrder = null;
 
+    private ?bool $createdInTestMode = null;
+
     public function testCreatePaymentWithZeroValueCart(): void
     {
         $salesChannelContext = $this->getSalesChannelContext();
@@ -176,43 +178,12 @@ class ExpressCreateOrderRouteTest extends TestCase
 
     public function testTestSessionCreatesThePayPalOrderInTestMode(): void
     {
-        $cart = new Cart('token');
-        $cart->add(new LineItem('test', LineItem::PRODUCT_LINE_ITEM_TYPE, 'test'));
-        $cart->setPrice(new CartPrice(10.0, 10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
-
-        $cartService = static::createStub(CartService::class);
-        $cartService->method('getCart')->willReturn($cart);
-
-        $paypalOrderBuilder = static::createStub(PayPalOrderBuilder::class);
-        $paypalOrderBuilder->method('getOrderFromCart')->willReturn(new Order());
-
-        $testModeScope = new TestModeScope();
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource
-            ->expects($this->once())
-            ->method('create')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'A test session must create its PayPal order in the sandbox');
-
-                return (new Order())->assign(['id' => 'paypal-order-id']);
-            });
-
-        $route = new ExpressCreateOrderRoute(
-            $cartService,
-            $paypalOrderBuilder,
-            $orderResource,
-            $this->getContainer()->get(CartPriceService::class),
-            $this->getContainer()->get(SystemConfigService::class),
-            static::createStub(ShippingCallbackUrlGenerator::class),
-            new NullLogger(),
-            $testModeScope,
-        );
-
-        $salesChannelContext = $this->getSalesChannelContext();
+        $salesChannelContext = $this->getSalesChannelContextWithCart();
         $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
 
-        static::assertSame('paypal-order-id', $route->createPayPalOrder(new Request(), $salesChannelContext)->getToken());
-        static::assertFalse($testModeScope->isActive());
+        $this->createRoute()->createPayPalOrder(new Request(), $salesChannelContext);
+
+        static::assertTrue($this->createdInTestMode);
     }
 
     public function testCreatePaymentUsesRequestReturnUrls(): void
@@ -321,11 +292,12 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertNotNull($experienceContext->getOrderUpdateCallbackConfig());
     }
 
-    private function createOrderResource(): OrderResource
+    private function createOrderResource(TestModeScope $testModeScope = new TestModeScope()): OrderResource
     {
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('create')->willReturnCallback(function (Order $order): Order {
+        $orderResource->method('create')->willReturnCallback(function (Order $order) use ($testModeScope): Order {
             $this->createdOrder = $order;
+            $this->createdInTestMode = $testModeScope->isActive();
 
             return (new Order())->assign(CreateOrderCapture::get());
         });
@@ -362,15 +334,17 @@ class ExpressCreateOrderRouteTest extends TestCase
             static::createStub(VaultTokenService::class),
         );
 
+        $testModeScope = new TestModeScope();
+
         return new ExpressCreateOrderRoute(
             $this->getContainer()->get(CartService::class),
             $paypalOrderBuilder,
-            $this->createOrderResource(),
+            $this->createOrderResource($testModeScope),
             $this->getContainer()->get(CartPriceService::class),
             $systemConfig,
             $urlGenerator ?? $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
-            new TestModeScope(),
+            $testModeScope,
         );
     }
 }
