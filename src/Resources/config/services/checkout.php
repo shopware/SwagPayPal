@@ -71,8 +71,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 return static function (ContainerConfigurator $containerConfigurator): void {
     $services = $containerConfigurator->services();
 
-    $services->set(TestModeScope::class)
-        ->tag('kernel.reset', ['method' => 'reset']);
+    $services->set(TestModeScope::class);
 
     $services->set(CustomerOrderLoader::class)
         ->args([

@@ -63,29 +63,9 @@ class PUIInstructionsFetchServiceTest extends TestCase
 
     public function testFetchPUIInstructionsOfATestOrderFetchesThePayPalOrderInTestMode(): void
     {
-        $testModeScope = new TestModeScope();
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource
-            ->expects($this->once())
-            ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope): Order {
-                static::assertTrue($testModeScope->isActive(), 'The instructions of a test order must come from the sandbox');
-
-                return (new Order())->assign(GetOrderPUIPending::get());
-            });
-
-        $service = new PUIInstructionsFetchService(
-            $this->orderTransactionRepository,
-            $orderResource,
-            $this->getContainer()->get(OrderTransactionStateHandler::class),
-            $this->getContainer()->get(TransactionDataService::class),
-            $testModeScope,
-        );
-
-        $transaction = new OrderTransactionEntity();
-        $transaction->setId(Uuid::randomHex());
-        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderPUIPending::ID]);
+        $transaction = $this->createOrderTransaction(GetOrderPUIPending::ID);
         $transaction->setOrder(TestOrderFactory::createOrder());
+        $service = $this->createService(GetOrderPUIPending::ID, GetOrderPUIPending::get(), isTest: true);
 
         $this->expectException(PaymentInstructionsNotReadyException::class);
 
@@ -200,11 +180,13 @@ class PUIInstructionsFetchServiceTest extends TestCase
     /**
      * @param array<string, mixed> $paypalOrder
      */
-    private function createService(string $paypalOrderId, array $paypalOrder): PUIInstructionsFetchService
+    private function createService(string $paypalOrderId, array $paypalOrder, bool $isTest = false): PUIInstructionsFetchService
     {
+        $testModeScope = new TestModeScope();
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrderId, $paypalOrder): Order {
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrderId, $paypalOrder, $isTest, $testModeScope): Order {
             static::assertSame($paypalOrderId, $orderId);
+            static::assertSame($isTest, $testModeScope->isActive(), 'The instructions of a test order must come from the sandbox');
 
             return (new Order())->assign($paypalOrder);
         });
@@ -214,7 +196,7 @@ class PUIInstructionsFetchServiceTest extends TestCase
             $orderResource,
             $this->getContainer()->get(OrderTransactionStateHandler::class),
             $this->getContainer()->get(TransactionDataService::class),
-            new TestModeScope(),
+            $testModeScope,
         );
     }
 

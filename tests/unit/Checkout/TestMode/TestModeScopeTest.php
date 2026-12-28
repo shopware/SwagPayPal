@@ -91,16 +91,6 @@ class TestModeScopeTest extends TestCase
         static::assertFalse($this->scope->isActive());
     }
 
-    public function testReset(): void
-    {
-        $this->scope->run(true, function (): void {
-            $this->scope->reset();
-            static::assertFalse($this->scope->isActive());
-        });
-
-        static::assertFalse($this->scope->isActive());
-    }
-
     public function testRunForOrder(): void
     {
         static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));

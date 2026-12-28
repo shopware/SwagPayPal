@@ -12,13 +12,12 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\SwagPayPal;
-use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Makes the PayPal calls of a test order or a test session use the sandbox.
  */
 #[Package('checkout')]
-class TestModeScope implements ResetInterface
+class TestModeScope
 {
     /**
      * `CheckoutTestMode::STATE`, which 6.7 minors before test orders do not have
@@ -151,10 +150,5 @@ class TestModeScope implements ResetInterface
     public function isDecided(): bool
     {
         return $this->scopes !== [];
-    }
-
-    public function reset(): void
-    {
-        $this->scopes = [];
     }
 }

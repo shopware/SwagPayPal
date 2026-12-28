@@ -187,41 +187,39 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
         try {
             [$orderTransaction, $order] = $this->fetchOrderTransaction($transaction->getOrderTransactionId(), $context);
 
-            // a test order is finalized in the sandbox, whatever session it returns to
-            $this->testModeScope->runForOrder($order, function () use ($request, $transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
-                $isCancelled = $request->query->getBoolean(self::PAYPAL_REQUEST_PARAMETER_CANCEL);
-                if ($isCancelled && $this->isTransactionSuccessful($orderTransaction)) {
+            $isCancelled = $request->query->getBoolean(self::PAYPAL_REQUEST_PARAMETER_CANCEL);
+            if ($isCancelled && $this->isTransactionSuccessful($orderTransaction)) {
+                return;
+            }
+
+            $paypalOrderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
+            if (!\is_string($paypalOrderId) || !$paypalOrderId) {
+                if ($isCancelled) {
                     return;
                 }
 
-                $paypalOrderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
-                if (!\is_string($paypalOrderId) || !$paypalOrderId) {
-                    if ($isCancelled) {
-                        return;
-                    }
+                throw CheckoutException::preparedOrderRequired(static::class);
+            }
 
-                    throw CheckoutException::preparedOrderRequired(static::class);
+            // a payment is finalized where it was started, whatever session it returns to
+            if ($isCancelled) {
+                if (!$this->testModeScope->runForTransaction($orderTransaction, fn () => $this->orderExecuteService->isCancellationAllowed($paypalOrderId, $order->getSalesChannelId()))) {
+                    return;
                 }
 
-                if ($isCancelled) {
-                    if (!$this->orderExecuteService->isCancellationAllowed($paypalOrderId, $order->getSalesChannelId())) {
-                        return;
-                    }
-
-                    throw PaymentException::customerCanceled(
-                        $transaction->getOrderTransactionId(),
-                        'Customer canceled the payment on the PayPal page'
-                    );
-                }
-
-                $this->executeOrder(
-                    $transaction,
-                    $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
-                    $order,
-                    $orderTransaction,
-                    $context,
+                throw PaymentException::customerCanceled(
+                    $transaction->getOrderTransactionId(),
+                    'Customer canceled the payment on the PayPal page'
                 );
-            });
+            }
+
+            $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->executeOrder(
+                $transaction,
+                $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
+                $order,
+                $orderTransaction,
+                $context,
+            ));
         } catch (\Throwable $e) {
             $this->logPaymentFailure($e, $transaction, $orderTransaction, $paypalOrderId);
 
@@ -247,26 +245,27 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
 
             [$orderTransaction, $order] = $this->fetchOrderTransaction($transaction->getOrderTransactionId(), $context);
 
-            // a renewal of a test subscription is a test order and is charged in the sandbox
-            $this->testModeScope->runForOrder($order, function () use ($transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
-                if ($this->isTransactionSuccessful($orderTransaction)) {
-                    $paypalOrderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
-                    if (!\is_string($paypalOrderId) || !$paypalOrderId) {
-                        throw CheckoutException::preparedOrderRequired(static::class);
-                    }
-
-                    $this->executeOrder(
-                        $transaction,
-                        $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
-                        $order,
-                        $orderTransaction,
-                        $context,
-                        false,
-                    );
-
-                    return;
+            if ($this->isTransactionSuccessful($orderTransaction)) {
+                $paypalOrderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
+                if (!\is_string($paypalOrderId) || !$paypalOrderId) {
+                    throw CheckoutException::preparedOrderRequired(static::class);
                 }
 
+                // already paid, maybe live by an older plugin version
+                $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->executeOrder(
+                    $transaction,
+                    $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
+                    $order,
+                    $orderTransaction,
+                    $context,
+                    false,
+                ));
+
+                return;
+            }
+
+            // a renewal of a test subscription is a test order and is charged in the sandbox
+            $this->testModeScope->runForOrder($order, function () use ($transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
                 $this->settingsValidationService->validate($order->getSalesChannelId());
                 $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
                 $response = $this->orderExecuteService->createOrder(
@@ -313,6 +312,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
     protected function executeOrder(PaymentTransactionStruct $transaction, Order $paypalOrder, OrderEntity $order, OrderTransactionEntity $orderTransaction, Context $context, bool $isUserPresent = true): Order
     {
         if (!$this->isPayPalOrderAlreadyExecuted($paypalOrder, $orderTransaction)) {
+            // started live by an older plugin version, but not charged yet: paid again, it goes to the sandbox
+            if (TestModeScope::isTestOrder($order) && !$this->testModeScope->isActive() && $paypalOrder->getPurchaseUnits()->first()?->getPayments() === null) {
+                throw PaymentException::asyncFinalizeInterrupted($transaction->getOrderTransactionId(), 'A test order is not charged live');
+            }
+
             $paypalOrder = $this->orderExecuteService->captureOrAuthorizeOrder(
                 $transaction->getOrderTransactionId(),
                 $paypalOrder,
