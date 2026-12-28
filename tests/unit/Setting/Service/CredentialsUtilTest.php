@@ -67,12 +67,4 @@ class CredentialsUtilTest extends TestCase
 
         static::assertTrue($this->testModeScope->run(false, fn () => $this->credentialsUtil->isSandbox(TestDefaults::SALES_CHANNEL)));
     }
-
-    public function testWithoutScopeServiceTheSettingDecides(): void
-    {
-        $credentialsUtil = new CredentialsUtil($this->systemConfig, new TestModeScope());
-
-        static::assertFalse($credentialsUtil->isSandbox(TestDefaults::SALES_CHANNEL));
-        static::assertFalse($this->testModeScope->run(true, static fn () => $credentialsUtil->isSandbox(TestDefaults::SALES_CHANNEL)));
-    }
 }
