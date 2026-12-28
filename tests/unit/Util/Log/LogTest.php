@@ -33,6 +33,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnitCollection;
 use Swag\PayPal\AgenticCommerce\Exception\AgentException;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
+use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -134,6 +135,10 @@ class LogTest extends TestCase
             Log::SALES_CHANNEL_ID => 'sales-channel-id',
             Log::TEST_MODE => true,
         ], Log::context(orderTransaction: $transaction));
+
+        // charged live by an older plugin version
+        $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false]);
+        static::assertArrayNotHasKey(Log::TEST_MODE, Log::context(orderTransaction: $transaction));
     }
 
     public function testOrderTransactionWithoutOrder(): void

@@ -283,6 +283,10 @@ final class Log
                 $context = [...$context, ...self::order($order)];
             }
 
+            if (TestModeScope::isTestPayment($transaction)) {
+                $context[self::TEST_MODE] = true;
+            }
+
             if (($paymentMethod = $transaction->getPaymentMethod()) && $technicalName = $paymentMethod->getTechnicalName()) {
                 $context[self::PAYMENT_METHOD] = $technicalName;
             }
@@ -305,10 +309,6 @@ final class Log
         }
 
         $context[self::SALES_CHANNEL_ID] = $order->getSalesChannelId();
-
-        if (TestModeScope::isTestOrder($order)) {
-            $context[self::TEST_MODE] = true;
-        }
 
         return $context;
     }
