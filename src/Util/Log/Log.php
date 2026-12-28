@@ -21,6 +21,7 @@ use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Authorization;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund;
 use Swag\PayPal\AgenticCommerce\Exception\AgentHttpException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 
 /**
@@ -106,6 +107,7 @@ final class Log
     // Settings
     public const CHANGED_KEYS = 'changedKeys';
     public const SANDBOX = 'sandbox';
+    public const TEST_MODE = 'testMode';
     public const MISSING_SETTING = 'missingSetting';
     public const LOCALE_CODE = 'localeCode';
     public const FALLBACK_LOCALE_CODE = 'fallbackLocaleCode';
@@ -203,6 +205,7 @@ final class Log
         // Settings
         ?string $changedKeys = null,
         ?bool $sandbox = null,
+        ?bool $testMode = null,
         ?string $missingSetting = null,
         ?string $localeCode = null,
         ?string $fallbackLocaleCode = null,
@@ -278,6 +281,10 @@ final class Log
 
             if ($order = $transaction->getOrder()) {
                 $context = [...$context, ...self::order($order)];
+            }
+
+            if (TestModeScope::isTestPayment($transaction)) {
+                $context[self::TEST_MODE] = true;
             }
 
             if (($paymentMethod = $transaction->getPaymentMethod()) && $technicalName = $paymentMethod->getTechnicalName()) {

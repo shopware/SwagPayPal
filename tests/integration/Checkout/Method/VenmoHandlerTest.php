@@ -37,6 +37,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenDefinition;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
@@ -230,7 +231,7 @@ Subscription not found', '/') . '\z/');
         $customerRepository = new StaticEntityRepository([], new CustomerDefinition());
 
         $handler = new VenmoHandler(
-            new SettingsValidationService($systemConfig, new NullLogger()),
+            new SettingsValidationService($systemConfig, new NullLogger(), new TestModeScope()),
             $this->stateMachineRegistry,
             new OrderExecuteService(
                 $orderResource,
@@ -257,7 +258,7 @@ Subscription not found', '/') . '\z/');
             ),
             new TransactionDataService(
                 $this->orderTransactionRepo,
-                new CredentialsUtil($systemConfig),
+                new CredentialsUtil($systemConfig, new TestModeScope()),
                 static::createStub(\Swag\PayPal\Checkout\Payment\Service\OrderTransactionService::class),
             ),
             $orderResource,

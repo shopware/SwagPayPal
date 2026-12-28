@@ -9,6 +9,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\System\SystemConfig\Validation\SystemConfigValidator;
 use Shopware\PayPalSDK\Contract\Gateway\TokenGatewayInterface;
 use Shopware\PayPalSDK\Gateway\CustomerGateway;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\ApiContextFactoryInterface;
 use Swag\PayPal\RestApi\V1\Resource\MerchantIntegrationsResource;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
@@ -47,6 +48,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CredentialsUtil::class)
         ->args([
             service(SystemConfigService::class),
+            service(TestModeScope::class),
         ]);
 
     $services->set(MerchantIntegrationsService::class)
@@ -70,6 +72,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SystemConfigService::class),
             service('monolog.logger.paypal'),
+            service(TestModeScope::class),
         ]);
 
     $services->set(SettingsSaver::class)
