@@ -431,10 +431,8 @@ Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Refund::$invoiceId must
         static::assertSame($expectedCalls, $calls);
         static::assertFalse($testModeScope->isActive());
 
-        if ($expectSandbox) {
-            foreach ($this->getPayPalLogRecords() as $record) {
-                static::assertTrue($record->context[Log::TEST_MODE] ?? null, $record->message);
-            }
+        foreach ($this->getPayPalLogRecords() as $record) {
+            static::assertSame($expectSandbox, $record->context[Log::TEST_MODE] ?? false, $record->message);
         }
     }
 
