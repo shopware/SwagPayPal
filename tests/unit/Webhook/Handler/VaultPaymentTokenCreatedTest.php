@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Webhook\Handler;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
@@ -58,18 +59,21 @@ class VaultPaymentTokenCreatedTest extends TestCase
         static::assertSame(WebhookEventTypes::VAULT_PAYMENT_TOKEN_CREATED, $handler->getEventType());
     }
 
-    public function testInvokeSavesTheVaultTokenOfTheCardOfThePayPalOrder(): void
+    #[DataProvider('dataProviderEnvironment')]
+    public function testInvokeSavesTheVaultTokenOfTheCardOfThePayPalOrder(bool $isTest, bool $isSandbox): void
     {
         $context = Context::createDefaultContext();
+        $testModeScope = new TestModeScope();
 
         $card = new Card();
-        $order = new OrderEntity();
+        $order = TestOrderFactory::createOrder($isTest);
         $orderCustomer = new OrderCustomerEntity();
         $orderCustomer->setCustomerId('customerId');
         $order->setOrderCustomer($orderCustomer);
         $orderTransaction = new OrderTransactionEntity();
         $orderTransaction->setId('orderTransactionId');
         $orderTransaction->setOrder($order);
+        $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
         $order->setSalesChannelId('salesChannelId');
         $struct = new PaymentTransactionStruct($orderTransaction->getId());
 
@@ -80,7 +84,9 @@ class VaultPaymentTokenCreatedTest extends TestCase
         $vaultTokenService
             ->expects($this->once())
             ->method('saveToken')
-            ->with($struct, $orderTransaction, $card, 'customerId', $context);
+            ->with($struct, $orderTransaction, $card, 'customerId', $context)
+            // keeps a sandbox token away from the customer's saved payment methods
+            ->willReturnCallback(static fn () => static::assertSame($isSandbox, $testModeScope->isActive()));
         /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
         $orderTransactionRepo = new StaticEntityRepository([static function (Criteria $criteria) use ($orderTransaction): OrderTransactionCollection {
             static::assertCount(1, $criteria->getFilters());
@@ -102,63 +108,11 @@ class VaultPaymentTokenCreatedTest extends TestCase
             ->expects($this->once())
             ->method('get')
             ->with('00D91479YH268914P', 'salesChannelId')
-            ->willReturn($payPalOrder);
-
-        $webhook = new Event();
-        $webhook->assign($this->getResourceFixture());
-
-        $handler = new VaultPaymentTokenCreated(
-            $orderTransactionRepo,
-            static::createStub(OrderTransactionStateHandler::class),
-            $vaultTokenService,
-            $paymentTransactionStructFactory,
-            $orderResource,
-            new TestModeScope(),
-        );
-
-        $handler->invoke($webhook, $context);
-
-        static::assertSame('2s74054860464102r', $card->getAttributes()?->getVault()?->getId());
-        static::assertSame('PCIUEjnlWD', $card->getAttributes()->getVault()->getCustomer()?->getId());
-    }
-
-    public function testInvokeForATestOrderRunsInTestMode(): void
-    {
-        $testModeScope = new TestModeScope();
-
-        $order = TestOrderFactory::createOrder();
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setCustomerId('customerId');
-        $order->setOrderCustomer($orderCustomer);
-        $order->setSalesChannelId('salesChannelId');
-        $orderTransaction = new OrderTransactionEntity();
-        $orderTransaction->setId('orderTransactionId');
-        $orderTransaction->setOrder($order);
-
-        $payPalOrder = new Order();
-        $payPalOrder->assign(['payment_source' => ['card' => new Card()]]);
-
-        $orderResource = $this->createMock(OrderResource::class);
-        $orderResource
-            ->expects($this->once())
-            ->method('get')
-            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder): Order {
-                static::assertTrue($testModeScope->isActive(), 'The PayPal order of a test order must be fetched from the sandbox');
+            ->willReturnCallback(static function () use ($testModeScope, $payPalOrder, $isSandbox): Order {
+                static::assertSame($isSandbox, $testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
 
                 return $payPalOrder;
             });
-        $vaultTokenService = $this->createMock(VaultTokenService::class);
-        $vaultTokenService
-            ->expects($this->once())
-            ->method('saveToken')
-            ->willReturnCallback(static function () use ($testModeScope): void {
-                // keeps the sandbox token away from the customer's saved payment methods
-                static::assertTrue($testModeScope->isActive());
-            });
-        $paymentTransactionStructFactory = static::createStub(PaymentTransactionStructFactory::class);
-        $paymentTransactionStructFactory->method('build')->willReturn(new PaymentTransactionStruct($orderTransaction->getId()));
-        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
-        $orderTransactionRepo = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
 
         $webhook = new Event();
         $webhook->assign($this->getResourceFixture());
@@ -172,9 +126,17 @@ class VaultPaymentTokenCreatedTest extends TestCase
             $testModeScope,
         );
 
-        $handler->invoke($webhook, Context::createDefaultContext());
+        $handler->invoke($webhook, $context);
 
-        static::assertFalse($testModeScope->isActive());
+        static::assertSame('2s74054860464102r', $card->getAttributes()?->getVault()?->getId());
+        static::assertSame('PCIUEjnlWD', $card->getAttributes()->getVault()->getCustomer()?->getId());
+    }
+
+    public static function dataProviderEnvironment(): \Generator
+    {
+        yield 'live order' => [false, false];
+        yield 'test order' => [true, true];
+        yield 'test order, paid live by a plugin version without test orders' => [true, false];
     }
 
     public function testInvokeWithoutPayPalOrderId(): void
