@@ -15,7 +15,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\Storefront\Data\Service\VaultDataService;
@@ -49,7 +48,6 @@ class VaultDataServiceTest extends TestCase
         $service = new VaultDataService(
             new StaticEntityRepository([]),
             $paymentMethodDataRegistry,
-            new TestModeScope(),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -64,7 +62,6 @@ class VaultDataServiceTest extends TestCase
         $service = new VaultDataService(
             new StaticEntityRepository([]),
             static::createStub(PaymentMethodDataRegistry::class),
-            new TestModeScope(),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -79,7 +76,6 @@ class VaultDataServiceTest extends TestCase
         $service = new VaultDataService(
             new StaticEntityRepository([]),
             static::createStub(PaymentMethodDataRegistry::class),
-            new TestModeScope(),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -105,7 +101,6 @@ class VaultDataServiceTest extends TestCase
         $service = new VaultDataService(
             new StaticEntityRepository([new VaultTokenCollection()]),
             $paymentMethodDataRegistry,
-            new TestModeScope(),
         );
 
         $data = $service->buildData($salesChannelContext);
@@ -149,33 +144,11 @@ class VaultDataServiceTest extends TestCase
         $service = new VaultDataService(
             $repository,
             $paymentMethodDataRegistry,
-            new TestModeScope(),
         );
 
         $data = $service->buildData($salesChannelContext);
         static::assertNotNull($data);
         static::assertSame('test-identifier', $data->getIdentifier());
         static::assertSame('card', $data->getSnippetType());
-    }
-
-    public function testBuildDataInTestMode(): void
-    {
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->getCustomer()?->setGuest(false);
-
-        $method = static::createStub(AbstractMethodData::class);
-        $method->method('isVaultable')->willReturn(true);
-        $paymentMethodDataRegistry = static::createStub(PaymentMethodDataRegistry::class);
-        $paymentMethodDataRegistry->method('getPaymentMethodByHandler')->willReturn($method);
-
-        $testModeScope = new TestModeScope();
-        $service = new VaultDataService(
-            new StaticEntityRepository([new VaultTokenCollection()]),
-            $paymentMethodDataRegistry,
-            $testModeScope,
-        );
-
-        static::assertNotNull($service->buildData($salesChannelContext));
-        static::assertNull($testModeScope->run(true, static fn () => $service->buildData($salesChannelContext)));
     }
 }

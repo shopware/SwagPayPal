@@ -72,7 +72,7 @@ class CartValidator implements CartValidatorInterface
         $id = $context->getPaymentMethod()->getId();
 
         try {
-            // without complete sandbox credentials, PayPal is blocked for a test order and in a test session
+            // a test order needs the sandbox credentials as well: core's `OrderConverter` sets the test state on its context
             $this->testModeScope->runForContext($context, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException $e) {
             /** @deprecated tag:v11.0.0 - The order of parameters will be changed to: $id, $name, $reason */

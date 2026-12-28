@@ -8,10 +8,10 @@
 namespace Swag\PayPal\Test\Unit\Storefront\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Core\Test\TestDefaults;
@@ -44,65 +44,47 @@ class ScriptConfigControllerTest extends TestCase
         Settings::MERCHANT_PAYER_ID_SANDBOX => 'sandbox-merchant-id',
     ];
 
-    public function testTestSessionGetsTheSandboxAccount(): void
+    /**
+     * @param array<string, string> $sandboxAccount
+     * @param array<string, string|bool> $expected
+     */
+    #[DataProvider('sessionProvider')]
+    public function testScriptConfig(bool $isTestSession, array $sandboxAccount, array $expected): void
     {
-        $config = $this->getConfig([...self::LIVE_ACCOUNT, ...self::SANDBOX_ACCOUNT], testSession: true);
+        $context = Generator::generateSalesChannelContext();
+        if ($isTestSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
 
-        static::assertSame([
+        $testModeScope = new TestModeScope();
+        // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
+        $systemConfigService = new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => [...self::LIVE_ACCOUNT, ...$sandboxAccount]]);
+
+        $response = (new ScriptConfigController(
+            $testModeScope,
+            new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope),
+            new ScriptConfigService(new CredentialsUtil($systemConfigService, $testModeScope), static::createStub(RouterInterface::class), $testModeScope),
+        ))->scriptConfig($context);
+
+        static::assertSame($expected, \json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public static function sessionProvider(): \Generator
+    {
+        yield 'test session' => [true, self::SANDBOX_ACCOUNT, [
             'available' => true,
             'clientId' => 'sandbox-client-id',
             'environment' => 'sandbox',
             'merchantPayerId' => 'sandbox-merchant-id',
             'partnerAttributionId' => PartnerAttributionId::PAYPAL_PPCP,
-        ], $config);
-    }
-
-    public function testTestSessionWithoutSandboxAccountHasNoPayPal(): void
-    {
-        static::assertSame(['available' => false], $this->getConfig(self::LIVE_ACCOUNT, testSession: true));
-    }
-
-    public function testOtherSessionsGetTheConfiguredAccount(): void
-    {
-        $config = $this->getConfig([...self::LIVE_ACCOUNT, ...self::SANDBOX_ACCOUNT], testSession: false);
-
-        static::assertSame('live-client-id', $config['clientId'] ?? null);
-        static::assertSame('production', $config['environment'] ?? null);
-    }
-
-    /**
-     * @param array<string, mixed> $settings
-     *
-     * @return array<string, mixed>
-     */
-    private function getConfig(array $settings, bool $testSession): array
-    {
-        $testModeScope = new TestModeScope();
-        // keyed by the sales channel, as core 6.7.0.0's stub has no fallback to the default scope
-        $systemConfigService = new StaticSystemConfigService([TestDefaults::SALES_CHANNEL => $settings]);
-
-        $controller = new ScriptConfigController(
-            $testModeScope,
-            new SettingsValidationService($systemConfigService, new NullLogger(), $testModeScope),
-            new ScriptConfigService(new CredentialsUtil($systemConfigService, $testModeScope), static::createStub(RouterInterface::class), $testModeScope),
-        );
-
-        $content = $controller->scriptConfig($this->createContext($testSession))->getContent();
-        static::assertIsString($content);
-
-        $config = \json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
-        static::assertIsArray($config);
-
-        return $config;
-    }
-
-    private function createContext(bool $testSession): SalesChannelContext
-    {
-        $context = Generator::generateSalesChannelContext();
-        if ($testSession) {
-            $context->addState(TestModeScope::CONTEXT_STATE);
-        }
-
-        return $context;
+        ]];
+        yield 'test session without a sandbox account' => [true, [], ['available' => false]];
+        yield 'other session' => [false, self::SANDBOX_ACCOUNT, [
+            'available' => true,
+            'clientId' => 'live-client-id',
+            'environment' => 'production',
+            'merchantPayerId' => 'live-merchant-id',
+            'partnerAttributionId' => PartnerAttributionId::PAYPAL_PPCP,
+        ]];
     }
 }

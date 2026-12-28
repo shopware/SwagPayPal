@@ -37,6 +37,7 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -114,32 +115,35 @@ class PUISubscriberTest extends TestCase
         static::assertSame($fraudNetData, $extension);
     }
 
-    #[DataProvider('editedOrderProvider')]
-    public function testEditedOrderDecidesTheEnvironment(bool $isTestOrder, bool $isTestSession): void
+    #[DataProvider('pageProvider')]
+    public function testAnExistingOrderOrElseTheSessionDecidesTheEnvironment(AccountEditOrderPageLoadedEvent|CheckoutConfirmPageLoadedEvent $event, bool $isTest): void
     {
-        $this->salesChannelContext->getPaymentMethod()->setHandlerIdentifier(PUIHandler::class);
-        if ($isTestSession) {
-            $this->salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
-        }
-
-        $usesSandbox = null;
-        $this->puiFraudNetDataService->expects($this->once())->method('buildCheckoutData')->willReturnCallback(function () use (&$usesSandbox): PUIFraudNetData {
-            $usesSandbox = $this->testModeScope->isActive();
+        $event->getSalesChannelContext()->getPaymentMethod()->setHandlerIdentifier(PUIHandler::class);
+        $this->puiFraudNetDataService->expects($this->once())->method('buildCheckoutData')->willReturnCallback(function () use ($isTest): PUIFraudNetData {
+            static::assertSame($isTest, $this->testModeScope->isActive());
 
             return new PUIFraudNetData();
         });
 
-        $page = new AccountEditOrderPage();
-        $page->setOrder(TestOrderFactory::createOrder($isTestOrder));
-        $this->subscriber->onAccountOrderEditLoaded(new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request()));
-
-        static::assertSame($isTestOrder, $usesSandbox);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->subscriber);
+        $dispatcher->dispatch($event);
     }
 
-    public static function editedOrderProvider(): \Generator
+    public static function pageProvider(): \Generator
     {
-        yield 'test order outside a test session' => [true, false];
-        yield 'live order in a test session' => [false, true];
+        $testSession = Generator::generateSalesChannelContext();
+        $testSession->addState(TestModeScope::CONTEXT_STATE);
+        $checkoutPage = new CheckoutConfirmPage();
+        $checkoutPage->setCart(new Cart('test'));
+        $testOrderPage = new AccountEditOrderPage();
+        $testOrderPage->setOrder(TestOrderFactory::createOrder());
+        $liveOrderPage = new AccountEditOrderPage();
+        $liveOrderPage->setOrder(TestOrderFactory::createOrder(false));
+
+        yield 'checkout of a test session' => [new CheckoutConfirmPageLoadedEvent($checkoutPage, $testSession, new Request()), true];
+        yield 'live order paid again in a test session' => [new AccountEditOrderPageLoadedEvent($liveOrderPage, $testSession, new Request()), false];
+        yield 'test order paid again outside a test session' => [new AccountEditOrderPageLoadedEvent($testOrderPage, Generator::generateSalesChannelContext(), new Request()), true];
     }
 
     public function testOnAccountOrderEditLoadedWithInvalidPaymentMethod(): void
@@ -188,25 +192,6 @@ class PUISubscriberTest extends TestCase
         $this->subscriber->onCheckoutConfirmLoaded($event);
         $extension = $page->getExtension(PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID);
         static::assertSame($fraudNetData, $extension);
-    }
-
-    public function testConfirmPageOfATestSessionUsesTheSandbox(): void
-    {
-        $this->salesChannelContext->getPaymentMethod()->setHandlerIdentifier(PUIHandler::class);
-        $this->salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
-
-        $usesSandbox = null;
-        $this->puiFraudNetDataService->expects($this->once())->method('buildCheckoutData')->willReturnCallback(function () use (&$usesSandbox): PUIFraudNetData {
-            $usesSandbox = $this->testModeScope->isActive();
-
-            return new PUIFraudNetData();
-        });
-
-        $page = new CheckoutConfirmPage();
-        $page->setCart(new Cart('test'));
-        $this->subscriber->onCheckoutConfirmLoaded(new CheckoutConfirmPageLoadedEvent($page, $this->salesChannelContext, new Request()));
-
-        static::assertTrue($usesSandbox);
     }
 
     public function testOnCheckoutConfirmLoadedWithInvalidPaymentMethod(): void
@@ -304,17 +289,14 @@ class PUISubscriberTest extends TestCase
 
     public function testFinishPageOfATestOrderUsesTheSandbox(): void
     {
-        $usesSandbox = null;
-        $this->puiPaymentInstructionDataService->expects($this->once())->method('buildFinishData')->willReturnCallback(function () use (&$usesSandbox): ?PUIPaymentInstructionData {
-            $usesSandbox = $this->testModeScope->isActive();
+        $this->puiPaymentInstructionDataService->expects($this->once())->method('buildFinishData')->willReturnCallback(function (): ?PUIPaymentInstructionData {
+            static::assertTrue($this->testModeScope->isActive());
 
             return null;
         });
 
         $page = $this->createFinishPage(TestOrderFactory::createOrder());
         $this->subscriber->onCheckoutFinishLoaded(new CheckoutFinishPageLoadedEvent($page, $this->salesChannelContext, new Request()));
-
-        static::assertTrue($usesSandbox);
     }
 
     public function testOnCheckoutFinishLoadedWithInvalidSettings(): void

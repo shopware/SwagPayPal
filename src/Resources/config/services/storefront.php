@@ -172,7 +172,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('swag_paypal_vault_token.repository'),
             service(PaymentMethodDataRegistry::class),
-            service(TestModeScope::class),
         ]);
 
     $services->set(AbstractCheckoutDataService::class)
