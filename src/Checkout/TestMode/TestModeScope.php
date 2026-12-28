@@ -67,11 +67,7 @@ class TestModeScope
      */
     public function runForContext(SalesChannelContext $context, \Closure $callback): mixed
     {
-        if ($this->isDecided()) {
-            return $callback();
-        }
-
-        return $this->run($this->isTestContext($context), $callback);
+        return $this->isDecided() ? $callback() : $this->run($this->isTestContext($context), $callback);
     }
 
     /**

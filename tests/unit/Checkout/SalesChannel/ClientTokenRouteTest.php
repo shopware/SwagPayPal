@@ -38,31 +38,11 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(CustomerOrderLoader::class)]
 class ClientTokenRouteTest extends TestCase
 {
-    private TestModeScope $testModeScope;
-
-    private ?bool $testModeOfToken = null;
-
-    protected function setUp(): void
+    #[DataProvider('provideOrdersAndSessions')]
+    public function testAnOrderElseTheSessionDecidesAboutTheSandbox(?bool $testOrder, bool $testSession, bool $expectedTestMode): void
     {
-        $this->testModeScope = new TestModeScope();
-    }
-
-    public function testTokenOfATestSession(): void
-    {
-        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
-        $orderRepository = new StaticEntityRepository([]);
-
-        $this->createRoute($orderRepository)->getClientToken(new Request(), $this->createContext(testSession: true));
-
-        static::assertTrue($this->testModeOfToken);
-    }
-
-    #[DataProvider('provideOrders')]
-    public function testTokenForAnOrderOfTheCustomerFollowsTheOrder(bool $testOrder, bool $testSession): void
-    {
-        $orderId = Uuid::randomHex();
-        $order = TestOrderFactory::createOrder($testOrder);
-        $order->setId($orderId);
+        $order = TestOrderFactory::createOrder($testOrder === true);
+        $order->setId(Uuid::randomHex());
 
         /** @var StaticEntityRepository<OrderCollection> $orderRepository */
         $orderRepository = new StaticEntityRepository([static function (Criteria $criteria) use ($order): OrderCollection {
@@ -75,19 +55,33 @@ class ClientTokenRouteTest extends TestCase
             return new OrderCollection([$order]);
         }]);
 
-        $response = $this->createRoute($orderRepository)->getClientToken(new Request(request: ['orderId' => $orderId]), $this->createContext($testSession));
+        $testModeScope = new TestModeScope();
+        $tokenResource = $this->createMock(TokenResource::class);
+        $tokenResource->expects($this->once())->method('getClientToken')->willReturnCallback(static function () use ($testModeScope, $expectedTestMode): Token {
+            static::assertSame($expectedTestMode, $testModeScope->isActive());
 
-        static::assertInstanceOf(TokenResponse::class, $response);
-        static::assertSame($testOrder, $this->testModeOfToken);
+            return (new Token())->assign(['accessToken' => 'client-token', 'expiresIn' => 3600]);
+        });
+
+        $context = $this->createContext();
+        if ($testSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
+
+        $route = new ClientTokenRoute($tokenResource, $testModeScope, new CustomerOrderLoader($orderRepository));
+        $request = new Request(request: $testOrder === null ? [] : ['orderId' => $order->getId()]);
+
+        static::assertInstanceOf(TokenResponse::class, $route->getClientToken($request, $context));
     }
 
     /**
-     * @return iterable<string, array{bool, bool}>
+     * @return iterable<string, array{?bool, bool, bool}>
      */
-    public static function provideOrders(): iterable
+    public static function provideOrdersAndSessions(): iterable
     {
-        yield 'test order in a normal session' => [true, false];
-        yield 'live order in a test session' => [false, true];
+        yield 'test session' => [null, true, true];
+        yield 'test order in a normal session' => [true, false, true];
+        yield 'live order in a test session' => [false, true, false];
     }
 
     /**
@@ -102,9 +96,9 @@ class ClientTokenRouteTest extends TestCase
         $orderRepository = new StaticEntityRepository($searches);
         $tokenResource = $this->createMock(TokenResource::class);
         $tokenResource->expects($this->never())->method('getClientToken');
-        $route = new ClientTokenRoute($tokenResource, $this->testModeScope, new CustomerOrderLoader($orderRepository));
+        $route = new ClientTokenRoute($tokenResource, new TestModeScope(), new CustomerOrderLoader($orderRepository));
 
-        $context = $this->createContext(testSession: false);
+        $context = $this->createContext();
         if (!$loggedIn) {
             $context->assign(['customer' => null]);
         }
@@ -125,34 +119,11 @@ class ClientTokenRouteTest extends TestCase
         yield 'without a customer, not searched' => [Uuid::randomHex(), [], false];
     }
 
-    /**
-     * @param StaticEntityRepository<OrderCollection> $orderRepository
-     */
-    private function createRoute(StaticEntityRepository $orderRepository): ClientTokenRoute
-    {
-        $tokenResource = $this->createMock(TokenResource::class);
-        $tokenResource
-            ->expects($this->once())
-            ->method('getClientToken')
-            ->willReturnCallback(function (): Token {
-                $this->testModeOfToken = $this->testModeScope->isActive();
-
-                return (new Token())->assign(['accessToken' => 'client-token', 'expiresIn' => 3600]);
-            });
-
-        return new ClientTokenRoute($tokenResource, $this->testModeScope, new CustomerOrderLoader($orderRepository));
-    }
-
-    private function createContext(bool $testSession): SalesChannelContext
+    private function createContext(): SalesChannelContext
     {
         $customer = new CustomerEntity();
         $customer->setId('customer-id');
 
-        $context = Generator::generateSalesChannelContext(customer: $customer);
-        if ($testSession) {
-            $context->addState(TestModeScope::CONTEXT_STATE);
-        }
-
-        return $context;
+        return Generator::generateSalesChannelContext(customer: $customer);
     }
 }

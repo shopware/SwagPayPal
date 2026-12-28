@@ -32,15 +32,6 @@ class TestModeScopeTest extends TestCase
         $this->scope = new TestModeScope();
     }
 
-    public function testIsTestContext(): void
-    {
-        $context = Generator::generateSalesChannelContext();
-        static::assertFalse($this->scope->isTestContext($context));
-
-        $context->addState(TestModeScope::CONTEXT_STATE);
-        static::assertTrue($this->scope->isTestContext($context));
-    }
-
     public function testKnowsTheTestSessionsAndOrdersOfCore(): void
     {
         if (!\class_exists(CheckoutTestMode::class)) {
@@ -125,14 +116,8 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        static::assertFalse($this->scope->runForOrder(
-            TestOrderFactory::createOrder(false),
-            fn () => $this->scope->runForContext($context, fn () => $this->scope->isActive()),
-        ));
-        static::assertTrue($this->scope->runForOrder(
-            TestOrderFactory::createOrder(),
-            fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), fn () => $this->scope->isActive()),
-        ));
+        static::assertFalse($this->scope->run(false, fn () => $this->scope->runForContext($context, $this->scope->isActive(...))));
+        static::assertTrue($this->scope->run(true, fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), $this->scope->isActive(...))));
     }
 
     public function testRunForOrderIgnoresTheSession(): void
@@ -140,12 +125,7 @@ class TestModeScopeTest extends TestCase
         $context = Generator::generateSalesChannelContext();
         $context->addState(TestModeScope::CONTEXT_STATE);
 
-        $active = $this->scope->runForContext($context, fn () => $this->scope->runForOrder(
-            TestOrderFactory::createOrder(false),
-            fn () => $this->scope->isActive(),
-        ));
-
-        static::assertFalse($active);
+        static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->runForOrder(TestOrderFactory::createOrder(false), $this->scope->isActive(...))));
     }
 
     public function testRunForOrderOrContext(): void

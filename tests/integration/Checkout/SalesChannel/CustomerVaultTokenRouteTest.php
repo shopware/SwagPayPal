@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Integration\Checkout\SalesChannel;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerException;
@@ -111,88 +112,40 @@ class CustomerVaultTokenRouteTest extends TestCase
         );
     }
 
-    public function testTestSessionNeverUsesTheSavedPaymentMethod(): void
+    #[DataProvider('provideOrdersAndSessions')]
+    public function testOnlyLivePaymentsUseTheSavedPaymentMethod(?bool $testOrder, bool $testSession, ?string $expectedCustomer, string $routeScope = 'store-api'): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelContext->getCustomer()?->setGuest(false);
-        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+        if ($testSession) {
+            $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+        }
 
-        $token = new Token();
-        $token->assign(['idToken' => 'sandbox-token', 'expiresIn' => 45000]);
-
-        // no search for the saved token, which is a live one
-        $this->tokenResource->expects($this->once())
-            ->method('getUserIdToken')
-            ->with($salesChannelContext->getSalesChannelId(), null)
-            ->willReturn($token);
-
-        static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
-    }
-
-    public function testTestOrderPaidAgainInANormalSessionNeverUsesTheSavedPaymentMethod(): void
-    {
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->getCustomer()?->setGuest(false);
-
-        $order = TestOrderFactory::createOrder();
-        $order->setId(Uuid::randomHex());
-        $this->orderRepository->addSearch(new OrderCollection([$order]));
-
-        $token = new Token();
-        $token->assign(['idToken' => 'sandbox-token', 'expiresIn' => 45000]);
-
-        // no search for the saved token, which is a live one
-        $this->tokenResource->expects($this->once())
-            ->method('getUserIdToken')
-            ->with($salesChannelContext->getSalesChannelId(), null)
-            ->willReturn($token);
-
-        $this->pushRequest('store-api', $order->getId());
-
-        static::assertSame('sandbox-token', $this->route->getVaultToken($salesChannelContext)->getToken());
-    }
-
-    public function testLiveOrderPaidAgainInATestSessionUsesTheSavedPaymentMethod(): void
-    {
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->getCustomer()?->setGuest(false);
-        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
-
-        $order = TestOrderFactory::createOrder(false);
-        $order->setId(Uuid::randomHex());
-        $this->orderRepository->addSearch(new OrderCollection([$order]));
-        $this->repository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
-
-        $token = new Token();
-        $token->assign(['idToken' => 'live-token', 'expiresIn' => 45000]);
-
-        // the order decides, not the session
-        $this->tokenResource->expects($this->once())
-            ->method('getUserIdToken')
-            ->with($salesChannelContext->getSalesChannelId(), 'token-customer-id')
-            ->willReturn($token);
-
-        $this->pushRequest('store-api', $order->getId());
-        $response = $this->route->getVaultToken($salesChannelContext);
-
-        static::assertSame('live-token', $response->getToken());
-    }
-
-    public function testOrderIdInTheUrlOfAPageIsIgnored(): void
-    {
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->getCustomer()?->setGuest(false);
+        if ($testOrder !== null) {
+            $order = TestOrderFactory::createOrder($testOrder);
+            $order->setId(Uuid::randomHex());
+            $this->orderRepository->addSearch(new OrderCollection([$order]));
+            $this->requestStack->push(new Request(['orderId' => $order->getId()], attributes: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [$routeScope]]));
+        }
 
         $this->repository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
-
-        $token = new Token();
-        $token->assign(['idToken' => 'dummy-token', 'expiresIn' => 45000]);
-        $this->tokenResource->expects($this->once())->method('getUserIdToken')->willReturn($token);
-
-        // as on `/checkout/confirm?orderId=…`, no order is searched
-        $this->pushRequest('storefront', Uuid::randomHex());
+        $this->tokenResource->expects($this->once())
+            ->method('getUserIdToken')
+            ->with($salesChannelContext->getSalesChannelId(), $expectedCustomer)
+            ->willReturn((new Token())->assign(['idToken' => 'dummy-token', 'expiresIn' => 45000]));
 
         static::assertSame('dummy-token', $this->route->getVaultToken($salesChannelContext)->getToken());
+    }
+
+    /**
+     * @return iterable<string, array{0: ?bool, 1: bool, 2: ?string, 3?: string}>
+     */
+    public static function provideOrdersAndSessions(): iterable
+    {
+        yield 'test session' => [null, true, null];
+        yield 'test order paid again in a normal session' => [true, false, null];
+        yield 'live order paid again in a test session' => [false, true, 'token-customer-id'];
+        yield 'order ID in the URL of a page, which is ignored' => [true, false, 'token-customer-id', 'storefront'];
     }
 
     public function testVaultTokenIsNull(): void
@@ -239,11 +192,6 @@ class CustomerVaultTokenRouteTest extends TestCase
         $defaultRoute = $routes->get('store-api.paypal.vault.token');
         static::assertNotNull($defaultRoute);
         static::assertNull($defaultRoute->getDefault('_subscriptionContext'));
-    }
-
-    private function pushRequest(string $routeScope, string $orderId): void
-    {
-        $this->requestStack->push(new Request(['orderId' => $orderId], attributes: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [$routeScope]]));
     }
 
     private function createVaultToken(): VaultTokenEntity

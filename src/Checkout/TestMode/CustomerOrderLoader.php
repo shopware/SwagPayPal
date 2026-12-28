@@ -34,9 +34,7 @@ class CustomerOrderLoader
     }
 
     /**
-     * Only an order of the logged-in customer in this sales channel, nothing without an ID
-     *
-     * @throws OrderException when the ID is unknown, malformed or of another customer or sales channel
+     * @throws OrderException when the ID isn't one of an order of the logged-in customer in this sales channel
      */
     public function load(string $orderId, SalesChannelContext $salesChannelContext): ?OrderEntity
     {
