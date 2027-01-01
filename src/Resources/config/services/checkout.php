@@ -136,6 +136,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(PaymentTransactionStructFactory::class),
             service(SetPaymentOrderRoute::class),
             service(TestModeScope::class),
+            service(CustomerOrderLoader::class),
         ]);
 
     $services->set(CustomerVaultTokenRoute::class)
@@ -145,7 +146,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(TokenResource::class),
             service(TestModeScope::class),
             service(CustomerOrderLoader::class),
-            service('request_stack'),
         ]);
 
     $services->set(ClientTokenRoute::class)

@@ -14,8 +14,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Routing\StoreApiRouteScope;
-use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Exception\MissingCustomerVaultTokenException;
 use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
@@ -23,7 +21,7 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -42,7 +40,6 @@ class CustomerVaultTokenRoute
         private TokenResourceInterface $tokenResource,
         private readonly TestModeScope $testModeScope,
         private readonly CustomerOrderLoader $customerOrderLoader,
-        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -99,6 +96,14 @@ class CustomerVaultTokenRoute
     )]
     #[Route(path: '/store-api/paypal/vault-token', name: 'store-api.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false], methods: ['GET'])]
     #[Route(path: '/store-api/subscription/paypal/vault-token', name: 'store-api.subscription.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false, '_subscriptionCart' => true, '_subscriptionContext' => true], methods: ['GET'])]
+    public function getVaultTokenForRequest(Request $request, SalesChannelContext $context): TokenResponse
+    {
+        // an order paid again decides, else the session
+        $order = $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $context);
+
+        return $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->getVaultToken($context));
+    }
+
     public function getVaultToken(SalesChannelContext $context): TokenResponse
     {
         $customer = $context->getCustomer();
@@ -106,22 +111,8 @@ class CustomerVaultTokenRoute
             throw CustomerException::customerNotLoggedIn();
         }
 
-        // an order paid again (its ID in the query) decides, else a caller's scope, else the session
-        $order = $this->customerOrderLoader->load($this->getOrderId(), $context);
-
-        return $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->fetchVaultToken($context, $customer));
-    }
-
-    private function getOrderId(): string
-    {
-        $request = $this->requestStack->getCurrentRequest();
-
-        // checkout pages call this too, and an `orderId` in their URL isn't meant for it
-        if ($request === null || !\in_array(StoreApiRouteScope::ID, $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []), true)) {
-            return '';
-        }
-
-        return $request->query->getAlnum('orderId');
+        // a caller's scope decides, else the session
+        return $this->testModeScope->runForContext($context, fn () => $this->fetchVaultToken($context, $customer));
     }
 
     private function fetchVaultToken(SalesChannelContext $context, CustomerEntity $customer): TokenResponse
