@@ -19,7 +19,12 @@
 {% block swag_paypal_meta_tags %}
     {% if data %}
         {% block swag_paypal_core %}
-        <script type="text/javascript" src="{{ baseUrl }}/web-sdk/v6/core" data-namespace="paypalV6" async></script>
+        {% if data.scriptConfigUrl %}
+            {# Only preloaded, as two cores can't run on one page: on cacheable pages, test sessions run the sandbox core #}
+            <link rel="preload" href="{{ baseUrl }}/web-sdk/v6/core" as="script" fetchpriority="low">
+        {% else %}
+            <script type="text/javascript" src="{{ baseUrl }}/web-sdk/v6/core" data-namespace="paypalV6" async></script>
+        {% endif %}
         {% endblock %}
 
         {% if applePayData %}

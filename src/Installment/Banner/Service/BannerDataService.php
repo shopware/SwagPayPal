@@ -25,6 +25,7 @@ use Swag\PayPal\Installment\Banner\BannerData;
 use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\Service\AbstractScriptDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Struct\AbstractScriptData;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
@@ -43,10 +44,11 @@ class BannerDataService extends AbstractScriptDataService implements BannerDataS
         SystemConfigService $systemConfigService,
         CredentialsUtilInterface $credentialsUtil,
         RouterInterface $router,
+        ScriptConfigService $scriptConfigService,
         private readonly PaymentMethodUtil $paymentMethodUtil,
         private readonly EntityRepository $languageRepository,
     ) {
-        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router);
+        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router, $scriptConfigService);
     }
 
     /**

@@ -1,4 +1,5 @@
 import { loadScript } from '@paypal/paypal-js';
+import { TestSessionHelper } from './helper/test-session.helper';
 
 const Plugin = window.PluginBaseClass;
 
@@ -48,6 +49,13 @@ export default class SwagPayPalScriptBase extends Plugin {
          * @type string
          */
         partnerAttributionId: '',
+
+        /**
+         * This option holds the url of the script config for test sessions
+         *
+         * @type string|null
+         */
+        scriptConfigUrl: null,
 
         /**
          * This options specifies the currency of the PayPal button
@@ -200,6 +208,10 @@ export default class SwagPayPalScriptBase extends Plugin {
     }
 
     async createScript(callback) {
+        if (!await TestSessionHelper.applyScriptConfig(this.options)) {
+            return;
+        }
+
         SwagPayPalScriptBase.scriptPromises[this.scriptOptionsHash] ??= this._loadScript();
 
         const wrapper = async () => {

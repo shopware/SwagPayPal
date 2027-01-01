@@ -38,6 +38,7 @@ use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
 use Swag\PayPal\Storefront\Data\Service\ACDCCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\PayLaterCheckoutDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Service\SEPACheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\SPBCheckoutDataService;
 use Swag\PayPal\Storefront\Data\Service\VenmoCheckoutDataService;
@@ -310,12 +311,15 @@ class CheckoutSubscriberTest extends TestCase
         $router = $this->getContainer()->get('router');
         static::assertInstanceOf(RouterInterface::class, $router);
 
+        $scriptConfigService = new ScriptConfigService($credentialsUtil, $router, new TestModeScope());
+
         $sepaDataService = new SEPACheckoutDataService(
             $this->paymentMethodDataRegistry,
             $localeCodeProvider,
             $router,
             $settings,
             $credentialsUtil,
+            $scriptConfigService,
         );
 
         $payLaterDataService = new PayLaterCheckoutDataService(
@@ -324,6 +328,7 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
+            $scriptConfigService,
         );
 
         $venmoDataService = new VenmoCheckoutDataService(
@@ -332,6 +337,7 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
+            $scriptConfigService,
             static::createStub(CustomerVaultTokenRoute::class)
         );
 
@@ -341,6 +347,7 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
+            $scriptConfigService,
         );
 
         $spbDataService = new SPBCheckoutDataService(
@@ -349,6 +356,7 @@ class CheckoutSubscriberTest extends TestCase
             $router,
             $settings,
             $credentialsUtil,
+            $scriptConfigService,
             static::createStub(CustomerVaultTokenRoute::class)
         );
 

@@ -37,8 +37,9 @@ abstract class AbstractCheckoutDataService extends AbstractScriptDataService
         RouterInterface $router,
         SystemConfigService $systemConfigService,
         CredentialsUtilInterface $credentialsUtil,
+        ScriptConfigService $scriptConfigService,
     ) {
-        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router);
+        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router, $scriptConfigService);
         $this->methodData = $this->paymentMethodDataRegistry->getPaymentMethod($this->getMethodDataClass());
     }
 

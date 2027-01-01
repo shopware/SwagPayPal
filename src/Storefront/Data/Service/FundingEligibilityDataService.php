@@ -31,11 +31,12 @@ class FundingEligibilityDataService extends AbstractScriptDataService
         SystemConfigService $systemConfigService,
         LocaleCodeProvider $localeCodeProvider,
         RouterInterface $router,
+        ScriptConfigService $scriptConfigService,
         private readonly RequestStack $requestStack,
         private readonly MethodEligibilityStateService $methodEligibilityStateService,
         private readonly PaymentMethodUtil $paymentMethodUtil,
     ) {
-        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router);
+        parent::__construct($localeCodeProvider, $systemConfigService, $credentialsUtil, $router, $scriptConfigService);
     }
 
     public function buildData(SalesChannelContext $context): ?FundingEligibilityData

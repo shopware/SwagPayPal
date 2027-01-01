@@ -23,15 +23,18 @@ use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPage;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Swag\PayPal\Checkout\Payment\Method\ACDCHandler;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
+use Swag\PayPal\Setting\Service\CredentialsUtilInterface;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\CheckoutDataMethodInterface;
 use Swag\PayPal\Storefront\Data\CheckoutDataSubscriber;
 use Swag\PayPal\Storefront\Data\Service\AbstractCheckoutDataService;
+use Swag\PayPal\Storefront\Data\Service\ScriptConfigService;
 use Swag\PayPal\Storefront\Data\Struct\AbstractCheckoutData;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -43,6 +46,8 @@ class CheckoutDataSubscriberTest extends TestCase
     private TestModeScope $testModeScope;
 
     private ?bool $usesSandbox = null;
+
+    private ?string $scriptConfigUrl = null;
 
     protected function setUp(): void
     {
@@ -58,6 +63,7 @@ class CheckoutDataSubscriberTest extends TestCase
         $this->createSubscriber()->onAccountOrderEditLoaded(new AccountEditOrderPageLoadedEvent($page, $this->createContext($isTestSession), new Request()));
 
         static::assertSame($isTestOrder, $this->usesSandbox);
+        static::assertNull($this->scriptConfigUrl);
     }
 
     public static function editedOrderProvider(): \Generator
@@ -76,6 +82,7 @@ class CheckoutDataSubscriberTest extends TestCase
         $this->createSubscriber()->onCheckoutConfirmLoaded(new CheckoutConfirmPageLoadedEvent($page, $this->createContext($isTestSession), new Request(attributes: [PlatformRequest::ATTRIBUTE_NO_STORE => true])));
 
         static::assertSame($isTestSession, $this->usesSandbox);
+        static::assertNull($this->scriptConfigUrl);
     }
 
     private function createSubscriber(): CheckoutDataSubscriber
@@ -83,6 +90,7 @@ class CheckoutDataSubscriberTest extends TestCase
         $dataService = static::createStub(AbstractCheckoutDataService::class);
         $dataService->method('buildCheckoutData')->willReturnCallback(function (): ?AbstractCheckoutData {
             $this->usesSandbox = $this->testModeScope->isActive();
+            $this->scriptConfigUrl = (new ScriptConfigService(static::createStub(CredentialsUtilInterface::class), static::createStub(RouterInterface::class), $this->testModeScope))->getUrl();
 
             return null;
         });
