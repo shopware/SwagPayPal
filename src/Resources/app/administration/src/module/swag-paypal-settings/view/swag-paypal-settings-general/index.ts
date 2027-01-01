@@ -11,6 +11,7 @@ export default Shopware.Component.wrapComponentConfig({
     inject: [
         'acl',
         'repositoryFactory',
+        'settingsStoreSaveSettings',
         'SwagPayPalSettingsService',
     ],
 
@@ -61,6 +62,26 @@ export default Shopware.Component.wrapComponentConfig({
 
         excludedProductCriteria() {
             return (new Criteria(1, 25)).addAssociation('options.group');
+        },
+
+        // Shopware versions before test orders have no `order.isTest`
+        supportsTestOrders(): boolean {
+            return Object.hasOwn(Shopware.EntityDefinition.get('order').properties, 'isTest');
+        },
+
+        // like a sales channel set to sandbox, test orders need no merchant ID
+        hasSandboxCredentials(): boolean {
+            return !!this.settingsStore.get('SwagPayPal.settings.clientIdSandbox')
+                && !!this.settingsStore.get('SwagPayPal.settings.clientSecretSandbox');
+        },
+
+        // without a live account, PayPal is missing everywhere, not only in test sessions
+        showTestOrderNotice(): boolean {
+            return this.supportsTestOrders
+                && !this.settingsStore.isLoading
+                && !this.settingsStore.isSandbox
+                && !!this.settingsStore.get('SwagPayPal.settings.clientSecret')
+                && !this.hasSandboxCredentials;
         },
     },
 

@@ -35,6 +35,12 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: false,
         },
+        // Only connects the account, e.g. a sandbox account for the test orders of a live Sales Channel
+        keepEnvironment: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     data() {
@@ -263,7 +269,7 @@ export default Shopware.Component.wrapComponentConfig({
                 sharedId,
                 this.requestParams.sellerNonce,
                 this.isSandbox,
-            ).catch((error: PayPal.ServiceError): PayPal.Api.Operations<'getApiCredentials'> => {
+            ).catch((error: PayPal.ServiceError) => {
                 this.createNotificationError({
                     title: this.$t('swag-paypal.notifications.credentials.title'),
                     message: this.$t('swag-paypal.notifications.credentials.errorMessage', {
@@ -271,10 +277,12 @@ export default Shopware.Component.wrapComponentConfig({
                     }),
                 });
 
-                return {};
+                return null;
             });
 
-            this.setConfig(response.client_id, response.client_secret, response.payer_id);
+            if (response) {
+                this.setConfig(response.client_id, response.client_secret, response.payer_id);
+            }
 
             this.isLoading = false;
         },
@@ -285,7 +293,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.settingsStore.set(`SwagPayPal.settings.merchantPayerId${this.suffix}`, merchantPayerId);
 
             // First time onboarding
-            if (!this.merchantInformationStore.canPPCP) {
+            if (!this.merchantInformationStore.canPPCP && !this.keepEnvironment) {
                 this.settingsStore.set('SwagPayPal.settings.sandbox', this.isSandbox);
             }
 

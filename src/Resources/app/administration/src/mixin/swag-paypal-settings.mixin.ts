@@ -13,6 +13,7 @@ export default Shopware.Mixin.register('swag-paypal-settings', Shopware.Componen
     provide() {
         return {
             settingsStoreSavingSettings: Shopware.Vue.computed(() => this.savingSettings),
+            settingsStoreSaveSettings: () => this.saveSettings(),
         };
     },
 

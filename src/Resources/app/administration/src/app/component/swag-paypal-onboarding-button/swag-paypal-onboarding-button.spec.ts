@@ -107,6 +107,35 @@ describe('swag-paypal-onboarding-button', () => {
         });
     });
 
+    it('should keep the environment if told so', async () => {
+        const wrapper = await createWrapper();
+        const store = Shopware.Store.get('swagPayPalSettings');
+
+        store.setConfig(null, { 'SwagPayPal.settings.sandbox': false });
+        await wrapper.setProps({ mode: 'sandbox', keepEnvironment: true });
+
+        wrapper.vm.setConfig('client-id', 'client-secret', 'payer-id');
+
+        expect(store.get('SwagPayPal.settings.clientSecretSandbox')).toBe('client-secret');
+        expect(store.isSandbox).toBe(false);
+    });
+
+    it('should change nothing if the credentials could not be fetched', async () => {
+        const wrapper = await createWrapper();
+        const store = Shopware.Store.get('swagPayPalSettings');
+        const getApiCredentials = jest.spyOn(wrapper.vm.SwagPayPalSettingsService, 'getApiCredentials')
+            .mockRejectedValue(new Error('some error'));
+
+        store.setConfig(null, {});
+        await wrapper.setData({ isLoading: false });
+
+        await wrapper.vm.fetchCredentials('auth-code', 'shared-id');
+
+        expect(getApiCredentials).toHaveBeenCalledTimes(1);
+        expect(store.allConfigs).toStrictEqual({ null: {} });
+        expect(wrapper.emitted('onboarded')).toBeUndefined();
+    });
+
     it('should have right onboarding url', async () => {
         const wrapper = await createWrapper();
 
