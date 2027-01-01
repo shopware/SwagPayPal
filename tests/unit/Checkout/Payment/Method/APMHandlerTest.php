@@ -17,6 +17,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEnti
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
+use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
@@ -31,6 +32,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Patch\OrderNumberPatchBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
@@ -39,6 +41,7 @@ use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\CaptureOrderAPM;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderAPM;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -66,6 +69,10 @@ class APMHandlerTest extends TestCase
 
     private APMHandler $handler;
 
+    private OrderTransactionEntity $orderTransaction;
+
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $order = new OrderEntity();
@@ -75,6 +82,7 @@ class APMHandlerTest extends TestCase
         $orderTransaction->setId(self::TRANSACTION_ID);
         $orderTransaction->setOrder($order);
         $orderTransaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => GetOrderAPM::ID]);
+        $this->orderTransaction = $orderTransaction;
 
         $this->orderResource = $this->createMock(OrderResource::class);
         $this->orderTransactionStateHandler = $this->createMock(OrderTransactionStateHandler::class);
@@ -99,8 +107,36 @@ class APMHandlerTest extends TestCase
             static::createStub(VaultTokenService::class),
             $this->orderTransactionRepository,
             new NullLogger(),
+            $this->testModeScope = new TestModeScope(),
             static::createStub(AbstractOrderBuilder::class),
         );
+    }
+
+    #[DataProvider('dataProviderEnvironment')]
+    public function testFinalizeFetchesThePayPalOrderWhereItWasCreated(bool $isTest, bool $isSandbox): void
+    {
+        $this->expectFetchedOrder($this->createCapturedOrder(ConstantsV2::ORDER_CAPTURE_COMPLETED), $isTest, $isSandbox);
+        $this->orderTransactionStateHandler->expects($this->once())->method('paid')->with(self::TRANSACTION_ID);
+
+        // whatever session the customer returns to
+        $this->testModeScope->run(!$isSandbox, fn () => $this->handler->finalize(new Request(), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext()));
+    }
+
+    #[DataProvider('dataProviderEnvironment')]
+    public function testFinalizeWithCancelFetchesThePayPalOrderWhereItWasCreated(bool $isTest, bool $isSandbox): void
+    {
+        // a PayPal order that can't be fetched doesn't cancel the payment
+        $this->expectFetchedOrder((new Order())->assign(['status' => ConstantsV2::ORDER_CREATED] + GetOrderAPM::get()), $isTest, $isSandbox);
+        $this->expectExceptionObject(PaymentException::customerCanceled(self::TRANSACTION_ID, 'Customer canceled the payment on the PayPal page'));
+
+        $this->testModeScope->run(!$isSandbox, fn () => $this->handler->finalize(new Request(['cancel' => true]), new PaymentTransactionStruct(self::TRANSACTION_ID), Context::createDefaultContext()));
+    }
+
+    public static function dataProviderEnvironment(): \Generator
+    {
+        yield 'test order' => [true, true];
+        yield 'test order, started live by a plugin version without test orders' => [true, false];
+        yield 'live order' => [false, false];
     }
 
     public function testFinalizeSetsCompletedCaptureToPaid(): void
@@ -184,6 +220,17 @@ class APMHandlerTest extends TestCase
     {
         yield 'declined' => [ConstantsV2::ORDER_CAPTURE_DECLINED];
         yield 'failed' => [ConstantsV2::ORDER_CAPTURE_FAILED];
+    }
+
+    private function expectFetchedOrder(Order $payPalOrder, bool $isTest, bool $isSandbox): void
+    {
+        $this->orderTransaction->setOrder(TestOrderFactory::createOrder($isTest)->assign(['salesChannelId' => TestDefaults::SALES_CHANNEL]));
+        $this->orderTransaction->changeCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
+        $this->orderResource->expects($this->once())->method('get')->willReturnCallback(function () use ($payPalOrder, $isSandbox): Order {
+            static::assertSame($isSandbox, $this->testModeScope->isActive(), 'PayPal doesn\'t know the order in the other environment');
+
+            return $payPalOrder;
+        });
     }
 
     private function createCapturedOrder(string $captureStatus): Order

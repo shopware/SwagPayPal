@@ -589,6 +589,7 @@ class PayPalPaymentHandlerTest extends TestCase
             $vaultTokenService ?? static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             $logger,
+            new TestModeScope(),
             $this->createOrderBuilder($systemConfig),
         );
 

@@ -33,6 +33,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
@@ -81,6 +82,7 @@ class ApplePayHandlerTest extends TestCase
             static::createStub(VaultTokenService::class),
             $this->orderTransactionRepo,
             new NullLogger(),
+            new TestModeScope(),
             static::createStub(AbstractOrderBuilder::class),
             $this->cardValidator,
         );

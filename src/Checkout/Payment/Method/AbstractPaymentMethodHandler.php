@@ -39,6 +39,7 @@ use Swag\PayPal\Checkout\Payment\Service\OrderExecuteService;
 use Swag\PayPal\Checkout\Payment\Service\OrderPatchService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\PartnerAttributionId;
@@ -77,6 +78,7 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
         private readonly VaultTokenService $vaultTokenService,
         private readonly EntityRepository $orderTransactionRepository,
         LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
         private readonly AbstractOrderBuilder $orderBuilder,
     ) {
         $this->logger = $logger;
@@ -101,68 +103,72 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
             $preparedOrderId = $request->request->getAlnum(self::PAYPAL_PAYMENT_ORDER_ID_INPUT_NAME);
             $paypalOrderId = $preparedOrderId;
             [$orderTransaction, $order] = $this->fetchOrderTransaction($transaction->getOrderTransactionId(), $context);
-            $existingVault = $this->isVaultable() ? $this->vaultTokenService->getTokenForPayment($transaction, $orderTransaction, $order, $context, isRecurring: false) : null;
-            if ($this->requirePreparedOrder() && !$paypalOrderId && !$existingVault) {
-                throw CheckoutException::preparedOrderRequired(static::class);
-            }
 
-            $this->settingsValidationService->validate($order->getSalesChannelId());
+            // a test order is paid in the sandbox, whatever session it is paid in
+            return $this->testModeScope->runForOrder($order, function () use ($request, $transaction, $context, $preparedOrderId, $orderTransaction, $order, &$paypalOrderId): ?RedirectResponse {
+                $existingVault = $this->isVaultable() ? $this->vaultTokenService->getTokenForPayment($transaction, $orderTransaction, $order, $context, isRecurring: false) : null;
+                if ($this->requirePreparedOrder() && !$paypalOrderId && !$existingVault) {
+                    throw CheckoutException::preparedOrderRequired(static::class);
+                }
 
-            $this->stateMachineRegistry->transition(
-                new Transition(
-                    OrderTransactionDefinition::ENTITY_NAME,
+                $this->settingsValidationService->validate($order->getSalesChannelId());
+
+                $this->stateMachineRegistry->transition(
+                    new Transition(
+                        OrderTransactionDefinition::ENTITY_NAME,
+                        $transaction->getOrderTransactionId(),
+                        $this->getProgressTransactionState(),
+                        'stateId'
+                    ),
+                    $context
+                );
+
+                $response = null;
+                if (!$paypalOrderId) {
+                    $response = $this->createPayPalOrder($request, $transaction, $orderTransaction, $order, $context);
+                    $paypalOrderId = $response->getId();
+                }
+
+                $this->transactionDataService->setOrderId(
                     $transaction->getOrderTransactionId(),
-                    $this->getProgressTransactionState(),
-                    'stateId'
-                ),
-                $context
-            );
-
-            $response = null;
-            if (!$paypalOrderId) {
-                $response = $this->createPayPalOrder($request, $transaction, $orderTransaction, $order, $context);
-                $paypalOrderId = $response->getId();
-            }
-
-            $this->transactionDataService->setOrderId(
-                $transaction->getOrderTransactionId(),
-                $paypalOrderId,
-                $this->resolvePartnerAttributionId($request),
-                $order->getSalesChannelId(),
-                $context,
-            );
-
-            // the order builder pays a new order with this token, which must not be looked up again after a redirect
-            $this->transactionDataService->setVaultTokenId($orderTransaction, $preparedOrderId ? null : $existingVault?->getId(), $context);
-
-            if (!$response) {
-                $this->orderPatchService->patchOrder(
-                    $order,
-                    $orderTransaction,
-                    $context,
                     $paypalOrderId,
-                    PartnerAttributionId::PAYPAL_PPCP
-                );
-                $response = $this->orderResource->get($paypalOrderId, $order->getSalesChannelId());
-            }
-
-            if ($action = $this->resolveRedirect($response)) {
-                return new RedirectResponse($action);
-            }
-
-            try {
-                $this->executeOrder(
-                    $transaction,
-                    $response,
-                    $order,
-                    $orderTransaction,
+                    $this->resolvePartnerAttributionId($request),
+                    $order->getSalesChannelId(),
                     $context,
                 );
-            } catch (PayerActionRequiredException $e) {
-                return $this->recoverFromPayerAction($e, $request, $preparedOrderId, $transaction, $orderTransaction, $order, $context);
-            }
 
-            return null;
+                // the order builder pays a new order with this token, which must not be looked up again after a redirect
+                $this->transactionDataService->setVaultTokenId($orderTransaction, $preparedOrderId ? null : $existingVault?->getId(), $context);
+
+                if (!$response) {
+                    $this->orderPatchService->patchOrder(
+                        $order,
+                        $orderTransaction,
+                        $context,
+                        $paypalOrderId,
+                        PartnerAttributionId::PAYPAL_PPCP
+                    );
+                    $response = $this->orderResource->get($paypalOrderId, $order->getSalesChannelId());
+                }
+
+                if ($action = $this->resolveRedirect($response)) {
+                    return new RedirectResponse($action);
+                }
+
+                try {
+                    $this->executeOrder(
+                        $transaction,
+                        $response,
+                        $order,
+                        $orderTransaction,
+                        $context,
+                    );
+                } catch (PayerActionRequiredException $e) {
+                    return $this->recoverFromPayerAction($e, $request, $preparedOrderId, $transaction, $orderTransaction, $order, $context);
+                }
+
+                return null;
+            });
         } catch (\Throwable $e) {
             $this->logPaymentFailure($e, $transaction, $orderTransaction, $paypalOrderId);
 
@@ -195,8 +201,9 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
                 throw CheckoutException::preparedOrderRequired(static::class);
             }
 
+            // a payment is finalized where it was started, whatever session it returns to
             if ($isCancelled) {
-                if (!$this->orderExecuteService->isCancellationAllowed($paypalOrderId, $order->getSalesChannelId())) {
+                if (!$this->testModeScope->runForTransaction($orderTransaction, fn () => $this->orderExecuteService->isCancellationAllowed($paypalOrderId, $order->getSalesChannelId()))) {
                     return;
                 }
 
@@ -206,13 +213,13 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
                 );
             }
 
-            $this->executeOrder(
+            $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->executeOrder(
                 $transaction,
                 $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
                 $order,
                 $orderTransaction,
                 $context,
-            );
+            ));
         } catch (\Throwable $e) {
             $this->logPaymentFailure($e, $transaction, $orderTransaction, $paypalOrderId);
 
@@ -244,53 +251,58 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
                     throw CheckoutException::preparedOrderRequired(static::class);
                 }
 
-                $this->executeOrder(
+                // already paid, maybe live by an older plugin version
+                $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->executeOrder(
                     $transaction,
                     $this->orderResource->get($paypalOrderId, $order->getSalesChannelId()),
                     $order,
                     $orderTransaction,
                     $context,
                     false,
-                );
+                ));
 
                 return;
             }
 
-            $this->settingsValidationService->validate($order->getSalesChannelId());
-            $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
-            $response = $this->orderExecuteService->createOrder(
-                $orderTransaction,
-                $paypalOrder,
-                $order->getSalesChannelId(),
-                PartnerAttributionId::PAYPAL_PPCP,
-            );
-            $paypalOrderId = $response->getId();
-
-            $this->transactionDataService->setOrderId(
-                $transaction->getOrderTransactionId(),
-                $paypalOrderId,
-                PartnerAttributionId::PAYPAL_PPCP,
-                $order->getSalesChannelId(),
-                $context,
-            );
-
-            try {
-                $this->executeOrder(
-                    $transaction,
-                    $response,
-                    $order,
+            // a renewal of a test subscription is a test order and is charged in the sandbox
+            // (a subscription that an older plugin version started live fails: the sandbox doesn't know its token)
+            $this->testModeScope->runForOrder($order, function () use ($transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
+                $this->settingsValidationService->validate($order->getSalesChannelId());
+                $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
+                $response = $this->orderExecuteService->createOrder(
                     $orderTransaction,
-                    $context,
-                    false,
+                    $paypalOrder,
+                    $order->getSalesChannelId(),
+                    PartnerAttributionId::PAYPAL_PPCP,
                 );
-            } catch (PayerActionRequiredException $e) {
-                // no payer is present to approve
-                throw PaymentException::recurringInterrupted(
+                $paypalOrderId = $response->getId();
+
+                $this->transactionDataService->setOrderId(
                     $transaction->getOrderTransactionId(),
-                    $e->getMessage(),
-                    $e,
+                    $paypalOrderId,
+                    PartnerAttributionId::PAYPAL_PPCP,
+                    $order->getSalesChannelId(),
+                    $context,
                 );
-            }
+
+                try {
+                    $this->executeOrder(
+                        $transaction,
+                        $response,
+                        $order,
+                        $orderTransaction,
+                        $context,
+                        false,
+                    );
+                } catch (PayerActionRequiredException $e) {
+                    // no payer is present to approve
+                    throw PaymentException::recurringInterrupted(
+                        $transaction->getOrderTransactionId(),
+                        $e->getMessage(),
+                        $e,
+                    );
+                }
+            });
         } catch (\Throwable $e) {
             $this->logPaymentFailure($e, $transaction, $orderTransaction, $paypalOrderId);
 
@@ -301,6 +313,11 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
     protected function executeOrder(PaymentTransactionStruct $transaction, Order $paypalOrder, OrderEntity $order, OrderTransactionEntity $orderTransaction, Context $context, bool $isUserPresent = true): Order
     {
         if (!$this->isPayPalOrderAlreadyExecuted($paypalOrder, $orderTransaction)) {
+            // started live by an older plugin version, but not charged yet: paid again, it goes to the sandbox
+            if (TestModeScope::isTestOrder($order) && !$this->testModeScope->isActive() && $paypalOrder->getPurchaseUnits()->first()?->getPayments() === null) {
+                throw PaymentException::asyncFinalizeInterrupted($transaction->getOrderTransactionId(), 'A test order is not charged live');
+            }
+
             $paypalOrder = $this->orderExecuteService->captureOrAuthorizeOrder(
                 $transaction->getOrderTransactionId(),
                 $paypalOrder,

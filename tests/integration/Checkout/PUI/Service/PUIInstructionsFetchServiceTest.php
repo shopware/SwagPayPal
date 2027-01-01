@@ -7,6 +7,7 @@
 
 namespace Swag\PayPal\Test\Integration\Checkout\PUI\Service;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -31,6 +32,7 @@ use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Exception\MissingPaymentInstructionsException;
 use Swag\PayPal\Checkout\PUI\Exception\PaymentInstructionsNotReadyException;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Integration\Helper\OrderTransactionTrait;
@@ -40,6 +42,7 @@ use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUICompleted;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIPending;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetOrderPUIVoided;
 use Swag\PayPal\Test\Unit\_fixtures\RestApi\V2\GetRefundedOrderCapture;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
 use Swag\PayPal\Util\Lifecycle\Method\PUIMethodData;
 
@@ -57,6 +60,25 @@ class PUIInstructionsFetchServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->orderTransactionRepository = $this->getContainer()->get('order_transaction.repository');
+    }
+
+    #[DataProvider('dataProviderTestOrderEnvironment')]
+    public function testFetchPUIInstructionsOfATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
+    {
+        $transaction = $this->createOrderTransaction(GetOrderPUIPending::ID);
+        $transaction->setOrder(TestOrderFactory::createOrder());
+        $transaction->changeCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
+        $service = $this->createService(GetOrderPUIPending::ID, GetOrderPUIPending::get(), isSandbox: $isSandbox);
+
+        $this->expectException(PaymentInstructionsNotReadyException::class);
+
+        $service->fetchPUIInstructions($transaction, TestDefaults::SALES_CHANNEL, Context::createDefaultContext());
+    }
+
+    public static function dataProviderTestOrderEnvironment(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
     }
 
     public function testFetchPUIInstructionsPending(): void
@@ -167,11 +189,13 @@ class PUIInstructionsFetchServiceTest extends TestCase
     /**
      * @param array<string, mixed> $paypalOrder
      */
-    private function createService(string $paypalOrderId, array $paypalOrder): PUIInstructionsFetchService
+    private function createService(string $paypalOrderId, array $paypalOrder, bool $isSandbox = false): PUIInstructionsFetchService
     {
+        $testModeScope = new TestModeScope();
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrderId, $paypalOrder): Order {
+        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrderId, $paypalOrder, $isSandbox, $testModeScope): Order {
             static::assertSame($paypalOrderId, $orderId);
+            static::assertSame($isSandbox, $testModeScope->isActive(), 'The instructions must come from where the order was created');
 
             return (new Order())->assign($paypalOrder);
         });
@@ -180,7 +204,8 @@ class PUIInstructionsFetchServiceTest extends TestCase
             $this->orderTransactionRepository,
             $orderResource,
             $this->getContainer()->get(OrderTransactionStateHandler::class),
-            $this->getContainer()->get(TransactionDataService::class)
+            $this->getContainer()->get(TransactionDataService::class),
+            $testModeScope,
         );
     }
 

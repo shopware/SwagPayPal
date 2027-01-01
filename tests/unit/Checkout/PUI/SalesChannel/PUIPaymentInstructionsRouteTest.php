@@ -73,6 +73,8 @@ class PUIPaymentInstructionsRouteTest extends TestCase
         $this->orderTransactionRepository->addSearch(static function (Criteria $criteria) use ($orderTransaction) {
             static::assertSame(['test-id'], $criteria->getIds());
             static::assertTrue($criteria->hasAssociation('stateMachineState'));
+            // the order decides the environment
+            static::assertTrue($criteria->hasAssociation('order'));
             static::assertEquals([
                 new EqualsFilter('order.orderCustomer.customerId', Generator::CUSTOMER),
                 new EqualsFilter('order.salesChannelId', TestDefaults::SALES_CHANNEL),

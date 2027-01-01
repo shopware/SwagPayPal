@@ -27,6 +27,7 @@ use Shopware\PayPalSDK\Contract\Struct\V2\Order\PaymentSource\VaultablePaymentSo
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes;
 use Shopware\PayPalSDK\Struct\V2\Order\PaymentSource\Common\Attributes\Vault;
 use Swag\PayPal\Checkout\Exception\SubscriptionTypeNotSupportedException;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\DataAbstractionLayer\Extension\CustomerExtension;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenCollection;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
@@ -51,6 +52,7 @@ class VaultTokenService
         private readonly EntityRepository $vaultTokenRepository,
         private readonly EntityRepository $customerRepository,
         private readonly ?EntityRepository $subscriptionRepository,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -79,7 +81,7 @@ class VaultTokenService
         }
 
         if (!$criteria->getIds()) {
-            $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
+            return $this->getSavedToken($customerId, $orderTransaction->getPaymentMethodId(), $context);
         }
 
         return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
@@ -103,10 +105,7 @@ class VaultTokenService
             return null;
         }
 
-        $criteria = $this->createTokenCriteria($customerId, $orderTransaction->getPaymentMethodId());
-        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
-
-        return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
+        return $this->getSavedToken($customerId, $orderTransaction->getPaymentMethodId(), $context);
     }
 
     public function saveToken(PaymentTransactionStruct $struct, OrderTransactionEntity $orderTransaction, VaultablePaymentSourceInterface $paymentSource, string $customerId, Context $context): void
@@ -131,7 +130,10 @@ class VaultTokenService
             ], $context);
         }
 
-        $this->saveTokenToCustomer($tokenId, $orderTransaction->getPaymentMethodId(), $customerId, $context);
+        // a test order's sandbox token must not replace a saved payment method
+        if (!$this->testModeScope->isActive()) {
+            $this->saveTokenToCustomer($tokenId, $orderTransaction->getPaymentMethodId(), $customerId, $context);
+        }
 
         if ($subscriptions = $this->getSubscriptions($struct)) {
             $this->saveTokenToSubscriptions($subscriptions, $tokenId, $orderTransaction->getPaymentMethodId(), $context);
@@ -217,7 +219,8 @@ class VaultTokenService
             return true;
         }
 
-        if ($bag && $bag->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT)) {
+        // test orders and test sessions save no payment methods for the customer
+        if ($bag && $bag->getBoolean(VaultTokenService::REQUEST_CREATE_VAULT) && !$this->testModeScope->isActive()) {
             return true;
         }
 
@@ -237,6 +240,19 @@ class VaultTokenService
     {
         return $context->hasExtension('subscription')
             || (\class_exists(PlanIntervalMappingStruct::class) && $context->getExtensionOfType('subscriptionManagedContexts', PlanIntervalMappingStruct::class)?->all());
+    }
+
+    private function getSavedToken(string $customerId, string $paymentMethodId, Context $context): ?VaultTokenEntity
+    {
+        // saved payment methods may be live tokens
+        if ($this->testModeScope->isActive()) {
+            return null;
+        }
+
+        $criteria = $this->createTokenCriteria($customerId, $paymentMethodId);
+        $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customerId));
+
+        return $this->vaultTokenRepository->search($criteria, $context)->getEntities()->first();
     }
 
     private function saveTokenToSubscriptions(SubscriptionCollection $subscriptions, string $tokenId, string $paymentMethodId, Context $context): void

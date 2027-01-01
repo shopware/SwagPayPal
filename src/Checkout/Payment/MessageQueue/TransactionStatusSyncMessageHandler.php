@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\PayPalSDK\Struct\ConstantsV2;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
@@ -44,6 +45,7 @@ class TransactionStatusSyncMessageHandler
         private readonly OrderResource $orderResource,
         private readonly TransactionDataService $transactionDataService,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -60,6 +62,7 @@ class TransactionStatusSyncMessageHandler
             // Check if transaction is still unconfirmed at time of execution
             $criteria = (new Criteria([$message->getTransactionId()]))
                 ->addAssociation('stateMachineState')
+                ->addAssociation('order')
                 ->addFilter(new MultiFilter(
                     MultiFilter::CONNECTION_OR,
                     [
@@ -79,6 +82,8 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
+            $logContext[Log::ORDER_TRANSACTION] = $transaction;
+
             if (!$message->getPayPalOrderId()) {
                 $this->orderTransactionStateHandler->cancel($message->getTransactionId(), $context);
 
@@ -87,7 +92,7 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
-            $order = $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId());
+            $order = $this->testModeScope->runForTransaction($transaction, fn () => $this->orderResource->get($message->getPayPalOrderId(), $message->getSalesChannelId()));
 
             // Set the resource ID for the transaction
             $this->transactionDataService->setResourceId($order, $message->getTransactionId(), $context);

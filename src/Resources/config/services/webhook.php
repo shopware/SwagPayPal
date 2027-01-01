@@ -12,6 +12,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Diagnostics\Webhook\Recording\WebhookStorage;
 use Swag\PayPal\RestApi\V1\Resource\SaleResource;
 use Swag\PayPal\RestApi\V1\Resource\WebhookResource;
@@ -167,6 +168,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(VaultTokenService::class),
             service(PaymentTransactionStructFactory::class),
             service(OrderResource::class),
+            service(TestModeScope::class),
         ])
         ->tag('swag.paypal.webhook.handler');
 

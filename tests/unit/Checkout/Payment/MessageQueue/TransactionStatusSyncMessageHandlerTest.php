@@ -30,9 +30,11 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessage;
 use Swag\PayPal\Checkout\Payment\MessageQueue\TransactionStatusSyncMessageHandler;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -59,6 +61,8 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
 
     private TransactionStatusSyncMessageHandler $handler;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $this->orderTransactionRepository = new StaticEntityRepository([], new OrderTransactionDefinition());
@@ -72,7 +76,47 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             $this->orderResource,
             $this->transactionDataService,
             $this->createPayPalLogger(),
+            $this->testModeScope = new TestModeScope(),
         );
+    }
+
+    #[DataProvider('dataProviderTestOrderEnvironment')]
+    public function testInvokeForATestOrderFetchesThePayPalOrderWhereItWasCreated(bool $isSandbox): void
+    {
+        $this->orderTransactionRepository->addSearch(
+            static function (Criteria $criteria, Context $context) use ($isSandbox): EntitySearchResult {
+                static::assertTrue($criteria->hasAssociation('order'));
+
+                $orderTransactionEntity = new OrderTransactionEntity();
+                $orderTransactionEntity->setId('transaction-id');
+                $orderTransactionEntity->setOrder(TestOrderFactory::createOrder());
+                $orderTransactionEntity->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox]);
+
+                return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
+            }
+        );
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(function () use ($isSandbox): Order {
+                // PayPal doesn't know the order in the other environment
+                if ($this->testModeScope->isActive() !== $isSandbox) {
+                    throw new PayPalApiException(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND, '404 Not found', issue: PayPalApiException::ISSUE_INVALID_RESOURCE_ID);
+                }
+
+                return (new Order())->assign(['intent' => ConstantsV2::INTENT_CAPTURE, 'purchaseUnits' => [['payments' => ['captures' => [['status' => ConstantsV2::ORDER_CAPTURE_COMPLETED]]]]]]);
+            });
+
+        $this->orderTransactionStateHandler->expects($this->once())->method('paid')->with('transaction-id');
+
+        ($this->handler)(new TransactionStatusSyncMessage('transaction-id', 'sales-channel-id', 'paypal-order-id'));
+    }
+
+    public static function dataProviderTestOrderEnvironment(): \Generator
+    {
+        yield 'sandbox' => [true];
+        yield 'live, by a plugin version without test orders' => [false];
     }
 
     #[DataProvider('dataProviderInvokeWithAllMatchingStatus')]
@@ -260,6 +304,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             static function (Criteria $criteria, Context $context): EntitySearchResult {
                 $orderTransactionEntity = new OrderTransactionEntity();
                 $orderTransactionEntity->setId('test-id');
+                $orderTransactionEntity->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'order-id', 'salesChannelId' => 'sales-channel-id']));
 
                 return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
             }
@@ -289,7 +334,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         $record = $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_PAYPAL_ORDER_EXPIRED,
             Level::Info,
-            [Log::PAYPAL_ORDER_ID => 'paypal-order-id'],
+            [Log::PAYPAL_ORDER_ID => 'paypal-order-id', Log::TEST_MODE => true],
             'The status sync set the payment of PayPal order {paypalOrderId} to Failed, because PayPal no longer knows the order',
         );
         static::assertSame($exception::class, $record->context[Log::EXCEPTION]['class']);
