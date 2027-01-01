@@ -82,6 +82,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SettingsValidationService::class),
             service(PUIFraudNetDataService::class),
             service(PUIPaymentInstructionDataService::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 

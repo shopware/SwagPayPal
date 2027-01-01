@@ -8,12 +8,14 @@
 namespace Swag\PayPal\Test\Unit\Storefront\Data;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -42,6 +44,7 @@ use Swag\PayPal\Storefront\Data\Struct\FundingEligibilityData;
 use Swag\PayPal\Test\Unit\Mock\Setting\Service\SystemConfigServiceMock;
 use Swag\PayPal\Util\LocaleCodeProvider;
 use Swag\PayPal\Util\PaymentMethodUtil;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -75,7 +78,8 @@ class FundingSubscriberTest extends TestCase
     {
         $this->systemConfigService = SystemConfigServiceMock::createWithoutCredentials();
 
-        $credentialsUtil = new CredentialsUtil($this->systemConfigService, new TestModeScope());
+        $testModeScope = new TestModeScope();
+        $credentialsUtil = new CredentialsUtil($this->systemConfigService, $testModeScope);
 
         $localeCodeProvider = $this->localeCodeProvider = static::createStub(LocaleCodeProvider::class);
         $localeCodeProvider->method('getFormattedLocaleCode')->willReturn('en_GB');
@@ -100,7 +104,7 @@ class FundingSubscriberTest extends TestCase
                 || $handlerIdentifier === [SEPAHandler::class]);
 
         $this->subscriber = new FundingSubscriber(
-            new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
+            new SettingsValidationService($this->systemConfigService, new NullLogger(), $testModeScope),
             $this->dataService = new FundingEligibilityDataService(
                 $credentialsUtil,
                 $this->systemConfigService,
@@ -111,6 +115,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            $testModeScope,
         );
     }
 
@@ -181,6 +186,7 @@ class FundingSubscriberTest extends TestCase
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->dataService,
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -234,6 +240,7 @@ class FundingSubscriberTest extends TestCase
                 $paymentMethodUtil,
             ),
             $paymentMethodUtil,
+            new TestModeScope(),
         );
 
         $event = $this->createGenericPageLoadedEvent();
@@ -260,6 +267,35 @@ class FundingSubscriberTest extends TestCase
 
         static::assertInstanceOf(FundingEligibilityData::class, $extension);
         static::assertSame([], $extension->getFilteredPaymentMethods());
+    }
+
+    #[DataProvider('eventProvider')]
+    public function testTestSessionUsesTheSandboxExceptOnCacheablePages(GenericPageLoadedEvent|FooterPageletLoadedEvent $event): void
+    {
+        // without live credentials, only the sandbox has data
+        $this->systemConfigService->set(Settings::CLIENT_ID_SANDBOX, 'testClientIdSandbox');
+        $this->systemConfigService->set(Settings::CLIENT_SECRET_SANDBOX, 'testClientSecretSandbox');
+        $page = $event instanceof FooterPageletLoadedEvent ? $event->getPagelet() : $event->getPage();
+        $event->getSalesChannelContext()->getCurrency()->setIsoCode('EUR');
+        $event->getSalesChannelContext()->addState(TestModeScope::CONTEXT_STATE);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->subscriber);
+
+        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $dispatcher->dispatch($event);
+        static::assertFalse($page->hasExtension(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION));
+
+        $event->getRequest()->attributes->remove(PlatformRequest::ATTRIBUTE_HTTP_CACHE);
+        $dispatcher->dispatch($event);
+        $data = $page->getExtensionOfType(FundingSubscriber::FUNDING_ELIGIBILITY_EXTENSION, FundingEligibilityData::class);
+        static::assertSame('sandbox', $data?->getEnvironment());
+    }
+
+    public static function eventProvider(): \Generator
+    {
+        yield 'page' => [new GenericPageLoadedEvent(new Page(), Generator::generateSalesChannelContext(), new Request())];
+        // @deprecated tag:v11.0.0 - Will be removed.
+        yield 'footer' => [new FooterPageletLoadedEvent(new FooterPagelet(null, new CategoryCollection(), new PaymentMethodCollection(), new ShippingMethodCollection()), Generator::generateSalesChannelContext(), new Request())];
     }
 
     public function testRemoveFundingAvailabilityDataFromCheckoutConfirmPage(): void

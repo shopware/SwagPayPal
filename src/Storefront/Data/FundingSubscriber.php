@@ -15,6 +15,7 @@ use Shopware\Storefront\Page\Checkout\Register\CheckoutRegisterPageLoadedEvent;
 use Shopware\Storefront\Page\GenericPageLoadedEvent;
 use Shopware\Storefront\Pagelet\Footer\FooterPageletLoadedEvent;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\Service\FundingEligibilityDataService;
@@ -34,6 +35,7 @@ class FundingSubscriber implements EventSubscriberInterface
         private readonly SettingsValidationServiceInterface $settingsValidationService,
         private readonly FundingEligibilityDataService $fundingEligibilityDataService,
         private readonly PaymentMethodUtil $paymentMethodUtil,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -53,7 +55,7 @@ class FundingSubscriber implements EventSubscriberInterface
      */
     public function addFundingAvailabilityDataToFooter(FooterPageletLoadedEvent $event): void
     {
-        $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
+        $data = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getFundingEligiblityData($event->getSalesChannelContext()));
         if ($data === null) {
             return;
         }
@@ -63,7 +65,7 @@ class FundingSubscriber implements EventSubscriberInterface
 
     public function addFundingAvailabilityDataToPage(GenericPageLoadedEvent $event): void
     {
-        $data = $this->getFundingEligiblityData($event->getSalesChannelContext());
+        $data = $this->testModeScope->runForPage($event->getSalesChannelContext(), $event->getRequest(), fn () => $this->getFundingEligiblityData($event->getSalesChannelContext()));
         if ($data === null) {
             return;
         }

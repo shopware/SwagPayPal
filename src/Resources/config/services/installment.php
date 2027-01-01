@@ -7,6 +7,7 @@
 
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Installment\Banner\InstallmentBannerSubscriber;
 use Swag\PayPal\Installment\Banner\Service\BannerDataService;
 use Swag\PayPal\Setting\Service\CredentialsUtil;
@@ -28,6 +29,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BannerDataService::class),
             service(ExcludedProductValidator::class),
             service(PayLaterMethodData::class),
+            service(TestModeScope::class),
         ])
         ->tag('kernel.event_subscriber');
 

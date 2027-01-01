@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Test\Unit\Checkout\PUI;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -32,8 +33,11 @@ use Swag\PayPal\Checkout\PUI\PUIPaymentInstructionData;
 use Swag\PayPal\Checkout\PUI\PUISubscriber;
 use Swag\PayPal\Checkout\PUI\Service\PUIFraudNetDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIPaymentInstructionDataService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -62,8 +66,11 @@ class PUISubscriberTest extends TestCase
 
     private SalesChannelContext $salesChannelContext;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
+        $this->testModeScope = new TestModeScope();
         $this->settingsValidationService = $this->createMock(SettingsValidationServiceInterface::class);
         $this->puiFraudNetDataService = $this->createMock(PUIFraudNetDataService::class);
         $this->puiPaymentInstructionDataService = $this->createMock(PUIPaymentInstructionDataService::class);
@@ -74,6 +81,7 @@ class PUISubscriberTest extends TestCase
             $this->settingsValidationService,
             $this->puiFraudNetDataService,
             $this->puiPaymentInstructionDataService,
+            $this->testModeScope,
         );
     }
 
@@ -99,11 +107,43 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->method('buildCheckoutData')->willReturn($fraudNetData);
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
         $extension = $page->getExtension(PUISubscriber::PAYPAL_PUI_FRAUDNET_PAGE_EXTENSION_ID);
         static::assertSame($fraudNetData, $extension);
+    }
+
+    #[DataProvider('pageProvider')]
+    public function testAnExistingOrderOrElseTheSessionDecidesTheEnvironment(AccountEditOrderPageLoadedEvent|CheckoutConfirmPageLoadedEvent $event, bool $isTest): void
+    {
+        $event->getSalesChannelContext()->getPaymentMethod()->setHandlerIdentifier(PUIHandler::class);
+        $this->puiFraudNetDataService->expects($this->once())->method('buildCheckoutData')->willReturnCallback(function () use ($isTest): PUIFraudNetData {
+            static::assertSame($isTest, $this->testModeScope->isActive());
+
+            return new PUIFraudNetData();
+        });
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->subscriber);
+        $dispatcher->dispatch($event);
+    }
+
+    public static function pageProvider(): \Generator
+    {
+        $testSession = Generator::generateSalesChannelContext();
+        $testSession->addState(TestModeScope::CONTEXT_STATE);
+        $checkoutPage = new CheckoutConfirmPage();
+        $checkoutPage->setCart(new Cart('test'));
+        $testOrderPage = new AccountEditOrderPage();
+        $testOrderPage->setOrder(TestOrderFactory::createOrder());
+        $liveOrderPage = new AccountEditOrderPage();
+        $liveOrderPage->setOrder(TestOrderFactory::createOrder(false));
+
+        yield 'checkout of a test session' => [new CheckoutConfirmPageLoadedEvent($checkoutPage, $testSession, new Request()), true];
+        yield 'live order paid again in a test session' => [new AccountEditOrderPageLoadedEvent($liveOrderPage, $testSession, new Request()), false];
+        yield 'test order paid again outside a test session' => [new AccountEditOrderPageLoadedEvent($testOrderPage, Generator::generateSalesChannelContext(), new Request()), true];
     }
 
     public function testOnAccountOrderEditLoadedWithInvalidPaymentMethod(): void
@@ -113,6 +153,7 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -127,6 +168,7 @@ class PUISubscriberTest extends TestCase
         $this->puiFraudNetDataService->expects($this->never())->method('buildCheckoutData');
 
         $page = new AccountEditOrderPage();
+        $page->setOrder(new OrderEntity());
         $event = new AccountEditOrderPageLoadedEvent($page, $this->salesChannelContext, new Request());
 
         $this->subscriber->onAccountOrderEditLoaded($event);
@@ -245,6 +287,18 @@ class PUISubscriberTest extends TestCase
         }
     }
 
+    public function testFinishPageOfATestOrderUsesTheSandbox(): void
+    {
+        $this->puiPaymentInstructionDataService->expects($this->once())->method('buildFinishData')->willReturnCallback(function (): ?PUIPaymentInstructionData {
+            static::assertTrue($this->testModeScope->isActive());
+
+            return null;
+        });
+
+        $page = $this->createFinishPage(TestOrderFactory::createOrder());
+        $this->subscriber->onCheckoutFinishLoaded(new CheckoutFinishPageLoadedEvent($page, $this->salesChannelContext, new Request()));
+    }
+
     public function testOnCheckoutFinishLoadedWithInvalidSettings(): void
     {
         $this->settingsValidationService->method('validate')->willThrowException(new PayPalSettingsInvalidException('Invalid settings'));
@@ -311,11 +365,10 @@ class PUISubscriberTest extends TestCase
         static::assertNull($page->getExtension(PUISubscriber::PAYPAL_PUI_PAYMENT_INSTRUCTIONS_PAGE_EXTENSION_ID));
     }
 
-    private function createFinishPage(): CheckoutFinishPage
+    private function createFinishPage(OrderEntity $order = new OrderEntity()): CheckoutFinishPage
     {
         $transaction = new OrderTransactionEntity();
         $transaction->setId('test-id');
-        $order = new OrderEntity();
         $order->setTransactions(new OrderTransactionCollection([$transaction]));
 
         $page = new CheckoutFinishPage();

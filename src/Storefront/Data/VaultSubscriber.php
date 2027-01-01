@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Shopware\Storefront\Page\PageLoadedEvent;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Storefront\Data\Service\VaultDataService;
@@ -27,6 +28,7 @@ class VaultSubscriber implements EventSubscriberInterface
     public function __construct(
         private SettingsValidationServiceInterface $settingsValidationService,
         private VaultDataService $vaultDataService,
+        private TestModeScope $testModeScope,
     ) {
     }
 
@@ -41,13 +43,21 @@ class VaultSubscriber implements EventSubscriberInterface
 
     public function addVaultData(PageLoadedEvent $event): void
     {
+        $order = $event instanceof AccountEditOrderPageLoadedEvent ? $event->getPage()->getOrder() : null;
+
+        $this->testModeScope->runForOrderOrContext($order, $event->getSalesChannelContext(), fn () => $this->addVaultDataToPage($event));
+    }
+
+    private function addVaultDataToPage(PageLoadedEvent $event): void
+    {
         try {
             $this->settingsValidationService->validate($event->getSalesChannelContext()->getSalesChannelId());
         } catch (PayPalSettingsInvalidException) {
             return;
         }
 
-        $data = $this->vaultDataService->buildData($event->getSalesChannelContext());
+        // test orders and the checkout of a test session never offer or save payment methods of the customer
+        $data = $this->testModeScope->isActive() ? null : $this->vaultDataService->buildData($event->getSalesChannelContext());
         if ($data === null) {
             return;
         }

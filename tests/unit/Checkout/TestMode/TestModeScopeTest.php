@@ -8,15 +8,18 @@
 namespace Swag\PayPal\Test\Unit\Checkout\TestMode;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -157,5 +160,45 @@ class TestModeScopeTest extends TestCase
         $transaction->setOrder(TestOrderFactory::createOrder(false));
         $transaction->setCustomFields([SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => true]);
         static::assertFalse($this->scope->runForTransaction($transaction, $this->scope->isActive(...)));
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    #[DataProvider('pageProvider')]
+    public function testRunForPage(bool $isTestSession, array $attributes, ?bool $isTest): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        if ($isTestSession) {
+            $context->addState(TestModeScope::CONTEXT_STATE);
+        }
+        $request = new Request(attributes: $attributes);
+
+        static::assertSame($isTest, $this->scope->runForPage($context, $request, fn () => $this->scope->isDecided() ? $this->scope->isActive() : null));
+        // sandbox data is not cached for other visitors, even if the route enables the HTTP cache afterwards
+        static::assertSame($isTest ? [...$attributes, PlatformRequest::ATTRIBUTE_NO_STORE => true] : $attributes, $request->attributes->all());
+    }
+
+    public static function pageProvider(): \Generator
+    {
+        yield 'test session' => [true, [], true];
+        yield 'normal visitor' => [false, [], null];
+        yield 'normal visitor on a page that is never cached' => [false, [PlatformRequest::ATTRIBUTE_NO_STORE => 'true'], false];
+        yield 'not cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => false], true];
+        yield 'not cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'false'], true];
+        yield 'cacheable' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true], null];
+        yield 'cacheable, from XML' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => 'true'], null];
+        yield 'cacheable with settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => ['maxAge' => 60]], null];
+        yield 'cacheable with default settings' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => []], null];
+        yield 'cacheable with an attribute object' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => new \stdClass()], null];
+        yield 'cacheable 404 page of a request that is never cached' => [true, [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true, PlatformRequest::ATTRIBUTE_NO_STORE => true], null];
+    }
+
+    public function testRunForPageKeepsTheDecisionOfAnOuterScope(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(TestModeScope::CONTEXT_STATE);
+
+        static::assertFalse($this->scope->run(false, fn () => $this->scope->runForPage($context, new Request(), $this->scope->isActive(...))));
     }
 }
