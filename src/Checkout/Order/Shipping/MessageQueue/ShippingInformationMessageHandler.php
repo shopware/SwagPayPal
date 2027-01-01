@@ -78,10 +78,8 @@ class ShippingInformationMessageHandler
         }
 
         $logContext = [
-            Log::SALES_CHANNEL_ID => $salesChannelId,
+            Log::ORDER_TRANSACTION => $orderTransaction,
             Log::ORDER_DELIVERY_ID => $orderDelivery->getId(),
-            Log::ORDER_ID => $order->getId(),
-            Log::ORDER_NUMBER => $order->getOrderNumber(),
             Log::PAYPAL_ORDER_ID => $orderId,
         ];
 

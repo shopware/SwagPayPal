@@ -75,8 +75,9 @@ class CartValidator implements CartValidatorInterface
             // a test order needs the sandbox credentials as well: core's `OrderConverter` sets the test state on its context
             $this->testModeScope->runForContext($context, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException $e) {
+            $reason = $this->testModeScope->isTestContext($context) ? 'sandbox account not set up' : 'not available';
             /** @deprecated tag:v11.0.0 - The order of parameters will be changed to: $id, $name, $reason */
-            $errors->add(new PaymentMethodBlockedError($name, 'not available', $id));
+            $errors->add(new PaymentMethodBlockedError($name, $reason, $id));
 
             return;
         }

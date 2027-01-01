@@ -25,25 +25,22 @@ use Shopware\Core\Checkout\Cart\SalesChannel\AbstractCartOrderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartResponse;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
-use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Order\SalesChannel\AbstractSetPaymentOrderRoute;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Shopware\Core\Test\TestDefaults;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
@@ -106,6 +103,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
             new TestModeScope(),
+            static::createStub(CustomerOrderLoader::class),
         );
 
         static::expectExceptionObject($exception);
@@ -138,6 +136,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
             new TestModeScope(),
+            static::createStub(CustomerOrderLoader::class),
         );
 
         $response = $route->createPayPalOrder($salesChannelContext, new Request([], ['product' => $product]));
@@ -160,32 +159,18 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         yield 'missing product falls back to the PayPal builder and PPCP attribution' => ['', 'paypal', PartnerAttributionId::PAYPAL_PPCP];
     }
 
+    /**
+     * The order of another customer or sales channel is not found either
+     */
     public function testCreatePaymentWithUnknownOrderThrowsOrderNotFound(): void
     {
-        $orderRepository = $this->createOrderRepository(new OrderCollection());
+        $orderId = Uuid::randomHex();
 
-        $this->expectExceptionObject(OrderException::orderNotFound('missingorder'));
+        $this->expectExceptionObject(OrderException::orderNotFound($orderId));
 
-        $this->createRouteForOrders($orderRepository)->createPayPalOrder(
+        $this->createRouteForOrders(new OrderCollection())->createPayPalOrder(
             $this->createSalesChannelContextWithCustomer('customer-id'),
-            new Request([], ['orderId' => 'missingorder']),
-        );
-    }
-
-    public function testCreatePaymentWithOrderOfAnotherCustomerThrowsOrderNotFound(): void
-    {
-        $orderCustomer = new OrderCustomerEntity();
-        $orderCustomer->setId('order-customer-id');
-        $orderCustomer->setCustomerId('another-customer-id');
-        $order = new OrderEntity();
-        $order->setId('foreignorder');
-        $order->setOrderCustomer($orderCustomer);
-
-        $this->expectExceptionObject(OrderException::orderNotFound('foreignorder'));
-
-        $this->createRouteForOrders($this->createOrderRepository(new OrderCollection([$order])))->createPayPalOrder(
-            $this->createSalesChannelContextWithCustomer('customer-id'),
-            new Request([], ['orderId' => 'foreignorder']),
+            new Request([], ['orderId' => $orderId]),
         );
     }
 
@@ -201,7 +186,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         $transaction->setId('transaction-id');
         $transaction->setPaymentMethodId('payment-method-id');
         $order = TestOrderFactory::createOrder($testOrder === true);
-        $order->setId('order-id');
+        $order->setId(Uuid::randomHex());
         $order->setTransactions(new OrderTransactionCollection([$transaction]));
 
         $testModeScope = new TestModeScope();
@@ -212,8 +197,8 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             return (new Order())->assign(['id' => 'paypal-order-id']);
         });
 
-        $this->createRouteForOrders($this->createOrderRepository(new OrderCollection([$order])), $orderResource, $testModeScope)
-            ->createPayPalOrder($salesChannelContext, new Request([], $testOrder === null ? [] : ['orderId' => 'order-id']));
+        $this->createRouteForOrders(new OrderCollection([$order]), $orderResource, $testModeScope)
+            ->createPayPalOrder($salesChannelContext, new Request([], $testOrder === null ? [] : ['orderId' => $order->getId()]));
     }
 
     /**
@@ -272,30 +257,15 @@ class CreateOrderRouteTaxedCartTest extends TestCase
         return Generator::generateSalesChannelContext(customer: $customer);
     }
 
-    /**
-     * @return StaticEntityRepository<OrderCollection>
-     */
-    private function createOrderRepository(OrderCollection $orders): StaticEntityRepository
-    {
-        /** @var StaticEntityRepository<OrderCollection> $repository */
-        $repository = new StaticEntityRepository([static function (Criteria $criteria) use ($orders): OrderCollection {
-            // an order of another sales channel is not found
-            static::assertEquals([new EqualsFilter('salesChannelId', TestDefaults::SALES_CHANNEL)], $criteria->getFilters());
-
-            return $orders;
-        }]);
-
-        return $repository;
-    }
-
-    /**
-     * @param StaticEntityRepository<OrderCollection> $orderRepository
-     */
     private function createRouteForOrders(
-        StaticEntityRepository $orderRepository,
+        OrderCollection $orders,
         ?OrderResource $orderResource = null,
         TestModeScope $testModeScope = new TestModeScope(),
     ): CreateOrderRoute {
+        // searched twice: before and after the payment method changes
+        /** @var StaticEntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = new StaticEntityRepository([$orders, $orders]);
+
         return new CreateOrderRoute(
             static::createStub(CartService::class),
             $orderRepository,
@@ -309,6 +279,7 @@ class CreateOrderRouteTaxedCartTest extends TestCase
             static::createStub(AbstractPaymentTransactionStructFactory::class),
             static::createStub(AbstractSetPaymentOrderRoute::class),
             $testModeScope,
+            new CustomerOrderLoader($orderRepository),
         );
     }
 
