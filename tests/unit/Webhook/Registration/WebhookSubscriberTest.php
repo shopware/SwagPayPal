@@ -208,6 +208,11 @@ class WebhookSubscriberTest extends TestCase
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with(null);
+
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
             ->method('needsCheck')
             ->with(['some-key' => 'some-value'])
             ->willReturn(true);
@@ -224,6 +229,11 @@ class WebhookSubscriberTest extends TestCase
             ->expects($this->once())
             ->method('checkWebhookAfter')
             ->with(['some-sales-channel-id']);
+
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with('some-sales-channel-id');
 
         $this->webhookSystemConfigHelper
             ->expects($this->once())
@@ -292,6 +302,8 @@ class WebhookSubscriberTest extends TestCase
                 $this->systemConfigService,
                 new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
                 $systemConfigRepository,
+                static::createStub(WebhookServiceInterface::class),
+                new TestModeScope(),
             ),
             $this->requestStack,
         );

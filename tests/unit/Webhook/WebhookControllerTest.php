@@ -44,6 +44,8 @@ use Swag\PayPal\Util\Log\LogCode;
 use Swag\PayPal\Webhook\Exception\WebhookException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
 use Swag\PayPal\Webhook\Exception\WebhookRejectedException;
+use Swag\PayPal\Webhook\Handler\AbstractWebhookHandler;
+use Swag\PayPal\Webhook\Registration\WebhookSystemConfigHelper;
 use Swag\PayPal\Webhook\Registration\WebhookUrlBuilder;
 use Swag\PayPal\Webhook\Validation\CertificateRetriever;
 use Swag\PayPal\Webhook\Validation\WebhookSignatureValidator;
@@ -87,6 +89,10 @@ class WebhookControllerTest extends TestCase
     private AbstractKeyValueStorage $keyValueStorage;
 
     private WebhookStorage $webhookStorage;
+
+    private string $tokenKey = Settings::WEBHOOK_EXECUTE_TOKEN;
+
+    private ?string $tokenSalesChannelId = null;
 
     protected function setUp(): void
     {
@@ -182,6 +188,22 @@ class WebhookControllerTest extends TestCase
         static::assertSame(['result' => WebhookService::NO_WEBHOOK_ACTION_REQUIRED], $result);
     }
 
+    public function testRegisterWebhookIncludesTheSandboxWebhook(): void
+    {
+        $webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
+        $webhookSystemConfigHelper->expects($this->once())->method('checkSandboxWebhook')->with(TestDefaults::SALES_CHANNEL);
+
+        $this->createController(WebhookSignatureFixture::createCertificateRetriever(), $webhookSystemConfigHelper)->registerWebhook(TestDefaults::SALES_CHANNEL);
+    }
+
+    public function testDeregisterWebhookIncludesTheSandboxWebhook(): void
+    {
+        $webhookSystemConfigHelper = $this->createMock(WebhookSystemConfigHelper::class);
+        $webhookSystemConfigHelper->expects($this->once())->method('deregisterSandboxWebhook')->with(TestDefaults::SALES_CHANNEL);
+
+        $this->createController(WebhookSignatureFixture::createCertificateRetriever(), $webhookSystemConfigHelper)->deregisterWebhook(TestDefaults::SALES_CHANNEL);
+    }
+
     public function testExecuteWebhookRespondsOkAndLogsTheProcessedEventWithoutItsPayload(): void
     {
         $context = Context::createDefaultContext();
@@ -213,6 +235,7 @@ class WebhookControllerTest extends TestCase
             static::createStub(WebhookSignatureValidator::class),
             $this->webhookStorage,
             new WebhookUrlBuilder(static::createStub(Router::class), new RequestStack(), $systemConfig, ''),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
 
         try {
@@ -474,6 +497,56 @@ class WebhookControllerTest extends TestCase
         $this->assertSignatureRejected($request, Level::Warning, 'The webhook signature does not match');
     }
 
+    /**
+     * @param list<string> $expectedStates
+     */
+    #[DataProvider('provideWebhooks')]
+    public function testExecuteWebhookTellsTheHandlersWhichWebhookGotTheEvent(string $tokenKey, string $webhookId, bool $sandbox, array $expectedStates): void
+    {
+        $context = Context::createDefaultContext();
+
+        $response = $this->controller->executeWebhook($this->createSalesChannelRequest($tokenKey, $webhookId, $sandbox), $context);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertSame($expectedStates, $context->getStates());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool, list<string>}>
+     */
+    public static function provideWebhooks(): iterable
+    {
+        yield 'sandbox webhook of a live sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sandboxWebhookId', false, [AbstractWebhookHandler::SANDBOX_WEBHOOK]];
+        yield 'webhook of a sandbox sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN, 'webhookId', true, []];
+        yield 'webhook of a live sales channel' => [Settings::WEBHOOK_EXECUTE_TOKEN, 'webhookId', false, [AbstractWebhookHandler::LIVE_WEBHOOK]];
+    }
+
+    #[DataProvider('provideSignaturesOfTheOtherWebhook')]
+    public function testExecuteWebhookWithSignatureOfTheSalesChannelsOtherWebhook(string $tokenKey, string $webhookId): void
+    {
+        $this->assertSignatureRejected($this->createSalesChannelRequest($tokenKey, $webhookId), Level::Warning, 'The webhook signature does not match');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideSignaturesOfTheOtherWebhook(): iterable
+    {
+        yield 'sandbox webhook' => [Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'webhookId'];
+        yield 'live webhook' => [Settings::WEBHOOK_EXECUTE_TOKEN, 'sandboxWebhookId'];
+    }
+
+    public function testExecuteWebhookIgnoresTheSandboxEventsOfOtherShops(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addExtension(self::THROW_TRANSACTION_UNKNOWN_EXCEPTION, new ArrayStruct());
+
+        $response = $this->controller->executeWebhook($this->createSalesChannelRequest(Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX, 'sandboxWebhookId'), $context);
+
+        // PayPal sends rejected events again for days
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
     public function testExecuteWebhookWithUnavailableCertificate(): void
     {
         $this->controller = $this->createController(new CertificateRetriever(
@@ -500,7 +573,7 @@ class WebhookControllerTest extends TestCase
         $this->assertPayPalNotLogged(LogCode::WEBHOOK_EVENT_PROCESSED);
     }
 
-    private function createController(CertificateRetriever $certificateRetriever): WebhookController
+    private function createController(CertificateRetriever $certificateRetriever, ?WebhookSystemConfigHelper $webhookSystemConfigHelper = null): WebhookController
     {
         $systemConfigRepo = new StaticEntityRepository([$this->searchSystemConfig(...)], new SystemConfigDefinition());
 
@@ -512,6 +585,7 @@ class WebhookControllerTest extends TestCase
             new WebhookSignatureValidator($certificateRetriever, WebhookSignatureFixture::createClock()),
             $this->webhookStorage,
             new WebhookUrlBuilder($this->createMock(Router::class), new RequestStack(), $this->systemConfigService, ''),
+            $webhookSystemConfigHelper ?? static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 
@@ -526,8 +600,9 @@ class WebhookControllerTest extends TestCase
 
         $systemConfigEntity = new SystemConfigEntity();
         $systemConfigEntity->setId(Uuid::randomHex());
-        $systemConfigEntity->setConfigurationKey(Settings::WEBHOOK_EXECUTE_TOKEN);
+        $systemConfigEntity->setConfigurationKey($this->tokenKey);
         $systemConfigEntity->setConfigurationValue(WebhookServiceTest::ALREADY_EXISTING_WEBHOOK_EXECUTE_TOKEN);
+        $systemConfigEntity->setSalesChannelId($this->tokenSalesChannelId);
 
         return new SystemConfigCollection([$systemConfigEntity]);
     }
@@ -549,6 +624,7 @@ class WebhookControllerTest extends TestCase
             $this->createMock(WebhookSignatureValidator::class),
             $this->webhookStorage,
             new WebhookUrlBuilder($router, $requestStack, $config, $appUrl),
+            static::createStub(WebhookSystemConfigHelper::class),
         );
     }
 
@@ -566,6 +642,20 @@ class WebhookControllerTest extends TestCase
     {
         $request = $this->createRequestWithWebhookData([...WebhookDataFixture::get(), 'id' => $eventId]);
         $request->headers->add(WebhookSignatureFixture::createHeaders($request->getContent(), 'WEBHOOK_ID'));
+
+        return $request;
+    }
+
+    private function createSalesChannelRequest(string $tokenKey, string $signedForWebhookId, bool $sandbox = false): Request
+    {
+        $this->tokenKey = $tokenKey;
+        $this->tokenSalesChannelId = TestDefaults::SALES_CHANNEL;
+        $this->systemConfigService->set(Settings::SANDBOX, $sandbox, TestDefaults::SALES_CHANNEL);
+        $this->systemConfigService->set(Settings::WEBHOOK_ID, 'webhookId', TestDefaults::SALES_CHANNEL);
+        $this->systemConfigService->set(Settings::WEBHOOK_ID_SANDBOX, 'sandboxWebhookId', TestDefaults::SALES_CHANNEL);
+
+        $request = $this->createRequestWithWebhookData();
+        $request->headers->add(WebhookSignatureFixture::createHeaders($request->getContent(), $signedForWebhookId));
 
         return $request;
     }

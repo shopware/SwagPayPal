@@ -18,6 +18,7 @@ use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Capture;
 use Swag\PayPal\Checkout\Payment\Service\TransactionDataService;
 use Swag\PayPal\Checkout\PUI\Service\PUIInstructionsFetchService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Util\Lifecycle\Method\AbstractMethodData;
 use Swag\PayPal\Util\Lifecycle\Method\PaymentMethodDataRegistry;
@@ -122,6 +123,7 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
                 $instructionsFetchService,
                 static::createStub(TransactionDataService::class),
                 static::createStub(OrderResource::class),
+                new TestModeScope(),
             ])
             ->onlyMethods(['getOrderTransactionV2'])
             ->getMock();
@@ -151,7 +153,8 @@ class CaptureCompletedTest extends AbstractWebhookHandlerTestCase
             $this->getContainer()->get(PaymentMethodDataRegistry::class),
             $this->getContainer()->get(PUIInstructionsFetchService::class),
             $transactionDataService,
-            $orderResource
+            $orderResource,
+            new TestModeScope(),
         );
     }
 }

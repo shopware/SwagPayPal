@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -20,6 +21,8 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Authorization;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Payment;
+use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Webhook\Handler\_fixtures\ExposedWebhookHandler;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
 use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionNotFoundException;
@@ -99,6 +102,46 @@ class AbstractWebhookHandlerTest extends TestCase
         $this->expectExceptionObject(new WebhookOrderTransactionNotFoundException(\sprintf('with custom ID "%s" (order transaction ID)', $id), 'TEST.EVENT'));
 
         $handler->fetchV2($this->createPayment($id));
+    }
+
+    /**
+     * @param list<string> $webhookStates
+     * @param array<string, bool> $customFields
+     */
+    #[DataProvider('provideWebhooks')]
+    public function testEventOnlyReachesOrdersOfItsEnvironment(array $webhookStates, bool $testOrder, ?string $refusal = null, array $customFields = []): void
+    {
+        $transaction = $this->createTransaction();
+        $transaction->setOrder(TestOrderFactory::createOrder($testOrder));
+        $transaction->setCustomFields($customFields);
+        $context = Context::createDefaultContext();
+        $context->addState(...$webhookStates);
+
+        if ($refusal !== null) {
+            $this->expectExceptionObject(new WebhookOrderTransactionInvalidIdException(\sprintf('"%s": %s', $transaction->getId(), $refusal), 'TEST.EVENT'));
+        }
+
+        static::assertSame($transaction, $this->createHandler([$transaction])->fetchV2($this->createPayment($transaction->getId()), $context));
+    }
+
+    /**
+     * @return iterable<string, array{0: list<string>, 1: bool, 2?: ?string, 3?: array<string, bool>}>
+     */
+    public static function provideWebhooks(): iterable
+    {
+        $live = [AbstractWebhookHandler::LIVE_WEBHOOK];
+        $sandbox = [AbstractWebhookHandler::SANDBOX_WEBHOOK];
+        // by a plugin version before test orders
+        $paidLive = [SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => false];
+
+        yield 'live webhook, live order' => [$live, false];
+        yield 'live webhook, test order' => [$live, true, 'a test order only takes events from the PayPal sandbox'];
+        yield 'live webhook, test order paid live' => [$live, true, null, $paidLive];
+        yield 'webhook of a sandbox sales channel, live order' => [[], false];
+        yield 'webhook of a sandbox sales channel, test order' => [[], true];
+        yield 'sandbox webhook of a live sales channel, live order' => [$sandbox, false, 'the sandbox webhook only updates test orders'];
+        yield 'sandbox webhook of a live sales channel, test order' => [$sandbox, true];
+        yield 'sandbox webhook of a live sales channel, test order paid live' => [$sandbox, true, 'the sandbox webhook only updates test orders', $paidLive];
     }
 
     public function testIsChangeAllowedWithoutState(): void

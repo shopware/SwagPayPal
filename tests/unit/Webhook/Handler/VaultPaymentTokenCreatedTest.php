@@ -32,6 +32,8 @@ use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
+use Swag\PayPal\Webhook\Exception\WebhookOrderTransactionInvalidIdException;
+use Swag\PayPal\Webhook\Handler\AbstractWebhookHandler;
 use Swag\PayPal\Webhook\Handler\VaultPaymentTokenCreated;
 use Swag\PayPal\Webhook\WebhookEventTypes;
 
@@ -137,6 +139,40 @@ class VaultPaymentTokenCreatedTest extends TestCase
         yield 'live order' => [false, false];
         yield 'test order' => [true, true];
         yield 'test order, paid live by a plugin version without test orders' => [true, false];
+    }
+
+    public function testInvokeIgnoresTheEventOfAnotherWebhook(): void
+    {
+        $order = new OrderEntity();
+        $orderCustomer = new OrderCustomerEntity();
+        $orderCustomer->setCustomerId('customerId');
+        $order->setOrderCustomer($orderCustomer);
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId('orderTransactionId');
+        $orderTransaction->setOrder($order);
+        /** @var StaticEntityRepository<OrderTransactionCollection> $orderTransactionRepo */
+        $orderTransactionRepo = new StaticEntityRepository([new OrderTransactionCollection([$orderTransaction])]);
+
+        // without the PayPal order there's no token to save
+        $orderResource = $this->createMock(OrderResource::class);
+        $orderResource->expects($this->never())->method('get');
+
+        $webhook = new Event();
+        $webhook->assign($this->getResourceFixture());
+        $context = Context::createDefaultContext();
+        $context->addState(AbstractWebhookHandler::SANDBOX_WEBHOOK);
+
+        $handler = new VaultPaymentTokenCreated(
+            $orderTransactionRepo,
+            static::createStub(OrderTransactionStateHandler::class),
+            static::createStub(VaultTokenService::class),
+            static::createStub(PaymentTransactionStructFactory::class),
+            $orderResource,
+            new TestModeScope(),
+        );
+
+        $this->expectExceptionObject(new WebhookOrderTransactionInvalidIdException('"orderTransactionId": the sandbox webhook only updates test orders', WebhookEventTypes::VAULT_PAYMENT_TOKEN_CREATED));
+        $handler->invoke($webhook, $context);
     }
 
     public function testInvokeWithoutPayPalOrderId(): void

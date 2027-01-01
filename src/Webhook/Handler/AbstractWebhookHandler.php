@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Event;
 use Shopware\PayPalSDK\Struct\V1\Webhook\Resource;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Payments\Payment;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Util\CancellationPolicy;
 use Swag\PayPal\Webhook\Exception\ParentPaymentNotFoundException;
@@ -29,6 +30,12 @@ use Swag\PayPal\Webhook\WebhookHandler;
 #[Package('checkout')]
 abstract class AbstractWebhookHandler implements WebhookHandler
 {
+    /**
+     * Context states of an event: it came to a webhook in the live environment, or to the sandbox webhook of a live sales channel
+     */
+    public const LIVE_WEBHOOK = 'swag-paypal-live-webhook';
+    public const SANDBOX_WEBHOOK = 'swag-paypal-sandbox-webhook';
+
     /**
      * @param EntityRepository<OrderTransactionCollection> $orderTransactionRepository
      *
@@ -75,6 +82,8 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
     }
 
@@ -111,7 +120,31 @@ abstract class AbstractWebhookHandler implements WebhookHandler
             );
         }
 
+        $this->checkEnvironment($orderTransaction, $context);
+
         return $orderTransaction;
+    }
+
+    /**
+     * An event never changes an order paid in the other PayPal environment, and nothing retries it in the other one
+     *
+     * @throws WebhookOrderTransactionInvalidIdException
+     */
+    protected function checkEnvironment(OrderTransactionEntity $orderTransaction, Context $context): void
+    {
+        $isTestPayment = TestModeScope::isTestPayment($orderTransaction);
+        if (!$context->hasState($isTestPayment ? self::LIVE_WEBHOOK : self::SANDBOX_WEBHOOK)) {
+            return;
+        }
+
+        throw new WebhookOrderTransactionInvalidIdException(
+            \sprintf(
+                '"%s": %s',
+                $orderTransaction->getId(),
+                $isTestPayment ? 'a test order only takes events from the PayPal sandbox' : 'the sandbox webhook only updates test orders',
+            ),
+            $this->getEventType()
+        );
     }
 
     protected function isChangeAllowed(OrderTransactionEntity $orderTransaction, string $invalidStatus): bool

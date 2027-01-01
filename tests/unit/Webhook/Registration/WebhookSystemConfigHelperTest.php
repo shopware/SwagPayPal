@@ -11,8 +11,11 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigCollection;
 use Shopware\Core\System\SystemConfig\SystemConfigEntity;
@@ -52,6 +55,11 @@ class WebhookSystemConfigHelperTest extends TestCase
         Settings::IS_LOCAL_ENVIRONMENT => false,
     ];
 
+    private const SANDBOX_ACCOUNT = [
+        Settings::CLIENT_ID_SANDBOX => 'sandbox-client-id',
+        Settings::CLIENT_SECRET_SANDBOX => 'sandbox-client-secret',
+    ];
+
     private const SALES_CHANNEL_ID = 'a0b1c2d3e4f5061728394a5b6c7d8e9f';
 
     private const OWN_CREDENTIALS = [
@@ -60,6 +68,12 @@ class WebhookSystemConfigHelperTest extends TestCase
     ];
 
     private MockObject&WebhookServiceInterface $webhookService;
+
+    private MockObject&WebhookServiceInterface $sandboxWebhookService;
+
+    private Stub&TestModeScope $testModeScope;
+
+    private bool $supportsTestOrders = true;
 
     private StaticSystemConfigService $systemConfigService;
 
@@ -70,6 +84,8 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     private SystemConfigCollection $ownWebhooks;
 
+    private SystemConfigCollection $ownSandboxWebhooks;
+
     /**
      * @var list<?string>
      */
@@ -79,10 +95,20 @@ class WebhookSystemConfigHelperTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->testModeScope = static::createStub(TestModeScope::class);
+        $this->testModeScope->method('supportsTestOrders')->willReturnCallback(fn (): bool => $this->supportsTestOrders);
+
         $this->ownWebhooks = new SystemConfigCollection();
-        $this->systemConfigRepository = new StaticEntityRepository([fn () => $this->ownWebhooks]);
+        $this->ownSandboxWebhooks = new SystemConfigCollection();
+        $searchOwnWebhooks = function (Criteria $criteria): SystemConfigCollection {
+            $keyFilter = $criteria->getFilters()[0];
+            static::assertInstanceOf(EqualsFilter::class, $keyFilter);
+
+            return $keyFilter->getValue() === Settings::WEBHOOK_ID_SANDBOX ? $this->ownSandboxWebhooks : $this->ownWebhooks;
+        };
+        $this->systemConfigRepository = new StaticEntityRepository([$searchOwnWebhooks, $searchOwnWebhooks]);
         $this->helper = new WebhookSystemConfigHelper(
-            new NullLogger(),
+            $this->createPayPalLogger(),
             $this->webhookService = $this->createMock(WebhookServiceInterface::class),
             $this->systemConfigService = new StaticSystemConfigService(),
             new SettingsValidationService(
@@ -91,6 +117,8 @@ class WebhookSystemConfigHelperTest extends TestCase
                 new TestModeScope(),
             ),
             $this->systemConfigRepository,
+            $this->sandboxWebhookService = $this->createMock(WebhookServiceInterface::class),
+            $this->testModeScope,
         );
     }
 
@@ -150,6 +178,24 @@ class WebhookSystemConfigHelperTest extends TestCase
             ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'app_url']],
             ['null' => [...self::VALID_SETTINGS, Settings::WEBHOOK_URL_SOURCE => 'administration']],
         ];
+
+        yield 'sandbox credentials of a live sales channel changed' => [
+            false,
+            ['null' => [...self::VALID_SETTINGS, Settings::CLIENT_ID_SANDBOX => 'new-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'new-sandbox-client-secret']],
+            ['null' => self::VALID_SETTINGS],
+        ];
+
+        yield 'live credentials of a sandbox sales channel changed' => [
+            false,
+            ['null' => [...self::VALID_SETTINGS, Settings::SANDBOX => true, Settings::CLIENT_ID => 'new-client-id']],
+            ['null' => [...self::VALID_SETTINGS, Settings::SANDBOX => true, ...self::SANDBOX_ACCOUNT]],
+        ];
+
+        yield 'switched to sandbox' => [
+            true,
+            ['null' => [...self::VALID_SETTINGS, Settings::SANDBOX => true]],
+            ['null' => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+        ];
     }
 
     /**
@@ -183,6 +229,8 @@ class WebhookSystemConfigHelperTest extends TestCase
             $this->systemConfigService,
             new SettingsValidationService($this->systemConfigService, new NullLogger(), new TestModeScope()),
             $this->systemConfigRepository,
+            $this->sandboxWebhookService,
+            $this->testModeScope,
         );
         $helper->checkWebhookAfter([null]);
 
@@ -209,6 +257,143 @@ class WebhookSystemConfigHelperTest extends TestCase
         yield 'paypal callbacks disabled' => [
             false,
             ['null' => [...self::VALID_SETTINGS, Settings::IS_LOCAL_ENVIRONMENT => true]],
+        ];
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $config
+     */
+    #[DataProvider('providerCheckSandboxWebhook')]
+    public function testCheckSandboxWebhook(?string $expected, array $config, ?string $salesChannelId = self::SALES_CHANNEL_ID, bool $supportsTestOrders = true): void
+    {
+        $this->supportsTestOrders = $supportsTestOrders;
+
+        foreach ($config as $configSalesChannelId => $values) {
+            $this->systemConfigService->setMultiple($values, $configSalesChannelId === 'null' ? null : $configSalesChannelId);
+        }
+
+        foreach (['registerWebhook', 'deregisterWebhook'] as $method) {
+            $this->sandboxWebhookService
+                ->expects($method === $expected ? $this->once() : $this->never())
+                ->method($method)
+                ->with($salesChannelId);
+        }
+
+        static::assertSame([], $this->helper->checkSandboxWebhook($salesChannelId));
+    }
+
+    /**
+     * `deregisterWebhook()` only removes an own webhook
+     */
+    public static function providerCheckSandboxWebhook(): \Generator
+    {
+        yield 'all sales channels' => [
+            'registerWebhook',
+            ['null' => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+            null,
+        ];
+
+        yield 'all sales channels without a sandbox account' => [
+            null,
+            ['null' => self::VALID_SETTINGS],
+            null,
+        ];
+
+        yield 'live sales channel with its own sandbox account' => [
+            'registerWebhook',
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+        ];
+
+        // the sandbox webhook of all sales channels receives its events, the stub resolves inherited values per scope
+        yield 'live sales channel with the sandbox account of all sales channels' => [
+            'deregisterWebhook',
+            ['null' => self::SANDBOX_ACCOUNT, self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+        ];
+
+        yield 'live sales channel with the sandbox account of all sales channels, which are a local environment' => [
+            'registerWebhook',
+            ['null' => [...self::SANDBOX_ACCOUNT, Settings::IS_LOCAL_ENVIRONMENT => true], self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+        ];
+
+        // its own webhook already belongs to the sandbox account
+        yield 'sales channel switched to sandbox' => [
+            'deregisterWebhook',
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT, Settings::SANDBOX => true]],
+        ];
+
+        yield 'paypal callbacks disabled' => [
+            'deregisterWebhook',
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT, Settings::IS_LOCAL_ENVIRONMENT => true]],
+        ];
+
+        // PayPal can't be asked to remove it
+        yield 'sandbox account removed' => [
+            null,
+            [self::SALES_CHANNEL_ID => self::VALID_SETTINGS],
+        ];
+
+        // e.g. registered before core was downgraded
+        yield 'core without test orders' => [
+            'deregisterWebhook',
+            [self::SALES_CHANNEL_ID => [...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]],
+            self::SALES_CHANNEL_ID,
+            false,
+        ];
+    }
+
+    public function testSandboxWebhookFailureIsLogged(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]);
+        $this->sandboxWebhookService->method('registerWebhook')->willThrowException(new \RuntimeException('PayPal is unreachable'));
+
+        static::assertCount(1, $this->helper->checkSandboxWebhook(null));
+        $record = $this->assertPayPalLogged(LogCode::WEBHOOK_REGISTRATION_FAILED, Level::Error);
+        static::assertTrue($record->context[Log::SANDBOX] ?? null);
+    }
+
+    /**
+     * @param array<string, mixed> $newSettings
+     * @param array<string, mixed> $storedSettings
+     */
+    #[DataProvider('providerCheckSandboxWebhookBefore')]
+    public function testCheckSandboxWebhookBefore(bool $expected, array $newSettings, array $storedSettings = []): void
+    {
+        $this->systemConfigService->setMultiple([
+            ...self::VALID_SETTINGS,
+            ...self::SANDBOX_ACCOUNT,
+            ...$storedSettings,
+        ], self::SALES_CHANNEL_ID);
+
+        // with the old sandbox account, before the new one is saved
+        $this->sandboxWebhookService
+            ->expects($expected ? $this->once() : $this->never())
+            ->method('deregisterWebhook')
+            ->with(self::SALES_CHANNEL_ID);
+
+        $this->helper->checkWebhookBefore([self::SALES_CHANNEL_ID => $newSettings]);
+    }
+
+    public static function providerCheckSandboxWebhookBefore(): \Generator
+    {
+        yield 'other sandbox account' => [
+            true,
+            [Settings::CLIENT_ID_SANDBOX => 'new-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'new-sandbox-client-secret'],
+        ];
+
+        yield 'same sandbox account' => [
+            false,
+            self::SANDBOX_ACCOUNT,
+        ];
+
+        yield 'new sandbox account after the old one was removed' => [
+            false,
+            [Settings::CLIENT_ID_SANDBOX => 'new-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'new-sandbox-client-secret'],
+            [Settings::CLIENT_ID_SANDBOX => '', Settings::CLIENT_SECRET_SANDBOX => ''],
+        ];
+
+        yield 'other settings' => [
+            false,
+            [Settings::BRAND_NAME => 'Shop'],
         ];
     }
 
@@ -281,6 +466,24 @@ class WebhookSystemConfigHelperTest extends TestCase
 
         static::assertSame([], $this->helper->checkWebhookAfter([null]));
         static::assertSame([null, 'sc-moved'], $this->registered);
+    }
+
+    public function testChecksTheSalesChannelsWithAnOwnSandboxWebhookWhenTheRootIsProcessed(): void
+    {
+        $this->systemConfigService->setMultiple([...self::VALID_SETTINGS, ...self::SANDBOX_ACCOUNT]);
+        $this->systemConfigService->setMultiple([Settings::CLIENT_ID_SANDBOX => 'own-sandbox-client-id', Settings::CLIENT_SECRET_SANDBOX => 'own-sandbox-client-secret'], 'sc-moved');
+        $this->ownSandboxWebhooks = new SystemConfigCollection([
+            $this->config('1', Settings::WEBHOOK_ID_SANDBOX, 'own-sandbox-id', 'sc-moved'),
+        ]);
+        $this->sandboxWebhookService->method('registerWebhook')->willReturnCallback(function (?string $salesChannelId): string {
+            $this->registered[] = $salesChannelId;
+
+            throw new \RuntimeException('PayPal is unreachable');
+        });
+
+        // the error is only logged
+        static::assertSame([], $this->helper->checkWebhookAfter([null]));
+        static::assertSame(['sc-moved'], $this->registered);
     }
 
     /**

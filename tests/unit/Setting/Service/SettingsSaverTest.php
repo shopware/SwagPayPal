@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\TestDefaults;
 use Swag\PayPal\Setting\Service\ApiCredentialService;
 use Swag\PayPal\Setting\Service\SdkV6EligibilityService;
 use Swag\PayPal\Setting\Service\SettingsSaver;
@@ -371,6 +372,50 @@ class SettingsSaverTest extends TestCase
             'sandboxChanged' => true,
             'sandboxValid' => false,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $newSettings
+     * @param list<string> $expectedErrors
+     */
+    #[DataProvider('sandboxWebhookErrorProvider')]
+    public function testEverySaveChecksTheSandboxWebhook(array $newSettings, array $expectedErrors): void
+    {
+        $this->apiCredentialService->method('testApiCredentials')->willReturn(true);
+        $this->webhookSystemConfigHelper
+            ->expects($this->once())
+            ->method('checkSandboxWebhook')
+            ->with(TestDefaults::SALES_CHANNEL)
+            ->willReturn([new \RuntimeException('PayPal is unreachable')]);
+
+        $information = $this->settingsSaver->save($newSettings, TestDefaults::SALES_CHANNEL);
+
+        static::assertSame($expectedErrors, $information->getWebhookErrors());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function sandboxWebhookErrorProvider(): iterable
+    {
+        // the helper logs it, a warning would read like a problem with live payments
+        yield 'other settings' => [[Settings::BRAND_NAME => 'Shop'], []];
+        yield 'new live account' => [self::VALID_LIVE_CREDENTIALS_1, []];
+        yield 'new sandbox account' => [self::VALID_SANDBOX_CREDENTIALS_1, ['PayPal is unreachable']];
+    }
+
+    public function testSaveKeepsTheStoredWebhooks(): void
+    {
+        $this->systemConfigService->expects($this->once())->method('setMultiple')->with([Settings::BRAND_NAME => 'Shop'], null);
+
+        // the settings page still has the webhooks an earlier save replaced
+        $this->settingsSaver->save([
+            Settings::BRAND_NAME => 'Shop',
+            Settings::WEBHOOK_ID => 'old-webhook-id',
+            Settings::WEBHOOK_EXECUTE_TOKEN => 'old-token',
+            Settings::WEBHOOK_ID_SANDBOX => 'old-sandbox-webhook-id',
+            Settings::WEBHOOK_EXECUTE_TOKEN_SANDBOX => 'old-sandbox-token',
+        ]);
     }
 
     public function testSaveReturnsTheWebhookErrorsFromBeforeAndAfterTheSave(): void
