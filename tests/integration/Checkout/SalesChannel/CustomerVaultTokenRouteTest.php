@@ -15,7 +15,6 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V1\Token;
@@ -28,7 +27,6 @@ use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResource;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -53,16 +51,13 @@ class CustomerVaultTokenRouteTest extends TestCase
      */
     private StaticEntityRepository $orderRepository;
 
-    private RequestStack $requestStack;
-
     protected function setUp(): void
     {
         $this->repository = new StaticEntityRepository([]);
         $this->tokenResource = $this->createMock(TokenResource::class);
         $this->orderRepository = new StaticEntityRepository([]);
 
-        $this->requestStack = new RequestStack();
-        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource, new TestModeScope(), new CustomerOrderLoader($this->orderRepository), $this->requestStack);
+        $this->route = new CustomerVaultTokenRoute($this->repository, $this->tokenResource, new TestModeScope(), new CustomerOrderLoader($this->orderRepository));
     }
 
     public function testGetVaultTokenWithoutCustomer(): void
@@ -113,7 +108,7 @@ class CustomerVaultTokenRouteTest extends TestCase
     }
 
     #[DataProvider('provideOrdersAndSessions')]
-    public function testOnlyLivePaymentsUseTheSavedPaymentMethod(?bool $testOrder, bool $testSession, ?string $expectedCustomer, string $routeScope = 'store-api'): void
+    public function testOnlyLivePaymentsUseTheSavedPaymentMethod(?bool $testOrder, bool $testSession, ?string $expectedCustomer, bool $isRequest = true): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelContext->getCustomer()?->setGuest(false);
@@ -121,11 +116,12 @@ class CustomerVaultTokenRouteTest extends TestCase
             $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
         }
 
+        $request = new Request();
         if ($testOrder !== null) {
             $order = TestOrderFactory::createOrder($testOrder);
             $order->setId(Uuid::randomHex());
             $this->orderRepository->addSearch(new OrderCollection([$order]));
-            $this->requestStack->push(new Request(['orderId' => $order->getId()], attributes: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [$routeScope]]));
+            $request->query->set('orderId', $order->getId());
         }
 
         $this->repository->addSearch(new VaultTokenCollection([$this->createVaultToken()]));
@@ -134,18 +130,19 @@ class CustomerVaultTokenRouteTest extends TestCase
             ->with($salesChannelContext->getSalesChannelId(), $expectedCustomer)
             ->willReturn((new Token())->assign(['idToken' => 'dummy-token', 'expiresIn' => 45000]));
 
-        static::assertSame('dummy-token', $this->route->getVaultToken($salesChannelContext)->getToken());
+        $response = $isRequest ? $this->route->getVaultTokenForRequest($request, $salesChannelContext) : $this->route->getVaultToken($salesChannelContext);
+        static::assertSame('dummy-token', $response->getToken());
     }
 
     /**
-     * @return iterable<string, array{0: ?bool, 1: bool, 2: ?string, 3?: string}>
+     * @return iterable<string, array{0: ?bool, 1: bool, 2: ?string, 3?: bool}>
      */
     public static function provideOrdersAndSessions(): iterable
     {
         yield 'test session' => [null, true, null];
+        yield 'test session, called by a checkout page' => [null, true, null, false];
         yield 'test order paid again in a normal session' => [true, false, null];
         yield 'live order paid again in a test session' => [false, true, 'token-customer-id'];
-        yield 'order ID in the URL of a page, which is ignored' => [true, false, 'token-customer-id', 'storefront'];
     }
 
     public function testVaultTokenIsNull(): void
@@ -179,7 +176,7 @@ class CustomerVaultTokenRouteTest extends TestCase
         static::assertNotNull($route);
         static::assertSame('/store-api/subscription/paypal/vault-token', $route->getPath());
         static::assertSame(['GET'], $route->getMethods());
-        static::assertSame(CustomerVaultTokenRoute::class . '::getVaultToken', $route->getDefault('_controller'));
+        static::assertSame(CustomerVaultTokenRoute::class . '::getVaultTokenForRequest', $route->getDefault('_controller'));
         static::assertSame(['store-api'], $route->getDefault('_routeScope'));
         static::assertTrue($route->getDefault('_loginRequired'));
         static::assertFalse($route->getDefault('_loginRequiredAllowGuest'));

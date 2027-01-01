@@ -166,6 +166,7 @@ class CartValidatorTest extends TestCase
         $this->validator->validate($cart, $errors, $context);
 
         static::assertCount(1, $errors->getElements());
+        static::assertSame('not available', $errors->first()?->getParameters()['reason'] ?? null);
     }
 
     public function testValidateBlocksPayPalInATestSessionWithoutSandboxCredentials(): void
@@ -178,6 +179,8 @@ class CartValidatorTest extends TestCase
         $this->validator->validate($cart, $errors, $context);
 
         static::assertCount(1, $errors->getElements());
+        // headless clients don't get the hint of the storefront
+        static::assertSame('sandbox account not set up', $errors->first()?->getParameters()['reason'] ?? null);
     }
 
     public function testValidateAllowsPayPalInATestSessionWithSandboxCredentials(): void
