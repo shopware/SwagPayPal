@@ -16,6 +16,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Cart\Service\CartPriceService;
 use Swag\PayPal\Checkout\Cart\Service\ExcludedProductValidator;
 use Swag\PayPal\Checkout\SalesChannel\MethodEligibilityStateService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Setting\Exception\PayPalSettingsInvalidException;
 use Swag\PayPal\Setting\Service\SettingsValidationServiceInterface;
 use Swag\PayPal\Util\Availability\AvailabilityService;
@@ -50,6 +51,7 @@ class CartValidator implements CartValidatorInterface
         ExcludedProductValidator $excludedProductValidator,
         AvailabilityService $availabilityService,
         MethodEligibilityStateService $methodEligibilityStateService,
+        private readonly TestModeScope $testModeScope,
     ) {
         $this->cartPriceService = $cartPriceService;
         $this->methodDataRegistry = $methodDataRegistry;
@@ -70,10 +72,12 @@ class CartValidator implements CartValidatorInterface
         $id = $context->getPaymentMethod()->getId();
 
         try {
-            $this->settingsValidationService->validate($context->getSalesChannelId());
+            // a test order needs the sandbox credentials as well: core's `OrderConverter` sets the test state on its context
+            $this->testModeScope->runForContext($context, fn () => $this->settingsValidationService->validate($context->getSalesChannelId()));
         } catch (PayPalSettingsInvalidException $e) {
+            $reason = $this->testModeScope->isTestContext($context) ? 'sandbox account not set up' : 'not available';
             /** @deprecated tag:v11.0.0 - The order of parameters will be changed to: $id, $name, $reason */
-            $errors->add(new PaymentMethodBlockedError($name, 'not available', $id));
+            $errors->add(new PaymentMethodBlockedError($name, $reason, $id));
 
             return;
         }
