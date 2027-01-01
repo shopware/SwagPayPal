@@ -32,6 +32,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressCreateOrderRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ShippingCallbackUrlGenerator;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\AbstractCreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\PayPalOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\Util\AddressProvider;
 use Swag\PayPal\OrdersApi\Builder\Util\AmountProvider;
@@ -59,6 +60,8 @@ class ExpressCreateOrderRouteTest extends TestCase
 
     private ?Order $createdOrder = null;
 
+    private ?bool $createdInTestMode = null;
+
     public function testCreatePaymentWithZeroValueCart(): void
     {
         $salesChannelContext = $this->getSalesChannelContext();
@@ -77,6 +80,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         static::expectException(OrderZeroValueException::class);
@@ -104,6 +108,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         static::expectException(EmptyCartException::class);
@@ -157,6 +162,7 @@ class ExpressCreateOrderRouteTest extends TestCase
             $this->getContainer()->get(SystemConfigService::class),
             static::createStub(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
+            new TestModeScope(),
         );
 
         $route->createPayPalOrder(new Request(), $this->getSalesChannelContext());
@@ -168,6 +174,16 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertNotNull($items);
         static::assertFalse($items->first()?->isset('category'));
         static::assertSame(Item::CATEGORY_PHYSICAL_GOODS, $items->last()?->getCategory());
+    }
+
+    public function testTestSessionCreatesThePayPalOrderInTestMode(): void
+    {
+        $salesChannelContext = $this->getSalesChannelContextWithCart();
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $this->createRoute()->createPayPalOrder(new Request(), $salesChannelContext);
+
+        static::assertTrue($this->createdInTestMode);
     }
 
     public function testCreatePaymentUsesRequestReturnUrls(): void
@@ -276,11 +292,12 @@ class ExpressCreateOrderRouteTest extends TestCase
         static::assertNotNull($experienceContext->getOrderUpdateCallbackConfig());
     }
 
-    private function createOrderResource(): OrderResource
+    private function createOrderResource(TestModeScope $testModeScope = new TestModeScope()): OrderResource
     {
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('create')->willReturnCallback(function (Order $order): Order {
+        $orderResource->method('create')->willReturnCallback(function (Order $order) use ($testModeScope): Order {
             $this->createdOrder = $order;
+            $this->createdInTestMode = $testModeScope->isActive();
 
             return (new Order())->assign(CreateOrderCapture::get());
         });
@@ -317,14 +334,17 @@ class ExpressCreateOrderRouteTest extends TestCase
             static::createStub(VaultTokenService::class),
         );
 
+        $testModeScope = new TestModeScope();
+
         return new ExpressCreateOrderRoute(
             $this->getContainer()->get(CartService::class),
             $paypalOrderBuilder,
-            $this->createOrderResource(),
+            $this->createOrderResource($testModeScope),
             $this->getContainer()->get(CartPriceService::class),
             $systemConfig,
             $urlGenerator ?? $this->createMock(ShippingCallbackUrlGenerator::class),
             new NullLogger(),
+            $testModeScope,
         );
     }
 }

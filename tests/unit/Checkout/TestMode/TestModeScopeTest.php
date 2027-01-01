@@ -11,7 +11,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Generator;
 use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\SwagPayPal;
 use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
@@ -28,6 +30,19 @@ class TestModeScopeTest extends TestCase
     protected function setUp(): void
     {
         $this->scope = new TestModeScope();
+    }
+
+    public function testKnowsTheTestSessionsAndOrdersOfCore(): void
+    {
+        if (!\class_exists(CheckoutTestMode::class)) {
+            static::markTestSkipped('Core has no test orders');
+        }
+
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(CheckoutTestMode::STATE);
+        static::assertTrue($this->scope->isTestContext($context));
+
+        static::assertTrue((new OrderEntity())->has('isTest'));
     }
 
     public function testIsTestOrder(): void
@@ -62,6 +77,15 @@ class TestModeScopeTest extends TestCase
         static::assertSame([true, false, true], $states);
     }
 
+    public function testIsDecidedInsideAScope(): void
+    {
+        static::assertFalse($this->scope->isDecided());
+        // "not a test" is a decision too
+        static::assertTrue($this->scope->run(false, $this->scope->isDecided(...)));
+        static::assertTrue($this->scope->run(true, $this->scope->isDecided(...)));
+        static::assertFalse($this->scope->isDecided());
+    }
+
     public function testScopeEndsWhenTheCallbackThrows(): void
     {
         try {
@@ -76,6 +100,43 @@ class TestModeScopeTest extends TestCase
     {
         static::assertTrue($this->scope->runForOrder(TestOrderFactory::createOrder(), fn () => $this->scope->isActive()));
         static::assertFalse($this->scope->runForOrder(TestOrderFactory::createOrder(false), fn () => $this->scope->isActive()));
+    }
+
+    public function testRunForContext(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->isActive()));
+
+        $context->addState(TestModeScope::CONTEXT_STATE);
+        static::assertTrue($this->scope->runForContext($context, fn () => $this->scope->isActive()));
+    }
+
+    public function testRunForContextKeepsAnOuterScope(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(TestModeScope::CONTEXT_STATE);
+
+        static::assertFalse($this->scope->run(false, fn () => $this->scope->runForContext($context, $this->scope->isActive(...))));
+        static::assertTrue($this->scope->run(true, fn () => $this->scope->runForContext(Generator::generateSalesChannelContext(), $this->scope->isActive(...))));
+    }
+
+    public function testRunForOrderIgnoresTheSession(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->addState(TestModeScope::CONTEXT_STATE);
+
+        static::assertFalse($this->scope->runForContext($context, fn () => $this->scope->runForOrder(TestOrderFactory::createOrder(false), $this->scope->isActive(...))));
+    }
+
+    public function testRunForOrderOrContext(): void
+    {
+        $testSession = Generator::generateSalesChannelContext();
+        $testSession->addState(TestModeScope::CONTEXT_STATE);
+
+        // an existing order decides, else the session
+        static::assertFalse($this->scope->runForOrderOrContext(TestOrderFactory::createOrder(false), $testSession, $this->scope->isActive(...)));
+        static::assertTrue($this->scope->runForOrderOrContext(null, $testSession, $this->scope->isActive(...)));
+        static::assertTrue($this->scope->runForOrderOrContext(TestOrderFactory::createOrder(), Generator::generateSalesChannelContext(), $this->scope->isActive(...)));
     }
 
     public function testRunForTransaction(): void

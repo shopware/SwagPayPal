@@ -30,6 +30,8 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\PayPalSDK\Struct\V2\Order;
 use Swag\PayPal\Checkout\Payment\Service\VaultTokenService;
 use Swag\PayPal\Checkout\SalesChannel\CreateOrderRoute;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ApplePayOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\GooglePayOrderBuilder;
@@ -140,6 +142,8 @@ class CreateOrderRouteTest extends TestCase
             new NullLogger(),
             new PaymentTransactionStructFactory(),
             $this->paymentOrderRoute = $this->createMock(AbstractSetPaymentOrderRoute::class),
+            new TestModeScope(),
+            new CustomerOrderLoader($this->orderRepository),
         );
     }
 
@@ -225,7 +229,7 @@ class CreateOrderRouteTest extends TestCase
         $salesChannel->setId(Uuid::randomHex());
         $orderEntity->setSalesChannel($salesChannel);
 
-        $this->orderRepository->addSearch(static function (Criteria $criteria) use ($orderEntity): OrderCollection {
+        $this->orderRepository->addSearch(new OrderCollection([$orderEntity]), static function (Criteria $criteria) use ($orderEntity): OrderCollection {
             static::assertTrue($criteria->getAssociation('salesChannel')->hasAssociation('domains'));
 
             return new OrderCollection([$orderEntity]);
@@ -243,13 +247,14 @@ class CreateOrderRouteTest extends TestCase
         $this->orderRepository->addSearch(new OrderCollection());
 
         $this->paymentOrderRoute
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('setPayment');
 
-        $request = new Request([], ['orderId' => 'no-order-id']);
+        $orderId = Uuid::randomHex();
+        $request = new Request([], ['orderId' => $orderId]);
 
         $this->expectException(ShopwareHttpException::class);
-        $this->expectExceptionMessageMatches('/Could not find order with id \"noorderid\"/');
+        $this->expectExceptionMessageMatches('/Could not find order with id \"' . $orderId . '\"/');
         $this->route->createPayPalOrder($salesChannelContext, $request);
     }
 
@@ -261,13 +266,14 @@ class CreateOrderRouteTest extends TestCase
             ->expects($this->once())
             ->method('setPayment');
 
-        $orderEntity = $this->createOrderEntity('no-order-transactions-id');
-        $this->orderRepository->addSearch(new OrderCollection([$orderEntity]));
+        $orderId = Uuid::randomHex();
+        $orderEntity = $this->createOrderEntity($orderId);
+        $this->orderRepository->addSearch(new OrderCollection([$orderEntity]), new OrderCollection([$orderEntity]));
 
-        $request = new Request([], ['orderId' => 'no-order-transactions-id']);
+        $request = new Request([], ['orderId' => $orderId]);
 
         $this->expectException(PaymentException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The order with id noordertransactionsid is invalid or could not be found.', '/') . '\z/');
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The order with id ' . $orderEntity->getId() . ' is invalid or could not be found.', '/') . '\z/');
         $this->route->createPayPalOrder($salesChannelContext, $request);
     }
 
@@ -279,14 +285,15 @@ class CreateOrderRouteTest extends TestCase
             ->expects($this->once())
             ->method('setPayment');
 
-        $orderEntity = $this->createOrderEntity('no-order-transaction-id');
+        $orderId = Uuid::randomHex();
+        $orderEntity = $this->createOrderEntity($orderId);
         $orderEntity->setTransactions(new OrderTransactionCollection());
-        $this->orderRepository->addSearch(new OrderCollection([$orderEntity]));
+        $this->orderRepository->addSearch(new OrderCollection([$orderEntity]), new OrderCollection([$orderEntity]));
 
-        $request = new Request([], ['orderId' => 'no-order-transaction-id']);
+        $request = new Request([], ['orderId' => $orderId]);
 
         $this->expectException(PaymentException::class);
-        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The order with id noordertransactionid is invalid or could not be found.', '/') . '\z/');
+        $this->expectExceptionMessageMatches('/\A' . \preg_quote('The order with id ' . $orderEntity->getId() . ' is invalid or could not be found.', '/') . '\z/');
         $this->route->createPayPalOrder($salesChannelContext, $request);
     }
 

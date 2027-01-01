@@ -31,6 +31,7 @@ use Swag\PayPal\Checkout\ExpressCheckout\ExpressCheckoutData;
 use Swag\PayPal\Checkout\ExpressCheckout\SalesChannel\ExpressPrepareCheckoutRoute;
 use Swag\PayPal\Checkout\ExpressCheckout\Service\ExpressCustomerService;
 use Swag\PayPal\Checkout\Payment\Service\OrderTransactionService;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\Setting\Settings;
 use Swag\PayPal\Test\Integration\Helper\CheckoutRouteTrait;
@@ -49,6 +50,8 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
     use CheckoutRouteTrait;
     use IntegrationTestBehaviour;
     use OrderTransactionTrait;
+
+    private ?bool $lookedUpInTestMode = null;
 
     protected function setUp(): void
     {
@@ -157,12 +160,26 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
         $this->assertNoState(['admin_area_1' => 'XY']);
     }
 
+    public function testPrepareLooksUpThePayPalOrderOfATestSessionInTestMode(): void
+    {
+        $salesChannelContext = $this->createSalesChannelContextWithCart();
+        $salesChannelContext->addState(TestModeScope::CONTEXT_STATE);
+
+        $this->createRoute()->prepareCheckout($salesChannelContext, new Request([], [
+            ExpressPrepareCheckoutRoute::PAYPAL_REQUEST_PARAMETER_TOKEN => GetOrderCapture::ID,
+        ]));
+
+        static::assertTrue($this->lookedUpInTestMode);
+    }
+
     private function createRoute(?CartService $cartService = null, ?Order $paypalOrder = null): ExpressPrepareCheckoutRoute
     {
+        $testModeScope = new TestModeScope();
         $paypalOrder ??= (new Order())->assign(GetOrderCapture::get());
         $orderResource = static::createStub(OrderResource::class);
-        $orderResource->method('get')->willReturnCallback(static function (string $orderId) use ($paypalOrder): Order {
+        $orderResource->method('get')->willReturnCallback(function (string $orderId) use ($paypalOrder, $testModeScope): Order {
             static::assertSame($paypalOrder->getId(), $orderId);
+            $this->lookedUpInTestMode = $testModeScope->isActive();
 
             return $paypalOrder;
         });
@@ -193,7 +210,8 @@ class ExpressPrepareCheckoutRouteTest extends TestCase
             $orderResource,
             $cartService,
             $this->getContainer()->get(CartPriceService::class),
-            new NullLogger()
+            new NullLogger(),
+            $testModeScope,
         );
     }
 

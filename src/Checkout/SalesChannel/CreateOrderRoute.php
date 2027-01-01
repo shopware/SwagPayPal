@@ -12,7 +12,6 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Exception\CustomerNotLoggedInException;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Order\SalesChannel\AbstractSetPaymentOrderRoute;
@@ -26,6 +25,8 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\PayPalSDK\Struct\V2\Order;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\OrdersApi\Builder\AbstractOrderBuilder;
 use Swag\PayPal\OrdersApi\Builder\ACDCOrderBuilder;
@@ -61,7 +62,9 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
         private readonly OrderResource $orderResource,
         private readonly LoggerInterface $logger,
         private readonly AbstractPaymentTransactionStructFactory $paymentTransactionStructFactory,
-        private readonly AbstractSetPaymentOrderRoute $paymentOrderRoute
+        private readonly AbstractSetPaymentOrderRoute $paymentOrderRoute,
+        private readonly TestModeScope $testModeScope,
+        private readonly CustomerOrderLoader $customerOrderLoader,
     ) {
     }
 
@@ -118,8 +121,7 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
             $requestDataBag = $this->createRequestDataBag($request);
             $request->request->replace($requestDataBag->all());
 
-            $customer = $salesChannelContext->getCustomer();
-            if ($customer === null) {
+            if ($salesChannelContext->getCustomer() === null) {
                 throw CartException::customerNotLoggedIn();
             }
 
@@ -134,12 +136,22 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
                 default => $this->payPalOrderBuilder,
             };
 
-            $paypalOrder = $orderId
-                ? $this->getOrderFromOrder($orderBuilder, $orderId, $customer, $request, $salesChannelContext)
-                : $this->getOrderFromCart($orderBuilder, $salesChannelContext, $requestDataBag);
+            $order = null;
+            if ($orderId) {
+                // first, as core also changes the payment method of an order of another sales channel
+                $this->customerOrderLoader->load($orderId, $salesChannelContext);
+                $this->paymentOrderRoute->setPayment($request, $salesChannelContext);
+                $order = $this->loadOrder($orderId, $salesChannelContext);
+            }
 
-            $salesChannelId = $salesChannelContext->getSalesChannelId();
-            $response = $this->orderResource->create($paypalOrder, $salesChannelId, $this->getPartnerAttributionId($product));
+            // a test order or a test session pays in the sandbox, an existing order decides itself
+            $response = $this->testModeScope->runForOrderOrContext($order, $salesChannelContext, function () use ($orderBuilder, $order, $request, $salesChannelContext, $requestDataBag, $product): Order {
+                $paypalOrder = $order !== null
+                    ? $this->getOrderFromOrder($orderBuilder, $order, $request, $salesChannelContext)
+                    : $this->getOrderFromCart($orderBuilder, $salesChannelContext, $requestDataBag);
+
+                return $this->orderResource->create($paypalOrder, $salesChannelContext->getSalesChannelId(), $this->getPartnerAttributionId($product));
+            });
 
             return new TokenResponse($response->getId());
         } catch (\Throwable $e) {
@@ -163,15 +175,8 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
         return $orderBuilder->getOrderFromCart($cart, $salesChannelContext, $requestDataBag);
     }
 
-    private function getOrderFromOrder(
-        AbstractOrderBuilder $orderBuilder,
-        string $orderId,
-        CustomerEntity $customer,
-        Request $request,
-        SalesChannelContext $salesChannelContext,
-    ): Order {
-        $this->paymentOrderRoute->setPayment($request, $salesChannelContext);
-
+    private function loadOrder(string $orderId, SalesChannelContext $salesChannelContext): OrderEntity
+    {
         $criteria = new Criteria([$orderId]);
         $criteria->addAssociation('transactions');
         $criteria->addAssociation('lineItems');
@@ -191,19 +196,23 @@ class CreateOrderRoute extends AbstractCreateOrderRoute
             throw OrderException::orderNotFound($orderId);
         }
 
-        $orderCustomer = $order->getOrderCustomer();
-        if ($orderCustomer !== null && $orderCustomer->getCustomerId() !== null && $orderCustomer->getCustomerId() !== $customer->getId()) {
-            throw OrderException::orderNotFound($orderId);
-        }
+        return $order;
+    }
 
+    private function getOrderFromOrder(
+        AbstractOrderBuilder $orderBuilder,
+        OrderEntity $order,
+        Request $request,
+        SalesChannelContext $salesChannelContext,
+    ): Order {
         $transactionCollection = $order->getTransactions();
         if ($transactionCollection === null) {
-            throw PaymentException::invalidOrder($orderId);
+            throw PaymentException::invalidOrder($order->getId());
         }
 
         $transaction = $transactionCollection->last();
         if ($transaction === null) {
-            throw PaymentException::invalidOrder($orderId);
+            throw PaymentException::invalidOrder($order->getId());
         }
 
         return $orderBuilder->getOrder(

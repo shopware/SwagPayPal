@@ -8,6 +8,7 @@
 namespace Swag\PayPal\Checkout\SalesChannel;
 
 use OpenApi\Attributes as OA;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -15,9 +16,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Swag\PayPal\Checkout\Exception\MissingCustomerVaultTokenException;
+use Swag\PayPal\Checkout\TestMode\CustomerOrderLoader;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\Checkout\TokenResponse;
 use Swag\PayPal\DataAbstractionLayer\VaultToken\VaultTokenEntity;
 use Swag\PayPal\RestApi\V1\Resource\TokenResourceInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -34,6 +38,8 @@ class CustomerVaultTokenRoute
          * @deprecated tag:v11.0.0 - reason:remove-interface - Interface TokenResourceInterface will be replaced by TokenResource
          */
         private TokenResourceInterface $tokenResource,
+        private readonly TestModeScope $testModeScope,
+        private readonly CustomerOrderLoader $customerOrderLoader,
     ) {
     }
 
@@ -42,6 +48,13 @@ class CustomerVaultTokenRoute
         operationId: 'getPayPalCustomerVaultToken',
         description: 'Tries to get the customer vault token',
         tags: ['Store API', 'PayPal'],
+        parameters: [new OA\Parameter(
+            name: 'orderId',
+            description: 'Identifier of an order of the customer to pay again, whose environment the token follows',
+            in: 'query',
+            required: false,
+            schema: new OA\Schema(type: 'string', pattern: '^[0-9a-f]{32}$')
+        )],
         responses: [new OA\Response(
             response: Response::HTTP_OK,
             description: 'The customer vault token',
@@ -83,6 +96,14 @@ class CustomerVaultTokenRoute
     )]
     #[Route(path: '/store-api/paypal/vault-token', name: 'store-api.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false], methods: ['GET'])]
     #[Route(path: '/store-api/subscription/paypal/vault-token', name: 'store-api.subscription.paypal.vault.token', defaults: ['_loginRequired' => true, '_loginRequiredAllowGuest' => false, '_subscriptionCart' => true, '_subscriptionContext' => true], methods: ['GET'])]
+    public function getVaultTokenForRequest(Request $request, SalesChannelContext $context): TokenResponse
+    {
+        // an order paid again decides, else the session
+        $order = $this->customerOrderLoader->load($request->query->getAlnum('orderId'), $context);
+
+        return $this->testModeScope->runForOrderOrContext($order, $context, fn () => $this->getVaultToken($context));
+    }
+
     public function getVaultToken(SalesChannelContext $context): TokenResponse
     {
         $customer = $context->getCustomer();
@@ -90,12 +111,19 @@ class CustomerVaultTokenRoute
             throw CustomerException::customerNotLoggedIn();
         }
 
+        // a caller's scope decides, else the session
+        return $this->testModeScope->runForContext($context, fn () => $this->fetchVaultToken($context, $customer));
+    }
+
+    private function fetchVaultToken(SalesChannelContext $context, CustomerEntity $customer): TokenResponse
+    {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('mainMapping.customerId', $customer->getId()));
         $criteria->addFilter(new EqualsFilter('mainMapping.paymentMethodId', $context->getPaymentMethod()->getId()));
 
+        // test orders and test sessions never use the saved payment methods of the customer
         /** @var VaultTokenEntity|null $vault */
-        $vault = $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
+        $vault = $this->testModeScope->isActive() ? null : $this->vaultRepository->search($criteria, $context->getContext())->getEntities()->first();
 
         $token = $this->tokenResource->getUserIdToken($context->getSalesChannelId(), $vault?->getTokenCustomer())->getIdToken();
 
