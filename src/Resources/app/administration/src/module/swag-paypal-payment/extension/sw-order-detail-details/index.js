@@ -7,16 +7,6 @@ const { Component } = Shopware;
 Component.override('sw-order-detail-details', {
     template,
 
-    inject: [
-        'systemConfigApiService',
-    ],
-
-    data() {
-        return {
-            isPayPalSandbox: false,
-        };
-    },
-
     computed: {
         transaction() {
             return this.order?.transactions.last();
@@ -33,33 +23,9 @@ Component.override('sw-order-detail-details', {
         },
 
         payPalOrderLink() {
-            const prefix = this.isPayPalSandbox ? 'sandbox' : 'www';
+            const prefix = this.transaction?.customFields?.swag_paypal_is_sandbox ? 'sandbox' : 'www';
 
             return `https://${prefix}.paypal.com/activity/payment/${this.payPalResourceId}`;
-        },
-    },
-
-    watch: {
-        payPalResourceId: {
-            async handler(value) {
-                if (!value) {
-                    return;
-                }
-
-                const salesChannelConfig = await this.systemConfigApiService.getValues(
-                    'SwagPayPal.settings',
-                    this.order.salesChannelId,
-                );
-
-                if (Object.hasOwn(salesChannelConfig, 'SwagPayPal.settings.sandbox')) {
-                    this.isPayPalSandbox = salesChannelConfig['SwagPayPal.settings.sandbox'];
-                }
-
-                const config = await this.systemConfigApiService.getValues('SwagPayPal.settings');
-
-                this.isPayPalSandbox = config['SwagPayPal.settings.sandbox'];
-            },
-            immediate: true,
         },
     },
 });

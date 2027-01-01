@@ -11,6 +11,8 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -18,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Shipping\Tracker\Item;
 use Shopware\PayPalSDK\Struct\V2\Order\PurchaseUnit\Shipping\Tracker\ItemCollection;
 use Shopware\PayPalSDK\Struct\V2\Order\Tracker;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
@@ -36,6 +39,7 @@ class ShippingInformationMessageHandler
         private readonly EntityRepository $orderDeliveryRepository,
         private readonly OrderResource $orderResource,
         private readonly LoggerInterface $logger,
+        private readonly TestModeScope $testModeScope,
     ) {
     }
 
@@ -48,29 +52,39 @@ class ShippingInformationMessageHandler
 
         /** @var OrderDeliveryEntity|null $orderDelivery */
         $orderDelivery = $this->orderDeliveryRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
-        $orderTransaction = $orderDelivery?->getOrder()?->getTransactions()?->last();
-        $orderLineItems = $orderDelivery?->getOrder()?->getLineItems() ?? new OrderLineItemCollection();
-        $salesChannelId = $orderDelivery?->getOrder()?->getSalesChannelId();
-        $shippingMethodName = $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? $orderDelivery?->getShippingMethod()?->getId() ?? '';
-        $carrier = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
-        $carrierOtherName = $orderDelivery?->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery?->getShippingMethod()?->getTranslation('name') ?? '';
-        $orderId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
-        $partnerAttributionId = $orderTransaction?->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
+        $order = $orderDelivery?->getOrder();
+        $orderTransaction = $order?->getTransactions()?->last();
+        if ($orderDelivery === null || $order === null || $orderTransaction === null) {
+            return;
+        }
 
-        if (!$orderDelivery || !$orderTransaction || !\is_string($salesChannelId) || !\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
+        // the DAL leaves it out, but the environment depends on it
+        $orderTransaction->setOrder($order);
+        $this->testModeScope->runForTransaction($orderTransaction, fn () => $this->sendTrackingCodes($orderDelivery, $order, $orderTransaction));
+    }
+
+    private function sendTrackingCodes(OrderDeliveryEntity $orderDelivery, OrderEntity $order, OrderTransactionEntity $orderTransaction): void
+    {
+        $orderLineItems = $order->getLineItems() ?? new OrderLineItemCollection();
+        $salesChannelId = $order->getSalesChannelId();
+        $shippingMethodName = $orderDelivery->getShippingMethod()?->getTranslation('name') ?? $orderDelivery->getShippingMethod()?->getId() ?? '';
+        $carrier = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER) ?: Tracker::CARRIER_OTHER;
+        $carrierOtherName = $orderDelivery->getShippingMethod()?->getCustomFieldsValue(SwagPayPal::SHIPPING_METHOD_CUSTOM_FIELDS_CARRIER_OTHER_NAME) ?: $orderDelivery->getShippingMethod()?->getTranslation('name') ?? '';
+        $orderId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID);
+        $partnerAttributionId = $orderTransaction->getCustomFieldsValue(SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID);
+
+        if (!\is_string($carrierOtherName) || !\is_string($orderId) || !\is_string($partnerAttributionId)) {
             return;
         }
 
         $logContext = [
-            Log::SALES_CHANNEL_ID => $salesChannelId,
+            Log::ORDER_TRANSACTION => $orderTransaction,
             Log::ORDER_DELIVERY_ID => $orderDelivery->getId(),
-            Log::ORDER_ID => $orderDelivery->getOrder()?->getId(),
-            Log::ORDER_NUMBER => $orderDelivery->getOrder()?->getOrderNumber(),
             Log::PAYPAL_ORDER_ID => $orderId,
         ];
 
         try {
-            $order = $this->orderResource->get($orderId, $salesChannelId);
+            $payPalOrder = $this->orderResource->get($orderId, $salesChannelId);
         } catch (PayPalApiException $e) {
             if ($e->is(PayPalApiException::ERROR_CODE_RESOURCE_NOT_FOUND)) {
                 $this->logger->warning(
@@ -84,13 +98,13 @@ class ShippingInformationMessageHandler
             throw $e;
         }
 
-        $captureId = $order->getPurchaseUnits()->first()?->getPayments()?->getCaptures()?->last()?->getId();
+        $captureId = $payPalOrder->getPurchaseUnits()->first()?->getPayments()?->getCaptures()?->last()?->getId();
 
         if (!$captureId) {
             return;
         }
 
-        $orderTrackers = $order->getPurchaseUnits()->first()?->getShipping()?->getTrackers()?->getTrackerCodes() ?? [];
+        $orderTrackers = $payPalOrder->getPurchaseUnits()->first()?->getShipping()?->getTrackers()?->getTrackerCodes() ?? [];
         $deliveryTrackers = $this->trimTrackers($orderDelivery->getTrackingCodes());
         $itemCollection = $this->createItemCollection($orderLineItems);
 

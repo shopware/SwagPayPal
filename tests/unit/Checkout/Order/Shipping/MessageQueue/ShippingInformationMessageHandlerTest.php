@@ -31,9 +31,11 @@ use Shopware\PayPalSDK\Struct\V2\Order;
 use Shopware\PayPalSDK\Struct\V2\Order\Tracker;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessage;
 use Swag\PayPal\Checkout\Order\Shipping\MessageQueue\ShippingInformationMessageHandler;
+use Swag\PayPal\Checkout\TestMode\TestModeScope;
 use Swag\PayPal\RestApi\Exception\PayPalApiException;
 use Swag\PayPal\RestApi\V2\Resource\OrderResource;
 use Swag\PayPal\SwagPayPal;
+use Swag\PayPal\Test\Unit\_fixtures\TestOrderFactory;
 use Swag\PayPal\Test\Unit\Util\Log\PayPalLogTrait;
 use Swag\PayPal\Util\Log\Log;
 use Swag\PayPal\Util\Log\LogCode;
@@ -56,6 +58,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
 
     private ShippingInformationMessageHandler $handler;
 
+    private TestModeScope $testModeScope;
+
     protected function setUp(): void
     {
         $this->orderDeliveryRepository = new StaticEntityRepository([], new OrderDeliveryDefinition());
@@ -65,6 +69,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
             $this->orderDeliveryRepository,
             $this->orderResource,
             $this->createPayPalLogger(),
+            $this->testModeScope = new TestModeScope(),
         );
     }
 
@@ -474,6 +479,56 @@ class ShippingInformationMessageHandlerTest extends TestCase
         static::assertSame([], $this->getPayPalLogRecords());
     }
 
+    #[DataProvider('provideEnvironments')]
+    public function testInvokeUsesTheEnvironmentOfThePayment(bool $isTest, bool $recordedSandbox, bool $expectSandbox): void
+    {
+        $testModeScope = $this->testModeScope;
+
+        $this->orderDeliveryRepository->addSearch(self::createSearchResult(self::createOrderDelivery(self::createOrder(isTest: $isTest, isSandbox: $recordedSandbox), trackingCodes: ['code-a'])));
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): Order {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::get');
+
+                return self::createPayPalOrder(trackingCodes: ['code-b']);
+            });
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('addTracker')
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): Order {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::addTracker');
+
+                return new Order();
+            });
+
+        $this->orderResource
+            ->expects($this->once())
+            ->method('removeTracker')
+            ->willReturnCallback(static function () use ($testModeScope, $expectSandbox): void {
+                static::assertSame($expectSandbox, $testModeScope->isActive(), 'OrderResource::removeTracker');
+            });
+
+        ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
+
+        static::assertFalse($testModeScope->isActive());
+        $record = $this->assertPayPalLogged(LogCode::TRACKING_CODES_ADDED, Level::Info);
+        static::assertSame($expectSandbox, $record->context[Log::TEST_MODE] ?? false);
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, bool}>
+     */
+    public static function provideEnvironments(): iterable
+    {
+        yield 'test order in the sandbox' => [true, true, true];
+        // charged live by an older plugin version
+        yield 'test order paid live in live' => [true, false, false];
+        yield 'live order in live' => [false, false, false];
+    }
+
     private static function createPayPalOrder(
         bool $hasCapture = true,
         array $trackingCodes = [],
@@ -541,8 +596,10 @@ class ShippingInformationMessageHandlerTest extends TestCase
         bool $hasLineItems = true,
         bool $hasTransaction = true,
         bool $isPayPalTransaction = true,
+        bool $isTest = false,
+        bool $isSandbox = false,
     ): OrderEntity {
-        $order = new OrderEntity();
+        $order = TestOrderFactory::createOrder($isTest);
         $order->setId('order-id');
         $order->setSalesChannelId('sales-channel-id');
         $order->setOrderNumber('10000');
@@ -556,6 +613,7 @@ class ShippingInformationMessageHandlerTest extends TestCase
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_ORDER_ID => 'paypal-order-id',
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_PARTNER_ATTRIBUTION_ID => 'paypal-partner-id',
                     SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_RESOURCE_ID => 'paypal-resource-id',
+                    SwagPayPal::ORDER_TRANSACTION_CUSTOM_FIELDS_PAYPAL_IS_SANDBOX => $isSandbox,
                 ]);
             }
 
