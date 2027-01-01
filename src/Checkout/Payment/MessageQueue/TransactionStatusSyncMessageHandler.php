@@ -82,6 +82,8 @@ class TransactionStatusSyncMessageHandler
                 return;
             }
 
+            $logContext[Log::ORDER_TRANSACTION] = $transaction;
+
             if (!$message->getPayPalOrderId()) {
                 $this->orderTransactionStateHandler->cancel($message->getTransactionId(), $context);
 

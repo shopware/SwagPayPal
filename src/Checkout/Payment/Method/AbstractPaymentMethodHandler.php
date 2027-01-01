@@ -265,6 +265,7 @@ abstract class AbstractPaymentMethodHandler extends AbstractPaymentHandler imple
             }
 
             // a renewal of a test subscription is a test order and is charged in the sandbox
+            // (a subscription that an older plugin version started live fails: the sandbox doesn't know its token)
             $this->testModeScope->runForOrder($order, function () use ($transaction, $context, $orderTransaction, $order, &$paypalOrderId): void {
                 $this->settingsValidationService->validate($order->getSalesChannelId());
                 $paypalOrder = $this->orderBuilder->getRecurringOrder($transaction, $orderTransaction, $order, $context);
