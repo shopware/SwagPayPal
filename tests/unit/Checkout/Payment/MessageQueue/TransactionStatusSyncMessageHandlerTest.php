@@ -304,6 +304,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
             static function (Criteria $criteria, Context $context): EntitySearchResult {
                 $orderTransactionEntity = new OrderTransactionEntity();
                 $orderTransactionEntity->setId('test-id');
+                $orderTransactionEntity->setOrder(TestOrderFactory::createOrder()->assign(['id' => 'order-id', 'salesChannelId' => 'sales-channel-id']));
 
                 return new EntitySearchResult('order_transaction', 1, new OrderTransactionCollection([$orderTransactionEntity]), null, $criteria, $context);
             }
@@ -333,7 +334,7 @@ class TransactionStatusSyncMessageHandlerTest extends TestCase
         $record = $this->assertPayPalLogged(
             LogCode::STATUS_SYNC_PAYPAL_ORDER_EXPIRED,
             Level::Info,
-            [Log::PAYPAL_ORDER_ID => 'paypal-order-id'],
+            [Log::PAYPAL_ORDER_ID => 'paypal-order-id', Log::TEST_MODE => true],
             'The status sync set the payment of PayPal order {paypalOrderId} to Failed, because PayPal no longer knows the order',
         );
         static::assertSame($exception::class, $record->context[Log::EXCEPTION]['class']);

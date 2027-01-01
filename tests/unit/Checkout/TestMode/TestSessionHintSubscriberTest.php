@@ -64,7 +64,7 @@ class TestSessionHintSubscriberTest extends TestCase
         $eventDispatcher = new EventDispatcher();
         $eventDispatcher->addSubscriber(new TestSessionHintSubscriber(
             $testModeScope,
-            new SettingsValidationService(SystemConfigServiceMock::createWithoutCredentials($settings), new NullLogger(), $testModeScope),
+            new SettingsValidationService(SystemConfigServiceMock::createWithCredentials($settings), new NullLogger(), $testModeScope),
             $paymentMethodUtil,
         ));
         $eventDispatcher->dispatch($event, $eventPrefix . $event::class);
