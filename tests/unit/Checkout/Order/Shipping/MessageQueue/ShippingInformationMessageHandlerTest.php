@@ -514,6 +514,8 @@ class ShippingInformationMessageHandlerTest extends TestCase
         ($this->handler)(new ShippingInformationMessage('order-delivery-id'));
 
         static::assertFalse($testModeScope->isActive());
+        $record = $this->assertPayPalLogged(LogCode::TRACKING_CODES_ADDED, Level::Info);
+        static::assertSame($expectSandbox, $record->context[Log::TEST_MODE] ?? false);
     }
 
     /**
